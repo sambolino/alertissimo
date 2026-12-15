@@ -176,6 +176,12 @@ def test_provider_limits_audit_renders_state_and_html_without_editing_the_checko
     assert limits.count("1000 × 3 = 3000 object rows per paginated execution") == 3
     assert limits.count("Run-wide evidence budgets") == 1
     assert limits.count("Provider iterator, local ceiling of 3000 loci") == 4
+    assert "Minimum batch interval 900 seconds" in limits
+    assert "Maximum 100 watched objects" in limits
+    assert "| `query` | object | Rate limit | 100 calls per hour" in limits
+    assert "| `query` | object | Batch size | `conditions` = 100" in limits
+    assert "| `objects` | alert | Oldest data served | 2019-11-01" in limits
+    assert "| `sources` | alert | Data availability | Database updated in real time" in limits
     assert "maintainer runs or approves the Documentation pages workflow" in limits
     assert provider_limits.STATE.read_text() == original
     assert "Controlled verification." not in provider_limits.PAGE.read_text()

@@ -7,6 +7,10 @@ transport_defaults:
 
 endpoints:
   object:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
+    oldest_data_served: "2018 (documented start year of the Lasair ZTF archive)"
+    oldest_data_served_source: "https://lasair.readthedocs.io/en/main/more_info/faqs.html"
     citations: [sherlock, tns]
     path: /api/object/
     method: POST
@@ -39,6 +43,10 @@ endpoints:
     projection: {supports_columns: false}
 
   objects:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
+    oldest_data_served: "2018 (documented start year of the Lasair ZTF archive)"
+    oldest_data_served_source: "https://lasair.readthedocs.io/en/main/more_info/faqs.html"
     citations: [sherlock, tns]
     path: /api/objects/
     method: POST
@@ -57,6 +65,10 @@ endpoints:
     projection: {supports_columns: false}
 
   lightcurves:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
+    oldest_data_served: "2018 (documented start year of the Lasair ZTF archive)"
+    oldest_data_served_source: "https://lasair.readthedocs.io/en/main/more_info/faqs.html"
     citations: [none]
     path: /api/lightcurves/
     method: POST
@@ -76,6 +88,10 @@ endpoints:
     projection: {supports_columns: false}
 
   cone:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
+    oldest_data_served: "2018 (documented start year of the Lasair ZTF archive)"
+    oldest_data_served_source: "https://lasair.readthedocs.io/en/main/more_info/faqs.html"
     citations: [none]
     path: /api/cone/
     method: POST
@@ -111,6 +127,10 @@ endpoints:
     projection: {supports_columns: false}
 
   query:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
+    oldest_data_served: "2018 (documented start year of the Lasair ZTF archive)"
+    oldest_data_served_source: "https://lasair.readthedocs.io/en/main/more_info/faqs.html"
     citations: [none]
     path: /api/query/
     method: POST
@@ -162,6 +182,8 @@ endpoints:
     projection: {supports_columns: true, param: selected}
 
   sherlock_object:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
     citations: [sherlock]
     path: /api/sherlock/object/
     method: POST
@@ -183,6 +205,8 @@ endpoints:
     projection: {supports_columns: false}
 
   sherlock_objects:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
     citations: [sherlock]
     path: /api/sherlock/objects/
     method: POST
@@ -206,6 +230,8 @@ endpoints:
     projection: {supports_columns: false}
 
   sherlock_position:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
     citations: [sherlock]
     path: /api/sherlock/position/
     method: POST

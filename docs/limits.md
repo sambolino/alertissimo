@@ -10,6 +10,8 @@ One row is one item returned by a provider. ALeRCE and Lasair object queries ret
 
 **Run-wide evidence budgets.** Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.
 
+**Monitoring policy.** Minimum batch interval 900 seconds. Maximum 100 watched objects per program.
+
 The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
 Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.
 
@@ -45,7 +47,14 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
+| `sources` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+| `objects` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+| `fp` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `conesearch` | alert | Scan cap | `n` = 100 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-15). Availability probe succeeded. |
+| `conesearch` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+| `sso` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+| `skymap` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+| `tags` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 
 `tags` and `resolver` are unused by Alertissimo capabilities.
 
@@ -53,20 +62,48 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
+| `objects` | alert | Oldest data served | 2019-11-01 (documented start of the Fink ZTF archive) | Provider declaration | Declared ([source](https://fink-broker.org/news/2020-11-11-science-portal/)) |
+| `objects` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `conesearch` | alert | Scan cap | `n` = 10000 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-15). Availability probe succeeded. |
+| `conesearch` | alert | Oldest data served | 2019-11-01 (documented start of the Fink ZTF archive) | Provider declaration | Declared ([source](https://fink-broker.org/news/2020-11-11-science-portal/)) |
+| `conesearch` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `latests` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Verified (2026-12-15). Requested 3, received 3 alert rows. |
+| `latests` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `anomaly` | alert | Result ceiling | `n` = 1000 | Fail when the returned row count reaches the ceiling | Verified (2026-12-15). Requested 3, received 3 alert rows. |
+| `anomaly` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+| `sso` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 
 ## lasair / LSST
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
+| `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+| `cone` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
 | `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
 | `query` | object | Pages followed | 1000 × 3 = 3000 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
+| `query` | object | Batch size | `conditions` = 100 | Split identity requests into declared batch sizes | Declared (endpoint binding) |
+| `query` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+| `sherlock_object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+| `sherlock_position` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
 
 ## lasair / ZTF
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
+| `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+| `object` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
+| `objects` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+| `objects` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
+| `lightcurves` | object | Batch size | `objectIds` = 50 | Split identity requests into declared batch sizes | Declared (endpoint binding) |
+| `lightcurves` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+| `lightcurves` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
+| `cone` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+| `cone` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
 | `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
 | `query` | object | Pages followed | 1000 × 3 = 3000 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
+| `query` | object | Batch size | `conditions` = 100 | Split identity requests into declared batch sizes | Declared (endpoint binding) |
+| `query` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+| `query` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
+| `sherlock_object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+| `sherlock_objects` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+| `sherlock_position` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |

@@ -575,7 +575,7 @@ def test_antares_ztf_packet_score_is_observed_as_sextractor():
 def test_every_active_n_route_declares_its_limit_kind(tmp_path):
     from scripts.provider_limits import PROVIDERS, declared_limits
 
-    active = {limit.key: limit.kind for limit in declared_limits()}
+    active = {limit.key: limit.kind for limit in declared_limits() if limit.checkable}
     assert {route: kind for route, kind in active.items() if route.startswith("fink/")} == {
         "fink/lsst/conesearch": "Scan cap",
         "fink/ztf/conesearch": "Scan cap",
@@ -638,6 +638,7 @@ def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, f
         assert state["alerce/lsst/query_objects"]["failure"] == "Timeout"
         assert state["alerce/lsst/query_objects"]["last_verified"]["date"] == "2026-12-13"
     assert "secret provider text" not in audit.render_limit_audit(state)
+    assert "lasair/lsst/query: declared rate limit, 100 calls per hour" in audit.render_limit_audit(state)
     assert len(transports.calls) == (18 if fault == "network" else 20)
 
 

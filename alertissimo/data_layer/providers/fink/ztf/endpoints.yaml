@@ -3,6 +3,10 @@ origin: ztf
 baseurl: https://api.ztf.fink-portal.org
 endpoints:
   objects:
+    data_availability: "Database updated daily after the observing night"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    oldest_data_served: "2019-11-01 (documented start of the Fink ZTF archive)"
+    oldest_data_served_source: "https://fink-broker.org/news/2020-11-11-science-portal/"
     citations: [fink_science, cds_xmatch]
     path: /api/v1/objects
     method: GET
@@ -63,6 +67,10 @@ endpoints:
       supports_columns: true
       param: columns
   conesearch:
+    data_availability: "Database updated daily after the observing night"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    oldest_data_served: "2019-11-01 (documented start of the Fink ZTF archive)"
+    oldest_data_served_source: "https://fink-broker.org/news/2020-11-11-science-portal/"
     citations: [fink_science, cds_xmatch]
     path: /api/v1/conesearch
     method: GET
@@ -142,6 +150,8 @@ endpoints:
       supports_columns: true
       param: columns
   latests:
+    data_availability: "Database updated daily after the observing night"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
     citations: [fink_science, cds_xmatch]
     path: /api/v1/latests
     method: GET
@@ -223,6 +233,8 @@ endpoints:
       supports_columns: true
       param: columns
   anomaly:
+    data_availability: "Database updated daily after the observing night"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
     citations: [fink_science, cds_xmatch]
     path: /api/v1/anomaly
     method: GET
@@ -402,6 +414,8 @@ endpoints:
     projection:
       supports_columns: false
   sso:
+    data_availability: "Database updated daily after the observing night"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
     citations: [fink_science, cds_xmatch, miriade, shg1g2]
     path: /api/v1/sso
     method: GET
