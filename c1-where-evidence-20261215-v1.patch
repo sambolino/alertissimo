@@ -1,0 +1,199 @@
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 79760a1..29d80ac 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -303,6 +303,10 @@ def _scoped_requirement_predicate(
+     return and_predicates(predicates)
+ 
+ 
++def _summary_feature_reference(ref):
++    return ref.semantic_type == "summary" and "feature" in ref.field_path.split(".")
++
++
+ def _initial_evidence_predicate(surface, *, record_types, graph=None):
+     """Initial conditions requiring shared evidence, proved separately per pair."""
+     sources = _candidate_sources(surface)
+@@ -354,9 +358,12 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
+             or contains_collection_predicate(predicate)
+             or validate_step_capabilities(candidate, graph).status == "supported"):
+             return None
+-    classification_only = all(ref.semantic_type in {"summary", "classification"}
+-                              for ref in iter_semantic_references(predicate))
+-    if classification_only:
++    references = tuple(iter_semantic_references(predicate))
++    classification_only = all(ref.semantic_type in {"summary", "classification"} for ref in references)
++    if classification_only and not (
++        any(_summary_feature_reference(ref) for ref in references)
++        and all(ref.semantic_type == "summary" for ref in references)
++    ):
+         try:
+             candidate, _ = _candidate_operation(surface, record_types=record_types)
+         except SurfaceLoweringError:
+@@ -469,11 +476,13 @@ def _append_pair_initial_evidence(steps, predicate, graph, surface, record_types
+     for ref in references:
+         label = ref.qualified_record_type + ("." + ref.field_path if ref.field_path else "")
+         needs_headline = label in headline_labels - retrieved_headlines
+-        if (label not in missing and not needs_headline) or ref.semantic_type == "summary":
++        if label not in missing and not needs_headline:
++            continue
++        if ref.semantic_type == "summary" and not _summary_feature_reference(ref):
+             continue
+         channel = ref.channel or surface.candidates.broker
+         producer = ref.producer
+-        if ref.semantic_type in {"measurement", "lightcurve"} and producer in surface.candidates.origins:
++        if ref.semantic_type in {"summary", "measurement", "lightcurve"} and producer in surface.candidates.origins:
+             producer = None
+         if ref.semantic_type == "classification":
+             producer = None  # Retain alternatives needed by the whole condition.
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 44de608..eb464f0 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -234,8 +234,7 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
+         message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for initial Filter "
+                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
+         budget_unknown = any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
+-        if (missing == population and not budget_unknown and not allow_all_unknown
+-                and (origin, broker) not in positional_routes):
++        if missing == population and not budget_unknown and not allow_all_unknown:
+             raise WorkflowNormalizationAlignmentError("all requested candidates lack required evidence; " + message)
+         if (origin, broker) in positional_routes:
+             # Missing coordinates leave this route's assertions unknown. Keep
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index f4ded14..6e50843 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -126,7 +126,7 @@ def _candidate_origin(portfolio: Portfolio) -> str:
+ 
+ 
+ def _execution_plan_indexes(
+-    step_run: StepRun, result: StepExecutionResult
++    step_run: StepRun, result: StepExecutionResult, *, checked_evidence: bool = False,
+ ) -> tuple[int, ...]:
+     if step_run.execution_plan_indexes:
+         if len(step_run.execution_plan_indexes) != len(result.executions):
+@@ -137,11 +137,11 @@ def _execution_plan_indexes(
+         return step_run.execution_plan_indexes
+     if len(step_run.endpoint_plans) == len(result.executions):
+         return tuple(range(len(result.executions)))
+-    if not result.executions and all(
++    if not result.executions and (checked_evidence or all(
+         index in step_run.vacuous_plan_indexes
+         or plan.discovery_evidence_from and any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
+         for index, plan in enumerate(step_run.endpoint_plans)
+-    ):
++    )):
+         return ()
+     raise CandidateFlowError(
+         f"candidate source step_index {step_run.step_index} is not execution-aligned"
+@@ -155,13 +155,14 @@ def _candidate_view_from_step(
+     material_source: StepPortfolioResult | None = None,
+     normalized_execution_cache: dict[str, tuple[Portfolio, ...]],
+     validate_semantic_model: bool,
++    checked_evidence: bool = False,
+     graph=None,
+     diagnostics: list[str] | None = None,
+ ) -> StepPortfolioResult:
+     """Build the semantic candidate/material view needed during staged execution."""
+ 
+     step_run, result = active_step_execution(step_run, result)
+-    plan_indexes = _execution_plan_indexes(step_run, result)
++    plan_indexes = _execution_plan_indexes(step_run, result, checked_evidence=checked_evidence)
+     validate_time_selection_payloads(step_run, result, graph=graph)
+     validate_latest_selection_payloads(step_run, result, graph=graph)
+     executions: list[ExecutionPortfolioResult] = []
+@@ -915,7 +916,8 @@ def execute_staged_workflow_run(
+         result = StepExecutionResult(step_index=step_index, executions=tuple(executions))
+         step_results.append(result)
+         unavailable = frozenset()
+-        if isinstance(step, GetStep) and step.evidence_for is not None and step_index >= len(_prior_steps):
++        checked_evidence = isinstance(step, GetStep) and step.evidence_for is not None and step_index >= len(_prior_steps)
++        if checked_evidence:
+             receipt = original_step_run.model_copy(update={"execution_plan_indexes": tuple(execution_plan_indexes),
+                                                            "vacuous_plan_indexes": tuple(vacuous_plan_indexes), "warnings": tuple(warnings)})
+             source = candidate_views_by_step[original_step_run.material_input_from.step_index]
+@@ -967,6 +969,7 @@ def execute_staged_workflow_run(
+                 material_source=material_source,
+                 normalized_execution_cache=normalized_execution_cache,
+                 graph=graph,
++                checked_evidence=checked_evidence,
+                 validate_semantic_model=validate_semantic_model, diagnostics=warnings,
+             )
+             view = _prune_unavailable_evidence(view, unavailable)
+diff --git a/tests/test_dsl_alerce_features.py b/tests/test_dsl_alerce_features.py
+index 9cc652e..13c1f31 100644
+--- a/tests/test_dsl_alerce_features.py
++++ b/tests/test_dsl_alerce_features.py
+@@ -207,6 +207,25 @@ def test_summary_recipe_scope_and_spelling_hints():
+         WorkflowIR.model_validate(raw)
+ 
+ 
++@pytest.mark.parametrize("origin,oid,band", [("ztf", ZTFOID, "fid"), ("lsst", RUBINOID, "band")])
++@pytest.mark.parametrize("value", [999, 3, None])
++def test_where_fetches_features_for_the_declared_version(origin, oid, band, value):
++    rows = [{band: 0, "name": "Timespan", "value": 1300, "version": "foreign-version"}]
++    if value is not None:
++        rows.append({**rows[0], "version": VERSIONS[origin], "value": value})
++    executor = CapturedExecutor(rows)
++    result = execute_dsl(
++        f"object {oid} from {origin} via alerce\nwhere summary@{origin}:alerce.feature.Timespan > 900",
++        executor=executor, continue_from=None,
++    )
++    assert [step.op for step in result.workflow.steps] == ["lookup", "get_summary", "filter"]
++    assert result.workflow.steps[1].evidence_for == 2
++    assert [endpoint for _, endpoint, _ in executor.calls] == ["query_object", "query_features"]
++    expected = 1 if value == 999 else 0
++    assert len(result.portfolios) == expected
++    assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == expected
++
++
+ def test_v36_continuation_upgrades_only_when_it_adds_a_summary_get():
+     lookup = validate_dsl(f"object {ZTFOID} from ztf via alerce", continue_from=None)
+     previous = WorkflowIR.model_validate({**lookup.compilation.workflow.model_dump(), "dsl_version": 36})
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index 194c0d0..a9b1881 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -17,6 +17,7 @@ from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_
+ from alertissimo.orchestration.ir import WorkflowIR, ExistsPredicate, FilterStep, GetCrossmatchStep, SemanticReference, Source
+ from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+ from alertissimo.orchestration.local_semantics import finalize_local_semantics
++from alertissimo.orchestration.runtime import WorkflowExecutionError
+ from scripts.audit_classifiers import sherlock_catalogue_findings
+ 
+ FIXTURES = Path(__file__).parent / "fixtures/alerce/catshtm"
+@@ -294,6 +295,34 @@ def test_candidate_position_is_used_for_each_call_and_replay_never_calls(graph,
+     assert len(child.portfolios) == 2 and executor.calls == before
+ 
+ 
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++@pytest.mark.parametrize("fail_all", [False, True])
++def test_where_positional_evidence_retains_receipt_alignment(graph, origin, fail_all):
++    class SparseExecutor(Executor):
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if endpoint == "catshtm_crossmatch" and (fail_all or params["ra"] == 189.5):
++                self.calls.append((endpoint, dict(params)))
++                raise TimeoutError("fixture catalogue unavailable")
++            return super().execute(broker, origin, endpoint, params, headers)
++
++    executor = SparseExecutor(origin)
++    source = (f'objects {", ".join(executor.ids)} from {origin} via alerce\n'
++              'where crossmatch@wise_allsky:alerce.separation.total < 3')
++    if fail_all:
++        with pytest.raises(WorkflowExecutionError, match="all requested candidates lack required evidence"):
++            execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    else:
++        execution = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++        assert execution.run.steps[1].execution_plan_indexes == (0,)
++        assert any("evidence_unavailable:" in warning for warning in execution.run.steps[1].warnings)
++        assert [summary_object_identity(p) for p in execution.portfolios] == [(origin, executor.ids[0])]
++        replay = normalize_workflow_execution(execution.staged.execution, graph=graph)
++        assert [summary_object_identity(p) for p in replay.steps[-1].portfolios] == [(origin, executor.ids[0])]
++    assert [(p["ra"], p["dec"]) for name, p in executor.calls if name == "catshtm_crossmatch"] == [
++        (188.5, 7.7), (189.5, 7.7),
++    ]
++
++
+ @pytest.mark.parametrize("missing", [False, True])
+ def test_empty_and_missing_position_preserve_candidates_without_inventing_matches(graph, missing):
+     executor = Executor("ztf", empty=True, missing=missing)
