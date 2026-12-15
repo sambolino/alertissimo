@@ -90,6 +90,7 @@ class EndpointRegistry:
             client_method=client_method,
             headers=endpoint_data.get("headers") or {},
             required_matrices=output.get("required_matrices", ()),
+            output_type=output.get("type"),
             citations=_endpoint_citations(endpoint_data.get("citations", []), context=f"{path}: {endpoint}"),
             output_warnings=validate_output_warnings(
                 output.get("warnings", []), source=f"{path}: {endpoint}.output.warnings",

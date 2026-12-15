@@ -5,12 +5,14 @@ from __future__ import annotations
 import importlib
 import json
 from collections.abc import Iterator
+from itertools import islice
 from typing import Any, Mapping
 from urllib.parse import urlencode
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from .models import EndpointSpec, TransportResult
+from .policy import ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
 
 
 def http_error_status(error: Exception) -> int | None:
@@ -120,6 +122,9 @@ class RestTransport:
 class PythonClientTransport:
     name = "python_client"
 
+    def __init__(self, policy: ExecutionPolicy | None = None) -> None:
+        self.policy = policy
+
     def execute(
         self,
         spec: EndpointSpec,
@@ -133,7 +138,20 @@ class PythonClientTransport:
         payload = method(**dict(params))
         # Exhaust lazy client work inside execution, retaining one replayable
         # snapshot. Iterator failures must fail this call, not normalization.
-        if isinstance(payload, Iterator):
+        if spec.output_type == "iterator":
+            if not isinstance(payload, (Iterator, list, tuple)):
+                raise TypeError(f"{spec.broker}/{spec.origin}/{spec.endpoint}: expected a row iterator")
+            policy = self.policy or load_execution_policy()
+            ceiling = policy.client_iterator_result_ceiling
+            rows = tuple(islice(payload, ceiling))
+            if len(rows) == ceiling:
+                route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
+                raise ExecutionPolicyLimitError(
+                    f"{route} reached the client iterator result ceiling of {ceiling} "
+                    "rows. Please narrow your search."
+                )
+            payload = rows
+        elif isinstance(payload, Iterator):
             payload = tuple(payload)
         return TransportResult(payload=payload, method="python")
 

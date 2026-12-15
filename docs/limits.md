@@ -6,7 +6,7 @@ One row is one item returned by a provider. ALeRCE and Lasair object queries ret
 - **Pages followed** is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.
 - **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.
 - **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.
-- **Client-managed paging** is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.
+- **Client-managed paging** is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. Narrow your search if the ceiling is reached.
 
 **Run-wide evidence budgets.** Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.
 
@@ -31,15 +31,15 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
-| `cone_search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
-| `search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
+| `cone_search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-13). Availability not yet probed. |
+| `search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-13). Availability not yet probed. |
 
 ## antares / ZTF
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
-| `cone_search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
-| `search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
+| `cone_search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-13). Availability not yet probed. |
+| `search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-13). Availability not yet probed. |
 
 ## fink / LSST
 

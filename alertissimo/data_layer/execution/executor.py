@@ -12,21 +12,13 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 
 from .ids import new_internal_execution_id
 from .models import EndpointSpec, ExecutionResult, TransportResult
-from .policy import ExecutionPolicy, load_execution_policy
+from .policy import EndpointPaginationError, ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
 from .registry import EndpointRegistry
 from .transports import PythonClientTransport, RestTransport, http_error_detail
 
 
 class MissingEndpointCredentialError(RuntimeError):
     """A required physical endpoint credential could not be resolved."""
-
-
-class EndpointPaginationError(RuntimeError):
-    """A declared paginated or capped result could not be verified safely."""
-
-
-class ExecutionPolicyLimitError(EndpointPaginationError):
-    """A physical execution reached a configured operational safety limit."""
 
 
 class ProviderLimitMismatchError(EndpointPaginationError):
@@ -58,13 +50,13 @@ class RegistryEndpointExecutor:
         policy: ExecutionPolicy | None = None,
     ) -> None:
         self.registry = registry or EndpointRegistry()
+        self.policy = policy or load_execution_policy()
         self.transports = {
             "rest": RestTransport(),
-            "python_client": PythonClientTransport(),
+            "python_client": PythonClientTransport(self.policy),
             **dict(transports or {}),
         }
         self.execution_id_factory = execution_id_factory
-        self.policy = policy or load_execution_policy()
 
     @staticmethod
     def _validated_params(

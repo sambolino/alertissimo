@@ -67,7 +67,7 @@ _BEHAVIOUR = {
     "Page size": "Follow another page after a full page",
     "Result ceiling": "Fail when the returned row count reaches the ceiling",
     "Scan cap": "Warn that the provider may have scanned an incomplete population",
-    "Client-managed paging": "Consume the iterator until the provider ends it",
+    "Client-managed paging": "Follow the iterator to exhaustion or fail at the local result ceiling",
 }
 
 
@@ -92,6 +92,7 @@ def _observation(entry):
 def render(state, *, providers=PROVIDERS, policy_path=POLICY):
     policy = yaml.safe_load(policy_path.read_text())
     pagination = policy["pagination"]
+    iterator_ceiling = pagination["default_auto_page_size"] * pagination["max_auto_pages"]
     lines = [
         "# Provider limits",
         "",
@@ -105,8 +106,9 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
         "- **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, "
         "Alertissimo fails because more rows may exist.",
         "- **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.",
-        "- **Client-managed paging** is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. "
-        "There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.",
+        "- **Client-managed paging** is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering "
+        f"and fails on reaching {iterator_ceiling} loci in one execution. The ceiling uses the default automatic page size "
+        "multiplied by the page allowance. Narrow your search if the ceiling is reached.",
         "",
         f"**Run-wide evidence budgets.** Alertissimo warns above {policy['evidence_soft_calls']} planned evidence calls "
         f"and fails before exceeding {policy['evidence_max_calls']} actual evidence calls. "
@@ -136,6 +138,8 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
                     behaviour += f". The provider rejects more than {route.value}"
             if route.kind == "Scan cap":
                 value += " alert rows per HEALPix pixel"
+            if route.kind == "Client-managed paging":
+                value += f", local ceiling of {iterator_ceiling} loci"
             lines.append(f"| `{route.route}` | {_ROW[broker]} | {route.kind} | {value} | "
                          f"{behaviour} | {_observation(state.get(route.key))} |")
             if route.kind == "Page size":
