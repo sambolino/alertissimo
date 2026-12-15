@@ -15,6 +15,13 @@ POLICY = ROOT / "alertissimo/data_layer/execution/policy.yaml"
 STATE = ROOT / "docs/limits-audit.json"
 PAGE = ROOT / "docs/limits.md"
 
+DOCUMENTED_LIMITS = {
+    "rate_limit": "Rate limit",
+    "oldest_data_served": "Oldest data served",
+    "stream_retention": "Stream retention",
+    "data_availability": "Data availability",
+}
+
 
 @dataclass(frozen=True)
 class RouteLimit:
@@ -24,6 +31,11 @@ class RouteLimit:
     kind: str
     parameter: str | None = None
     value: str = ""
+    source: str | None = None
+
+    @property
+    def checkable(self):
+        return self.kind in {"Page size", "Result ceiling", "Scan cap", "Client-managed paging"}
 
     @property
     def key(self):
@@ -60,6 +72,19 @@ def declared_limits(providers=PROVIDERS):
                 yield RouteLimit(broker, survey, route, "Scan cap" if scan_cap else "Result ceiling", name, values)
             if output.get("type") == "iterator":
                 yield RouteLimit(broker, survey, route, "Client-managed paging")
+            for name, param in params.items():
+                maximum = param.get("binding", {}).get("max_items")
+                if maximum is not None:
+                    yield RouteLimit(broker, survey, route, "Batch size", name, str(maximum))
+            for field, kind in DOCUMENTED_LIMITS.items():
+                if field not in endpoint:
+                    continue
+                value, source = endpoint[field], endpoint.get(f"{field}_source")
+                if not isinstance(value, str) or not value.strip() or not (
+                    isinstance(source, str) and source.startswith("https://")
+                ):
+                    raise ValueError(f"{broker}/{survey}/{route}: {field} requires text and an HTTPS source")
+                yield RouteLimit(broker, survey, route, kind, value=value, source=source)
 
 
 _ROW = {"alerce": "object", "antares": "locus", "fink": "alert", "lasair": "object"}
@@ -68,6 +93,7 @@ _BEHAVIOUR = {
     "Result ceiling": "Fail when the returned row count reaches the ceiling",
     "Scan cap": "Warn that the provider may have scanned an incomplete population",
     "Client-managed paging": "Follow the iterator to exhaustion or fail at the local result ceiling",
+    "Batch size": "Split identity requests into declared batch sizes",
 }
 
 
@@ -115,6 +141,9 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
         f"A latest walk has its own ceiling of {policy['evidence_latest_walk_max_calls']} evidence calls. "
         "A policy stop means the search stopped before completeness was established.",
         "",
+        f"**Monitoring policy.** Minimum batch interval {policy['monitor_min_batch_seconds']} seconds. "
+        f"Maximum {policy['monitor_max_watched_objects']} watched objects per program.",
+        "",
         "The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. "
         "The audit reports differences for review and leaves the declarations for a normal PR.",
         "Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.",
@@ -129,8 +158,11 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
             "|---|---|---|---|---|---|",
         ])
         for route in (item for item in routes if (item.broker, item.survey) == (broker, survey)):
-            value = f"`{route.parameter}` = {route.value}" if route.parameter else "Provider iterator"
-            behaviour = _BEHAVIOUR[route.kind]
+            value = f"`{route.parameter}` = {route.value}" if route.parameter else route.value or "Provider iterator"
+            behaviour = _BEHAVIOUR.get(route.kind, "Provider declaration")
+            observation = (_observation(state.get(route.key)) if route.checkable
+                           else f"Declared ([source]({route.source}))" if route.source
+                           else "Declared (endpoint binding)")
             if route.kind == "Page size":
                 value = f"{route.value} rows per page"
                 behaviour = f"Alertissimo asks for up to {route.value} rows per page and follows full pages"
@@ -141,7 +173,7 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
             if route.kind == "Client-managed paging":
                 value += f", local ceiling of {iterator_ceiling} loci"
             lines.append(f"| `{route.route}` | {_ROW[broker]} | {route.kind} | {value} | "
-                         f"{behaviour} | {_observation(state.get(route.key))} |")
+                         f"{behaviour} | {observation} |")
             if route.kind == "Page size":
                 pages = pagination["max_auto_pages"]
                 maximum = int(route.value) * pages

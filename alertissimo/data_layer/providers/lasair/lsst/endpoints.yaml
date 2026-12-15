@@ -6,6 +6,8 @@ transport_defaults:
   request_encoding: form
 endpoints:
   object:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
     citations: [sherlock, tns]
     path: /api/object/
     method: POST
@@ -37,6 +39,8 @@ endpoints:
     projection:
       supports_columns: false
   cone:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
     citations: [none]
     path: /api/cone/
     method: POST
@@ -81,6 +85,8 @@ endpoints:
     projection:
       supports_columns: false
   query:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
     citations: [none]
     path: /api/query/
     method: POST
@@ -142,6 +148,8 @@ endpoints:
       supports_columns: true
       param: selected
   sherlock_object:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
     citations: [sherlock]
     path: /api/sherlock/object/
     method: POST
@@ -166,6 +174,8 @@ endpoints:
     projection:
       supports_columns: false
   sherlock_position:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
     citations: [sherlock]
     path: /api/sherlock/position/
     method: POST

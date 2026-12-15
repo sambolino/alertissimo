@@ -36,6 +36,8 @@ class ExecutionPolicy:
     evidence_soft_calls: int | None = None
     evidence_max_calls: int | None = None
     evidence_latest_walk_max_calls: int | None = None
+    monitor_min_batch_seconds: int | None = None
+    monitor_max_watched_objects: int | None = None
 
     @property
     def client_iterator_result_ceiling(self) -> int:
@@ -45,7 +47,10 @@ class ExecutionPolicy:
     def __post_init__(self) -> None:
         # Preserve existing positional pagination-only construction; defaults
         # still come from the packaged declaration, never Python constants.
-        names = ("evidence_soft_calls", "evidence_max_calls", "evidence_latest_walk_max_calls")
+        names = (
+            "evidence_soft_calls", "evidence_max_calls", "evidence_latest_walk_max_calls",
+            "monitor_min_batch_seconds", "monitor_max_watched_objects",
+        )
         defaults = load_execution_policy() if any(getattr(self, name) is None for name in names) else None
         for name in names:
             value = getattr(self, name)
@@ -92,6 +97,9 @@ def load_execution_policy(path: str | Path | None = None) -> ExecutionPolicy:
     if root.get("version") != 1:
         raise ExecutionPolicyError("execution policy version must be 1")
     pagination = _mapping(root.get("pagination"), name="execution policy pagination")
+    # Local policies written before monitoring inherit the packaged defaults.
+    monitoring_defaults = (safe_load_yaml(DEFAULT_EXECUTION_POLICY_PATH.read_text(encoding="utf-8"))
+                           if source != DEFAULT_EXECUTION_POLICY_PATH else root)
 
     return ExecutionPolicy(
         default_auto_page_size=_positive_int(
@@ -107,6 +115,14 @@ def load_execution_policy(path: str | Path | None = None) -> ExecutionPolicy:
         evidence_max_calls=_budget_int(root.get("evidence_max_calls"), name="evidence_max_calls"),
         evidence_latest_walk_max_calls=_budget_int(
             root.get("evidence_latest_walk_max_calls"), name="evidence_latest_walk_max_calls",
+        ),
+        monitor_min_batch_seconds=_budget_int(
+            root.get("monitor_min_batch_seconds", monitoring_defaults["monitor_min_batch_seconds"]),
+            name="monitor_min_batch_seconds",
+        ),
+        monitor_max_watched_objects=_budget_int(
+            root.get("monitor_max_watched_objects", monitoring_defaults["monitor_max_watched_objects"]),
+            name="monitor_max_watched_objects",
         ),
     )
 

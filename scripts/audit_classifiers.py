@@ -612,6 +612,8 @@ def collect_limits(*, registry=None, transports=None, now=None, previous=None):
     day = (now or datetime.now(timezone.utc)).date().isoformat()
     state = {}
     for route in declared_limits(registry.root):
+        if not route.checkable:
+            continue
         def probe(params):
             return _limit_probe(route, params, registry, transports)
 
@@ -638,9 +640,15 @@ def collect_limits(*, registry=None, transports=None, now=None, previous=None):
 
 
 def render_limit_audit(state):
-    return "\n".join(["", "## Provider limits", ""] + [
+    lines = ["", "## Provider limits", ""] + [
         f"- {route}: {entry['status']}. {limit_attempt(entry)}" for route, entry in sorted(state.items())
-    ]) + "\n"
+    ]
+    lines.extend(
+        f"- {route.key}: declared {route.kind.lower()}, {route.value}"
+        + (f" ([source]({route.source}))" if route.source else f" (`{route.parameter}` binding)")
+        for route in declared_limits() if not route.checkable
+    )
+    return "\n".join(lines) + "\n"
 
 
 def limit_files(state):

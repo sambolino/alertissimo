@@ -3,6 +3,8 @@ origin: lsst
 baseurl: https://api.lsst.fink-portal.org
 endpoints:
   sources:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
     citations: [fink_science, cds_xmatch]
     path: /api/v1/sources
     method: GET
@@ -49,6 +51,8 @@ endpoints:
       supports_columns: true
       param: columns
   objects:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
     citations: [fink_science, cds_xmatch]
     path: /api/v1/objects
     method: GET
@@ -90,6 +94,8 @@ endpoints:
       supports_columns: true
       param: columns
   fp:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
     citations: [none]
     path: /api/v1/fp
     method: GET
@@ -131,6 +137,8 @@ endpoints:
       supports_columns: true
       param: columns
   conesearch:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
     citations: [fink_science, cds_xmatch]
     path: /api/v1/conesearch
     method: GET
@@ -321,6 +329,8 @@ endpoints:
     projection:
       supports_columns: false
   sso:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
     citations: [fink_science, miriade, shg1g2]
     path: /api/v1/sso
     method: GET
@@ -425,6 +435,8 @@ endpoints:
     projection:
       supports_columns: false
   skymap:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
     citations: [gracedb]
     path: /api/v1/skymap
     method: GET
@@ -524,6 +536,8 @@ endpoints:
       supports_columns: true
       param: columns
   tags:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
     citations: [none]
     path: /api/v1/tags
     method: GET

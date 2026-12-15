@@ -1,5 +1,9 @@
+import pytest
+import yaml
+
 from alertissimo.data_layer.execution import (
     EndpointSpec,
+    ExecutionPolicyError,
     ExecutionPolicyLimitError,
     RegistryEndpointExecutor,
     TransportResult,
@@ -52,7 +56,25 @@ def test_default_execution_policy_is_loaded_from_yaml():
 
     assert policy.default_auto_page_size == 1000
     assert policy.max_auto_pages == 3
+    assert policy.monitor_min_batch_seconds == 900
+    assert policy.monitor_max_watched_objects == 100
     assert policy.source_path.name == "policy.yaml"
+
+
+def test_monitor_policy_loads_custom_limits_and_defaults_older_files(tmp_path):
+    defaults = load_execution_policy()
+    policy = yaml.safe_load(defaults.source_path.read_text())
+    path = tmp_path / "policy.yaml"
+    policy.pop("monitor_min_batch_seconds")
+    policy["monitor_max_watched_objects"] = 25
+    path.write_text(yaml.safe_dump(policy))
+    local = load_execution_policy(path)
+    assert local.monitor_min_batch_seconds == defaults.monitor_min_batch_seconds
+    assert local.monitor_max_watched_objects == 25
+    policy["monitor_min_batch_seconds"] = 0
+    path.write_text(yaml.safe_dump(policy))
+    with pytest.raises(ExecutionPolicyError, match="monitor_min_batch_seconds"):
+        load_execution_policy(path)
 
 
 def test_executor_stops_at_declarative_auto_page_limit():

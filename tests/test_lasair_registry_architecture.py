@@ -8,6 +8,7 @@ ENDPOINT_KEYS = {
     "path", "method", "description", "headers", "params", "output",
     "operation_types", "server_filters", "post_filter", "projection", "citations",
     "enabled", "note", "notes",
+    "rate_limit", "rate_limit_source", "oldest_data_served", "oldest_data_served_source",
 }
 FORBIDDEN_ENDPOINT_KEYS = {
     "provides", "output_type", "capabilities", "binding", "input",

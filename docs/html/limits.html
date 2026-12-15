@@ -76,6 +76,7 @@
 <li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. Narrow your search if the ceiling is reached.</li>
 </ul>
 <p><strong>Run-wide evidence budgets.</strong> Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.</p>
+<p><strong>Monitoring policy.</strong> Minimum batch interval 900 seconds. Maximum 100 watched objects per program.</p>
 <p>The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
 Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.</p>
 <h2 id="alerce-lsst">alerce / LSST<a class="headerlink" href="#alerce-lsst" title="Link to this section">#</a></h2>
@@ -216,12 +217,68 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 </thead>
 <tbody>
 <tr>
+<td><code>sources</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>fp</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
 <td><code>conesearch</code></td>
 <td>alert</td>
 <td>Scan cap</td>
 <td><code>n</code> = 100 alert rows per HEALPix pixel</td>
 <td>Warn that the provider may have scanned an incomplete population</td>
 <td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+</tr>
+<tr>
+<td><code>conesearch</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>sso</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>skymap</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>tags</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -240,12 +297,44 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 </thead>
 <tbody>
 <tr>
+<td><code>objects</code></td>
+<td>alert</td>
+<td>Oldest data served</td>
+<td>2019-11-01 (documented start of the Fink ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://fink-broker.org/news/2020-11-11-science-portal/">source</a>)</td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated daily after the observing night</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
 <td><code>conesearch</code></td>
 <td>alert</td>
 <td>Scan cap</td>
 <td><code>n</code> = 10000 alert rows per HEALPix pixel</td>
 <td>Warn that the provider may have scanned an incomplete population</td>
 <td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+</tr>
+<tr>
+<td><code>conesearch</code></td>
+<td>alert</td>
+<td>Oldest data served</td>
+<td>2019-11-01 (documented start of the Fink ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://fink-broker.org/news/2020-11-11-science-portal/">source</a>)</td>
+</tr>
+<tr>
+<td><code>conesearch</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated daily after the observing night</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
 </tr>
 <tr>
 <td><code>latests</code></td>
@@ -256,12 +345,36 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Verified (2026-12-15). Requested 3, received 3 alert rows.</td>
 </tr>
 <tr>
+<td><code>latests</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated daily after the observing night</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
 <td><code>anomaly</code></td>
 <td>alert</td>
 <td>Result ceiling</td>
 <td><code>n</code> = 1000</td>
 <td>Fail when the returned row count reaches the ceiling</td>
 <td>Verified (2026-12-15). Requested 3, received 3 alert rows.</td>
+</tr>
+<tr>
+<td><code>anomaly</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated daily after the observing night</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>sso</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated daily after the observing night</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -279,6 +392,22 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 </thead>
 <tbody>
 <tr>
+<td><code>object</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>cone</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
 <td><code>query</code></td>
 <td>object</td>
 <td>Page size</td>
@@ -293,6 +422,38 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>1000 × 3 = 3000 object rows per paginated execution</td>
 <td>Fail if another page is needed. Narrow the search</td>
 <td>Local execution policy</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Batch size</td>
+<td><code>conditions</code> = 100</td>
+<td>Split identity requests into declared batch sizes</td>
+<td>Declared (endpoint binding)</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>sherlock_object</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>sherlock_position</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -310,6 +471,78 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 </thead>
 <tbody>
 <tr>
+<td><code>object</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>object</code></td>
+<td>object</td>
+<td>Oldest data served</td>
+<td>2018 (documented start year of the Lasair ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td>object</td>
+<td>Oldest data served</td>
+<td>2018 (documented start year of the Lasair ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>lightcurves</code></td>
+<td>object</td>
+<td>Batch size</td>
+<td><code>objectIds</code> = 50</td>
+<td>Split identity requests into declared batch sizes</td>
+<td>Declared (endpoint binding)</td>
+</tr>
+<tr>
+<td><code>lightcurves</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>lightcurves</code></td>
+<td>object</td>
+<td>Oldest data served</td>
+<td>2018 (documented start year of the Lasair ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>cone</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>cone</code></td>
+<td>object</td>
+<td>Oldest data served</td>
+<td>2018 (documented start year of the Lasair ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
+</tr>
+<tr>
 <td><code>query</code></td>
 <td>object</td>
 <td>Page size</td>
@@ -324,6 +557,54 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>1000 × 3 = 3000 object rows per paginated execution</td>
 <td>Fail if another page is needed. Narrow the search</td>
 <td>Local execution policy</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Batch size</td>
+<td><code>conditions</code> = 100</td>
+<td>Split identity requests into declared batch sizes</td>
+<td>Declared (endpoint binding)</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Oldest data served</td>
+<td>2018 (documented start year of the Lasair ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>sherlock_object</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>sherlock_objects</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>sherlock_position</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
 </tr>
 </tbody>
 </table>

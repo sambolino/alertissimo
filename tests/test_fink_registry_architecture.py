@@ -57,6 +57,7 @@ def test_cutout_mappings_are_data_products():
 def test_endpoints_are_physical_contracts():
     forbidden = {"binding", "input", "value_from", "capabilities"}
     allowed = {"path", "method", "description", "transport", "params", "output", "operation_types", "server_filters", "post_filter", "projection", "enabled", "note", "notes", "citations"}
+    allowed.update({"data_availability", "data_availability_source", "oldest_data_served", "oldest_data_served_source"})
     for origin in ORIGINS:
         for name, endpoint in load(origin, "endpoints.yaml")["endpoints"].items():
             assert not (set(endpoint) & forbidden), name

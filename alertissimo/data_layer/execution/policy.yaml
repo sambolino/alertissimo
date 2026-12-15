@@ -23,3 +23,7 @@ evidence_max_calls: 1000
 # for a narrower search. Reserved until the declared-recency walk is admitted;
 # it does not enable walking or silently limit the candidate population.
 evidence_latest_walk_max_calls: 1000
+
+# Defaults for monitor batch and for a program watching a fixed population.
+monitor_min_batch_seconds: 900
+monitor_max_watched_objects: 100
