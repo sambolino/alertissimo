@@ -1,0 +1,714 @@
+diff --git a/alertissimo/data_layer/execution/transports.py b/alertissimo/data_layer/execution/transports.py
+index b9f3704..79417e0 100644
+--- a/alertissimo/data_layer/execution/transports.py
++++ b/alertissimo/data_layer/execution/transports.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ import importlib
+ import json
++import math
+ from collections.abc import Iterator
+ from itertools import islice
+ from typing import Any, Mapping
+@@ -192,3 +193,80 @@ def client_raw_json(*, client_module, client_name, client_method,
+         client.session.hooks["response"].remove(capture)
+         client.session.close()
+     raise ValueError("raw JSON client method produced no physical response")
++
++
++def _latest_stamp_source(rows, *, oid, identity, epoch, owners):
++    """Choose one time-ordered source before requesting any cutout material."""
++    if not isinstance(rows, list) or not rows:
++        raise ValueError("cutout source history is empty or malformed")
++    sources = []
++    for row in rows:
++        if not isinstance(row, Mapping):
++            raise ValueError("cutout source history contains a malformed row")
++        if any(key in row and str(row[key]) != str(oid) for key in owners):
++            raise ValueError("cutout source history contains a different object identity")
++        source_id, mjd = row.get(identity), row.get(epoch)
++        if type(source_id) is int:
++            number = source_id
++        elif isinstance(source_id, str) and source_id.isascii() and source_id.isdecimal():
++            number = int(source_id)
++        else:
++            raise ValueError("cutout source history contains an invalid source ID")
++        if number <= 0 or type(mjd) not in (int, float) or not math.isfinite(mjd) or mjd <= 0:
++            raise ValueError("cutout source history contains an invalid source ID or observation time")
++        sources.append((mjd, number, source_id))
++    # A stable tie break among detections from the same epoch.
++    mjd, _, source_id = max(sources, key=lambda item: item[:2])
++    return source_id, mjd
++
++
++def alerce_latest_stamp_arrays(*, oid, survey, source_field):
++    """Keep the ALeRCE detection response and request the selected native stamp ID."""
++    from alerce.core import Alerce
++    from numpy.ma import masked_invalid
++
++    client = Alerce()
++    try:
++        detections = client.query_detections(oid, format="json", survey=survey)
++        source_id, mjd = _latest_stamp_source(
++            detections, oid=oid, identity=source_field, epoch="mjd", owners=("oid", "diaObjectId"),
++        )
++        try:
++            stamps = client.get_stamps(oid, measurement_id=int(source_id), format="numpy", survey=survey)
++        except Exception as error:
++            raise RuntimeError(f"latest {survey} source {source_id} stamp request failed ({type(error).__name__})") from error
++        if not isinstance(stamps, (list, tuple)) or len(stamps) != 3:
++            raise ValueError(f"latest {survey} source {source_id} has no complete archive stamp triplet")
++        planes = {role: masked_invalid(image).tolist()
++                  for role, image in zip(("science", "template", "difference"), stamps)}
++    finally:
++        client.session.close()
++    return {"object_id": oid, "source_id": source_id, "mjd": mjd,
++            "type": "cutout", "format": "json", "detections": detections, **planes}
++
++
++def fink_lsst_latest_stamp_arrays(*, diaObjectId):
++    """Resolve Rubin source identity through Fink, retaining both REST responses."""
++    from .registry import EndpointRegistry
++
++    registry = EndpointRegistry()
++    transport = RestTransport()
++    sources = registry.resolve("fink", "lsst", "sources")
++    rows = transport.execute(sources, {"diaObjectId": str(diaObjectId),
++                                      "columns": "r:diaObjectId,r:diaSourceId,r:midpointMjdTai",
++                                      "output-format": "json"}).payload
++    if isinstance(rows, list) and any(not isinstance(row, Mapping) or "r:diaObjectId" not in row for row in rows):
++        raise ValueError("Fink source history does not identify the object")
++    source_id, mjd = _latest_stamp_source(
++        rows, oid=diaObjectId, identity="r:diaSourceId", epoch="r:midpointMjdTai", owners=("r:diaObjectId",),
++    )
++    cutouts = registry.resolve("fink", "lsst", "cutouts")
++    params = {"diaSourceId": str(source_id), "kind": "All", "output-format": "array"}
++    try:
++        stamps = transport.execute(cutouts, params).payload
++    except Exception as error:
++        raise RuntimeError(f"latest LSST source {source_id} stamp request failed ({type(error).__name__})") from error
++    if not isinstance(stamps, dict) or not {"b:cutoutScience", "b:cutoutTemplate", "b:cutoutDifference"} <= stamps.keys():
++        raise ValueError(f"latest LSST source {source_id} has no complete archive stamp triplet")
++    return {**stamps, "object_id": diaObjectId, "source_id": source_id, "mjd": mjd,
++            "type": "cutout", "format": "json", "sources": rows}
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/capabilities.yaml b/alertissimo/data_layer/providers/alerce/lsst/capabilities.yaml
+index 7a04068..4c04c30 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/capabilities.yaml
+@@ -221,13 +221,12 @@ recipes:
+   get_cutout:
+     - target_kind: object
+       calls:
+-        - endpoint: get_stamps
++        - endpoint: get_stamps_array
+           params:
+             oid: {from: step.target.ids}
+-            format: {from: step.format}
+   get_data_product:
+     - target_kind: object
+       calls:
+-        - endpoint: get_stamps
++        - endpoint: get_stamps_array
+           params:
+             oid: {from: step.target.ids}
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+index 578c365..ff06751 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+@@ -675,6 +675,30 @@ endpoints:
+     - class_vocabulary
+     server_filters: []
+     post_filter: true
++  get_stamps_array:
++    citations: [none]
++    description: Retrieve science, template and difference image arrays for the latest detection of one object.
++    transport:
++      kind: python
++      module: alertissimo.data_layer.execution.transports
++      client: null
++      method: alerce_latest_stamp_arrays
++      fixed_params: {survey: lsst, source_field: measurement_id}
++    params:
++      oid:
++        type: integer
++        required: true
++        bind: target_id
++        description: Survey object identifier for the source history and the selected stamps.
++    output:
++      type: object
++      item: cutout_bundle
++      required_matrices:
++      - science
++      - template
++      - difference
++    server_filters: [oid]
++    post_filter: false
+   get_stamps:
+     citations: [none]
+     enabled: true
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml b/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
+index 6049ebd..7421cf7 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
+@@ -2,6 +2,10 @@ broker: alerce
+ origin: lsst
+ description: Authoritative semantic mappings for captured ALeRCE 2.3.1 LSST payloads.
+ payloads:
++  get_stamps_array:
++    endpoint: get_stamps_array
++    path: .
++    object_partition: {mode: single}
+   catshtm_crossmatch:
+     crossmatch_distance_tolerance_arcsec: 0.01
+     endpoint: catshtm_crossmatch
+@@ -102,6 +106,20 @@ payloads:
+     endpoint: query_lightcurve
+     description: Forced-photometry rows delegated from the light-curve bundle.
+ mappings:
++  data_product@lsst:alerce.identity.object_id:
++  - get_stamps_array#object_id
++  data_product@lsst:alerce.identity.source_id:
++  - get_stamps_array#source_id
++  data_product@lsst:alerce.time.mjd:
++  - get_stamps_array#mjd
++  data_product@lsst:alerce.type:
++  - get_stamps_array#type
++  data_product@lsst:alerce.format:
++  - get_stamps_array#format
++  data_product@lsst:alerce.payload:
++  - get_stamps_array#science
++  - get_stamps_array#template
++  - get_stamps_array#difference
+   # ALeRCE catsHTM footprint probes on 2026-12-13.
+   # Matched-source geometry for the CRTS periodic variable catalogue.
+   crossmatch@crts_periodic_variables:alerce.position.ra: [catshtm_crossmatch#CRTS_per_var.RA.value]
+@@ -1148,6 +1166,10 @@ mappings:
+   - query_forced_photometry#psfFluxErr
+   - query_lightcurve.forced_photometry#psfFluxErr
+ transforms:
++  data_product@lsst:alerce.payload:
++    get_stamps_array#science: {object_key: science}
++    get_stamps_array#template: {object_key: template}
++    get_stamps_array#difference: {object_key: difference}
+   crossmatch@crts_periodic_variables:alerce.position.ra:
+     catshtm_crossmatch#CRTS_per_var.RA.value: {type: to_float, requires_match: {field: CRTS_per_var.RA.unit, pattern: 'deg'}, skip_null: true}
+   crossmatch@crts_periodic_variables:alerce.position.dec:
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml
+index 11d1fc1..3d2d92a 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml
+@@ -1141,3 +1141,6 @@ unmapped:
+ - catshtm_crossmatch#VSTkids.umag.unit: *id001
+ - catshtm_crossmatch#VSTkids.zbest.unit: *id001
+ - catshtm_crossmatch#VSTkids.zbest.value: *id002
++- get_stamps_array#detections:
++    reason: bookkeeping
++    note: Native source history retained to prove latest detection and stamp ownership.
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml b/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
+index cf967f7..ae1f545 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
+@@ -250,14 +250,13 @@ recipes:
+   get_cutout:
+     - target_kind: object
+       calls:
+-        - endpoint: get_stamps
++        - endpoint: get_stamps_array
+           params:
+             oid: {from: step.target.ids}
+-            format: {from: step.format}
+   get_data_product:
+     - target_kind: object
+       calls:
+-        - endpoint: get_stamps
++        - endpoint: get_stamps_array
+           params:
+             oid: {from: step.target.ids}
+     - target_kind: object
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+index 1be7ef5..74619a4 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+@@ -790,6 +790,30 @@ endpoints:
+     - class_vocabulary
+     server_filters: []
+     post_filter: true
++  get_stamps_array:
++    citations: [none]
++    description: Retrieve science, template and difference image arrays for the latest detection of one object.
++    transport:
++      kind: python
++      module: alertissimo.data_layer.execution.transports
++      client: null
++      method: alerce_latest_stamp_arrays
++      fixed_params: {survey: ztf, source_field: candid}
++    params:
++      oid:
++        type: string
++        required: true
++        bind: target_id
++        description: Survey object identifier for the source history and the selected stamps.
++    output:
++      type: object
++      item: cutout_bundle
++      required_matrices:
++      - science
++      - template
++      - difference
++    server_filters: [oid]
++    post_filter: false
+   get_stamps:
+     citations: [none]
+     enabled: true
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml b/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+index 3cd2236..ed4b418 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+@@ -2,6 +2,10 @@ broker: alerce
+ origin: ztf
+ description: Minimal semantic mapping registry for ALeRCE ZTF payloads.
+ payloads:
++  get_stamps_array:
++    endpoint: get_stamps_array
++    path: .
++    object_partition: {mode: single}
+   query_objects:
+     path: items[]
+     object_partition:
+@@ -127,6 +131,20 @@ payloads:
+     endpoint: query_lightcurve
+     description: Rows from the non_detections collection in the light-curve bundle.
+ mappings:
++  data_product@ztf:alerce.identity.object_id:
++  - get_stamps_array#object_id
++  data_product@ztf:alerce.identity.source_id:
++  - get_stamps_array#source_id
++  data_product@ztf:alerce.time.mjd:
++  - get_stamps_array#mjd
++  data_product@ztf:alerce.type:
++  - get_stamps_array#type
++  data_product@ztf:alerce.format:
++  - get_stamps_array#format
++  data_product@ztf:alerce.payload:
++  - get_stamps_array#science
++  - get_stamps_array#template
++  - get_stamps_array#difference
+   # ALeRCE catsHTM footprint probes on 2026-12-13.
+   # Matched-source geometry for the CRTS periodic variable catalogue.
+   crossmatch@crts_periodic_variables:alerce.position.ra: [catshtm_crossmatch#CRTS_per_var.RA.value]
+@@ -952,6 +970,10 @@ mappings:
+   lightcurve@ztf:alerce.forced_photometry_points.time.exposure:
+   - query_forced_photometry#exptime
+ transforms:
++  data_product@ztf:alerce.payload:
++    get_stamps_array#science: {object_key: science}
++    get_stamps_array#template: {object_key: template}
++    get_stamps_array#difference: {object_key: difference}
+   crossmatch@crts_periodic_variables:alerce.position.ra:
+     catshtm_crossmatch#CRTS_per_var.RA.value: {type: to_float, requires_match: {field: CRTS_per_var.RA.unit, pattern: 'deg'}, skip_null: true}
+   crossmatch@crts_periodic_variables:alerce.position.dec:
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/alerce/ztf/unmapped_fields.yaml
+index f892671..353a372 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/unmapped_fields.yaml
+@@ -1193,3 +1193,6 @@ unmapped:
+ - catshtm_crossmatch#VSTkids.umag.unit: *id001
+ - catshtm_crossmatch#VSTkids.zbest.unit: *id001
+ - catshtm_crossmatch#VSTkids.zbest.value: *id002
++- get_stamps_array#detections:
++    reason: bookkeeping
++    note: Native source history retained to prove latest detection and stamp ownership.
+diff --git a/alertissimo/data_layer/providers/fink/lsst/capabilities.yaml b/alertissimo/data_layer/providers/fink/lsst/capabilities.yaml
+index 1bfbbb3..6985a8e 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/capabilities.yaml
+@@ -66,6 +66,11 @@ recipes:
+           params:
+             diaObjectId: {from: step.target.ids}
+   get_cutout:
++    - target_kind: object
++      calls:
++        - endpoint: cutouts_array
++          params:
++            diaObjectId: {from: step.target.ids}
+     - target_kind: alert
+       calls:
+         - endpoint: cutouts
+@@ -74,6 +79,11 @@ recipes:
+             kind: {value: All}
+             output-format: {value: array}
+   get_data_product:
++    - target_kind: object
++      calls:
++        - endpoint: cutouts_array
++          params:
++            diaObjectId: {from: step.target.ids}
+     - target_kind: alert
+       calls:
+         - endpoint: cutouts
+diff --git a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+index 5093a9e..d51320f 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+@@ -298,6 +298,28 @@ endpoints:
+     post_filter: false
+     projection:
+       supports_columns: false
++  cutouts_array:
++    citations: [none]
++    description: Retrieve science, template and difference image arrays for the latest detection of one object.
++    transport:
++      kind: python
++      module: alertissimo.data_layer.execution.transports
++      method: fink_lsst_latest_stamp_arrays
++    params:
++      diaObjectId:
++        type: string
++        required: true
++        bind: target_id
++        description: Survey object identifier for the source history and the selected stamps.
++    output:
++      type: object
++      item: cutout_bundle
++      required_matrices:
++      - b:cutoutScience
++      - b:cutoutTemplate
++      - b:cutoutDifference
++    server_filters: [diaObjectId]
++    post_filter: false
+   schema:
+     citations: [none]
+     path: /api/v1/schema
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index 103817d..27661f6 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -2,6 +2,10 @@
+ broker: fink
+ origin: lsst
+ payloads:
++  cutouts_array:
++    endpoint: cutouts_array
++    path: .
++    object_partition: {mode: single}
+   sources:
+     endpoint: sources
+     path: "[]"
+@@ -744,7 +748,20 @@ mappings:
+   - sso#r:topo_vz
+   measurement@lsst:fink.solar_system.topocentric.velocity.total:
+   - sso#r:topo_vtot
++  data_product@lsst:fink.identity.object_id:
++  - cutouts_array#object_id
++  data_product@lsst:fink.identity.source_id:
++  - cutouts_array#source_id
++  data_product@lsst:fink.time.mjd:
++  - cutouts_array#mjd
++  data_product@lsst:fink.type:
++  - cutouts_array#type
++  data_product@lsst:fink.format:
++  - cutouts_array#format
+   data_product@lsst:fink.payload:
++  - cutouts_array#b:cutoutScience
++  - cutouts_array#b:cutoutTemplate
++  - cutouts_array#b:cutoutDifference
+   - cutouts#b:cutoutScience
+   - cutouts#b:cutoutTemplate
+   - cutouts#b:cutoutDifference
+@@ -1053,6 +1070,10 @@ mappings:
+   - sources#r:templateMjdMax
+   - conesearch#r:templateMjdMax
+ transforms:
++  data_product@lsst:fink.payload:
++    cutouts_array#b:cutoutScience: {object_key: science}
++    cutouts_array#b:cutoutTemplate: {object_key: template}
++    cutouts_array#b:cutoutDifference: {object_key: difference}
+   measurement@lsst:fink.reference_image.time.first_mjd:
+     sources#r:templateMjdMin: &template_first_mjd
+       skip_null: true
+diff --git a/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
+index d863f54..fca86e1 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
+@@ -67,3 +67,6 @@ unmapped:
+ - conesearch#r:z_fpFluxMeanErr: *legacy_forced_mean
+ - conesearch#r:y_fpFluxMean: *legacy_forced_mean
+ - conesearch#r:y_fpFluxMeanErr: *legacy_forced_mean
++- cutouts_array#sources:
++    reason: bookkeeping
++    note: Native source history retained to prove latest detection and stamp ownership.
+diff --git a/docs/html/next-functional-work.html b/docs/html/next-functional-work.html
+index 0ab489b..1d9b367 100644
+--- a/docs/html/next-functional-work.html
++++ b/docs/html/next-functional-work.html
+@@ -743,9 +743,13 @@ products, quantity/kind/limits and evidence outcomes distinct.</p>
+ critical live/replay/continuation flows and scientific boundary checks. No replacement
+ framework or hosted session/database/service architecture.</p>
+ <h2 id="9-cutouts-last-required-feature-expansion">9. Cutouts — last required feature expansion<a class="headerlink" href="#9-cutouts-last-required-feature-expansion" title="Link to this section">#</a></h2>
+-<p><strong>Current:</strong> Fink/ZTF object-centric <code>data_product</code> plans. ALeRCE products lack mapped
+-material; Fink/LSST is alert-targeted; Lasair/ANTARES have no admitted product Get
+-in the checked contract.</p>
++<p><strong>Current:</strong> Fink and ALeRCE admit object-level <code>data_product</code> stamp arrays on both
++surveys. Fink/ZTF uses its latest archived alert. Fink/LSST and both ALeRCE
++routes select the latest detection by observation time, breaking ties with the
++higher native source ID. The combined receipt retains the source lookup and
++stamp material. The product identifies the selected source and carries science,
++template and difference arrays. An unavailable or incomplete latest triplet
++fails the required call. Lasair and ANTARES link products remain pending.</p>
+ <p><strong>Target/work:</strong> investigate verified native stamps/image links/thumbnails and
+ ownership after higher-priority work. Reuse existing data-product structures/enums.</p>
+ <p><strong>Completion:</strong> truthful admitted routes, normalized products, shape/ownership and
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 20f773b..4224152 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -641,9 +641,13 @@ framework or hosted session/database/service architecture.
+ 
+ ## 9. Cutouts — last required feature expansion
+ 
+-**Current:** Fink/ZTF object-centric `data_product` plans. ALeRCE products lack mapped
+-material; Fink/LSST is alert-targeted; Lasair/ANTARES have no admitted product Get
+-in the checked contract.
++**Current:** Fink and ALeRCE admit object-level `data_product` stamp arrays on both
++surveys. Fink/ZTF uses its latest archived alert. Fink/LSST and both ALeRCE
++routes select the latest detection by observation time, breaking ties with the
++higher native source ID. The combined receipt retains the source lookup and
++stamp material. The product identifies the selected source and carries science,
++template and difference arrays. An unavailable or incomplete latest triplet
++fails the required call. Lasair and ANTARES link products remain pending.
+ 
+ **Target/work:** investigate verified native stamps/image links/thumbnails and
+ ownership after higher-priority work. Reuse existing data-product structures/enums.
+diff --git a/tests/test_alerce_reference_distance_units.py b/tests/test_alerce_reference_distance_units.py
+index 5e1112e..605c4ce 100644
+--- a/tests/test_alerce_reference_distance_units.py
++++ b/tests/test_alerce_reference_distance_units.py
+@@ -94,6 +94,7 @@ def test_retrieval_retains_distance_units_under_existing_supplement_policy(expli
+                 "query_object": fixture("query_object"),
+                 "query_objects": {"items": [fixture("query_object")]},
+                 "query_probabilities": fixture("query_probabilities")[:1],
++                "get_stamps_array": {"science": [[1]], "template": [[2]], "difference": [[-1]], "source_id": 123},
+                 "query_lightcurve": payload("query_lightcurve", first_row("query_lightcurve")),
+                 "query_forced_photometry": [first_row("query_forced_photometry")],
+                 # Controlled empty association receipt; the unit-bearing rows
+@@ -135,7 +136,7 @@ def test_retrieval_retains_distance_units_under_existing_supplement_policy(expli
+         lightcurve, = [step for step in result.workflow.steps if step.op == "get_lightcurve"]
+         assert lightcurve.target is None
+         expected_calls = {"query_object", "query_objects", "query_probabilities", "query_lightcurve",
+-                          "catshtm_crossmatch"}
++                          "catshtm_crossmatch", "get_stamps_array"}
+     assert set(transport.calls) == expected_calls
+     assert len(transport.calls) == len(expected_calls) + (0 if explicit_target else 1)
+     assert all(not step.warnings for step in staged.run.steps)
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index a9b1881..9fa86d0 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -762,6 +762,9 @@ def test_old_unqualified_selector_checks_enrichment_brokers_not_only_discovery()
+ def test_alerce_enrichment_family_includes_crossmatch_with_position_owned_calls(graph, origin, missing):
+     class FamilyExecutor(Executor):
+         def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if endpoint == "get_stamps_array":
++                payload = {"science": [[1]], "template": [[2]], "difference": [[-1]], "source_id": 123}
++                return result(payload, origin, endpoint, params, f"call:{next(self.sequence)}")
+             if endpoint in {"query_probabilities", "query_lightcurve", "query_forced_photometry"}:
+                 params = dict(params or {})
+                 self.calls.append((endpoint, deepcopy(params)))
+@@ -772,7 +775,7 @@ def test_alerce_enrichment_family_includes_crossmatch_with_position_owned_calls(
+     executed = execute_dsl(f'object {executor.ids[0]} from {origin} via alerce\nwith enrichment',
+                            graph=graph, executor=executor, continue_from=None)
+     assert {step.op for step in executed.workflow.steps[1:]} == {
+-        "get_classification", "get_crossmatch", "get_lightcurve"}
++        "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}
+     assert {summary_object_identity(p) for p in executed.portfolios} == {(origin, executor.ids[0])}
+     calls = [params for endpoint, params in executor.calls if endpoint == "catshtm_crossmatch"]
+     assert [(p["ra"], p["dec"], p["radius"]) for p in calls] == ([] if missing else [(188.5, 7.7, 10)])
+diff --git a/tests/test_dsl_enrichment_family.py b/tests/test_dsl_enrichment_family.py
+index 7f90607..5a84ad0 100644
+--- a/tests/test_dsl_enrichment_family.py
++++ b/tests/test_dsl_enrichment_family.py
+@@ -24,7 +24,7 @@ def source(broker="fink", origin="ztf", tail="with enrichment"):
+ 
+ @pytest.mark.parametrize("broker,expected", [
+     ("fink", {"get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}),
+-    ("alerce", {"get_classification", "get_crossmatch", "get_lightcurve"}),
++    ("alerce", {"get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}),
+     ("lasair", {"get_classification", "get_crossmatch", "get_lightcurve"}),
+     ("antares", {"get_classification", "get_crossmatch", "get_lightcurve"}),
+ ])
+@@ -60,7 +60,9 @@ def test_broker_override_and_origin_specific_availability(graph):
+     )
+     workflow = compile_surface_to_ir(surface, graph=graph)
+     product, = [step for step in workflow.steps if step.op == "get_data_product"]
+-    assert [(item.broker, item.origin) for item in product.sources] == [("fink", "ztf")]
++    assert [(item.broker, item.origin) for item in product.sources] == [
++        ("fink", "ztf"), ("fink", "lsst"),
++    ]
+     lightcurve, = [step for step in workflow.steps if step.op == "get_lightcurve"]
+     assert [(item.broker, item.origin) for item in lightcurve.sources] == [
+         ("fink", "ztf"), ("fink", "lsst"),
+diff --git a/tests/test_orchestration_product_recipes.py b/tests/test_orchestration_product_recipes.py
+index a694082..3a83090 100644
+--- a/tests/test_orchestration_product_recipes.py
++++ b/tests/test_orchestration_product_recipes.py
+@@ -1,11 +1,16 @@
+ """Product calls require explicit identity and compatible normalization evidence."""
+ 
+ import shutil
++import sys
++from types import SimpleNamespace
+ 
++import numpy as np
+ import pytest
+ import yaml
+ 
+-from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
++from alertissimo.api import execute_dsl
++from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult, RegistryEndpointExecutor, TransportResult
++from alertissimo.data_layer.execution.transports import RestTransport
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
+@@ -15,7 +20,8 @@ from alertissimo.orchestration.ir import (
+     FilterStep, GetCutoutStep, GetDataProductStep, LookupStep, Source, TargetSelector, WorkflowIR,
+ )
+ from alertissimo.orchestration.planner import PlanningDeferredError, UnsupportedStepError, plan_step, plan_workflow
+-from alertissimo.orchestration.runtime import CandidateInputRef, WorkflowRun
++from alertissimo.orchestration.normalization import normalize_workflow_execution
++from alertissimo.orchestration.runtime import CandidateInputRef, WorkflowExecutionError, WorkflowRun
+ from alertissimo.orchestration.validation import validate_step_capabilities
+ 
+ 
+@@ -45,25 +51,20 @@ def edit_yaml(path, update):
+ 
+ 
+ @pytest.mark.parametrize("step_type", [GetCutoutStep, GetDataProductStep])
+-@pytest.mark.parametrize("broker,origin,kind,reason", [
+-    ("alerce", "ztf", "object", "no mapped data_product material"),
+-    ("alerce", "lsst", "object", "no mapped data_product material"),
+-    ("fink", "lsst", "alert", "identity ownership lacks normalization evidence"),
+-])
+-def test_production_product_gaps_are_deferred_without_tag_fallback(graph, step_type, broker, origin, kind, reason):
+-    step = product(step_type, broker, origin, kind)
++def test_fink_lsst_explicit_alert_product_still_requires_ownership_evidence(graph, step_type):
++    step = product(step_type, "fink", "lsst", "alert")
+     result = validate_step_capabilities(step, graph)
+     assert result.status == "deferred"
+     assert result.candidates == ()
+-    with pytest.raises(PlanningDeferredError, match=reason):
++    with pytest.raises(PlanningDeferredError, match="identity ownership lacks normalization evidence"):
+         plan_step(step, graph)
+ 
+ 
+ @pytest.mark.parametrize("step_type", [GetCutoutStep, GetDataProductStep])
+-def test_lsst_alert_contract_never_accepts_object_or_implicit_candidate_ids(graph, step_type):
++def test_lsst_object_and_implicit_candidate_ids_use_the_object_recipe(graph, step_type):
+     for ids in (("1",), None):
+-        with pytest.raises(UnsupportedStepError, match="target kind 'object'"):
+-            plan_step(product(step_type, origin="lsst", ids=ids), graph)
++        plan, = plan_step(product(step_type, origin="lsst", ids=ids), graph)
++        assert plan.endpoint == "cutouts_array"
+     with pytest.raises(PlanningDeferredError, match="namespace is unspecified"):
+         plan_step(product(step_type, origin="lsst", kind=None), graph)
+ 
+@@ -76,7 +77,8 @@ def test_object_product_recipes_do_not_accept_alert_ids(graph, step_type):
+ 
+ def test_output_format_controls_are_compiled_from_existing_physical_roles(graph):
+     for origin in ("ztf", "lsst"):
+-        recipe, = graph.query_recipes(broker="fink", origin=origin, op="get_cutout")
++        kind = "object" if origin == "ztf" else "alert"
++        recipe, = (r for r in graph.query_recipes(broker="fink", origin=origin, op="get_cutout") if r.target_kind == kind)
+         call, = recipe.calls
+         endpoint, = (item for item in graph.endpoints_for("fink", origin)
+                      if item.endpoint == call.endpoint)
+@@ -202,3 +204,90 @@ def test_recipe_target_assignment_preserves_cutout_candidate_flow(tmp_path):
+     assert plan.execution_reuse_from is None
+     calls = bind_endpoint_calls(get, plan, EndpointRegistry(root), runtime_values={"target_id": ["2"]})
+     assert calls[0].params == {"objectId": "2"}
++
++
++def _image_product(result, origin, broker):
++    record, = (r for p in result.portfolios for r in p.records if r.semantic_type == f"data_product@{origin}:{broker}")
++    return record
++
++
++@pytest.mark.parametrize("origin,oid,source_field", [
++    ("ztf", "ZTF20aaaaaaa", "candid"), ("lsst", 170587117485817955, "measurement_id"),
++])
++@pytest.mark.parametrize("archive_missing", [False, True])
++def test_alerce_object_product_explicitly_requests_the_newest_detection(graph, monkeypatch, origin, oid, source_field,
++                                                                      archive_missing):
++    calls = []
++    rows = [
++        {source_field: "303", "mjd": 61231.1, "oid": oid},
++        {source_field: "304", "mjd": 61231.1, "oid": oid},
++        {source_field: "309", "mjd": 61230.2, "oid": oid},
++    ]
++
++    class Client:
++        session = SimpleNamespace(close=lambda: None)
++
++        def query_object(self, oid, **kwargs):
++            return {"oid": oid}
++
++        def query_detections(self, oid, **kwargs):
++            calls.append(("query_detections", str(oid), kwargs))
++            return rows
++
++        def get_stamps(self, oid, **kwargs):
++            calls.append(("get_stamps", str(oid), kwargs))
++            return None if archive_missing else [np.array([[9.0, np.nan]]), np.array([[2.0]]), np.array([[-3.0]])]
++
++    monkeypatch.setitem(sys.modules, "alerce.core", SimpleNamespace(Alerce=Client))
++    program = f"object {oid} from {origin} via alerce\nwith data_product"
++    if archive_missing:
++        with pytest.raises(WorkflowExecutionError, match="source 304 has no complete archive stamp triplet"):
++            execute_dsl(program, graph=graph, continue_from=None)
++    else:
++        result = execute_dsl(program, graph=graph, continue_from=None)
++        record = _image_product(result, origin, "alerce")
++        expected = {"science": [[9.0, None]], "template": [[2.0]], "difference": [[-3.0]]}
++        assert record.get("payload") == expected
++        assert str(record.get("identity.object_id")) == str(oid)
++        assert str(record.get("identity.source_id")) == "304"
++        assert record.get("time.mjd") == 61231.1
++        receipt, = result.staged.execution.steps[1].executions
++        assert receipt.payload["detections"] == rows
++        replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++        assert _image_product(replay.steps[-1], origin, "alerce").get("payload") == expected
++    assert calls == [
++        ("query_detections", str(oid), {"format": "json", "survey": origin}),
++        ("get_stamps", str(oid), {"measurement_id": 304, "format": "numpy", "survey": origin}),
++    ]
++
++
++@pytest.mark.parametrize("foreign", [False, True])
++def test_fink_rubin_object_product_binds_latest_diasource_and_keeps_native_receipts(graph, monkeypatch, foreign):
++    oid = 170587117485817955
++    latest = oid + 500000
++    rows = [{"r:diaObjectId": oid, "r:diaSourceId": latest, "r:midpointMjdTai": 61223.1},
++            {"r:diaObjectId": oid + int(foreign), "r:diaSourceId": oid, "r:midpointMjdTai": 61217.4}]
++    stamps = {"b:cutoutScience": [[10.]], "b:cutoutTemplate": [[12.]], "b:cutoutDifference": [[-2.]]}
++    calls = []
++
++    def execute(_, spec, params, headers=None):
++        calls.append((spec.endpoint, dict(params)))
++        payload = {"objects": [{"r:diaObjectId": oid}], "sources": rows, "cutouts": stamps}[spec.endpoint]
++        return TransportResult(payload)
++
++    monkeypatch.setattr(RestTransport, "execute", execute)
++    source = f"object {oid} from lsst via fink\nwith data_product"
++    if foreign:
++        with pytest.raises(WorkflowExecutionError, match="cutout source history contains a different object"):
++            execute_dsl(source, graph=graph, continue_from=None)
++        assert [name for name, _ in calls] == ["objects", "sources"]
++        return
++    result = execute_dsl(source, graph=graph, executor=RegistryEndpointExecutor(), continue_from=None)
++    assert [name for name, _ in calls] == ["objects", "sources", "cutouts"]
++    assert calls[-1][1] == {"diaSourceId": str(latest), "kind": "All", "output-format": "array"}
++    receipt, = result.staged.execution.steps[1].executions
++    assert receipt.payload["sources"] == rows
++    assert {key: receipt.payload[key] for key in stamps} == stamps
++    product_record = _image_product(result, "lsst", "fink")
++    assert product_record.get("identity.source_id") == latest
++    assert product_record.get("payload") == {"science": [[10.]], "template": [[12.]], "difference": [[-2.]]}
