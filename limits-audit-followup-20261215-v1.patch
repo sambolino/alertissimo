@@ -1,0 +1,335 @@
+diff --git a/alertissimo/data_layer/execution/transports.py b/alertissimo/data_layer/execution/transports.py
+index 76e06db..558b10b 100644
+--- a/alertissimo/data_layer/execution/transports.py
++++ b/alertissimo/data_layer/execution/transports.py
+@@ -13,14 +13,19 @@ from urllib.request import Request, urlopen
+ from .models import EndpointSpec, TransportResult
+ 
+ 
+-def http_error_detail(error: Exception) -> tuple[int | None, str]:
+-    """Extract transport status and a bounded response detail for classification."""
+-    response = getattr(error, "response", None)
+-    status = getattr(response, "status_code", None)
++def http_error_status(error: Exception) -> int | None:
++    """Extract the status without reading response text."""
++    status = getattr(getattr(error, "response", None), "status_code", None)
+     if type(status) is not int:
+         status = getattr(error, "code", None)
+-    if type(status) is not int or not 400 <= status < 500:
+-        return status if type(status) is int else None, ""
++    return status if type(status) is int and 100 <= status <= 599 else None
++
++
++def http_error_detail(error: Exception) -> tuple[int | None, str]:
++    """Extract transport status and a bounded response detail for classification."""
++    status = http_error_status(error)
++    if status is None or not 400 <= status < 500:
++        return status, ""
+     if isinstance(error, HTTPError):
+         # Peek when available so an unrelated failure leaves its body readable.
+         stream = getattr(error, "fp", None)
+@@ -29,7 +34,7 @@ def http_error_detail(error: Exception) -> tuple[int | None, str]:
+         except (OSError, ValueError):
+             return status, ""
+         return status, data[:8192].decode("utf-8", "replace")
+-    detail = getattr(response, "text", "") or getattr(error, "message", "")
++    detail = getattr(getattr(error, "response", None), "text", "") or getattr(error, "message", "")
+     return status, str(detail)[:8192]
+ 
+ 
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index 9f73b22..5b1245e 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -76,7 +76,7 @@
+ <li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.</li>
+ </ul>
+ <p><strong>Run-wide evidence budgets.</strong> Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.</p>
+-<p>The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.
++<p>The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
+ Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.</p>
+ <h2 id="alerce-lsst">alerce / LSST<a class="headerlink" href="#alerce-lsst" title="Link to this section">#</a></h2>
+ <div class="table-wrap"><table>
+diff --git a/docs/limits.md b/docs/limits.md
+index c60a742..6f675de 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -10,7 +10,7 @@ One row is one item returned by a provider. ALeRCE and Lasair object queries ret
+ 
+ **Run-wide evidence budgets.** Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.
+ 
+-The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.
++The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
+ Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.
+ 
+ ## alerce / LSST
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index d08a056..2df5741 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -18,6 +18,7 @@ from pathlib import Path
+ import re
+ import subprocess
+ import tempfile
++from urllib.error import HTTPError, URLError
+ from urllib.request import urlopen
+ 
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+@@ -26,7 +27,7 @@ from alertissimo.data_layer.runtime.classification_headline import load_policy,
+ from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
+ from alertissimo.data_layer.transforms.temporal import _bundled_leap_seconds
+ 
+-from scripts.provider_limits import declared_limits
++from scripts.provider_limits import STATE as LIMIT_STATE, declared_limits, limit_attempt
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ TITLE = "Classifier drift audit"
+@@ -34,6 +35,7 @@ AUDIT_DOCS_CHECK = (
+     "Before merging, run or approve the Documentation pages workflow on this draft branch "
+     "and verify that it passes."
+ )
++LIMIT_AUDIT_BRANCH = "audit/provider-limits"
+ ELIGIBLE_KINDS = {"model", "contextual", "broker_composite"}
+ PENDING_START = "<!-- classifier-audit-unresolved\n"
+ PENDING_END = "\n-->"
+@@ -523,10 +525,22 @@ def _limit_probe(route, params, registry, transports):
+     headers = RegistryEndpointExecutor._resolved_headers(spec, None)
+     result = transports[spec.transport_kind].execute(spec, supplied, headers)
+     if result.status_code is not None and result.status_code >= 400:
+-        raise ValueError("probe transport returned an unsuccessful response")
++        raise HTTPError(None, result.status_code, "Unsuccessful probe", None, None)
+     return result.payload
+ 
+ 
++def _limit_failure(error):
++    from alertissimo.data_layer.execution.transports import http_error_status
++
++    status = http_error_status(error)
++    if status is not None:
++        return f"HTTP {status}"
++    cause = error.reason if isinstance(error, URLError) else error
++    if isinstance(cause, TimeoutError):
++        return "Timeout"
++    return type(error).__name__
++
++
+ def _limit_rows(payload):
+     rows = payload.get("items") if isinstance(payload, dict) else payload
+     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+@@ -577,7 +591,19 @@ def _availability_params(route):
+             "radius": angle_arcsec(radius=5)}
+ 
+ 
+-def collect_limits(*, registry=None, transports=None, now=None):
++def _keep_verified_limits(state, previous):
++    """Carry a verification forward from either state format."""
++    for key, entry in state.items():
++        saved = previous.get(key, {})
++        verified = saved.get("last_verified")
++        if verified is None and saved.get("status") == "verified":
++            verified = {field: saved[field] for field in ("date", "observed")}
++        current = entry.get("last_verified")
++        if verified and (current is None or verified["date"] > current["date"]):
++            entry["last_verified"] = verified
++
++
++def collect_limits(*, registry=None, transports=None, now=None, previous=None):
+     """Measure the declared pages and ceilings and check iterator availability."""
+     from alertissimo.data_layer.execution import EndpointRegistry, PythonClientTransport, RestTransport
+ 
+@@ -600,17 +626,20 @@ def collect_limits(*, registry=None, transports=None, now=None):
+             else:
+                 probe(_availability_params(route))
+                 status, detail = "not measurable", "Availability probe succeeded."
+-        except Exception:
+-            # Upstream responses can contain credentials. Keep only fixed status text.
++        except Exception as error:
+             status = "unavailable" if route.kind in {"Page size", "Result ceiling"} else "not measurable"
+             detail = "Probe unavailable."
+-        state[route.key] = {"date": day, "status": status, "observed": detail}
++            entry = {"failure": _limit_failure(error)}
++        else:
++            entry = {"last_verified": {"date": day, "observed": detail}} if status == "verified" else {}
++        state[route.key] = {**entry, "date": day, "status": status, "observed": detail}
++    _keep_verified_limits(state, json.loads(LIMIT_STATE.read_text()) if previous is None else previous)
+     return state
+ 
+ 
+ def render_limit_audit(state):
+     return "\n".join(["", "## Provider limits", ""] + [
+-        f"- {route}: {entry['status']}. {entry['observed']}" for route, entry in sorted(state.items())
++        f"- {route}: {entry['status']}. {limit_attempt(entry)}" for route, entry in sorted(state.items())
+     ]) + "\n"
+ 
+ 
+@@ -737,16 +766,21 @@ def publish(report, changes, *, repository, revision, now=None, issues=None):
+            "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
+ 
+ 
++def _limit_audit_head(repository):
++    ref = f"refs/heads/{LIMIT_AUDIT_BRANCH}"
++    refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{LIMIT_AUDIT_BRANCH}"))
++    return next((item["object"]["sha"] for item in refs if item["ref"] == ref), None)
++
++
+ def publish_limits(changes, *, repository, revision):
+     """Update one draft from current main, fast-forwarding its dedicated branch."""
+     if not changes:
+         return
+     if not repository.strip() or not revision.strip():
+         raise ValueError("publication requires repository and pinned main revision")
+-    branch = "audit/provider-limits"
++    branch = LIMIT_AUDIT_BRANCH
+     ref = f"refs/heads/{branch}"
+-    refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{branch}"))
+-    previous = next((item["object"]["sha"] for item in refs if item["ref"] == ref), None)
++    previous = _limit_audit_head(repository)
+     tree = _audit_tree(repository, revision, changes)
+     previous_tree = (json.loads(gh("api", f"repos/{repository}/git/commits/{previous}"))["tree"]["sha"]
+                      if previous else None)
+@@ -803,6 +837,10 @@ def main(argv=None):
+         report += "\n" + notice + "\n"
+     limits = collect_limits()
+     if limits:
++        if args.publish and repository and (previous := _limit_audit_head(repository)):
++            saved = gh("api", f"repos/{repository}/contents/docs/limits-audit.json?ref={previous}",
++                       "-H", "Accept: application/vnd.github.raw+json")
++            _keep_verified_limits(limits, json.loads(saved))
+         report += render_limit_audit(limits)
+     print(report)
+     if args.publish:
+diff --git a/scripts/provider_limits.py b/scripts/provider_limits.py
+index 4d7cfd7..a8b9653 100644
+--- a/scripts/provider_limits.py
++++ b/scripts/provider_limits.py
+@@ -71,11 +71,22 @@ _BEHAVIOUR = {
+ }
+ 
+ 
++def limit_attempt(entry):
++    message = entry["observed"]
++    if failure := entry.get("failure"):
++        message += f" Failure class: {failure}."
++    if (verified := entry.get("last_verified")) and (
++        entry["status"] != "verified" or verified["date"] != entry["date"]
++    ):
++        message += f" Last verified ({verified['date']}). {verified['observed']}"
++    return message
++
++
+ def _observation(entry):
+     if not entry:
+         return "Unavailable (not yet audited)"
+     message = f"{entry['status'].capitalize()} ({entry['date']})"
+-    return (message + ". " + entry["observed"]).replace("|", r"\|")
++    return (message + ". " + limit_attempt(entry)).replace("|", r"\|")
+ 
+ 
+ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+@@ -102,7 +113,8 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+         f"A latest walk has its own ceiling of {policy['evidence_latest_walk_max_calls']} evidence calls. "
+         "A policy stop means the search stopped before completeness was established.",
+         "",
+-        "The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.",
++        "The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. "
++        "The audit reports differences for review and leaves the declarations for a normal PR.",
+         "Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.",
+         "",
+     ]
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index dffbb2c..541b21b 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -634,10 +634,65 @@ def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, f
+     assert state["alerce/ztf/query_objects"]["observed"].endswith("1001 accepted (1001 rows).")
+     assert state["fink/ztf/anomaly"]["status"] == "verified"
+     assert state["antares/lsst/cone_search"]["status"] == "not measurable"
++    if fault == "network":
++        assert state["alerce/lsst/query_objects"]["failure"] == "Timeout"
++        assert state["alerce/lsst/query_objects"]["last_verified"]["date"] == "2026-12-13"
+     assert "secret provider text" not in audit.render_limit_audit(state)
+     assert len(transports.calls) == (18 if fault == "network" else 20)
+ 
+ 
++def test_limits_keep_legacy_verification_through_repeated_failures_and_refresh_it(monkeypatch):
++    from alertissimo.data_layer.execution import TransportResult
++
++    route = "fink/ztf/latests"
++    verified = {"date": "2026-12-13", "observed": "Requested 3, received 3 alert rows."}
++
++    class OfflineTransport:
++        def execute(self, spec, params, headers):
++            if spec.endpoint == "latests":
++                return TransportResult({"detail": "secret provider body"}, status_code=503)
++            raise RuntimeError("secret provider text")
++
++    transport = OfflineTransport()
++    transports = {"rest": transport, "python_client": transport}
++    prior = {route: {**verified, "status": "verified"}}
++    for day in (14, 15):
++        prior = _collect_limits(transports=transports, previous=prior,
++                                now=datetime(2026, 12, day, tzinfo=timezone.utc))
++        assert prior[route] == {
++            "status": "unavailable", "date": f"2026-12-{day}", "observed": "Probe unavailable.",
++            "failure": "HTTP 503", "last_verified": verified,
++        }
++        assert prior["fink/ztf/anomaly"]["failure"] == "RuntimeError"
++        assert "secret provider" not in json.dumps(prior)
++
++    monkeypatch.setattr(transport, "execute", lambda spec, params, headers:
++                        TransportResult([{"candid": value} for value in range(3)]))
++    recovered = _collect_limits(transports=transports, previous=prior,
++                                now=datetime(2026, 12, 16, tzinfo=timezone.utc))
++    assert recovered[route]["status"] == "verified"
++    assert recovered[route]["last_verified"] == {**verified, "date": "2026-12-16"}
++    assert "failure" not in recovered[route]
++
++
++def test_limits_publish_retains_verification_from_an_unmerged_audit(monkeypatch):
++    route = "lasair/ztf/query"
++    attempt = {route: {"status": "unavailable", "date": "2026-12-16",
++                       "observed": "Probe unavailable.", "failure": "HTTP 503"}}
++    verified = {"date": "2026-12-15", "observed": "The previous draft verified both pages."}
++    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
++    monkeypatch.setattr(audit, "find_issues", lambda repository: [])
++    monkeypatch.setattr(audit, "collect", lambda policy: ({"findings": [], "coverage": "offline"}, policy))
++    monkeypatch.setattr(audit, "leap_second_notice", lambda: None)
++    monkeypatch.setattr(audit, "collect_limits", lambda: attempt)
++    monkeypatch.setattr(audit, "_limit_audit_head", lambda repository: "audit-commit")
++    monkeypatch.setattr(audit, "gh", lambda *args: json.dumps({route: {**verified, "status": "verified"}}))
++    monkeypatch.setattr(audit, "limit_files", lambda state: {})
++
++    assert audit.main(["--publish"]) == 0
++    assert attempt[route]["last_verified"] == verified
++
++
+ @pytest.mark.parametrize("previous,same_tree", [(None, False), ("old-head", False), ("old-head", True)])
+ def test_limits_publish_one_rolling_draft(monkeypatch, previous, same_tree):
+     commands = []
+diff --git a/tests/test_build_docs.py b/tests/test_build_docs.py
+index 7323329..03c143d 100644
+--- a/tests/test_build_docs.py
++++ b/tests/test_build_docs.py
+@@ -163,11 +163,14 @@ def test_provider_limits_audit_renders_state_and_html_without_editing_the_checko
+     original = provider_limits.STATE.read_text()
+     state = json.loads(original)
+     state["alerce/lsst/query_objects"] = {
+-        "status": "drift", "date": "2026-12-14", "observed": "Controlled overlapping rows.",
++        "status": "unavailable", "date": "2026-12-14", "observed": "Probe unavailable.",
++        "failure": "HTTP 503",
++        "last_verified": {"date": "2026-12-13", "observed": "Controlled verification."},
+     }
+     changes = audit_classifiers.limit_files(state)
+     assert set(changes) == {"docs/limits-audit.json", "docs/limits.md", "docs/html/limits.html"}
+-    assert "Drift (2026-12-14). Controlled overlapping rows." in changes["docs/html/limits.html"]
++    assert ("Unavailable (2026-12-14). Probe unavailable. Failure class: HTTP 503. "
++            "Last verified (2026-12-13). Controlled verification.") in changes["docs/html/limits.html"]
+     limits = changes["docs/limits.md"]
+     assert "200 × 3 = 600 object rows per paginated execution" in limits
+     assert limits.count("1000 × 3 = 3000 object rows per paginated execution") == 3
+@@ -175,4 +178,4 @@ def test_provider_limits_audit_renders_state_and_html_without_editing_the_checko
+     assert "There is no local row or page ceiling" in limits
+     assert "maintainer runs or approves the Documentation pages workflow" in limits
+     assert provider_limits.STATE.read_text() == original
+-    assert "Controlled overlapping rows." not in provider_limits.PAGE.read_text()
++    assert "Controlled verification." not in provider_limits.PAGE.read_text()
