@@ -1,0 +1,670 @@
+diff --git a/.github/workflows/classifier-audit.yml b/.github/workflows/classifier-audit.yml
+index 2fe98c6..22adc01 100644
+--- a/.github/workflows/classifier-audit.yml
++++ b/.github/workflows/classifier-audit.yml
+@@ -16,6 +16,9 @@ jobs:
+     if: github.ref == 'refs/heads/main'
+     runs-on: ubuntu-latest
+     timeout-minutes: 25
++    concurrency:
++      group: provider-audit-publication
++      cancel-in-progress: false
+     permissions:
+       contents: write
+       issues: write
+diff --git a/.github/workflows/probe-data-availability.yml b/.github/workflows/probe-data-availability.yml
+new file mode 100644
+index 0000000..b72ea0e
+--- /dev/null
++++ b/.github/workflows/probe-data-availability.yml
+@@ -0,0 +1,101 @@
++name: Probe provider data availability
++
++on:
++  workflow_dispatch:
++    inputs:
++      survey:
++        description: Survey observed tonight
++        type: choice
++        options: [ztf, lsst]
++        required: true
++      night:
++        description: Local observing-night start date (YYYY-MM-DD)
++        type: string
++        required: true
++      ra:
++        description: Observed field right ascension in degrees
++        type: string
++        required: true
++      dec:
++        description: Observed field declination in degrees
++        type: string
++        required: true
++      radius:
++        description: Cone radius in arcseconds
++        type: string
++        default: '300'
++        required: true
++
++permissions: {}
++
++jobs:
++  probe:
++    if: github.ref == 'refs/heads/main'
++    runs-on: ubuntu-latest
++    timeout-minutes: 360
++    permissions:
++      contents: read
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          persist-credentials: false
++      - uses: actions/setup-python@v5
++        with:
++          python-version: '3.11'
++      - name: Install probe dependencies
++        run: >-
++          python -m pip install --disable-pip-version-check
++          PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
++          'astropy>=6.1.4' 'alerce>=2.3.0' 'antares-client==1.14.0'
++          'marshmallow==3.21.1' 'marshmallow-jsonapi==0.24.0'
++      - name: Sample discovery routes every 15 minutes
++        env:
++          LASAIR_ZTF_TOKEN: ${{ secrets.LASAIR_ZTF_TOKEN }}
++          LASAIR_LSST_TOKEN: ${{ secrets.LASAIR_LSST_TOKEN }}
++          PROBE_SURVEY: ${{ inputs.survey }}
++          PROBE_NIGHT: ${{ inputs.night }}
++          PROBE_RA: ${{ inputs.ra }}
++          PROBE_DEC: ${{ inputs.dec }}
++          PROBE_RADIUS: ${{ inputs.radius }}
++        run: >-
++          PYTHONPATH=. python scripts/probe_data_availability.py
++          --survey "$PROBE_SURVEY" --night "$PROBE_NIGHT"
++          --ra="$PROBE_RA" --dec="$PROBE_DEC" --radius="$PROBE_RADIUS"
++      - uses: actions/upload-artifact@v4
++        with:
++          name: provider-data-availability
++          path: availability.json
++          if-no-files-found: error
++
++  publish:
++    needs: probe
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    concurrency:
++      group: provider-audit-publication
++      cancel-in-progress: false
++    permissions:
++      contents: write
++      pull-requests: write
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          ref: main
++          persist-credentials: false
++      - uses: actions/setup-python@v5
++        with:
++          python-version: '3.11'
++      - uses: actions/download-artifact@v4
++        with:
++          name: provider-data-availability
++      - name: Install documentation dependencies
++        run: >-
++          python -m pip install --disable-pip-version-check
++          PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
++          'Markdown==3.11.4' 'Pygments==2.21.0'
++      - name: Update the provider limits audit draft
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: >-
++          AVAILABILITY_BASE_REVISION="$(git rev-parse HEAD)"
++          PYTHONPATH=. python scripts/probe_data_availability.py --publish availability.json
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index 95b89c0..947b388 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -59,6 +59,7 @@
+ <li><a href="#fink-ztf">fink / ZTF</a></li>
+ <li><a href="#lasair-lsst">lasair / LSST</a></li>
+ <li><a href="#lasair-ztf">lasair / ZTF</a></li>
++<li><a href="#measured-data-availability">Measured data availability</a></li>
+ </ul>
+ </div>
+ 
+@@ -608,7 +609,9 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </tr>
+ </tbody>
+ </table>
+-</div>
++</div><h2 id="measured-data-availability">Measured data availability<a class="headerlink" href="#measured-data-availability" title="Link to this section">#</a></h2>
++<p>Lag is measured from request time to the newest detection time in the sampled response. Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.</p>
++<p>No observing-window probes have been published.</p>
+     </article>
+     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/limits.md"><code>docs/limits.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+   </main>
+diff --git a/docs/limits.md b/docs/limits.md
+index cd32793..4acdbdf 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -107,3 +107,9 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ | `sherlock_object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+ | `sherlock_objects` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+ | `sherlock_position` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
++
++## Measured data availability
++
++Lag is measured from request time to the newest detection time in the sampled response. Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.
++
++No observing-window probes have been published.
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 0be2b80..fdb3ace 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -27,7 +27,7 @@ from alertissimo.data_layer.runtime.classification_headline import load_policy,
+ from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
+ from alertissimo.data_layer.transforms.temporal import _bundled_leap_seconds
+ 
+-from scripts.provider_limits import STATE as LIMIT_STATE, declared_limits, limit_attempt
++from scripts.provider_limits import STATE as LIMIT_STATE, availability_runs, declared_limits, limit_attempt
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ TITLE = "Classifier drift audit"
+@@ -780,6 +780,14 @@ def _limit_audit_head(repository):
+     return next((item["object"]["sha"] for item in refs if item["ref"] == ref), None)
+ 
+ 
++def published_limit_state(repository):
++    previous = _limit_audit_head(repository)
++    if not previous:
++        return {}
++    return json.loads(gh("api", f"repos/{repository}/contents/docs/limits-audit.json?ref={previous}",
++                         "-H", "Accept: application/vnd.github.raw+json"))
++
++
+ def publish_limits(changes, *, repository, revision):
+     """Update one draft from current main, fast-forwarding its dedicated branch."""
+     if not changes:
+@@ -844,11 +852,9 @@ def main(argv=None):
+     if notice:
+         report += "\n" + notice + "\n"
+     limits = collect_limits()
++    saved = published_limit_state(repository) if limits and args.publish and repository else {}
+     if limits:
+-        if args.publish and repository and (previous := _limit_audit_head(repository)):
+-            saved = gh("api", f"repos/{repository}/contents/docs/limits-audit.json?ref={previous}",
+-                       "-H", "Accept: application/vnd.github.raw+json")
+-            _keep_verified_limits(limits, json.loads(saved))
++        _keep_verified_limits(limits, saved)
+         report += render_limit_audit(limits)
+     print(report)
+     if args.publish:
+@@ -857,7 +863,8 @@ def main(argv=None):
+             entry["status"] == "drift" for entry in limits.values()
+         ):
+             publish(report, changes, repository=repository, revision=revision, issues=issues)
+-        generated = limit_files(limits)
++        measured = availability_runs(json.loads(LIMIT_STATE.read_text()), saved)
++        generated = limit_files({**limits, **({"data_availability": measured} if measured else {})})
+         if generated:
+             publish_limits(generated, repository=repository, revision=revision)
+     return 0
+diff --git a/scripts/probe_data_availability.py b/scripts/probe_data_availability.py
+new file mode 100644
+index 0000000..a6e061e
+--- /dev/null
++++ b/scripts/probe_data_availability.py
+@@ -0,0 +1,228 @@
++#!/usr/bin/env python3
++"""Sample discovery routes over one six-hour observing window."""
++
++from __future__ import annotations
++
++import argparse
++from concurrent.futures import ThreadPoolExecutor
++from dataclasses import dataclass
++from datetime import date, datetime, timedelta, timezone
++from importlib import import_module
++import json
++import math
++import os
++from pathlib import Path
++import socket
++from time import monotonic, sleep
++
++from alertissimo.data_layer.execution import EndpointRegistry, PythonClientTransport, RestTransport
++from alertissimo.data_layer.transforms.astropy import angle_arcsec, skycoord_icrs_degrees
++from alertissimo.data_layer.transforms.sql import string_membership_condition
++from alertissimo.data_layer.transforms.temporal import mjd_to_utc, time_bound
++from scripts.audit_classifiers import _limit_failure, _limit_probe, limit_files, publish_limits, published_limit_state
++from scripts.provider_limits import STATE, availability_runs
++
++PROBE_INTERVAL_SECONDS = 15 * 60
++PROBE_SAMPLES = 24
++MJD_EPOCH = datetime(1858, 11, 17, tzinfo=timezone.utc)
++CONE_SUMMARY_MAX = 25
++
++
++@dataclass(frozen=True)
++class Route:
++    broker: str
++    survey: str
++    route: str
++    sample: str
++
++    @property
++    def key(self):
++        return f"{self.broker}/{self.survey}/{self.route}"
++
++
++def discovery_routes(survey):
++    return (
++        Route("alerce", survey, "query_objects", "First 20 object rows ordered by last detection"),
++        Route("fink", survey, "conesearch", "Observed field, declared per-pixel scan cap"),
++        *(Route("fink", survey, route, sample) for route, sample in (
++            (("latests", "20 SN candidate alert rows"), ("anomaly", "20 anomaly alert rows"))
++            if survey == "ztf" else (("tags", "20 most_likely_sn alert rows"),)
++        )),
++        Route("lasair", survey, "query", "20 objects ordered by last detection"),
++        Route("lasair", survey, "cone", "Observed field, summary lookup for up to 25 returned objects"),
++        Route("antares", survey, "search", "Observed field, survey-scoped search, single-survey locus epochs"),
++        Route("antares", survey, "cone_search", "Observed field, single-survey locus epochs"),
++    )
++
++
++def _rows(payload, wrapper):
++    if isinstance(payload, dict):
++        payload = payload[wrapper]
++    if not isinstance(payload, (list, tuple)):
++        raise ValueError("probe did not return a row collection")
++    return payload
++
++
++def _lasair_epochs(route, field, requested, read):
++    ztf = route.survey == "ztf"
++    column = "jdmax" if ztf else "lastDiaSourceMjdTai"
++    id_field = "objectId" if ztf else "diaObjectId"
++    query = Route("lasair", route.survey, "query", route.sample)
++    if route.route == "cone":
++        rows = _rows(read(route, {**field, "requestType": "all"}), "objects")
++        if not rows:
++            return []
++        keys = ("object",) if ztf else ("diaObjectId", "object")
++        ids = tuple(dict.fromkeys(str(row[key]) for row in rows for key in keys if row.get(key) is not None))
++        if not ids:
++            return [None] * len(rows)
++        conditions = string_membership_condition(
++            ids[:CONE_SUMMARY_MAX], column=f"objects.{id_field}",
++            value_pattern=r"^ZTF\d{2}[a-z]{7}$" if ztf else r"^\d+$",
++        )
++        limit = CONE_SUMMARY_MAX
++    else:
++        start = requested - timedelta(days=2)
++        after = (start - MJD_EPOCH).total_seconds() / 86400 + 2400000.5 if ztf else time_bound(
++            time_context={"start": start, "end": requested}, bound="start", encoding="mjd", time_scale="tai",
++        )
++        conditions = f"{column} >= {after} ORDER BY {column} DESC, {id_field}"
++        limit = 20
++    rows = _rows(read(query, {"selected": f"{id_field},{column}", "tables": "objects",
++                              "conditions": conditions, "offset": 0, "limit": limit}), "items")
++    if route.route == "cone":
++        returned = {str(row[id_field]): row.get(column) for row in rows}
++        return [returned.get(oid) for oid in ids[:CONE_SUMMARY_MAX]]
++    return [row.get(column) for row in rows]
++
++
++def _antares_epochs(route, field, read):
++    center = skycoord_icrs_degrees(ra=field["ra"], dec=field["dec"])
++    radius = angle_arcsec(radius=field["radius"])
++    ztf = route.survey == "ztf"
++    if route.route == "cone_search":
++        params = {"center": center, "radius": radius}
++    else:
++        identity = "properties.ztf_object_id" if ztf else "properties.survey.lsst.dia_object_id"
++        params = {"query": {"query": {"bool": {"filter": [
++            {"exists": {"field": identity}},
++            {"sky_distance": {"distance": f"{radius.deg} degree", "htm16": {"center": center.to_string()}}},
++        ]}}}}
++    epochs = []
++    for locus in _rows(read(route, params), "data"):
++        props = locus["properties"] if isinstance(locus, dict) else locus.properties
++        surveys = props.get("survey") or {}
++        has_ztf = bool(props.get("ztf_object_id") or (surveys.get("ztf") or {}).get("id"))
++        has_lsst = bool((surveys.get("lsst") or {}).get("dia_object_id"))
++        if has_ztf == has_lsst or has_ztf != ztf:
++            # A mixed locus's only index epoch has no survey attribution.
++            epochs.append(None)
++        else:
++            epochs.append(props.get("newest_alert_observation_time"))
++    return epochs
++
++
++def _epochs(route, field, requested, read):
++    ztf = route.survey == "ztf"
++    if route.broker == "lasair":
++        return _lasair_epochs(route, field, requested, read), 2400000.5 if ztf else 0
++    if route.broker == "antares":
++        return _antares_epochs(route, field, read), 0
++    if route.broker == "alerce":
++        rows = _rows(read(route, {"order_by": "lastmjd", "order_mode": "DESC", "page": 1, "page_size": 20}), "items")
++        return [row.get("lastmjd") for row in rows], 0
++    start = requested - timedelta(days=2)
++    dates = {"startdate": start.strftime("%Y-%m-%d %H:%M:%S"),
++             "stopdate": requested.strftime("%Y-%m-%d %H:%M:%S")}
++    column = "i:jd" if ztf else "r:midpointMjdTai"
++    if route.route == "conesearch":
++        params = {**field, "n": 10000 if ztf else 100}
++    elif route.route == "anomaly":
++        params = {"n": 20, "start_date": start.date().isoformat(), "stop_date": requested.date().isoformat()}
++    else:
++        tag = {"class": "SN candidate"} if ztf else {"tag": "most_likely_sn"}
++        params = {**dates, **tag, "n": 20}
++    rows = _rows(read(route, {**params, "columns": column}), "items")
++    return [row.get(column) for row in rows], 2400000.5 if ztf else 0
++
++
++def observe(route, field, read, now):
++    requested = now()
++    sample = {"requested_at_utc": requested.isoformat()}
++    try:
++        epochs, subtract = _epochs(route, field, requested, read)
++        valid = [value - subtract for value in epochs
++                 if type(value) in (int, float) and math.isfinite(value) and value > subtract]
++        if not valid:
++            return {**sample, "status": "no_observation_time" if epochs else "empty", "rows": len(epochs)}
++        scale = "tai" if route.survey == "lsst" else "utc"
++        detected = MJD_EPOCH + timedelta(days=mjd_to_utc(max(valid), scale))
++        return {
++            **sample, "status": "ok", "rows": len(epochs), "rows_with_time": len(valid),
++            "newest_detection_utc": detected.isoformat(),
++            "lag_seconds": round((requested - detected).total_seconds(), 3),
++        }
++    except Exception as error:
++        return {**sample, "status": "unavailable", "failure": _limit_failure(error)}
++
++
++def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc), timer=monotonic, wait=sleep,
++            sample_count=PROBE_SAMPLES):
++    routes = discovery_routes(survey)
++    started_at = now().isoformat()
++    series = {route.key: {"selection": route.sample, "samples": []} for route in routes}
++    with ThreadPoolExecutor(max_workers=len(routes)) as pool:
++        first_tick = timer()
++        for index in range(sample_count):
++            delay = first_tick + index * PROBE_INTERVAL_SECONDS - timer()
++            if delay > 0:
++                wait(delay)
++            futures = [pool.submit(observe, route, field, read, now) for route in routes]
++            for route, future in zip(routes, futures):
++                series[route.key]["samples"].append(future.result())
++    return {survey: {"night": night.isoformat(), "started_at_utc": started_at,
++                     "interval_seconds": PROBE_INTERVAL_SECONDS, "cone": field, "routes": series}}
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--survey", choices=("ztf", "lsst"))
++    parser.add_argument("--night", type=date.fromisoformat, help="Local calendar date at the start of observations")
++    for axis in ("ra", "dec", "radius"):
++        parser.add_argument(f"--{axis}", type=float)
++    parser.add_argument("--output", type=Path, default=Path("availability.json"))
++    parser.add_argument("--publish", type=Path, metavar="PROBE_RESULT")
++    args = parser.parse_args(argv)
++    if args.publish:
++        repository = os.environ["GITHUB_REPOSITORY"]
++        revision = os.environ["AVAILABILITY_BASE_REVISION"]
++        state = json.loads(STATE.read_text())
++        draft = published_limit_state(repository)
++        probe = {"data_availability": json.loads(args.publish.read_text())}
++        state.update({key: entry for key, entry in draft.items() if key != "data_availability"
++                      and entry["date"] >= state.get(key, {}).get("date", "")})
++        state["data_availability"] = availability_runs(state, draft, probe)
++        publish_limits(limit_files(state), repository=repository, revision=revision)
++        return
++
++    field = {"ra": args.ra, "dec": args.dec, "radius": args.radius}
++    if (args.survey is None or args.night is None or any(value is None or not math.isfinite(value) for value in field.values())
++            or not (0 <= args.ra < 360 and -90 <= args.dec <= 90 and 0 < args.radius <= 1000)):
++        parser.error("provide a survey, observing night, RA in [0,360), Dec in [-90,90], and radius in (0,1000] arcsec")
++    socket.setdefaulttimeout(20)
++    # These SDKs initialize overlapping Astropy modules. Load them before the
++    # workers to avoid an import deadlock on the first simultaneous requests.
++    import_module("alerce.core")
++    import_module("antares_client.search")
++    registry = EndpointRegistry()
++    transports = {"rest": RestTransport(), "python_client": PythonClientTransport()}
++
++    def read(route, params):
++        return _limit_probe(route, params, registry, transports)
++
++    result = collect(args.survey, args.night, field, read)
++    args.output.write_text(json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/provider_limits.py b/scripts/provider_limits.py
+index 35bc36a..d2e989f 100644
+--- a/scripts/provider_limits.py
++++ b/scripts/provider_limits.py
+@@ -115,6 +115,50 @@ def _observation(entry):
+     return (message + ". " + limit_attempt(entry)).replace("|", r"\|")
+ 
+ 
++def availability_runs(*states):
++    """Keep the most recent complete series for each survey."""
++    latest = {}
++    for state in states:
++        for survey, run in state.get("data_availability", {}).items():
++            saved = latest.get(survey)
++            if saved is None or run["started_at_utc"] > saved["started_at_utc"]:
++                latest[survey] = run
++    return latest
++
++
++def _availability_lines(runs):
++    lines = [
++        "## Measured data availability", "",
++        "Lag is measured from request time to the newest detection time in the sampled response. "
++        "Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.", "",
++    ]
++    if not runs:
++        return lines + ["No observing-window probes have been published.", ""]
++    for survey, run in sorted(runs.items()):
++        cone = run["cone"]
++        lines += [
++            f"### {survey.upper()} observing night of {run['night']}", "",
++            f"Started {run['started_at_utc']}. Cadence {run['interval_seconds'] // 60} minutes. "
++            f"Sampled cone at ({cone['ra']}°, {cone['dec']}°), {cone['radius']} arcsec.", "",
++            "| Discovery route | Sample | Timed responses | Newest detection in last timed response (UTC) | Lag range (minutes) | Other responses |",
++            "|---|---|---|---|---|---|",
++        ]
++        for route, evidence in sorted(run["routes"].items()):
++            samples = evidence["samples"]
++            timed = [point for point in samples if point["status"] == "ok"]
++            lags = [point["lag_seconds"] / 60 for point in timed]
++            lag_range = f"{min(lags):.1f} to {max(lags):.1f}" if lags else "—"
++            newest = timed[-1]["newest_detection_utc"] if timed else "—"
++            other = ", ".join(
++                f"{count} {status.replace('_', ' ')}"
++                for status in ("empty", "no_observation_time", "unavailable")
++                if (count := sum(point["status"] == status for point in samples))
++            ) or "—"
++            lines.append(f"| `{route}` | {evidence['selection']} | {len(timed)}/{len(samples)} | {newest} | {lag_range} | {other} |")
++        lines.append("")
++    return lines
++
++
+ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+     policy = yaml.safe_load(policy_path.read_text())
+     pagination = policy["pagination"]
+@@ -183,6 +227,7 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+         if (broker, survey) == ("fink", "lsst"):
+             lines.extend(["", "`tags` and `resolver` are unused by Alertissimo capabilities."])
+         lines.append("")
++    lines.extend(_availability_lines(availability_runs(state)))
+     return "\n".join(lines)
+ 
+ 
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index 6f9d21f..b85fc96 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -1,6 +1,6 @@
+ """Classifier audit contracts: frozen responses and fake transports/publication only."""
+ from copy import deepcopy
+-from datetime import datetime, timedelta, timezone
++from datetime import date, datetime, timedelta, timezone
+ import json
+ from pathlib import Path
+ from types import SimpleNamespace
+@@ -749,3 +749,126 @@ def test_limits_drift_uses_the_rolling_issue_and_regenerates_the_page(monkeypatc
+     assert "alerce/lsst/query_objects: drift. page overlap" in publications[0]
+     assert publications[1] == changes
+     assert "Provider limits" in capsys.readouterr().out
++
++
++@pytest.mark.parametrize("survey", ["ztf", "lsst"])
++def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cadence(survey):
++    from scripts import probe_data_availability as probe
++    from alertissimo.data_layer.paths import PROVIDERS_ROOT
++
++    expected = {
++        f"{broker}/{survey}/{recipe['calls'][0]['endpoint']}"
++        for broker in ("alerce", "antares", "fink", "lasair")
++        for op, recipes in yaml.safe_load(
++            (PROVIDERS_ROOT / broker / survey / "capabilities.yaml").read_text()
++        )["recipes"].items()
++        if op in {"semantic_search", "cone_search"}
++        for recipe in recipes
++    }
++    if survey == "lsst":
++        expected.add("fink/lsst/tags")
++    started = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
++    elapsed = 0
++    waits = []
++
++    def wait(delay):
++        nonlocal elapsed
++        waits.append(delay)
++        elapsed += delay
++
++    def read(route, params):
++        if route.broker == "fink":
++            raise TimeoutError("secret fixture response")
++        return []
++
++    run = probe.collect(survey, date(2026, 12, 14), {"ra": 1, "dec": 2, "radius": 30}, read,
++                        now=lambda: started + timedelta(seconds=elapsed),
++                        timer=lambda: elapsed, wait=wait, sample_count=3)[survey]
++    assert set(run["routes"]) == expected
++    assert waits == [900, 900]
++    assert (probe.PROBE_SAMPLES, run["interval_seconds"]) == (24, 900)
++    for key, series in run["routes"].items():
++        assert [p["requested_at_utc"] for p in series["samples"]] == [
++            (started + timedelta(minutes=i * 15)).isoformat() for i in range(3)
++        ]
++        assert {p["status"] for p in series["samples"]} == ({"unavailable"} if key.startswith("fink/") else {"empty"})
++    assert "secret fixture" not in json.dumps(run)
++
++
++def test_availability_probe_uses_survey_clock_and_refuses_to_attribute_mixed_loci():
++    from scripts import probe_data_availability as probe
++    from alertissimo.data_layer.transforms.temporal import time_bound
++
++    now = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
++    observed = now - timedelta(seconds=123)
++    utc_mjd, tai_mjd = (
++        time_bound(time_context={"start": observed}, bound="start", encoding="mjd", time_scale=scale)
++        for scale in ("utc", "tai")
++    )
++    field = {"ra": 1, "dec": 2, "radius": 30}
++    payloads = {
++        "fink/ztf/conesearch": [{"i:jd": utc_mjd + 2400000.5}],
++        "fink/lsst/conesearch": [{"r:midpointMjdTai": tai_mjd}],
++        "antares/lsst/search": [SimpleNamespace(properties={
++            "ztf_object_id": "ZTF20aaaaaaa", "survey": {"lsst": {"dia_object_id": [123]}},
++            "newest_alert_observation_time": tai_mjd,
++        })],
++    }
++    for survey in ("ztf", "lsst"):
++        route = next(spec for spec in probe.discovery_routes(survey) if spec.key == f"fink/{survey}/conesearch")
++        result = probe.observe(route, field, lambda spec, _: payloads[spec.key], lambda: now)
++        assert result["lag_seconds"] == pytest.approx(123, abs=0.002)
++
++    route = next(spec for spec in probe.discovery_routes("lsst") if spec.key == "antares/lsst/search")
++    result = probe.observe(route, field, lambda spec, _: payloads[spec.key], lambda: now)
++    assert result["status"] == "no_observation_time"
++    assert "lag_seconds" not in result
++
++
++def test_lasair_cone_probe_gets_times_for_only_the_objects_returned_by_the_cone():
++    from scripts import probe_data_availability as probe
++
++    now = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
++    route = next(spec for spec in probe.discovery_routes("ztf") if spec.key == "lasair/ztf/cone")
++    mjd = (now - probe.MJD_EPOCH).total_seconds() / 86400
++    calls = []
++
++    def read(spec, params):
++        calls.append(spec.route)
++        if spec.route == "cone":
++            return [{"object": "ZTF20aaaaaaa"}, {"object": "ZTF20bbbbbbb"}]
++        assert params["conditions"] == 'objects.objectId IN ("ZTF20aaaaaaa","ZTF20bbbbbbb")'
++        return [{"objectId": "ZTF20aaaaaaa", "jdmax": mjd + 2400000.5 - 1},
++                {"objectId": "ZTF20ccccccc", "jdmax": mjd + 2400000.5}]
++
++    sample = probe.observe(route, {"ra": 1, "dec": 2, "radius": 30}, read, lambda: now)
++    assert calls == ["cone", "query"]
++    assert sample["lag_seconds"] == pytest.approx(86400)
++    assert (sample["rows"], sample["rows_with_time"]) == (2, 1)
++
++
++def test_availability_publication_keeps_the_other_survey_and_newer_draft_state(monkeypatch, tmp_path):
++    from scripts import probe_data_availability as probe
++
++    old = {"started_at_utc": "2026-12-13"}
++    newer = {"started_at_utc": "2026-12-15"}
++    state = tmp_path / "state.json"
++    state.write_text(json.dumps({"fink/ztf/latests": {"date": "2026-12-13"},
++                                 "data_availability": {"ztf": old}}))
++    probe_file = tmp_path / "probe.json"
++    probe_file.write_text(json.dumps({"lsst": newer}))
++    monkeypatch.setenv("GITHUB_REPOSITORY", "fixture/repo")
++    monkeypatch.setenv("AVAILABILITY_BASE_REVISION", "fixture-revision")
++    monkeypatch.setattr(probe, "STATE", state)
++    monkeypatch.setattr(probe, "published_limit_state", lambda repository: {
++        "fink/ztf/latests": {"date": "2026-12-15"},
++        "data_availability": {"ztf": newer, "lsst": old},
++    })
++    monkeypatch.setattr(probe, "limit_files", lambda state: state)
++    published = []
++    monkeypatch.setattr(probe, "publish_limits", lambda files, **kwargs: published.append((files, kwargs)))
++    probe.main(["--publish", str(probe_file)])
++    assert published == [
++        ({"fink/ztf/latests": {"date": "2026-12-15"}, "data_availability": {"ztf": newer, "lsst": newer}},
++         {"repository": "fixture/repo", "revision": "fixture-revision"})
++    ]
+diff --git a/tests/test_build_docs.py b/tests/test_build_docs.py
+index 272866f..d7f9d1a 100644
+--- a/tests/test_build_docs.py
++++ b/tests/test_build_docs.py
+@@ -185,3 +185,19 @@ def test_provider_limits_audit_renders_state_and_html_without_editing_the_checko
+     assert "maintainer runs or approves the Documentation pages workflow" in limits
+     assert provider_limits.STATE.read_text() == original
+     assert "Controlled verification." not in provider_limits.PAGE.read_text()
++
++
++def test_provider_limits_render_observed_availability_with_failures_visible():
++    from scripts.provider_limits import render
++
++    run = {
++        "night": "2026-12-14", "started_at_utc": "2026-12-15T04:00:00+00:00",
++        "interval_seconds": 900, "cone": {"ra": 1.0, "dec": 2.0, "radius": 300.0},
++        "routes": {"fink/ztf/latests": {"selection": "SN candidate", "samples": [
++            {"status": "ok", "lag_seconds": 123, "newest_detection_utc": "2026-12-15T03:57:57+00:00"},
++            {"status": "unavailable", "failure": "Timeout"},
++        ]}},
++    }
++    page = render({"data_availability": {"ztf": run}})
++    assert "ZTF observing night of 2026-12-14" in page
++    assert "`fink/ztf/latests` | SN candidate | 1/2 | 2026-12-15T03:57:57+00:00 | 2.0 to 2.0 | 1 unavailable" in page
