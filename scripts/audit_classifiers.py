@@ -27,7 +27,7 @@ from alertissimo.data_layer.runtime.classification_headline import load_policy, 
 from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
 from alertissimo.data_layer.transforms.temporal import _bundled_leap_seconds
 
-from scripts.provider_limits import STATE as LIMIT_STATE, declared_limits, limit_attempt
+from scripts.provider_limits import STATE as LIMIT_STATE, availability_runs, declared_limits, limit_attempt
 
 ROOT = Path(__file__).resolve().parents[1]
 TITLE = "Classifier drift audit"
@@ -780,6 +780,14 @@ def _limit_audit_head(repository):
     return next((item["object"]["sha"] for item in refs if item["ref"] == ref), None)
 
 
+def published_limit_state(repository):
+    previous = _limit_audit_head(repository)
+    if not previous:
+        return {}
+    return json.loads(gh("api", f"repos/{repository}/contents/docs/limits-audit.json?ref={previous}",
+                         "-H", "Accept: application/vnd.github.raw+json"))
+
+
 def publish_limits(changes, *, repository, revision):
     """Update one draft from current main, fast-forwarding its dedicated branch."""
     if not changes:
@@ -844,11 +852,9 @@ def main(argv=None):
     if notice:
         report += "\n" + notice + "\n"
     limits = collect_limits()
+    saved = published_limit_state(repository) if limits and args.publish and repository else {}
     if limits:
-        if args.publish and repository and (previous := _limit_audit_head(repository)):
-            saved = gh("api", f"repos/{repository}/contents/docs/limits-audit.json?ref={previous}",
-                       "-H", "Accept: application/vnd.github.raw+json")
-            _keep_verified_limits(limits, json.loads(saved))
+        _keep_verified_limits(limits, saved)
         report += render_limit_audit(limits)
     print(report)
     if args.publish:
@@ -857,7 +863,8 @@ def main(argv=None):
             entry["status"] == "drift" for entry in limits.values()
         ):
             publish(report, changes, repository=repository, revision=revision, issues=issues)
-        generated = limit_files(limits)
+        measured = availability_runs(json.loads(LIMIT_STATE.read_text()), saved)
+        generated = limit_files({**limits, **({"data_availability": measured} if measured else {})})
         if generated:
             publish_limits(generated, repository=repository, revision=revision)
     return 0

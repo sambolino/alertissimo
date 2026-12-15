@@ -115,6 +115,50 @@ def _observation(entry):
     return (message + ". " + limit_attempt(entry)).replace("|", r"\|")
 
 
+def availability_runs(*states):
+    """Keep the most recent complete series for each survey."""
+    latest = {}
+    for state in states:
+        for survey, run in state.get("data_availability", {}).items():
+            saved = latest.get(survey)
+            if saved is None or run["started_at_utc"] > saved["started_at_utc"]:
+                latest[survey] = run
+    return latest
+
+
+def _availability_lines(runs):
+    lines = [
+        "## Measured data availability", "",
+        "Lag is measured from request time to the newest detection time in the sampled response. "
+        "Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.", "",
+    ]
+    if not runs:
+        return lines + ["No observing-window probes have been published.", ""]
+    for survey, run in sorted(runs.items()):
+        cone = run["cone"]
+        lines += [
+            f"### {survey.upper()} observing night of {run['night']}", "",
+            f"Started {run['started_at_utc']}. Cadence {run['interval_seconds'] // 60} minutes. "
+            f"Sampled cone at ({cone['ra']}°, {cone['dec']}°), {cone['radius']} arcsec.", "",
+            "| Discovery route | Sample | Timed responses | Newest detection in last timed response (UTC) | Lag range (minutes) | Other responses |",
+            "|---|---|---|---|---|---|",
+        ]
+        for route, evidence in sorted(run["routes"].items()):
+            samples = evidence["samples"]
+            timed = [point for point in samples if point["status"] == "ok"]
+            lags = [point["lag_seconds"] / 60 for point in timed]
+            lag_range = f"{min(lags):.1f} to {max(lags):.1f}" if lags else "—"
+            newest = timed[-1]["newest_detection_utc"] if timed else "—"
+            other = ", ".join(
+                f"{count} {status.replace('_', ' ')}"
+                for status in ("empty", "no_observation_time", "unavailable")
+                if (count := sum(point["status"] == status for point in samples))
+            ) or "—"
+            lines.append(f"| `{route}` | {evidence['selection']} | {len(timed)}/{len(samples)} | {newest} | {lag_range} | {other} |")
+        lines.append("")
+    return lines
+
+
 def render(state, *, providers=PROVIDERS, policy_path=POLICY):
     policy = yaml.safe_load(policy_path.read_text())
     pagination = policy["pagination"]
@@ -183,6 +227,7 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
         if (broker, survey) == ("fink", "lsst"):
             lines.extend(["", "`tags` and `resolver` are unused by Alertissimo capabilities."])
         lines.append("")
+    lines.extend(_availability_lines(availability_runs(state)))
     return "\n".join(lines)
 
 

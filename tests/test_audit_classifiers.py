@@ -1,6 +1,6 @@
 """Classifier audit contracts: frozen responses and fake transports/publication only."""
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -749,3 +749,126 @@ def test_limits_drift_uses_the_rolling_issue_and_regenerates_the_page(monkeypatc
     assert "alerce/lsst/query_objects: drift. page overlap" in publications[0]
     assert publications[1] == changes
     assert "Provider limits" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("survey", ["ztf", "lsst"])
+def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cadence(survey):
+    from scripts import probe_data_availability as probe
+    from alertissimo.data_layer.paths import PROVIDERS_ROOT
+
+    expected = {
+        f"{broker}/{survey}/{recipe['calls'][0]['endpoint']}"
+        for broker in ("alerce", "antares", "fink", "lasair")
+        for op, recipes in yaml.safe_load(
+            (PROVIDERS_ROOT / broker / survey / "capabilities.yaml").read_text()
+        )["recipes"].items()
+        if op in {"semantic_search", "cone_search"}
+        for recipe in recipes
+    }
+    if survey == "lsst":
+        expected.add("fink/lsst/tags")
+    started = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
+    elapsed = 0
+    waits = []
+
+    def wait(delay):
+        nonlocal elapsed
+        waits.append(delay)
+        elapsed += delay
+
+    def read(route, params):
+        if route.broker == "fink":
+            raise TimeoutError("secret fixture response")
+        return []
+
+    run = probe.collect(survey, date(2026, 12, 14), {"ra": 1, "dec": 2, "radius": 30}, read,
+                        now=lambda: started + timedelta(seconds=elapsed),
+                        timer=lambda: elapsed, wait=wait, sample_count=3)[survey]
+    assert set(run["routes"]) == expected
+    assert waits == [900, 900]
+    assert (probe.PROBE_SAMPLES, run["interval_seconds"]) == (24, 900)
+    for key, series in run["routes"].items():
+        assert [p["requested_at_utc"] for p in series["samples"]] == [
+            (started + timedelta(minutes=i * 15)).isoformat() for i in range(3)
+        ]
+        assert {p["status"] for p in series["samples"]} == ({"unavailable"} if key.startswith("fink/") else {"empty"})
+    assert "secret fixture" not in json.dumps(run)
+
+
+def test_availability_probe_uses_survey_clock_and_refuses_to_attribute_mixed_loci():
+    from scripts import probe_data_availability as probe
+    from alertissimo.data_layer.transforms.temporal import time_bound
+
+    now = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
+    observed = now - timedelta(seconds=123)
+    utc_mjd, tai_mjd = (
+        time_bound(time_context={"start": observed}, bound="start", encoding="mjd", time_scale=scale)
+        for scale in ("utc", "tai")
+    )
+    field = {"ra": 1, "dec": 2, "radius": 30}
+    payloads = {
+        "fink/ztf/conesearch": [{"i:jd": utc_mjd + 2400000.5}],
+        "fink/lsst/conesearch": [{"r:midpointMjdTai": tai_mjd}],
+        "antares/lsst/search": [SimpleNamespace(properties={
+            "ztf_object_id": "ZTF20aaaaaaa", "survey": {"lsst": {"dia_object_id": [123]}},
+            "newest_alert_observation_time": tai_mjd,
+        })],
+    }
+    for survey in ("ztf", "lsst"):
+        route = next(spec for spec in probe.discovery_routes(survey) if spec.key == f"fink/{survey}/conesearch")
+        result = probe.observe(route, field, lambda spec, _: payloads[spec.key], lambda: now)
+        assert result["lag_seconds"] == pytest.approx(123, abs=0.002)
+
+    route = next(spec for spec in probe.discovery_routes("lsst") if spec.key == "antares/lsst/search")
+    result = probe.observe(route, field, lambda spec, _: payloads[spec.key], lambda: now)
+    assert result["status"] == "no_observation_time"
+    assert "lag_seconds" not in result
+
+
+def test_lasair_cone_probe_gets_times_for_only_the_objects_returned_by_the_cone():
+    from scripts import probe_data_availability as probe
+
+    now = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
+    route = next(spec for spec in probe.discovery_routes("ztf") if spec.key == "lasair/ztf/cone")
+    mjd = (now - probe.MJD_EPOCH).total_seconds() / 86400
+    calls = []
+
+    def read(spec, params):
+        calls.append(spec.route)
+        if spec.route == "cone":
+            return [{"object": "ZTF20aaaaaaa"}, {"object": "ZTF20bbbbbbb"}]
+        assert params["conditions"] == 'objects.objectId IN ("ZTF20aaaaaaa","ZTF20bbbbbbb")'
+        return [{"objectId": "ZTF20aaaaaaa", "jdmax": mjd + 2400000.5 - 1},
+                {"objectId": "ZTF20ccccccc", "jdmax": mjd + 2400000.5}]
+
+    sample = probe.observe(route, {"ra": 1, "dec": 2, "radius": 30}, read, lambda: now)
+    assert calls == ["cone", "query"]
+    assert sample["lag_seconds"] == pytest.approx(86400)
+    assert (sample["rows"], sample["rows_with_time"]) == (2, 1)
+
+
+def test_availability_publication_keeps_the_other_survey_and_newer_draft_state(monkeypatch, tmp_path):
+    from scripts import probe_data_availability as probe
+
+    old = {"started_at_utc": "2026-12-13"}
+    newer = {"started_at_utc": "2026-12-15"}
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"fink/ztf/latests": {"date": "2026-12-13"},
+                                 "data_availability": {"ztf": old}}))
+    probe_file = tmp_path / "probe.json"
+    probe_file.write_text(json.dumps({"lsst": newer}))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fixture/repo")
+    monkeypatch.setenv("AVAILABILITY_BASE_REVISION", "fixture-revision")
+    monkeypatch.setattr(probe, "STATE", state)
+    monkeypatch.setattr(probe, "published_limit_state", lambda repository: {
+        "fink/ztf/latests": {"date": "2026-12-15"},
+        "data_availability": {"ztf": newer, "lsst": old},
+    })
+    monkeypatch.setattr(probe, "limit_files", lambda state: state)
+    published = []
+    monkeypatch.setattr(probe, "publish_limits", lambda files, **kwargs: published.append((files, kwargs)))
+    probe.main(["--publish", str(probe_file)])
+    assert published == [
+        ({"fink/ztf/latests": {"date": "2026-12-15"}, "data_availability": {"ztf": newer, "lsst": newer}},
+         {"repository": "fixture/repo", "revision": "fixture-revision"})
+    ]

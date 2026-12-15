@@ -185,3 +185,19 @@ def test_provider_limits_audit_renders_state_and_html_without_editing_the_checko
     assert "maintainer runs or approves the Documentation pages workflow" in limits
     assert provider_limits.STATE.read_text() == original
     assert "Controlled verification." not in provider_limits.PAGE.read_text()
+
+
+def test_provider_limits_render_observed_availability_with_failures_visible():
+    from scripts.provider_limits import render
+
+    run = {
+        "night": "2026-12-14", "started_at_utc": "2026-12-15T04:00:00+00:00",
+        "interval_seconds": 900, "cone": {"ra": 1.0, "dec": 2.0, "radius": 300.0},
+        "routes": {"fink/ztf/latests": {"selection": "SN candidate", "samples": [
+            {"status": "ok", "lag_seconds": 123, "newest_detection_utc": "2026-12-15T03:57:57+00:00"},
+            {"status": "unavailable", "failure": "Timeout"},
+        ]}},
+    }
+    page = render({"data_availability": {"ztf": run}})
+    assert "ZTF observing night of 2026-12-14" in page
+    assert "`fink/ztf/latests` | SN candidate | 1/2 | 2026-12-15T03:57:57+00:00 | 2.0 to 2.0 | 1 unavailable" in page
