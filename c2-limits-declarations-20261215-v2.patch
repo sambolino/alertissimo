@@ -1,0 +1,982 @@
+diff --git a/alertissimo/data_layer/execution/policy.py b/alertissimo/data_layer/execution/policy.py
+index 127e1e2..a7fceeb 100644
+--- a/alertissimo/data_layer/execution/policy.py
++++ b/alertissimo/data_layer/execution/policy.py
+@@ -36,6 +36,8 @@ class ExecutionPolicy:
+     evidence_soft_calls: int | None = None
+     evidence_max_calls: int | None = None
+     evidence_latest_walk_max_calls: int | None = None
++    monitor_min_batch_seconds: int | None = None
++    monitor_max_watched_objects: int | None = None
+ 
+     @property
+     def client_iterator_result_ceiling(self) -> int:
+@@ -45,7 +47,10 @@ class ExecutionPolicy:
+     def __post_init__(self) -> None:
+         # Preserve existing positional pagination-only construction; defaults
+         # still come from the packaged declaration, never Python constants.
+-        names = ("evidence_soft_calls", "evidence_max_calls", "evidence_latest_walk_max_calls")
++        names = (
++            "evidence_soft_calls", "evidence_max_calls", "evidence_latest_walk_max_calls",
++            "monitor_min_batch_seconds", "monitor_max_watched_objects",
++        )
+         defaults = load_execution_policy() if any(getattr(self, name) is None for name in names) else None
+         for name in names:
+             value = getattr(self, name)
+@@ -92,6 +97,9 @@ def load_execution_policy(path: str | Path | None = None) -> ExecutionPolicy:
+     if root.get("version") != 1:
+         raise ExecutionPolicyError("execution policy version must be 1")
+     pagination = _mapping(root.get("pagination"), name="execution policy pagination")
++    # Local policies written before monitoring inherit the packaged defaults.
++    monitoring_defaults = (safe_load_yaml(DEFAULT_EXECUTION_POLICY_PATH.read_text(encoding="utf-8"))
++                           if source != DEFAULT_EXECUTION_POLICY_PATH else root)
+ 
+     return ExecutionPolicy(
+         default_auto_page_size=_positive_int(
+@@ -108,6 +116,14 @@ def load_execution_policy(path: str | Path | None = None) -> ExecutionPolicy:
+         evidence_latest_walk_max_calls=_budget_int(
+             root.get("evidence_latest_walk_max_calls"), name="evidence_latest_walk_max_calls",
+         ),
++        monitor_min_batch_seconds=_budget_int(
++            root.get("monitor_min_batch_seconds", monitoring_defaults["monitor_min_batch_seconds"]),
++            name="monitor_min_batch_seconds",
++        ),
++        monitor_max_watched_objects=_budget_int(
++            root.get("monitor_max_watched_objects", monitoring_defaults["monitor_max_watched_objects"]),
++            name="monitor_max_watched_objects",
++        ),
+     )
+ 
+ 
+diff --git a/alertissimo/data_layer/execution/policy.yaml b/alertissimo/data_layer/execution/policy.yaml
+index a768e6e..fc864fb 100644
+--- a/alertissimo/data_layer/execution/policy.yaml
++++ b/alertissimo/data_layer/execution/policy.yaml
+@@ -23,3 +23,7 @@ evidence_max_calls: 1000
+ # for a narrower search. Reserved until the declared-recency walk is admitted;
+ # it does not enable walking or silently limit the candidate population.
+ evidence_latest_walk_max_calls: 1000
++
++# Defaults for monitor batch and for a program watching a fixed population.
++monitor_min_batch_seconds: 900
++monitor_max_watched_objects: 100
+diff --git a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+index 0617e32..5093a9e 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+@@ -3,6 +3,8 @@ origin: lsst
+ baseurl: https://api.lsst.fink-portal.org
+ endpoints:
+   sources:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+     citations: [fink_science, cds_xmatch]
+     path: /api/v1/sources
+     method: GET
+@@ -49,6 +51,8 @@ endpoints:
+       supports_columns: true
+       param: columns
+   objects:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+     citations: [fink_science, cds_xmatch]
+     path: /api/v1/objects
+     method: GET
+@@ -90,6 +94,8 @@ endpoints:
+       supports_columns: true
+       param: columns
+   fp:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+     citations: [none]
+     path: /api/v1/fp
+     method: GET
+@@ -131,6 +137,8 @@ endpoints:
+       supports_columns: true
+       param: columns
+   conesearch:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+     citations: [fink_science, cds_xmatch]
+     path: /api/v1/conesearch
+     method: GET
+@@ -321,6 +329,8 @@ endpoints:
+     projection:
+       supports_columns: false
+   sso:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+     citations: [fink_science, miriade, shg1g2]
+     path: /api/v1/sso
+     method: GET
+@@ -425,6 +435,8 @@ endpoints:
+     projection:
+       supports_columns: false
+   skymap:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+     citations: [gracedb]
+     path: /api/v1/skymap
+     method: GET
+@@ -524,6 +536,8 @@ endpoints:
+       supports_columns: true
+       param: columns
+   tags:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+     citations: [none]
+     path: /api/v1/tags
+     method: GET
+diff --git a/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml b/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
+index 4279914..3a1b5e7 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
+@@ -3,6 +3,10 @@ origin: ztf
+ baseurl: https://api.ztf.fink-portal.org
+ endpoints:
+   objects:
++    data_availability: "Database updated daily after the observing night"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
++    oldest_data_served: "2019-11-01 (documented start of the Fink ZTF archive)"
++    oldest_data_served_source: "https://fink-broker.org/news/2020-11-11-science-portal/"
+     citations: [fink_science, cds_xmatch]
+     path: /api/v1/objects
+     method: GET
+@@ -63,6 +67,10 @@ endpoints:
+       supports_columns: true
+       param: columns
+   conesearch:
++    data_availability: "Database updated daily after the observing night"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
++    oldest_data_served: "2019-11-01 (documented start of the Fink ZTF archive)"
++    oldest_data_served_source: "https://fink-broker.org/news/2020-11-11-science-portal/"
+     citations: [fink_science, cds_xmatch]
+     path: /api/v1/conesearch
+     method: GET
+@@ -142,6 +150,8 @@ endpoints:
+       supports_columns: true
+       param: columns
+   latests:
++    data_availability: "Database updated daily after the observing night"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+     citations: [fink_science, cds_xmatch]
+     path: /api/v1/latests
+     method: GET
+@@ -223,6 +233,8 @@ endpoints:
+       supports_columns: true
+       param: columns
+   anomaly:
++    data_availability: "Database updated daily after the observing night"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+     citations: [fink_science, cds_xmatch]
+     path: /api/v1/anomaly
+     method: GET
+@@ -402,6 +414,8 @@ endpoints:
+     projection:
+       supports_columns: false
+   sso:
++    data_availability: "Database updated daily after the observing night"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+     citations: [fink_science, cds_xmatch, miriade, shg1g2]
+     path: /api/v1/sso
+     method: GET
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+index 5d53a96..1e8348c 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+@@ -6,6 +6,8 @@ transport_defaults:
+   request_encoding: form
+ endpoints:
+   object:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+     citations: [sherlock, tns]
+     path: /api/object/
+     method: POST
+@@ -37,6 +39,8 @@ endpoints:
+     projection:
+       supports_columns: false
+   cone:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+     citations: [none]
+     path: /api/cone/
+     method: POST
+@@ -81,6 +85,8 @@ endpoints:
+     projection:
+       supports_columns: false
+   query:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+     citations: [none]
+     path: /api/query/
+     method: POST
+@@ -142,6 +148,8 @@ endpoints:
+       supports_columns: true
+       param: selected
+   sherlock_object:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+     citations: [sherlock]
+     path: /api/sherlock/object/
+     method: POST
+@@ -166,6 +174,8 @@ endpoints:
+     projection:
+       supports_columns: false
+   sherlock_position:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+     citations: [sherlock]
+     path: /api/sherlock/position/
+     method: POST
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+index 37f14f5..34db358 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+@@ -7,6 +7,10 @@ transport_defaults:
+ 
+ endpoints:
+   object:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
++    oldest_data_served: "2018 (documented start year of the Lasair ZTF archive)"
++    oldest_data_served_source: "https://lasair.readthedocs.io/en/main/more_info/faqs.html"
+     citations: [sherlock, tns]
+     path: /api/object/
+     method: POST
+@@ -39,6 +43,10 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   objects:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
++    oldest_data_served: "2018 (documented start year of the Lasair ZTF archive)"
++    oldest_data_served_source: "https://lasair.readthedocs.io/en/main/more_info/faqs.html"
+     citations: [sherlock, tns]
+     path: /api/objects/
+     method: POST
+@@ -57,6 +65,10 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   lightcurves:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
++    oldest_data_served: "2018 (documented start year of the Lasair ZTF archive)"
++    oldest_data_served_source: "https://lasair.readthedocs.io/en/main/more_info/faqs.html"
+     citations: [none]
+     path: /api/lightcurves/
+     method: POST
+@@ -76,6 +88,10 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   cone:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
++    oldest_data_served: "2018 (documented start year of the Lasair ZTF archive)"
++    oldest_data_served_source: "https://lasair.readthedocs.io/en/main/more_info/faqs.html"
+     citations: [none]
+     path: /api/cone/
+     method: POST
+@@ -111,6 +127,10 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   query:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
++    oldest_data_served: "2018 (documented start year of the Lasair ZTF archive)"
++    oldest_data_served_source: "https://lasair.readthedocs.io/en/main/more_info/faqs.html"
+     citations: [none]
+     path: /api/query/
+     method: POST
+@@ -162,6 +182,8 @@ endpoints:
+     projection: {supports_columns: true, param: selected}
+ 
+   sherlock_object:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
+     citations: [sherlock]
+     path: /api/sherlock/object/
+     method: POST
+@@ -183,6 +205,8 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   sherlock_objects:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
+     citations: [sherlock]
+     path: /api/sherlock/objects/
+     method: POST
+@@ -206,6 +230,8 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   sherlock_position:
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
+     citations: [sherlock]
+     path: /api/sherlock/position/
+     method: POST
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index dae55d9..95b89c0 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -76,6 +76,7 @@
+ <li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. Narrow your search if the ceiling is reached.</li>
+ </ul>
+ <p><strong>Run-wide evidence budgets.</strong> Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.</p>
++<p><strong>Monitoring policy.</strong> Minimum batch interval 900 seconds. Maximum 100 watched objects per program.</p>
+ <p>The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
+ Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.</p>
+ <h2 id="alerce-lsst">alerce / LSST<a class="headerlink" href="#alerce-lsst" title="Link to this section">#</a></h2>
+@@ -216,6 +217,30 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </thead>
+ <tbody>
+ <tr>
++<td><code>sources</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
++<td><code>objects</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
++<td><code>fp</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
+ <td><code>conesearch</code></td>
+ <td>alert</td>
+ <td>Scan cap</td>
+@@ -223,6 +248,38 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ <td>Warn that the provider may have scanned an incomplete population</td>
+ <td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+ </tr>
++<tr>
++<td><code>conesearch</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
++<td><code>sso</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
++<td><code>skymap</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
++<td><code>tags</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
+ </tbody>
+ </table>
+ </div><p><code>tags</code> and <code>resolver</code> are unused by Alertissimo capabilities.</p>
+@@ -240,6 +297,22 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </thead>
+ <tbody>
+ <tr>
++<td><code>objects</code></td>
++<td>alert</td>
++<td>Oldest data served</td>
++<td>2019-11-01 (documented start of the Fink ZTF archive)</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://fink-broker.org/news/2020-11-11-science-portal/">source</a>)</td>
++</tr>
++<tr>
++<td><code>objects</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated daily after the observing night</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
+ <td><code>conesearch</code></td>
+ <td>alert</td>
+ <td>Scan cap</td>
+@@ -248,6 +321,22 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ <td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+ </tr>
+ <tr>
++<td><code>conesearch</code></td>
++<td>alert</td>
++<td>Oldest data served</td>
++<td>2019-11-01 (documented start of the Fink ZTF archive)</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://fink-broker.org/news/2020-11-11-science-portal/">source</a>)</td>
++</tr>
++<tr>
++<td><code>conesearch</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated daily after the observing night</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
+ <td><code>latests</code></td>
+ <td>alert</td>
+ <td>Result ceiling</td>
+@@ -256,6 +345,14 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ <td>Verified (2026-12-15). Requested 3, received 3 alert rows.</td>
+ </tr>
+ <tr>
++<td><code>latests</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated daily after the observing night</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
+ <td><code>anomaly</code></td>
+ <td>alert</td>
+ <td>Result ceiling</td>
+@@ -263,6 +360,22 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ <td>Fail when the returned row count reaches the ceiling</td>
+ <td>Verified (2026-12-15). Requested 3, received 3 alert rows.</td>
+ </tr>
++<tr>
++<td><code>anomaly</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated daily after the observing night</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
++<td><code>sso</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated daily after the observing night</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
+ </tbody>
+ </table>
+ </div><h2 id="lasair-lsst">lasair / LSST<a class="headerlink" href="#lasair-lsst" title="Link to this section">#</a></h2>
+@@ -279,6 +392,22 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </thead>
+ <tbody>
+ <tr>
++<td><code>object</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>cone</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
+ <td><code>query</code></td>
+ <td>object</td>
+ <td>Page size</td>
+@@ -294,6 +423,38 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ <td>Fail if another page is needed. Narrow the search</td>
+ <td>Local execution policy</td>
+ </tr>
++<tr>
++<td><code>query</code></td>
++<td>object</td>
++<td>Batch size</td>
++<td><code>conditions</code> = 100</td>
++<td>Split identity requests into declared batch sizes</td>
++<td>Declared (endpoint binding)</td>
++</tr>
++<tr>
++<td><code>query</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>sherlock_object</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>sherlock_position</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
++</tr>
+ </tbody>
+ </table>
+ </div><h2 id="lasair-ztf">lasair / ZTF<a class="headerlink" href="#lasair-ztf" title="Link to this section">#</a></h2>
+@@ -310,6 +471,78 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </thead>
+ <tbody>
+ <tr>
++<td><code>object</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>object</code></td>
++<td>object</td>
++<td>Oldest data served</td>
++<td>2018 (documented start year of the Lasair ZTF archive)</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>objects</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>objects</code></td>
++<td>object</td>
++<td>Oldest data served</td>
++<td>2018 (documented start year of the Lasair ZTF archive)</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>lightcurves</code></td>
++<td>object</td>
++<td>Batch size</td>
++<td><code>objectIds</code> = 50</td>
++<td>Split identity requests into declared batch sizes</td>
++<td>Declared (endpoint binding)</td>
++</tr>
++<tr>
++<td><code>lightcurves</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>lightcurves</code></td>
++<td>object</td>
++<td>Oldest data served</td>
++<td>2018 (documented start year of the Lasair ZTF archive)</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>cone</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>cone</code></td>
++<td>object</td>
++<td>Oldest data served</td>
++<td>2018 (documented start year of the Lasair ZTF archive)</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
++</tr>
++<tr>
+ <td><code>query</code></td>
+ <td>object</td>
+ <td>Page size</td>
+@@ -325,6 +558,54 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ <td>Fail if another page is needed. Narrow the search</td>
+ <td>Local execution policy</td>
+ </tr>
++<tr>
++<td><code>query</code></td>
++<td>object</td>
++<td>Batch size</td>
++<td><code>conditions</code> = 100</td>
++<td>Split identity requests into declared batch sizes</td>
++<td>Declared (endpoint binding)</td>
++</tr>
++<tr>
++<td><code>query</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>query</code></td>
++<td>object</td>
++<td>Oldest data served</td>
++<td>2018 (documented start year of the Lasair ZTF archive)</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>sherlock_object</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>sherlock_objects</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
++<td><code>sherlock_position</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
++</tr>
+ </tbody>
+ </table>
+ </div>
+diff --git a/docs/limits.md b/docs/limits.md
+index 2b0f42f..cd32793 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -10,6 +10,8 @@ One row is one item returned by a provider. ALeRCE and Lasair object queries ret
+ 
+ **Run-wide evidence budgets.** Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.
+ 
++**Monitoring policy.** Minimum batch interval 900 seconds. Maximum 100 watched objects per program.
++
+ The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
+ Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.
+ 
+@@ -45,7 +47,14 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
++| `sources` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
++| `objects` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
++| `fp` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+ | `conesearch` | alert | Scan cap | `n` = 100 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-15). Availability probe succeeded. |
++| `conesearch` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
++| `sso` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
++| `skymap` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
++| `tags` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+ 
+ `tags` and `resolver` are unused by Alertissimo capabilities.
+ 
+@@ -53,20 +62,48 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
++| `objects` | alert | Oldest data served | 2019-11-01 (documented start of the Fink ZTF archive) | Provider declaration | Declared ([source](https://fink-broker.org/news/2020-11-11-science-portal/)) |
++| `objects` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+ | `conesearch` | alert | Scan cap | `n` = 10000 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-15). Availability probe succeeded. |
++| `conesearch` | alert | Oldest data served | 2019-11-01 (documented start of the Fink ZTF archive) | Provider declaration | Declared ([source](https://fink-broker.org/news/2020-11-11-science-portal/)) |
++| `conesearch` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+ | `latests` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Verified (2026-12-15). Requested 3, received 3 alert rows. |
++| `latests` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+ | `anomaly` | alert | Result ceiling | `n` = 1000 | Fail when the returned row count reaches the ceiling | Verified (2026-12-15). Requested 3, received 3 alert rows. |
++| `anomaly` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
++| `sso` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+ 
+ ## lasair / LSST
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
++| `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
++| `cone` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+ | `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
+ | `query` | object | Pages followed | 1000 × 3 = 3000 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
++| `query` | object | Batch size | `conditions` = 100 | Split identity requests into declared batch sizes | Declared (endpoint binding) |
++| `query` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
++| `sherlock_object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
++| `sherlock_position` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+ 
+ ## lasair / ZTF
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
++| `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
++| `object` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
++| `objects` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
++| `objects` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
++| `lightcurves` | object | Batch size | `objectIds` = 50 | Split identity requests into declared batch sizes | Declared (endpoint binding) |
++| `lightcurves` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
++| `lightcurves` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
++| `cone` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
++| `cone` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
+ | `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
+ | `query` | object | Pages followed | 1000 × 3 = 3000 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
++| `query` | object | Batch size | `conditions` = 100 | Split identity requests into declared batch sizes | Declared (endpoint binding) |
++| `query` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
++| `query` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
++| `sherlock_object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
++| `sherlock_objects` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
++| `sherlock_position` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 2df5741..0be2b80 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -612,6 +612,8 @@ def collect_limits(*, registry=None, transports=None, now=None, previous=None):
+     day = (now or datetime.now(timezone.utc)).date().isoformat()
+     state = {}
+     for route in declared_limits(registry.root):
++        if not route.checkable:
++            continue
+         def probe(params):
+             return _limit_probe(route, params, registry, transports)
+ 
+@@ -638,9 +640,15 @@ def collect_limits(*, registry=None, transports=None, now=None, previous=None):
+ 
+ 
+ def render_limit_audit(state):
+-    return "\n".join(["", "## Provider limits", ""] + [
++    lines = ["", "## Provider limits", ""] + [
+         f"- {route}: {entry['status']}. {limit_attempt(entry)}" for route, entry in sorted(state.items())
+-    ]) + "\n"
++    ]
++    lines.extend(
++        f"- {route.key}: declared {route.kind.lower()}, {route.value}"
++        + (f" ([source]({route.source}))" if route.source else f" (`{route.parameter}` binding)")
++        for route in declared_limits() if not route.checkable
++    )
++    return "\n".join(lines) + "\n"
+ 
+ 
+ def limit_files(state):
+diff --git a/scripts/provider_limits.py b/scripts/provider_limits.py
+index b94fd06..35bc36a 100644
+--- a/scripts/provider_limits.py
++++ b/scripts/provider_limits.py
+@@ -15,6 +15,13 @@ POLICY = ROOT / "alertissimo/data_layer/execution/policy.yaml"
+ STATE = ROOT / "docs/limits-audit.json"
+ PAGE = ROOT / "docs/limits.md"
+ 
++DOCUMENTED_LIMITS = {
++    "rate_limit": "Rate limit",
++    "oldest_data_served": "Oldest data served",
++    "stream_retention": "Stream retention",
++    "data_availability": "Data availability",
++}
++
+ 
+ @dataclass(frozen=True)
+ class RouteLimit:
+@@ -24,6 +31,11 @@ class RouteLimit:
+     kind: str
+     parameter: str | None = None
+     value: str = ""
++    source: str | None = None
++
++    @property
++    def checkable(self):
++        return self.kind in {"Page size", "Result ceiling", "Scan cap", "Client-managed paging"}
+ 
+     @property
+     def key(self):
+@@ -60,6 +72,19 @@ def declared_limits(providers=PROVIDERS):
+                 yield RouteLimit(broker, survey, route, "Scan cap" if scan_cap else "Result ceiling", name, values)
+             if output.get("type") == "iterator":
+                 yield RouteLimit(broker, survey, route, "Client-managed paging")
++            for name, param in params.items():
++                maximum = param.get("binding", {}).get("max_items")
++                if maximum is not None:
++                    yield RouteLimit(broker, survey, route, "Batch size", name, str(maximum))
++            for field, kind in DOCUMENTED_LIMITS.items():
++                if field not in endpoint:
++                    continue
++                value, source = endpoint[field], endpoint.get(f"{field}_source")
++                if not isinstance(value, str) or not value.strip() or not (
++                    isinstance(source, str) and source.startswith("https://")
++                ):
++                    raise ValueError(f"{broker}/{survey}/{route}: {field} requires text and an HTTPS source")
++                yield RouteLimit(broker, survey, route, kind, value=value, source=source)
+ 
+ 
+ _ROW = {"alerce": "object", "antares": "locus", "fink": "alert", "lasair": "object"}
+@@ -68,6 +93,7 @@ _BEHAVIOUR = {
+     "Result ceiling": "Fail when the returned row count reaches the ceiling",
+     "Scan cap": "Warn that the provider may have scanned an incomplete population",
+     "Client-managed paging": "Follow the iterator to exhaustion or fail at the local result ceiling",
++    "Batch size": "Split identity requests into declared batch sizes",
+ }
+ 
+ 
+@@ -115,6 +141,9 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+         f"A latest walk has its own ceiling of {policy['evidence_latest_walk_max_calls']} evidence calls. "
+         "A policy stop means the search stopped before completeness was established.",
+         "",
++        f"**Monitoring policy.** Minimum batch interval {policy['monitor_min_batch_seconds']} seconds. "
++        f"Maximum {policy['monitor_max_watched_objects']} watched objects per program.",
++        "",
+         "The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. "
+         "The audit reports differences for review and leaves the declarations for a normal PR.",
+         "Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.",
+@@ -129,8 +158,11 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+             "|---|---|---|---|---|---|",
+         ])
+         for route in (item for item in routes if (item.broker, item.survey) == (broker, survey)):
+-            value = f"`{route.parameter}` = {route.value}" if route.parameter else "Provider iterator"
+-            behaviour = _BEHAVIOUR[route.kind]
++            value = f"`{route.parameter}` = {route.value}" if route.parameter else route.value or "Provider iterator"
++            behaviour = _BEHAVIOUR.get(route.kind, "Provider declaration")
++            observation = (_observation(state.get(route.key)) if route.checkable
++                           else f"Declared ([source]({route.source}))" if route.source
++                           else "Declared (endpoint binding)")
+             if route.kind == "Page size":
+                 value = f"{route.value} rows per page"
+                 behaviour = f"Alertissimo asks for up to {route.value} rows per page and follows full pages"
+@@ -141,7 +173,7 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+             if route.kind == "Client-managed paging":
+                 value += f", local ceiling of {iterator_ceiling} loci"
+             lines.append(f"| `{route.route}` | {_ROW[broker]} | {route.kind} | {value} | "
+-                         f"{behaviour} | {_observation(state.get(route.key))} |")
++                         f"{behaviour} | {observation} |")
+             if route.kind == "Page size":
+                 pages = pagination["max_auto_pages"]
+                 maximum = int(route.value) * pages
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index 541b21b..6f9d21f 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -575,7 +575,7 @@ def test_antares_ztf_packet_score_is_observed_as_sextractor():
+ def test_every_active_n_route_declares_its_limit_kind(tmp_path):
+     from scripts.provider_limits import PROVIDERS, declared_limits
+ 
+-    active = {limit.key: limit.kind for limit in declared_limits()}
++    active = {limit.key: limit.kind for limit in declared_limits() if limit.checkable}
+     assert {route: kind for route, kind in active.items() if route.startswith("fink/")} == {
+         "fink/lsst/conesearch": "Scan cap",
+         "fink/ztf/conesearch": "Scan cap",
+@@ -638,6 +638,7 @@ def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, f
+         assert state["alerce/lsst/query_objects"]["failure"] == "Timeout"
+         assert state["alerce/lsst/query_objects"]["last_verified"]["date"] == "2026-12-13"
+     assert "secret provider text" not in audit.render_limit_audit(state)
++    assert "lasair/lsst/query: declared rate limit, 100 calls per hour" in audit.render_limit_audit(state)
+     assert len(transports.calls) == (18 if fault == "network" else 20)
+ 
+ 
+diff --git a/tests/test_build_docs.py b/tests/test_build_docs.py
+index 7fdc144..272866f 100644
+--- a/tests/test_build_docs.py
++++ b/tests/test_build_docs.py
+@@ -176,6 +176,12 @@ def test_provider_limits_audit_renders_state_and_html_without_editing_the_checko
+     assert limits.count("1000 × 3 = 3000 object rows per paginated execution") == 3
+     assert limits.count("Run-wide evidence budgets") == 1
+     assert limits.count("Provider iterator, local ceiling of 3000 loci") == 4
++    assert "Minimum batch interval 900 seconds" in limits
++    assert "Maximum 100 watched objects" in limits
++    assert "| `query` | object | Rate limit | 100 calls per hour" in limits
++    assert "| `query` | object | Batch size | `conditions` = 100" in limits
++    assert "| `objects` | alert | Oldest data served | 2019-11-01" in limits
++    assert "| `sources` | alert | Data availability | Database updated in real time" in limits
+     assert "maintainer runs or approves the Documentation pages workflow" in limits
+     assert provider_limits.STATE.read_text() == original
+     assert "Controlled verification." not in provider_limits.PAGE.read_text()
+diff --git a/tests/test_execution_policy.py b/tests/test_execution_policy.py
+index 70b8cc9..4369cb0 100644
+--- a/tests/test_execution_policy.py
++++ b/tests/test_execution_policy.py
+@@ -1,5 +1,9 @@
++import pytest
++import yaml
++
+ from alertissimo.data_layer.execution import (
+     EndpointSpec,
++    ExecutionPolicyError,
+     ExecutionPolicyLimitError,
+     RegistryEndpointExecutor,
+     TransportResult,
+@@ -52,9 +56,27 @@ def test_default_execution_policy_is_loaded_from_yaml():
+ 
+     assert policy.default_auto_page_size == 1000
+     assert policy.max_auto_pages == 3
++    assert policy.monitor_min_batch_seconds == 900
++    assert policy.monitor_max_watched_objects == 100
+     assert policy.source_path.name == "policy.yaml"
+ 
+ 
++def test_monitor_policy_loads_custom_limits_and_defaults_older_files(tmp_path):
++    defaults = load_execution_policy()
++    policy = yaml.safe_load(defaults.source_path.read_text())
++    path = tmp_path / "policy.yaml"
++    policy.pop("monitor_min_batch_seconds")
++    policy["monitor_max_watched_objects"] = 25
++    path.write_text(yaml.safe_dump(policy))
++    local = load_execution_policy(path)
++    assert local.monitor_min_batch_seconds == defaults.monitor_min_batch_seconds
++    assert local.monitor_max_watched_objects == 25
++    policy["monitor_min_batch_seconds"] = 0
++    path.write_text(yaml.safe_dump(policy))
++    with pytest.raises(ExecutionPolicyError, match="monitor_min_batch_seconds"):
++        load_execution_policy(path)
++
++
+ def test_executor_stops_at_declarative_auto_page_limit():
+     policy = load_execution_policy()
+     spec = _paginated_spec()
+diff --git a/tests/test_fink_registry_architecture.py b/tests/test_fink_registry_architecture.py
+index 1828337..8337be4 100644
+--- a/tests/test_fink_registry_architecture.py
++++ b/tests/test_fink_registry_architecture.py
+@@ -57,6 +57,7 @@ def test_cutout_mappings_are_data_products():
+ def test_endpoints_are_physical_contracts():
+     forbidden = {"binding", "input", "value_from", "capabilities"}
+     allowed = {"path", "method", "description", "transport", "params", "output", "operation_types", "server_filters", "post_filter", "projection", "enabled", "note", "notes", "citations"}
++    allowed.update({"data_availability", "data_availability_source", "oldest_data_served", "oldest_data_served_source"})
+     for origin in ORIGINS:
+         for name, endpoint in load(origin, "endpoints.yaml")["endpoints"].items():
+             assert not (set(endpoint) & forbidden), name
+diff --git a/tests/test_lasair_registry_architecture.py b/tests/test_lasair_registry_architecture.py
+index dfb015a..143a7f6 100644
+--- a/tests/test_lasair_registry_architecture.py
++++ b/tests/test_lasair_registry_architecture.py
+@@ -8,6 +8,7 @@ ENDPOINT_KEYS = {
+     "path", "method", "description", "headers", "params", "output",
+     "operation_types", "server_filters", "post_filter", "projection", "citations",
+     "enabled", "note", "notes",
++    "rate_limit", "rate_limit_source", "oldest_data_served", "oldest_data_served_source",
+ }
+ FORBIDDEN_ENDPOINT_KEYS = {
+     "provides", "output_type", "capabilities", "binding", "input",
