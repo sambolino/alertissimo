@@ -1,0 +1,390 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 26fe956..b6ec8db 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -820,6 +820,9 @@ mitigation, never as proof of completeness. LSST uses its permitted default of
+ 
+ Both ANTARES surveys reuse complete native iterators plus singular identified
+ source histories for coordinate-scoped discovery and temporal/latest cones.
++The client iterator ceiling uses the default automatic page size multiplied by
++the page allowance. Both search routes fail at 3,000 loci under the packaged
++policy. The count is per execution, before survey filtering or deduplication.
+ LSST Elasticsearch identity scoping uses the indexed array field corresponding
+ to the mapping's existing first member; a numeric array index is never an
+ Elasticsearch field.
+diff --git a/alertissimo/data_layer/execution/executor.py b/alertissimo/data_layer/execution/executor.py
+index 008384c..1f9fa60 100644
+--- a/alertissimo/data_layer/execution/executor.py
++++ b/alertissimo/data_layer/execution/executor.py
+@@ -12,7 +12,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
+ 
+ from .ids import new_internal_execution_id
+ from .models import EndpointSpec, ExecutionResult, TransportResult
+-from .policy import ExecutionPolicy, load_execution_policy
++from .policy import EndpointPaginationError, ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
+ from .registry import EndpointRegistry
+ from .transports import PythonClientTransport, RestTransport, http_error_detail
+ 
+@@ -21,14 +21,6 @@ class MissingEndpointCredentialError(RuntimeError):
+     """A required physical endpoint credential could not be resolved."""
+ 
+ 
+-class EndpointPaginationError(RuntimeError):
+-    """A declared paginated or capped result could not be verified safely."""
+-
+-
+-class ExecutionPolicyLimitError(EndpointPaginationError):
+-    """A physical execution reached a configured operational safety limit."""
+-
+-
+ class ProviderLimitMismatchError(EndpointPaginationError):
+     """The provider rejected the declared physical page-size contract."""
+ 
+@@ -58,13 +50,13 @@ class RegistryEndpointExecutor:
+         policy: ExecutionPolicy | None = None,
+     ) -> None:
+         self.registry = registry or EndpointRegistry()
++        self.policy = policy or load_execution_policy()
+         self.transports = {
+             "rest": RestTransport(),
+-            "python_client": PythonClientTransport(),
++            "python_client": PythonClientTransport(self.policy),
+             **dict(transports or {}),
+         }
+         self.execution_id_factory = execution_id_factory
+-        self.policy = policy or load_execution_policy()
+ 
+     @staticmethod
+     def _validated_params(
+diff --git a/alertissimo/data_layer/execution/models.py b/alertissimo/data_layer/execution/models.py
+index 91f2fc9..0496777 100644
+--- a/alertissimo/data_layer/execution/models.py
++++ b/alertissimo/data_layer/execution/models.py
+@@ -48,6 +48,7 @@ class EndpointSpec:
+     required_matrices: tuple[str, ...] = ()
+     output_warnings: tuple[str, ...] = ()
+     citations: tuple[str, ...] = ()
++    output_type: str | None = None
+ 
+     def __post_init__(self) -> None:
+         if not isinstance(self.output_warnings, (list, tuple)):
+diff --git a/alertissimo/data_layer/execution/policy.py b/alertissimo/data_layer/execution/policy.py
+index 6fc8531..127e1e2 100644
+--- a/alertissimo/data_layer/execution/policy.py
++++ b/alertissimo/data_layer/execution/policy.py
+@@ -18,6 +18,14 @@ class ExecutionPolicyError(ValueError):
+     """The declarative execution policy is missing or invalid."""
+ 
+ 
++class EndpointPaginationError(RuntimeError):
++    """A declared paginated or capped result could not be verified safely."""
++
++
++class ExecutionPolicyLimitError(EndpointPaginationError):
++    """A physical execution reached a configured operational safety limit."""
++
++
+ @dataclass(frozen=True)
+ class ExecutionPolicy:
+     """Validated runtime representation of declarative execution limits."""
+@@ -29,6 +37,11 @@ class ExecutionPolicy:
+     evidence_max_calls: int | None = None
+     evidence_latest_walk_max_calls: int | None = None
+ 
++    @property
++    def client_iterator_result_ceiling(self) -> int:
++        """Use the default automatic pagination allowance for client-managed rows."""
++        return self.default_auto_page_size * self.max_auto_pages
++
+     def __post_init__(self) -> None:
+         # Preserve existing positional pagination-only construction; defaults
+         # still come from the packaged declaration, never Python constants.
+@@ -102,5 +115,7 @@ __all__ = [
+     "DEFAULT_EXECUTION_POLICY_PATH",
+     "ExecutionPolicy",
+     "ExecutionPolicyError",
++    "EndpointPaginationError",
++    "ExecutionPolicyLimitError",
+     "load_execution_policy",
+ ]
+diff --git a/alertissimo/data_layer/execution/registry.py b/alertissimo/data_layer/execution/registry.py
+index a0ff7d4..8c6f279 100644
+--- a/alertissimo/data_layer/execution/registry.py
++++ b/alertissimo/data_layer/execution/registry.py
+@@ -90,6 +90,7 @@ class EndpointRegistry:
+             client_method=client_method,
+             headers=endpoint_data.get("headers") or {},
+             required_matrices=output.get("required_matrices", ()),
++            output_type=output.get("type"),
+             citations=_endpoint_citations(endpoint_data.get("citations", []), context=f"{path}: {endpoint}"),
+             output_warnings=validate_output_warnings(
+                 output.get("warnings", []), source=f"{path}: {endpoint}.output.warnings",
+diff --git a/alertissimo/data_layer/execution/transports.py b/alertissimo/data_layer/execution/transports.py
+index 558b10b..b9f3704 100644
+--- a/alertissimo/data_layer/execution/transports.py
++++ b/alertissimo/data_layer/execution/transports.py
+@@ -5,12 +5,14 @@ from __future__ import annotations
+ import importlib
+ import json
+ from collections.abc import Iterator
++from itertools import islice
+ from typing import Any, Mapping
+ from urllib.parse import urlencode
+ from urllib.error import HTTPError
+ from urllib.request import Request, urlopen
+ 
+ from .models import EndpointSpec, TransportResult
++from .policy import ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
+ 
+ 
+ def http_error_status(error: Exception) -> int | None:
+@@ -120,6 +122,9 @@ class RestTransport:
+ class PythonClientTransport:
+     name = "python_client"
+ 
++    def __init__(self, policy: ExecutionPolicy | None = None) -> None:
++        self.policy = policy
++
+     def execute(
+         self,
+         spec: EndpointSpec,
+@@ -133,7 +138,20 @@ class PythonClientTransport:
+         payload = method(**dict(params))
+         # Exhaust lazy client work inside execution, retaining one replayable
+         # snapshot. Iterator failures must fail this call, not normalization.
+-        if isinstance(payload, Iterator):
++        if spec.output_type == "iterator":
++            if not isinstance(payload, (Iterator, list, tuple)):
++                raise TypeError(f"{spec.broker}/{spec.origin}/{spec.endpoint}: expected a row iterator")
++            policy = self.policy or load_execution_policy()
++            ceiling = policy.client_iterator_result_ceiling
++            rows = tuple(islice(payload, ceiling))
++            if len(rows) == ceiling:
++                route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
++                raise ExecutionPolicyLimitError(
++                    f"{route} reached the client iterator result ceiling of {ceiling} "
++                    "rows. Please narrow your search."
++                )
++            payload = rows
++        elif isinstance(payload, Iterator):
+             payload = tuple(payload)
+         return TransportResult(payload=payload, method="python")
+ 
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index aaaa0b9..05b2a87 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -860,6 +860,9 @@ mitigation, never as proof of completeness. LSST uses its permitted default of
+ 100; the previous 1000 was rejected upstream. The dated inventories record the audits.</p>
+ <p>Both ANTARES surveys reuse complete native iterators plus singular identified
+ source histories for coordinate-scoped discovery and temporal/latest cones.
++The client iterator ceiling uses the default automatic page size multiplied by
++the page allowance. Both search routes fail at 3,000 loci under the packaged
++policy. The count is per execution, before survey filtering or deduplication.
+ LSST Elasticsearch identity scoping uses the indexed array field corresponding
+ to the mapping's existing first member; a numeric array index is never an
+ Elasticsearch field.
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index 5b1245e..6e0d2ea 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -73,7 +73,7 @@
+ <li><strong>Pages followed</strong> is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.</li>
+ <li><strong>Result ceiling</strong> is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.</li>
+ <li><strong>Scan cap</strong> limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.</li>
+-<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.</li>
++<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. Narrow your search if the ceiling is reached.</li>
+ </ul>
+ <p><strong>Run-wide evidence budgets.</strong> Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.</p>
+ <p>The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
+@@ -157,16 +157,16 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ <td><code>cone_search</code></td>
+ <td>locus</td>
+ <td>Client-managed paging</td>
+-<td>Provider iterator</td>
+-<td>Consume the iterator until the provider ends it</td>
++<td>Provider iterator, local ceiling of 3000 loci</td>
++<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
+ <td>Not measurable (2026-12-13). Availability not yet probed.</td>
+ </tr>
+ <tr>
+ <td><code>search</code></td>
+ <td>locus</td>
+ <td>Client-managed paging</td>
+-<td>Provider iterator</td>
+-<td>Consume the iterator until the provider ends it</td>
++<td>Provider iterator, local ceiling of 3000 loci</td>
++<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
+ <td>Not measurable (2026-12-13). Availability not yet probed.</td>
+ </tr>
+ </tbody>
+@@ -188,16 +188,16 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ <td><code>cone_search</code></td>
+ <td>locus</td>
+ <td>Client-managed paging</td>
+-<td>Provider iterator</td>
+-<td>Consume the iterator until the provider ends it</td>
++<td>Provider iterator, local ceiling of 3000 loci</td>
++<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
+ <td>Not measurable (2026-12-13). Availability not yet probed.</td>
+ </tr>
+ <tr>
+ <td><code>search</code></td>
+ <td>locus</td>
+ <td>Client-managed paging</td>
+-<td>Provider iterator</td>
+-<td>Consume the iterator until the provider ends it</td>
++<td>Provider iterator, local ceiling of 3000 loci</td>
++<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
+ <td>Not measurable (2026-12-13). Availability not yet probed.</td>
+ </tr>
+ </tbody>
+diff --git a/docs/limits.md b/docs/limits.md
+index 6f675de..329c914 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -6,7 +6,7 @@ One row is one item returned by a provider. ALeRCE and Lasair object queries ret
+ - **Pages followed** is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.
+ - **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.
+ - **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.
+-- **Client-managed paging** is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.
++- **Client-managed paging** is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. Narrow your search if the ceiling is reached.
+ 
+ **Run-wide evidence budgets.** Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.
+ 
+@@ -31,15 +31,15 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
+-| `cone_search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
+-| `search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
++| `cone_search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-13). Availability not yet probed. |
++| `search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-13). Availability not yet probed. |
+ 
+ ## antares / ZTF
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
+-| `cone_search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
+-| `search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
++| `cone_search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-13). Availability not yet probed. |
++| `search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-13). Availability not yet probed. |
+ 
+ ## fink / LSST
+ 
+diff --git a/scripts/provider_limits.py b/scripts/provider_limits.py
+index a8b9653..b94fd06 100644
+--- a/scripts/provider_limits.py
++++ b/scripts/provider_limits.py
+@@ -67,7 +67,7 @@ _BEHAVIOUR = {
+     "Page size": "Follow another page after a full page",
+     "Result ceiling": "Fail when the returned row count reaches the ceiling",
+     "Scan cap": "Warn that the provider may have scanned an incomplete population",
+-    "Client-managed paging": "Consume the iterator until the provider ends it",
++    "Client-managed paging": "Follow the iterator to exhaustion or fail at the local result ceiling",
+ }
+ 
+ 
+@@ -92,6 +92,7 @@ def _observation(entry):
+ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+     policy = yaml.safe_load(policy_path.read_text())
+     pagination = policy["pagination"]
++    iterator_ceiling = pagination["default_auto_page_size"] * pagination["max_auto_pages"]
+     lines = [
+         "# Provider limits",
+         "",
+@@ -105,8 +106,9 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+         "- **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, "
+         "Alertissimo fails because more rows may exist.",
+         "- **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.",
+-        "- **Client-managed paging** is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. "
+-        "There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.",
++        "- **Client-managed paging** is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering "
++        f"and fails on reaching {iterator_ceiling} loci in one execution. The ceiling uses the default automatic page size "
++        "multiplied by the page allowance. Narrow your search if the ceiling is reached.",
+         "",
+         f"**Run-wide evidence budgets.** Alertissimo warns above {policy['evidence_soft_calls']} planned evidence calls "
+         f"and fails before exceeding {policy['evidence_max_calls']} actual evidence calls. "
+@@ -136,6 +138,8 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+                     behaviour += f". The provider rejects more than {route.value}"
+             if route.kind == "Scan cap":
+                 value += " alert rows per HEALPix pixel"
++            if route.kind == "Client-managed paging":
++                value += f", local ceiling of {iterator_ceiling} loci"
+             lines.append(f"| `{route.route}` | {_ROW[broker]} | {route.kind} | {value} | "
+                          f"{behaviour} | {_observation(state.get(route.key))} |")
+             if route.kind == "Page size":
+diff --git a/tests/test_build_docs.py b/tests/test_build_docs.py
+index 03c143d..7fdc144 100644
+--- a/tests/test_build_docs.py
++++ b/tests/test_build_docs.py
+@@ -175,7 +175,7 @@ def test_provider_limits_audit_renders_state_and_html_without_editing_the_checko
+     assert "200 × 3 = 600 object rows per paginated execution" in limits
+     assert limits.count("1000 × 3 = 3000 object rows per paginated execution") == 3
+     assert limits.count("Run-wide evidence budgets") == 1
+-    assert "There is no local row or page ceiling" in limits
++    assert limits.count("Provider iterator, local ceiling of 3000 loci") == 4
+     assert "maintainer runs or approves the Documentation pages workflow" in limits
+     assert provider_limits.STATE.read_text() == original
+     assert "Controlled verification." not in provider_limits.PAGE.read_text()
+diff --git a/tests/test_orchestration_antares_time.py b/tests/test_orchestration_antares_time.py
+index 222de03..ca6002c 100644
+--- a/tests/test_orchestration_antares_time.py
++++ b/tests/test_orchestration_antares_time.py
+@@ -17,7 +17,9 @@ import pytest
+ import yaml
+ 
+ from alertissimo.api import execute_dsl, validate_dsl
+-from alertissimo.data_layer.execution import ExecutionPolicy, EndpointRegistry, RegistryEndpointExecutor, TransportResult
++from alertissimo.data_layer.execution import (
++    ExecutionPolicy, ExecutionPolicyLimitError, EndpointRegistry, RegistryEndpointExecutor, TransportResult,
++)
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
+ from alertissimo.orchestration.normalization import SearchSelectionError, TimeSelectionError, normalize_workflow_execution, summary_object_identity
+@@ -120,6 +122,45 @@ def identities(portfolios):
+     return {summary_object_identity(p)[1] for p in portfolios}
+ 
+ 
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++@pytest.mark.parametrize("endpoint,params", [
++    ("search", {"query": {"query": {"match_all": {}}}}),
++    ("cone_search", {"center": "fixture center", "radius": "fixture radius"}),
++])
++@pytest.mark.parametrize("count", [2999, 3000, 3001])
++def test_antares_iterator_ceiling_bounds_materialization(monkeypatch, origin, endpoint, params, count):
++    consumed = []
++
++    def stream(**params):
++        for i in range(count):
++            consumed.append(i)
++            yield SimpleNamespace(locus_id=f"ANT-{i}")
++
++    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(**{endpoint: stream}))
++    engine = RegistryEndpointExecutor()
++    if count < 3000:
++        result = engine.execute("antares", origin, endpoint, params=params)
++        assert tuple(row.locus_id for row in result.payload) == tuple(f"ANT-{i}" for i in range(count))
++    else:
++        with pytest.raises(ExecutionPolicyLimitError, match=rf"{origin}/{endpoint}.*3000.*narrow your search"):
++            engine.execute("antares", origin, endpoint, params=params)
++    assert consumed == list(range(min(count, 3000)))
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_antares_cone_ceiling_fails_dsl_before_survey_filtering(graph, monkeypatch, origin):
++    def cone_search(center, radius):
++        # Loci without a requested survey ID count in the physical response.
++        for i in range(2):
++            yield SimpleNamespace(locus_id=f"ANT-foreign-{i}", properties={})
++
++    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(cone_search=cone_search))
++    policy = ExecutionPolicy(1, 2, Path("controlled-iterator-policy"))
++    with pytest.raises(WorkflowExecutionError, match=r"ceiling of 2 rows.*narrow your search"):
++        execute_dsl(f"objects from {origin} via antares\ninside (50,37,300arcsec)",
++                    graph=graph, executor=RegistryEndpointExecutor(policy=policy), continue_from=None)
++
++
+ @pytest.mark.parametrize("include_rubin", [False, True])
+ def test_rubin_3c273_cone_excludes_foreign_loci_without_discarding_receipts(graph, include_rubin):
+     # Identity and coordinates from the 12 December measurement capture.
