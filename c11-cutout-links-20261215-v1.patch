@@ -1,0 +1,1038 @@
+diff --git a/alertissimo/data_layer/execution/antares.py b/alertissimo/data_layer/execution/antares.py
+index 0122c77..aa470ca 100644
+--- a/alertissimo/data_layer/execution/antares.py
++++ b/alertissimo/data_layer/execution/antares.py
+@@ -1,4 +1,4 @@
+-"""ANTARES object lookups with the original catalogue-match response attached."""
++"""ANTARES object lookups and source-owned products."""
+ 
+ import json
+ from collections import defaultdict
+@@ -43,3 +43,63 @@ def get_by_lsst_dia_object_id(lsst_object_id):
+     from antares_client.search import get_by_lsst_dia_object_id as lookup
+ 
+     return _with_catalogue_matches(lookup(lsst_object_id))
++
++
++def latest_thumbnail_links(*, object_id, survey, thumbnail_url, archive_urls):
++    """Resolve the latest survey detection before requesting its PNG thumbnails."""
++    from antares_client.config import config
++    from antares_client.search import get_by_lsst_dia_object_id, get_by_ztf_object_id
++    from .transports import _latest_image_links, _latest_stamp_source
++
++    ztf = survey == "ztf"
++    oid = str(object_id)
++    lookup = get_by_ztf_object_id if ztf else get_by_lsst_dia_object_id
++    locus = lookup(oid)
++    if locus is None:
++        raise ValueError(f"ANTARES has no locus for {survey} object {oid}")
++    if ztf:
++        identities = (locus.properties.get("survey") or {}).get(survey) or {}
++        ztf_owners = {str(value) for value in (identities.get("id") or [])}
++        if locus.properties.get("ztf_object_id"):
++            ztf_owners.add(str(locus.properties["ztf_object_id"]))
++    owner_field = "ztf_object_id" if ztf else "lsst_diaSource_diaObjectId"
++    source_field = "ztf_candid" if ztf else "lsst_diaSource_diaSourceId"
++    prefix = "ztf_candidate:" if ztf else "lsst:"
++    alerts = [{"alert_id": alert.alert_id, "mjd": alert.mjd, "properties": alert.properties}
++              for alert in locus.alerts]
++    rows = []
++    for alert in alerts:
++        alert_id = alert["alert_id"]
++        if not alert_id.startswith(prefix):
++            continue
++        properties = alert["properties"]
++        owner = properties.get(owner_field)
++        if owner is None and ztf and ztf_owners == {oid}:
++            owner = oid
++        if owner is None:
++            raise ValueError(f"ANTARES {survey} alert history lacks source ownership")
++        if str(owner) != oid:
++            continue
++        native_id = alert_id.removeprefix(prefix)
++        if str(properties.get(source_field, native_id)) != native_id:
++            raise ValueError(f"ANTARES {survey} alert ID disagrees with its source ID")
++        epoch = alert["mjd"] if ztf else properties.get("lsst_diaSource_midpointMjdTai")
++        rows.append({"source_id": native_id, "mjd": epoch})
++    source_id, mjd = _latest_stamp_source(rows, oid=oid, identity="source_id", epoch="mjd", owners=())
++    alert_id = prefix + source_id
++    url = thumbnail_url.format(alert_id=quote(alert_id, safe=""))
++    with urlopen(url, timeout=config["API_TIMEOUT"]) as response:
++        thumbnail_response = json.load(response)
++    thumbnails = thumbnail_response.get("data") if isinstance(thumbnail_response, dict) else None
++    if not isinstance(thumbnails, list):
++        raise ValueError(f"ANTARES thumbnail response lacks data for {alert_id}")
++    count = (thumbnail_response.get("meta") or {}).get("count")
++    if (count is not None and count != len(thumbnails)) or (thumbnail_response.get("links") or {}).get("next"):
++        raise ValueError(f"ANTARES returned an incomplete thumbnail response for {alert_id}")
++    links = defaultdict(list)
++    for item in thumbnails:
++        if isinstance(item, dict) and isinstance(item.get("src"), str):
++            links[item.get("thumbnail_type")].append(item["src"])
++    result = _latest_image_links(oid=object_id, source_id=int(source_id), mjd=mjd,
++                                 links=links, prefixes=archive_urls, image_format="png")
++    return {**result, "locus_id": locus.locus_id, "alerts": alerts, "thumbnail_response": thumbnail_response}
+diff --git a/alertissimo/data_layer/execution/transports.py b/alertissimo/data_layer/execution/transports.py
+index 79417e0..3f3c78c 100644
+--- a/alertissimo/data_layer/execution/transports.py
++++ b/alertissimo/data_layer/execution/transports.py
+@@ -5,12 +5,14 @@ from __future__ import annotations
+ import importlib
+ import json
+ import math
++import zlib
+ from collections.abc import Iterator
++from http.client import HTTPException
+ from itertools import islice
+ from typing import Any, Mapping
+-from urllib.parse import urlencode
+ from urllib.error import HTTPError
+-from urllib.request import Request, urlopen
++from urllib.parse import urlencode
++from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+ 
+ from .models import EndpointSpec, TransportResult
+ from .policy import ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
+@@ -270,3 +272,109 @@ def fink_lsst_latest_stamp_arrays(*, diaObjectId):
+         raise ValueError(f"latest LSST source {source_id} has no complete archive stamp triplet")
+     return {**stamps, "object_id": diaObjectId, "source_id": source_id, "mjd": mjd,
+             "type": "cutout", "format": "json", "sources": rows}
++
++
++def _archive_url(uri, prefixes):
++    return (isinstance(uri, str) and uri.startswith(tuple(prefixes))
++            and not any(char.isspace() or char == "\\" for char in uri))
++
++
++class _ArchiveRedirects(HTTPRedirectHandler):
++    def __init__(self, prefixes):
++        self.prefixes = prefixes
++
++    def redirect_request(self, req, fp, code, msg, headers, newurl):
++        if not _archive_url(newurl, self.prefixes):
++            raise ValueError("redirect outside the declared image archive")
++        return super().redirect_request(req, fp, code, msg, headers, newurl)
++
++
++def _image_link_evidence(uri, *, prefixes, image_format):
++    if not uri:
++        return {"status": "missing_link"}
++    if not _archive_url(uri, prefixes):
++        return {"status": "unrecognized_archive", "uri": uri}
++    # The object API token is scoped to object lookup. The image check only
++    # reads a bounded prefix and verifies actual bytes, including empty FITS
++    # responses that still carry a successful status and a FITS media type.
++    try:
++        request = Request(uri, headers={"Range": "bytes=0-511", "Accept-Encoding": "identity"})
++        opener = build_opener(_ArchiveRedirects(prefixes))
++        with opener.open(request, timeout=10) as response:
++            prefix = response.read(512)
++            evidence = {"uri": uri, "resolved_uri": response.geturl(), "http_status": response.status}
++        if prefix.startswith(b"\x1f\x8b"):
++            prefix = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(prefix, 80)
++    except HTTPError as error:
++        error.close()
++        return {"status": "http_error", "uri": uri, "http_status": error.code}
++    except (HTTPException, OSError, ValueError, zlib.error) as error:
++        return {"status": type(error).__name__, "uri": uri}
++    if image_format == "fits":
++        valid = len(prefix) >= 80 and prefix.startswith(b"SIMPLE  =")
++    else:
++        valid = len(prefix) >= 24 and prefix.startswith(b"\x89PNG\r\n\x1a\n") and prefix[12:16] == b"IHDR"
++    status = "verified" if valid else "unexpected_content" if prefix else "empty_response"
++    return {**evidence, "status": status}
++
++
++def _latest_image_links(*, oid, source_id, mjd, links, prefixes, image_format):
++    """Build URI products for proven links and retain evidence for every role."""
++    products = []
++    checks = {}
++    mime_type = "application/fits" if image_format == "fits" else "image/png"
++    for role in ("science", "template", "difference"):
++        urls = list(dict.fromkeys(links.get(role, ())))
++        if len(urls) > 1:
++            check = {"status": "ambiguous_link", "uris": urls}
++        else:
++            check = _image_link_evidence(urls[0] if urls else None, prefixes=prefixes, image_format=image_format)
++        checks[role] = check
++        if check["status"] == "verified":
++            products.append({"object_id": oid, "source_id": source_id, "mjd": mjd, "type": "cutout",
++                             "role": role, "format": "fits" if image_format == "fits" else "image",
++                             "mime_type": mime_type, "uri": check["resolved_uri"]})
++    if not products:
++        failures = []
++        for role, check in checks.items():
++            reason = f"HTTP {check['http_status']}" if check["status"] == "http_error" else check["status"]
++            failures.append(f"{role}={reason}")
++        raise ValueError(f"latest source {source_id} has no verified cutout links ({', '.join(failures)})")
++    return {"products": products, "link_checks": checks}
++
++
++def lasair_latest_image_links(*, objectId, survey, archive_urls):
++    """Get the latest source's advertised image links from the Lasair object response."""
++    from .executor import RegistryEndpointExecutor
++    from .registry import EndpointRegistry
++
++    spec = EndpointRegistry().resolve("lasair", survey, "object")
++    headers = RegistryEndpointExecutor._resolved_headers(spec, None)
++    obj = RestTransport().execute(spec, {"objectId": str(objectId), "lasair_added": True}, headers).payload
++    ztf = survey == "ztf"
++    owner = "objectId" if ztf else "diaObjectId"
++    if not isinstance(obj, dict) or str(obj.get(owner)) != str(objectId):
++        raise ValueError("Lasair object response does not identify the requested object")
++    source_field = "candid" if ztf else "diaSourceId"
++    raw_rows = obj.get("candidates" if ztf else "diaSourcesList")
++    if not isinstance(raw_rows, list) or any(not isinstance(row, Mapping) for row in raw_rows):
++        raise ValueError("Lasair object response lacks a valid source history")
++    rows = [row for row in raw_rows if row.get(source_field) is not None] if ztf else raw_rows
++    source_id, epoch = _latest_stamp_source(
++        rows, oid=objectId, identity=source_field, epoch="jd" if ztf else "midpointMjdTai", owners=(owner,),
++    )
++    if ztf:
++        advertised = [row.get("image_urls") for row in rows if str(row[source_field]) == str(source_id)]
++    else:
++        context = obj.get("lasairData")
++        images = context.get("imageUrls") if isinstance(context, Mapping) else None
++        if not isinstance(images, list):
++            images = []
++        advertised = [row for row in images
++                      if isinstance(row, Mapping) and str(row.get(source_field)) == str(source_id)]
++    links = {role: [item[role.capitalize()] for item in advertised if isinstance(item, Mapping)
++                    and isinstance(item.get(role.capitalize()), str)]
++             for role in ("science", "template", "difference")}
++    result = _latest_image_links(oid=objectId, source_id=source_id, mjd=epoch - 2400000.5 if ztf else epoch,
++                                 links=links, prefixes=archive_urls, image_format="fits")
++    return {**result, "object_response": obj}
+diff --git a/alertissimo/data_layer/providers/antares/lsst/capabilities.yaml b/alertissimo/data_layer/providers/antares/lsst/capabilities.yaml
+index 25d08fc..ef1a1f2 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/capabilities.yaml
+@@ -1,6 +1,18 @@
+ broker: antares
+ origin: lsst
+ recipes:
++  get_cutout:
++    - target_kind: object
++      calls:
++        - endpoint: latest_thumbnail_links
++          params:
++            object_id: {from: step.target.ids}
++  get_data_product:
++    - target_kind: object
++      calls:
++        - endpoint: latest_thumbnail_links
++          params:
++            object_id: {from: step.target.ids}
+   get_classification:
+   - calls:
+     - endpoint: get_by_lsst_dia_object_id
+diff --git a/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml b/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml
+index f8dc4db..3d0f843 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml
+@@ -1,6 +1,30 @@
+ broker: antares
+ origin: lsst
+ endpoints:
++  latest_thumbnail_links:
++    citations: [none]
++    path: alertissimo.data_layer.execution.antares.latest_thumbnail_links
++    method: python
++    description: Retrieve verified cutout links for the latest detection of one LSST object.
++    transport:
++      kind: python
++      fixed_params:
++        survey: lsst
++        thumbnail_url: https://api.antares.noirlab.edu/v2/alerts/{alert_id}/thumbnails
++        archive_urls:
++          - https://storage.googleapis.com/antares-production-lsst-stamps/
++    params:
++      object_id:
++        type: string
++        required: true
++        bind: target_id
++        description: Survey object identifier for the source history and its latest cutouts.
++    output:
++      type: object
++      item: cutout_links
++    server_filters: [object_id]
++    post_filter: false
++
+   get_by_lsst_dia_object_id:
+     citations: [none]
+     path: alertissimo.data_layer.execution.antares.get_by_lsst_dia_object_id
+diff --git a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+index da48534..2f1ab47 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+@@ -1,6 +1,10 @@
+ broker: antares
+ origin: lsst
+ payloads:
++  latest_thumbnail_links:
++    endpoint: latest_thumbnail_links
++    path: products[]
++    object_partition: {mode: single}
+   locus:
+     endpoint: get_by_lsst_dia_object_id
+     path: .
+@@ -84,6 +88,22 @@ payloads:
+     object_partition:
+       mode: single
+ mappings:
++  data_product@lsst:antares.identity.object_id:
++  - latest_thumbnail_links#object_id
++  data_product@lsst:antares.identity.source_id:
++  - latest_thumbnail_links#source_id
++  data_product@lsst:antares.time.mjd:
++  - latest_thumbnail_links#mjd
++  data_product@lsst:antares.type:
++  - latest_thumbnail_links#type
++  data_product@lsst:antares.role:
++  - latest_thumbnail_links#role
++  data_product@lsst:antares.format:
++  - latest_thumbnail_links#format
++  data_product@lsst:antares.mime_type:
++  - latest_thumbnail_links#mime_type
++  data_product@lsst:antares.uri:
++  - latest_thumbnail_links#uri
+   # Locus snapshot summaries. The route and survey attribution are part of each record.
+   # description: properties.num_alerts. Alert count in this locus snapshot, including non-detections. https://antares.noirlab.edu/properties
+   summary@lsst:antares.alert_count:
+diff --git a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+index aa2a3e9..8c89dfb 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+@@ -2191,3 +2191,15 @@ unmapped:
+ - locus#catalog_match_response.meta.count:
+     reason: bookkeeping
+     candidate_meaning: Match response envelope metadata, retained in the receipt.
++- latest_thumbnail_links#alerts:
++    reason: bookkeeping
++    note: Native locus alert history used to select the owning detection.
++- latest_thumbnail_links#locus_id:
++    reason: bookkeeping
++    note: ANTARES locus identifier used to retrieve the alert history.
++- latest_thumbnail_links#thumbnail_response:
++    reason: bookkeeping
++    note: Unmodified ANTARES thumbnail listing for the selected alert.
++- latest_thumbnail_links#link_checks:
++    reason: bookkeeping
++    note: Advertised URIs and response checks, including missing, ambiguous and unusable links.
+diff --git a/alertissimo/data_layer/providers/antares/ztf/capabilities.yaml b/alertissimo/data_layer/providers/antares/ztf/capabilities.yaml
+index 7d8a2fa..131d00a 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/capabilities.yaml
+@@ -48,6 +48,18 @@ predicate_bindings:
+       parameter: query
+       elasticsearch: {field: dec, identity_field: properties.ztf_object_id}
+ recipes:
++  get_cutout:
++    - target_kind: object
++      calls:
++        - endpoint: latest_thumbnail_links
++          params:
++            object_id: {from: step.target.ids}
++  get_data_product:
++    - target_kind: object
++      calls:
++        - endpoint: latest_thumbnail_links
++          params:
++            object_id: {from: step.target.ids}
+   get_classification:
+     - calls:
+         - endpoint: get_by_ztf_object_id
+diff --git a/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml b/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml
+index c345b53..2481c67 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml
+@@ -1,6 +1,30 @@
+ broker: antares
+ origin: ztf
+ endpoints:
++  latest_thumbnail_links:
++    citations: [none]
++    path: alertissimo.data_layer.execution.antares.latest_thumbnail_links
++    method: python
++    description: Retrieve verified cutout links for the latest detection of one ZTF object.
++    transport:
++      kind: python
++      fixed_params:
++        survey: ztf
++        thumbnail_url: https://api.antares.noirlab.edu/v2/alerts/{alert_id}/thumbnails
++        archive_urls:
++          - https://storage.googleapis.com/antares-production-ztf-stamps/
++    params:
++      object_id:
++        type: string
++        required: true
++        bind: target_id
++        description: Survey object identifier for the source history and its latest cutouts.
++    output:
++      type: object
++      item: cutout_links
++    server_filters: [object_id]
++    post_filter: false
++
+   get_by_ztf_object_id:
+     citations: [none]
+     path: alertissimo.data_layer.execution.antares.get_by_ztf_object_id
+diff --git a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+index c392d21..4b10ce8 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+@@ -1,6 +1,10 @@
+ broker: antares
+ origin: ztf
+ payloads:
++  latest_thumbnail_links:
++    endpoint: latest_thumbnail_links
++    path: products[]
++    object_partition: {mode: single}
+   locus:
+     endpoint: get_by_ztf_object_id
+     path: .
+@@ -95,6 +99,22 @@ payloads:
+     object_partition:
+       mode: single
+ mappings:
++  data_product@ztf:antares.identity.object_id:
++  - latest_thumbnail_links#object_id
++  data_product@ztf:antares.identity.source_id:
++  - latest_thumbnail_links#source_id
++  data_product@ztf:antares.time.mjd:
++  - latest_thumbnail_links#mjd
++  data_product@ztf:antares.type:
++  - latest_thumbnail_links#type
++  data_product@ztf:antares.role:
++  - latest_thumbnail_links#role
++  data_product@ztf:antares.format:
++  - latest_thumbnail_links#format
++  data_product@ztf:antares.mime_type:
++  - latest_thumbnail_links#mime_type
++  data_product@ztf:antares.uri:
++  - latest_thumbnail_links#uri
+   # Locus snapshot summaries. The route and survey attribution are part of each record.
+   # description: properties.num_alerts. Alert count in this locus snapshot, including non-detections. https://antares.noirlab.edu/properties
+   summary@ztf:antares.alert_count:
+diff --git a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+index 208a9f2..36c2f97 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+@@ -2381,3 +2381,15 @@ unmapped:
+ - locus#catalog_match_response.meta.count:
+     reason: bookkeeping
+     candidate_meaning: Match response envelope metadata, retained in the receipt.
++- latest_thumbnail_links#alerts:
++    reason: bookkeeping
++    note: Native locus alert history used to select the owning detection.
++- latest_thumbnail_links#locus_id:
++    reason: bookkeeping
++    note: ANTARES locus identifier used to retrieve the alert history.
++- latest_thumbnail_links#thumbnail_response:
++    reason: bookkeeping
++    note: Unmodified ANTARES thumbnail listing for the selected alert.
++- latest_thumbnail_links#link_checks:
++    reason: bookkeeping
++    note: Advertised URIs and response checks, including missing, ambiguous and unusable links.
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml b/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
+index 7a26d11..a28cd96 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
+@@ -1,6 +1,18 @@
+ broker: lasair
+ origin: lsst
+ recipes:
++  get_cutout:
++    - target_kind: object
++      calls:
++        - endpoint: latest_image_links
++          params:
++            objectId: {from: step.target.ids}
++  get_data_product:
++    - target_kind: object
++      calls:
++        - endpoint: latest_image_links
++          params:
++            objectId: {from: step.target.ids}
+   confirm:
+   - calls:
+     - endpoint: object
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+index 1e8348c..d757491 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+@@ -5,6 +5,34 @@ transport_defaults:
+   kind: rest
+   request_encoding: form
+ endpoints:
++  latest_image_links:
++    citations: [none]
++    path: alertissimo.data_layer.execution.transports.lasair_latest_image_links
++    method: python
++    description: Retrieve verified cutout links for the latest detection of one LSST object.
++    transport:
++      kind: python
++      fixed_params:
++        survey: lsst
++        archive_urls:
++          - https://lasair.lsst.ac.uk/fits/
++          - https://lasair-lsst.lsst.ac.uk/fits/
++          - https://api.lasair.lsst.ac.uk/fits/
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
++    params:
++      objectId:
++        type: string
++        required: true
++        bind: target_id
++        description: Survey object identifier for the source history and its latest cutouts.
++    output:
++      type: object
++      item: cutout_links
++    server_filters: [objectId]
++    post_filter: false
++    projection: {supports_columns: false}
++
+   object:
+     rate_limit: "100 calls per hour per standard API account"
+     rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+index 8adb772..c31b9a8 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+@@ -2,6 +2,10 @@ broker: lasair
+ origin: lsst
+ description: Authoritative semantic mappings for fields returned by the Lasair LSST REST API.
+ payloads:
++  latest_image_links:
++    endpoint: latest_image_links
++    path: products[]
++    object_partition: {mode: single}
+   object:
+     endpoint: object
+     path: .
+@@ -57,6 +61,22 @@ payloads:
+     object_partition:
+       mode: single
+ mappings:
++  data_product@lsst:lasair.identity.object_id:
++  - latest_image_links#object_id
++  data_product@lsst:lasair.identity.source_id:
++  - latest_image_links#source_id
++  data_product@lsst:lasair.time.mjd:
++  - latest_image_links#mjd
++  data_product@lsst:lasair.type:
++  - latest_image_links#type
++  data_product@lsst:lasair.role:
++  - latest_image_links#role
++  data_product@lsst:lasair.format:
++  - latest_image_links#format
++  data_product@lsst:lasair.mime_type:
++  - latest_image_links#mime_type
++  data_product@lsst:lasair.uri:
++  - latest_image_links#uri
+   classification@tns:lasair.best.class:
+   - object#lasairData.TNS.type
+   # The native annotation adapter admits only r0b_lvra rows with a numeric score.
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
+index 8e187ca..790ad90 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
+@@ -438,3 +438,9 @@ unmapped:
+ - object#lasairData.z_fpFluxMeanErr: *legacy_forced_mean
+ - object#lasairData.y_fpFluxMean: *legacy_forced_mean
+ - object#lasairData.y_fpFluxMeanErr: *legacy_forced_mean
++- latest_image_links#object_response:
++    reason: bookkeeping
++    note: Native object response and per-source image links retained for ownership and replay.
++- latest_image_links#link_checks:
++    reason: bookkeeping
++    note: Advertised URIs and response checks, including missing, ambiguous and unusable links.
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml b/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml
+index 80e80ad..a2a7ef4 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml
+@@ -11,6 +11,18 @@ selection_bindings:
+       # Walks compile recency DESC plus identity; complete scans retain identity ordering.
+       params: {}
+ recipes:
++  get_cutout:
++    - target_kind: object
++      calls:
++        - endpoint: latest_image_links
++          params:
++            objectId: {from: step.target.ids}
++  get_data_product:
++    - target_kind: object
++      calls:
++        - endpoint: latest_image_links
++          params:
++            objectId: {from: step.target.ids}
+   semantic_search:
+     - calls:
+         - endpoint: query
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+index 34db358..5a1904b 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+@@ -6,6 +6,32 @@ transport_defaults:
+   request_encoding: form
+ 
+ endpoints:
++  latest_image_links:
++    citations: [none]
++    path: alertissimo.data_layer.execution.transports.lasair_latest_image_links
++    method: python
++    description: Retrieve verified cutout links for the latest detection of one ZTF object.
++    transport:
++      kind: python
++      fixed_params:
++        survey: ztf
++        archive_urls:
++          - https://lasair-ztf.lsst.ac.uk/lasair/static/fits/
++    rate_limit: "100 calls per hour per standard API account"
++    rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
++    params:
++      objectId:
++        type: string
++        required: true
++        bind: target_id
++        description: Survey object identifier for the source history and its latest cutouts.
++    output:
++      type: object
++      item: cutout_links
++    server_filters: [objectId]
++    post_filter: false
++    projection: {supports_columns: false}
++
+   object:
+     rate_limit: "100 calls per hour per standard API account"
+     rate_limit_source: "https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html"
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+index 2fd1a65..66ede5d 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+@@ -2,6 +2,10 @@ broker: lasair
+ origin: ztf
+ description: Minimal semantic mappings for fields returned by the Lasair ZTF REST API.
+ payloads:
++  latest_image_links:
++    endpoint: latest_image_links
++    path: products[]
++    object_partition: {mode: single}
+   object:
+     endpoint: object
+     path: .
+@@ -88,6 +92,22 @@ payloads:
+       mode: root_field
+       field: objectId
+ mappings:
++  data_product@ztf:lasair.identity.object_id:
++  - latest_image_links#object_id
++  data_product@ztf:lasair.identity.source_id:
++  - latest_image_links#source_id
++  data_product@ztf:lasair.time.mjd:
++  - latest_image_links#mjd
++  data_product@ztf:lasair.type:
++  - latest_image_links#type
++  data_product@ztf:lasair.role:
++  - latest_image_links#role
++  data_product@ztf:lasair.format:
++  - latest_image_links#format
++  data_product@ztf:lasair.mime_type:
++  - latest_image_links#mime_type
++  data_product@ztf:lasair.uri:
++  - latest_image_links#uri
+   summary@ztf:lasair.identity.object_id:
+   - object#objectId
+   - objects#objectId
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
+index 486f957..d652269 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
+@@ -498,3 +498,9 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
+       the transient hypothesis method.
++- latest_image_links#object_response:
++    reason: bookkeeping
++    note: Native object response and per-source image links retained for ownership and replay.
++- latest_image_links#link_checks:
++    reason: bookkeeping
++    note: Advertised URIs and response checks, including missing, ambiguous and unusable links.
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index 947b388..913e70d 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -393,6 +393,14 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </thead>
+ <tbody>
+ <tr>
++<td><code>latest_image_links</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
+ <td><code>object</code></td>
+ <td>object</td>
+ <td>Rate limit</td>
+@@ -472,6 +480,14 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </thead>
+ <tbody>
+ <tr>
++<td><code>latest_image_links</code></td>
++<td>object</td>
++<td>Rate limit</td>
++<td>100 calls per hour per standard API account</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
++</tr>
++<tr>
+ <td><code>object</code></td>
+ <td>object</td>
+ <td>Rate limit</td>
+diff --git a/docs/html/next-functional-work.html b/docs/html/next-functional-work.html
+index 1d9b367..21d9404 100644
+--- a/docs/html/next-functional-work.html
++++ b/docs/html/next-functional-work.html
+@@ -749,7 +749,15 @@ routes select the latest detection by observation time, breaking ties with the
+ higher native source ID. The combined receipt retains the source lookup and
+ stamp material. The product identifies the selected source and carries science,
+ template and difference arrays. An unavailable or incomplete latest triplet
+-fails the required call. Lasair and ANTARES link products remain pending.</p>
++fails the required call.</p>
++<p>ANTARES and Lasair admit object-level cutout links on both surveys, using the
++same latest-detection rule. ANTARES retrieves PNG thumbnails by native alert ID.
++Lasair retrieves FITS links from ZTF candidates or from Rubin's source-ID keyed
++image list. Each verified link produces one <code>data_product</code> with the selected
++source ID, observation time, image role, and URI. The archive check reads a
++bounded image prefix. The raw execution receipt includes verification outcomes
++for each role. A failed link leaves any verified sibling links available. A
++latest source with no verified links fails the required call.</p>
+ <p><strong>Target/work:</strong> investigate verified native stamps/image links/thumbnails and
+ ownership after higher-priority work. Reuse existing data-product structures/enums.</p>
+ <p><strong>Completion:</strong> truthful admitted routes, normalized products, shape/ownership and
+diff --git a/docs/limits.md b/docs/limits.md
+index 4acdbdf..aa029a8 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -77,6 +77,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
++| `latest_image_links` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+ | `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+ | `cone` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+ | `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
+@@ -90,6 +91,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
++| `latest_image_links` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+ | `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+ | `object` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
+ | `objects` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 4224152..a7b2125 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -647,7 +647,16 @@ routes select the latest detection by observation time, breaking ties with the
+ higher native source ID. The combined receipt retains the source lookup and
+ stamp material. The product identifies the selected source and carries science,
+ template and difference arrays. An unavailable or incomplete latest triplet
+-fails the required call. Lasair and ANTARES link products remain pending.
++fails the required call.
++
++ANTARES and Lasair admit object-level cutout links on both surveys, using the
++same latest-detection rule. ANTARES retrieves PNG thumbnails by native alert ID.
++Lasair retrieves FITS links from ZTF candidates or from Rubin's source-ID keyed
++image list. Each verified link produces one `data_product` with the selected
++source ID, observation time, image role, and URI. The archive check reads a
++bounded image prefix. The raw execution receipt includes verification outcomes
++for each role. A failed link leaves any verified sibling links available. A
++latest source with no verified links fails the required call.
+ 
+ **Target/work:** investigate verified native stamps/image links/thumbnails and
+ ownership after higher-priority work. Reuse existing data-product structures/enums.
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 61d4e42..0ee0a18 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -5,8 +5,8 @@ import yaml
+ 
+ ROOT = Path("alertissimo/data_layer/providers/antares")
+ EXPECTED_ENDPOINTS = {
+-    "lsst": {"get_by_lsst_dia_object_id", "get_by_lsst_ss_object_id", "get_by_id", "cone_search", "search"},
+-    "ztf": {"get_by_ztf_object_id", "get_by_id", "cone_search", "search"},
++    "lsst": {"get_by_lsst_dia_object_id", "get_by_lsst_ss_object_id", "get_by_id", "cone_search", "search", "latest_thumbnail_links"},
++    "ztf": {"get_by_ztf_object_id", "get_by_id", "cone_search", "search", "latest_thumbnail_links"},
+ }
+ FORBIDDEN_ENDPOINT_KEYS = {"provides", "output_type", "capabilities", "binding", "input", "value_from"}
+ ALLOWED_MAPPING_KEYS = {"broker", "origin", "payloads", "mappings", "transforms"}
+@@ -25,13 +25,16 @@ def test_python_client_endpoints(origin):
+     for name, endpoint in endpoints.items():
+         assert endpoint["method"] == "python"
+         module = ("alertissimo.data_layer.execution.antares" if name in {
+-            "get_by_ztf_object_id", "get_by_lsst_dia_object_id"
++            "get_by_ztf_object_id", "get_by_lsst_dia_object_id", "latest_thumbnail_links",
+         } else "antares_client.search")
+         assert endpoint["path"] == f"{module}.{name}"
+         assert endpoint["path"] not in OLD_REST_PATHS
+         assert not FORBIDDEN_ENDPOINT_KEYS & endpoint.keys()
+         assert "survey" not in endpoint.get("params", {})
+-        assert endpoint["output"]["type"] in {"object_or_null", "iterator"}
++        if name == "latest_thumbnail_links":
++            assert endpoint["output"] == {"type": "object", "item": "cutout_links"}
++        else:
++            assert endpoint["output"]["type"] in {"object_or_null", "iterator"}
+         params = endpoint.get("params", {})
+         assert set(endpoint.get("server_filters", [])) <= set(params)
+         assert all(definition["description"].strip() for definition in params.values())
+diff --git a/tests/test_dsl_enrichment_family.py b/tests/test_dsl_enrichment_family.py
+index 5a84ad0..eedad89 100644
+--- a/tests/test_dsl_enrichment_family.py
++++ b/tests/test_dsl_enrichment_family.py
+@@ -25,8 +25,8 @@ def source(broker="fink", origin="ztf", tail="with enrichment"):
+ @pytest.mark.parametrize("broker,expected", [
+     ("fink", {"get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}),
+     ("alerce", {"get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}),
+-    ("lasair", {"get_classification", "get_crossmatch", "get_lightcurve"}),
+-    ("antares", {"get_classification", "get_crossmatch", "get_lightcurve"}),
++    ("lasair", {"get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}),
++    ("antares", {"get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}),
+ ])
+ def test_family_expands_to_supported_concrete_gets(graph, broker, expected):
+     surface = source(broker)
+diff --git a/tests/test_dsl_retrieval_recipes.py b/tests/test_dsl_retrieval_recipes.py
+index 74f2bfb..4c420d8 100644
+--- a/tests/test_dsl_retrieval_recipes.py
++++ b/tests/test_dsl_retrieval_recipes.py
+@@ -29,7 +29,11 @@ def graph():
+     ("fink", "lsst", "data_product", "supported"),
+     ("alerce", "ztf", "data_product", "supported"),
+     ("alerce", "lsst", "data_product", "supported"),
+-    ("lasair", "lsst", "data_product", "unsupported"),
++    ("lasair", "ztf", "data_product", "supported"),
++    ("lasair", "lsst", "data_product", "supported"),
++    ("antares", "ztf", "data_product", "supported"),
++    ("antares", "lsst", "data_product", "supported"),
++    ("lasair", "lsst", "spectrum", "unsupported"),
+ ])
+ def test_retrieval_report_matches_canonical_ir(graph, broker, origin, product, status):
+     surface = parse_surface_script(
+diff --git a/tests/test_lasair_registry_architecture.py b/tests/test_lasair_registry_architecture.py
+index 143a7f6..f9a85ee 100644
+--- a/tests/test_lasair_registry_architecture.py
++++ b/tests/test_lasair_registry_architecture.py
+@@ -7,7 +7,7 @@ REGISTRY = Path("alertissimo/data_layer/providers/lasair")
+ ENDPOINT_KEYS = {
+     "path", "method", "description", "headers", "params", "output",
+     "operation_types", "server_filters", "post_filter", "projection", "citations",
+-    "enabled", "note", "notes",
++    "enabled", "note", "notes", "transport",
+     "rate_limit", "rate_limit_source", "oldest_data_served", "oldest_data_served_source",
+ }
+ FORBIDDEN_ENDPOINT_KEYS = {
+@@ -30,14 +30,14 @@ def load(origin: str, filename: str) -> dict:
+         return yaml.safe_load(stream)
+ 
+ 
+-def test_endpoint_contracts_are_physical_rest_operations() -> None:
++def test_endpoint_contracts_are_physical_operations() -> None:
+     expected = {
+         "lsst": {
+-            "object", "cone", "query", "sherlock_object", "sherlock_position",
++            "object", "cone", "query", "sherlock_object", "sherlock_position", "latest_image_links",
+         },
+         "ztf": {
+             "object", "objects", "lightcurves", "cone", "query",
+-            "sherlock_object", "sherlock_objects", "sherlock_position",
++            "sherlock_object", "sherlock_objects", "sherlock_position", "latest_image_links",
+         },
+     }
+     expected_baseurl = {
+@@ -57,8 +57,13 @@ def test_endpoint_contracts_are_physical_rest_operations() -> None:
+         for name, endpoint in endpoints.items():
+             assert set(endpoint) <= ENDPOINT_KEYS
+             assert not set(endpoint) & FORBIDDEN_ENDPOINT_KEYS
+-            assert endpoint["method"] == "POST"
+-            assert endpoint["path"].startswith("/api/")
++            if name == "latest_image_links":
++                assert endpoint["method"] == "python"
++                assert endpoint["path"] == "alertissimo.data_layer.execution.transports.lasair_latest_image_links"
++                assert endpoint["transport"]["fixed_params"]["survey"] == origin
++            else:
++                assert endpoint["method"] == "POST"
++                assert endpoint["path"].startswith("/api/")
+             assert endpoint["description"].strip()
+             assert endpoint["output"]["type"]
+             assert all("@" not in operation for operation in endpoint.get("operation_types", []))
+diff --git a/tests/test_orchestration_product_recipes.py b/tests/test_orchestration_product_recipes.py
+index 3a83090..f4a0ec3 100644
+--- a/tests/test_orchestration_product_recipes.py
++++ b/tests/test_orchestration_product_recipes.py
+@@ -1,8 +1,14 @@
+ """Product calls require explicit identity and compatible normalization evidence."""
+ 
++from io import BytesIO
++import json
++from pathlib import Path
+ import shutil
+ import sys
+ from types import SimpleNamespace
++from urllib.error import HTTPError
++from urllib.parse import unquote
++from urllib.request import Request
+ 
+ import numpy as np
+ import pytest
+@@ -10,6 +16,7 @@ import yaml
+ 
+ from alertissimo.api import execute_dsl
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult, RegistryEndpointExecutor, TransportResult
++from alertissimo.data_layer.execution import antares, transports
+ from alertissimo.data_layer.execution.transports import RestTransport
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+@@ -291,3 +298,137 @@ def test_fink_rubin_object_product_binds_latest_diasource_and_keeps_native_recei
+     product_record = _image_product(result, "lsst", "fink")
+     assert product_record.get("identity.source_id") == latest
+     assert product_record.get("payload") == {"science": [[10.]], "template": [[12.]], "difference": [[-2.]]}
++
++
++def _image_products(portfolios, origin, broker):
++    return {record.get("role"): record for portfolio in portfolios for record in portfolio.records
++            if record.semantic_type == f"data_product@{origin}:{broker}"}
++
++
++@pytest.mark.parametrize("origin,capture,source_id", [
++    ("ztf", "capture_20260813T110413Z", 1440461051415015012),
++    ("lsst", "capture_20260813T140948Z", 170666304482574503),
++])
++@pytest.mark.parametrize("all_dead", [False, True])
++def test_lasair_verifies_only_the_latest_sources_links_and_keeps_role_failures(
++    graph, monkeypatch, origin, capture, source_id, all_dead,
++):
++    file = Path(__file__).parent / "fixtures/lasair" / origin / capture / "object_default.json"
++    raw = json.loads(file.read_text())
++    oid = raw["objectId" if origin == "ztf" else "diaObjectId"]
++    if origin == "lsst":
++        # The link rows and measurement rows can arrive in different orders.
++        raw["lasairData"]["imageUrls"].reverse()
++    history = raw["candidates" if origin == "ztf" else "diaSourcesList"]
++    history.reverse()
++    monkeypatch.setenv(f"LASAIR_{origin.upper()}_TOKEN", "fixture_token")
++
++    def api(_, spec, params, headers=None):
++        assert spec.endpoint in {"object", "objects"}
++        assert headers == {"Authorization": "Token fixture_token"}
++        return TransportResult(raw if spec.endpoint == "object" else [raw])
++
++    seen = []
++
++    def image(request, timeout):
++        seen.append(request.full_url)
++        assert str(source_id) in request.full_url
++        assert request.get_header("Authorization") is None
++        assert request.get_header("Range") == "bytes=0-511"
++        if "Template" in request.full_url:
++            raise HTTPError(request.full_url, 410, "Expired", None, BytesIO())
++        header = b"SIMPLE  =                    T".ljust(80)
++        content = b"" if all_dead or "Difference" in request.full_url else header
++        response = BytesIO(content)
++        response.status = 206 if content else 200
++        response.geturl = lambda: request.full_url
++        return response
++
++    monkeypatch.setattr(RestTransport, "execute", api)
++    monkeypatch.setattr(transports, "build_opener", lambda *_: SimpleNamespace(open=image))
++    program = f"object {oid} from {origin} via lasair\nwith data_product"
++    if all_dead:
++        with pytest.raises(WorkflowExecutionError, match="science=empty_response, template=HTTP 410"):
++            execute_dsl(program, graph=graph, continue_from=None)
++    else:
++        result = execute_dsl(program, graph=graph, continue_from=None)
++        products = _image_products(result.portfolios, origin, "lasair")
++        assert set(products) == {"science"}
++        record = products["science"]
++        assert record.get("identity.source_id") == source_id
++        assert str(record.get("identity.object_id")) == str(oid)
++        assert record.get("mime_type") == "application/fits"
++        assert record.get("uri") == seen[0]
++        receipt, = result.staged.execution.steps[-1].executions
++        assert receipt.payload["object_response"] is raw
++        assert receipt.payload["link_checks"]["template"]["http_status"] == 410
++        assert receipt.payload["link_checks"]["difference"]["status"] == "empty_response"
++        replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++        assert _image_products(replay.steps[-1].portfolios, origin, "lasair")["science"].get("uri") == seen[0]
++    assert len(seen) == 3
++
++
++@pytest.mark.parametrize("origin,oid", [("ztf", "ZTF20aaaaaaa"), ("lsst", "170587117485817955")])
++def test_antares_thumbnails_have_latest_local_alert_ownership(graph, monkeypatch, origin, oid):
++    ztf = origin == "ztf"
++    prefix = "ztf_candidate:" if ztf else "lsst:"
++
++    def alert(survey, owner, source_id, mjd):
++        if survey == "ztf":
++            return SimpleNamespace(alert_id=f"ztf_candidate:{source_id}", mjd=mjd,
++                                   properties={"ztf_object_id": owner, "ztf_candid": source_id})
++        return SimpleNamespace(alert_id=f"lsst:{source_id}", mjd=mjd, properties={
++            "lsst_diaSource_diaObjectId": owner, "lsst_diaSource_diaSourceId": source_id,
++            "lsst_diaSource_midpointMjdTai": mjd,
++        })
++
++    locus = SimpleNamespace(
++        locus_id="ANTfixture", ra=10., dec=2., catalog_objects={}, tags=[], catalogs=[],
++        properties={"ztf_object_id": oid if ztf else "ZTF20foreign",
++                    "survey": {"lsst": {"dia_object_id": [123 if ztf else int(oid)]}}},
++        alerts=[alert(origin, oid, 17, 61200.), alert(origin, oid, 18, 61201.),
++                alert("lsst" if ztf else "ztf", 123 if ztf else "ZTF20foreign", 19, 61203.),
++                alert(origin, "ZTF20foreign" if ztf else 123, 20, 61202.)],
++    )
++    monkeypatch.setattr(antares, "_with_catalogue_matches", lambda value: value)
++    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(
++        get_by_ztf_object_id=lambda value: locus, get_by_lsst_dia_object_id=lambda value: locus,
++    ))
++    monkeypatch.setitem(sys.modules, "antares_client.config", SimpleNamespace(config={"API_TIMEOUT": 10}))
++    root = f"https://storage.googleapis.com/antares-production-{origin}-stamps/"
++    roles = ("science", "template", "difference")
++    thumb_payload = {"data": [{"thumbnail_type": role, "src": root + role + ".png"} for role in roles]}
++
++    def thumbnails(url, timeout):
++        assert unquote(url) == f"https://api.antares.noirlab.edu/v2/alerts/{prefix}18/thumbnails"
++        return BytesIO(json.dumps(thumb_payload).encode())
++
++    def image(request, timeout):
++        response = BytesIO(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + bytes(8))
++        response.status = 206
++        response.geturl = lambda: request.full_url
++        return response
++
++    monkeypatch.setattr(antares, "urlopen", thumbnails)
++    monkeypatch.setattr(transports, "build_opener", lambda *_: SimpleNamespace(open=image))
++    result = execute_dsl(f"object {oid} from {origin} via antares\nwith data_product",
++                         graph=graph, continue_from=None)
++    records = _image_products(result.portfolios, origin, "antares")
++    assert set(records) == set(roles)
++    for role, record in records.items():
++        assert record.get("identity.source_id") == 18
++        assert record.get("time.mjd") == 61201.
++        assert record.get("uri") == root + role + ".png"
++    receipt, = result.staged.execution.steps[-1].executions
++    assert receipt.payload["thumbnail_response"] == thumb_payload
++
++
++def test_cutout_archive_verification_bounds_origins_before_following_redirects(monkeypatch):
++    prefixes = ("https://lasair.lsst.ac.uk/fits/",)
++    monkeypatch.setattr(transports, "build_opener", lambda *_: pytest.fail("unverified archive was fetched"))
++    failed = transports._image_link_evidence("https://lasair.lsst.ac.uk.other.example/fits/x",
++                                             prefixes=prefixes, image_format="fits")
++    assert failed["status"] == "unrecognized_archive"
++    redirect = transports._ArchiveRedirects(prefixes)
++    with pytest.raises(ValueError, match="redirect outside"):
++        redirect.redirect_request(Request(prefixes[0] + "test"), None, 302, "", {}, "https://elsewhere.example/")
