@@ -17,7 +17,9 @@ import pytest
 import yaml
 
 from alertissimo.api import execute_dsl, validate_dsl
-from alertissimo.data_layer.execution import ExecutionPolicy, EndpointRegistry, RegistryEndpointExecutor, TransportResult
+from alertissimo.data_layer.execution import (
+    ExecutionPolicy, ExecutionPolicyLimitError, EndpointRegistry, RegistryEndpointExecutor, TransportResult,
+)
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
 from alertissimo.orchestration.normalization import SearchSelectionError, TimeSelectionError, normalize_workflow_execution, summary_object_identity
@@ -118,6 +120,45 @@ def program(window="10d", tail="", mode="detection", *, cone=False):
 
 def identities(portfolios):
     return {summary_object_identity(p)[1] for p in portfolios}
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@pytest.mark.parametrize("endpoint,params", [
+    ("search", {"query": {"query": {"match_all": {}}}}),
+    ("cone_search", {"center": "fixture center", "radius": "fixture radius"}),
+])
+@pytest.mark.parametrize("count", [2999, 3000, 3001])
+def test_antares_iterator_ceiling_bounds_materialization(monkeypatch, origin, endpoint, params, count):
+    consumed = []
+
+    def stream(**params):
+        for i in range(count):
+            consumed.append(i)
+            yield SimpleNamespace(locus_id=f"ANT-{i}")
+
+    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(**{endpoint: stream}))
+    engine = RegistryEndpointExecutor()
+    if count < 3000:
+        result = engine.execute("antares", origin, endpoint, params=params)
+        assert tuple(row.locus_id for row in result.payload) == tuple(f"ANT-{i}" for i in range(count))
+    else:
+        with pytest.raises(ExecutionPolicyLimitError, match=rf"{origin}/{endpoint}.*3000.*narrow your search"):
+            engine.execute("antares", origin, endpoint, params=params)
+    assert consumed == list(range(min(count, 3000)))
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_antares_cone_ceiling_fails_dsl_before_survey_filtering(graph, monkeypatch, origin):
+    def cone_search(center, radius):
+        # Loci without a requested survey ID count in the physical response.
+        for i in range(2):
+            yield SimpleNamespace(locus_id=f"ANT-foreign-{i}", properties={})
+
+    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(cone_search=cone_search))
+    policy = ExecutionPolicy(1, 2, Path("controlled-iterator-policy"))
+    with pytest.raises(WorkflowExecutionError, match=r"ceiling of 2 rows.*narrow your search"):
+        execute_dsl(f"objects from {origin} via antares\ninside (50,37,300arcsec)",
+                    graph=graph, executor=RegistryEndpointExecutor(policy=policy), continue_from=None)
 
 
 @pytest.mark.parametrize("include_rubin", [False, True])

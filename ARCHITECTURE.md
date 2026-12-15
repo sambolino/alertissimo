@@ -820,6 +820,9 @@ mitigation, never as proof of completeness. LSST uses its permitted default of
 
 Both ANTARES surveys reuse complete native iterators plus singular identified
 source histories for coordinate-scoped discovery and temporal/latest cones.
+The client iterator ceiling uses the default automatic page size multiplied by
+the page allowance. Both search routes fail at 3,000 loci under the packaged
+policy. The count is per execution, before survey filtering or deduplication.
 LSST Elasticsearch identity scoping uses the indexed array field corresponding
 to the mapping's existing first member; a numeric array index is never an
 Elasticsearch field.

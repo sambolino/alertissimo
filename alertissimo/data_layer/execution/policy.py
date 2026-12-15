@@ -18,6 +18,14 @@ class ExecutionPolicyError(ValueError):
     """The declarative execution policy is missing or invalid."""
 
 
+class EndpointPaginationError(RuntimeError):
+    """A declared paginated or capped result could not be verified safely."""
+
+
+class ExecutionPolicyLimitError(EndpointPaginationError):
+    """A physical execution reached a configured operational safety limit."""
+
+
 @dataclass(frozen=True)
 class ExecutionPolicy:
     """Validated runtime representation of declarative execution limits."""
@@ -28,6 +36,11 @@ class ExecutionPolicy:
     evidence_soft_calls: int | None = None
     evidence_max_calls: int | None = None
     evidence_latest_walk_max_calls: int | None = None
+
+    @property
+    def client_iterator_result_ceiling(self) -> int:
+        """Use the default automatic pagination allowance for client-managed rows."""
+        return self.default_auto_page_size * self.max_auto_pages
 
     def __post_init__(self) -> None:
         # Preserve existing positional pagination-only construction; defaults
@@ -102,5 +115,7 @@ __all__ = [
     "DEFAULT_EXECUTION_POLICY_PATH",
     "ExecutionPolicy",
     "ExecutionPolicyError",
+    "EndpointPaginationError",
+    "ExecutionPolicyLimitError",
     "load_execution_policy",
 ]

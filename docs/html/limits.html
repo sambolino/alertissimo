@@ -73,7 +73,7 @@
 <li><strong>Pages followed</strong> is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.</li>
 <li><strong>Result ceiling</strong> is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.</li>
 <li><strong>Scan cap</strong> limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.</li>
-<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.</li>
+<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. Narrow your search if the ceiling is reached.</li>
 </ul>
 <p><strong>Run-wide evidence budgets.</strong> Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.</p>
 <p>The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
@@ -157,16 +157,16 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td><code>cone_search</code></td>
 <td>locus</td>
 <td>Client-managed paging</td>
-<td>Provider iterator</td>
-<td>Consume the iterator until the provider ends it</td>
+<td>Provider iterator, local ceiling of 3000 loci</td>
+<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
 <td>Not measurable (2026-12-13). Availability not yet probed.</td>
 </tr>
 <tr>
 <td><code>search</code></td>
 <td>locus</td>
 <td>Client-managed paging</td>
-<td>Provider iterator</td>
-<td>Consume the iterator until the provider ends it</td>
+<td>Provider iterator, local ceiling of 3000 loci</td>
+<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
 <td>Not measurable (2026-12-13). Availability not yet probed.</td>
 </tr>
 </tbody>
@@ -188,16 +188,16 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td><code>cone_search</code></td>
 <td>locus</td>
 <td>Client-managed paging</td>
-<td>Provider iterator</td>
-<td>Consume the iterator until the provider ends it</td>
+<td>Provider iterator, local ceiling of 3000 loci</td>
+<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
 <td>Not measurable (2026-12-13). Availability not yet probed.</td>
 </tr>
 <tr>
 <td><code>search</code></td>
 <td>locus</td>
 <td>Client-managed paging</td>
-<td>Provider iterator</td>
-<td>Consume the iterator until the provider ends it</td>
+<td>Provider iterator, local ceiling of 3000 loci</td>
+<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
 <td>Not measurable (2026-12-13). Availability not yet probed.</td>
 </tr>
 </tbody>

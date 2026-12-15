@@ -48,6 +48,7 @@ class EndpointSpec:
     required_matrices: tuple[str, ...] = ()
     output_warnings: tuple[str, ...] = ()
     citations: tuple[str, ...] = ()
+    output_type: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.output_warnings, (list, tuple)):
