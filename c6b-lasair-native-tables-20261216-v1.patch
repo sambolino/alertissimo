@@ -1,0 +1,196 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 6c3104d..46e5647 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -39,7 +39,8 @@ opaque candidate source on the search step. A native query's text or the saved
+ topic name is preserved verbatim. Other `where` terms become a local filter
+ over the returned candidates. One-off native discovery uses Lasair's query
+ or the ANTARES search iterator for the requested survey. Lasair receives the
+-original conditions, with Alertissimo controlling the tables, projection and
++original conditions and each table prefix as written. Lasair validates the
++table names and reports query errors. Alertissimo sets the projection and
+ row limit. ANTARES receives the decoded query and counts all delivered loci
+ before keeping those with an identity in the requested survey. The receipt
+ keeps the original text alongside the issued parameters, and citations name
+diff --git a/alertissimo/data_layer/execution/executor.py b/alertissimo/data_layer/execution/executor.py
+index 1f9fa60..cd9d850 100644
+--- a/alertissimo/data_layer/execution/executor.py
++++ b/alertissimo/data_layer/execution/executor.py
+@@ -3,6 +3,7 @@
+ from __future__ import annotations
+ 
+ from datetime import datetime, timezone
++import json
+ import os
+ import re
+ from time import perf_counter
+@@ -228,18 +229,30 @@ class RegistryEndpointExecutor:
+                 else transport.execute(spec, params)
+             )
+         except Exception as error:
+-            for name, contract in spec.params.items():
+-                ceiling = (contract or {}).get("auto_page_size_max")
+-                if ceiling is None or name not in params:
+-                    continue
+-                status, detail = http_error_detail(error)
+-                if (status is not None and 400 <= status < 500 and status != 429
+-                        and re.search(rf"\b{re.escape(name)}\b", detail)):
+-                    route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
+-                    raise ProviderLimitMismatchError(
+-                        f"provider_limit_mismatch: {route} returned HTTP {status} for "
+-                        f"{name}={params[name]} (declared maximum {ceiling})."
+-                    ) from error
++            limits = {
++                name: ceiling for name, contract in spec.params.items()
++                if name in params and (ceiling := (contract or {}).get("auto_page_size_max")) is not None
++            }
++            lasair_query = spec.broker == "lasair" and spec.endpoint == "query"
++            if not limits and not lasair_query:
++                raise
++            status, detail = http_error_detail(error)
++            if lasair_query and status == 400:
++                try:
++                    payload = json.loads(detail)
++                except json.JSONDecodeError:
++                    payload = None
++                if isinstance(payload, dict) and isinstance(payload.get("error"), str):
++                    # Lasair can echo the SQL, including LIMIT, in its query error.
++                    raise ValueError(f"Lasair rejected the query (HTTP 400): {payload['error']}") from error
++            if status is not None and 400 <= status < 500 and status != 429:
++                for name, ceiling in limits.items():
++                    if re.search(rf"\b{re.escape(name)}\b", detail):
++                        route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
++                        raise ProviderLimitMismatchError(
++                            f"provider_limit_mismatch: {route} returned HTTP {status} for "
++                            f"{name}={params[name]} (declared maximum {ceiling})."
++                        ) from error
+             raise
+         if not isinstance(result, TransportResult):
+             raise TypeError("endpoint transports must return TransportResult")
+diff --git a/alertissimo/data_layer/transforms/sql.py b/alertissimo/data_layer/transforms/sql.py
+index 000aa0f..afccccc 100644
+--- a/alertissimo/data_layer/transforms/sql.py
++++ b/alertissimo/data_layer/transforms/sql.py
+@@ -17,7 +17,6 @@ _NATIVE_TOKENS = re.compile(
+     r"""|--|/\*|[A-Za-z_][A-Za-z0-9_]*|\S""",
+     re.DOTALL,
+ )
+-_LASAIR_NATIVE_TABLES = frozenset({"objects", "sherlock_classifications", "crossmatch_tns"})
+ _LASAIR_NATIVE_COLUMNS = {
+     "ztf": "objects.objectId,objects.ramean,objects.decmean,objects.jdmax,objects.jdmin,objects.ncand",
+     "lsst": ("objects.diaObjectId,objects.ra,objects.decl,objects.firstDiaSourceMjdTai,"
+@@ -26,22 +25,18 @@ _LASAIR_NATIVE_COLUMNS = {
+ 
+ 
+ def lasair_native_params(text: str, origin: str) -> dict:
+-    """Infer documented joins from SQL qualifiers without changing conditions."""
++    """Pass SQL qualifiers to Lasair as written, with objects for the fixed projection."""
+     tokens = _NATIVE_TOKENS.findall(text)
+     if not tokens or any(token in {"'", '"', "`", ";", "--", "/*", "#", "\0"} for token in tokens):
+         raise ValueError("Lasair native queries require one condition without comments or statement separators")
+     if any(token.lower() in {"select", "where", "union", "limit", "offset", "into", "procedure"}
+            for token in tokens):
+         raise ValueError("Lasair native queries take only conditions; Alertissimo sets the projection and row limit")
+-    joins = set()
++    tables = {"objects": None}
+     for left, dot, right in zip(tokens, tokens[1:], tokens[2:]):
+         if dot == "." and _SQL_IDENTIFIER.fullmatch(left.strip("`")) and _SQL_IDENTIFIER.fullmatch(right.strip("`")):
+-            qualifier = left.strip("`").lower()
+-            if qualifier not in _LASAIR_NATIVE_TABLES:
+-                raise ValueError(f"Lasair cannot infer a native table join for {qualifier!r}")
+-            if qualifier != "objects":
+-                joins.add(qualifier)
+-    return {"selected": _LASAIR_NATIVE_COLUMNS[origin], "tables": ",".join(("objects", *sorted(joins))),
++            tables[left] = None
++    return {"selected": _LASAIR_NATIVE_COLUMNS[origin], "tables": ",".join(tables),
+             "conditions": text, "limit": 1000, "offset": 0}
+ 
+ 
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index 836c8d8..167a20a 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -114,7 +114,8 @@ opaque candidate source on the search step. A native query's text or the saved
+ topic name is preserved verbatim. Other <code>where</code> terms become a local filter
+ over the returned candidates. One-off native discovery uses Lasair's query
+ or the ANTARES search iterator for the requested survey. Lasair receives the
+-original conditions, with Alertissimo controlling the tables, projection and
++original conditions and each table prefix as written. Lasair validates the
++table names and reports query errors. Alertissimo sets the projection and
+ row limit. ANTARES receives the decoded query and counts all delivered loci
+ before keeping those with an identity in the requested survey. The receipt
+ keeps the original text alongside the issued parameters, and citations name
+diff --git a/tests/test_dsl_delivery.py b/tests/test_dsl_delivery.py
+index be33705..7eb3bfe 100644
+--- a/tests/test_dsl_delivery.py
++++ b/tests/test_dsl_delivery.py
+@@ -2,9 +2,11 @@
+ 
+ from dataclasses import replace
+ from datetime import timedelta
++from io import BytesIO
+ import json
+ import sys
+ from types import SimpleNamespace
++from urllib.error import HTTPError
+ 
+ import pytest
+ from pydantic import ValidationError
+@@ -85,7 +87,9 @@ def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, mon
+         {identity: ids[1], ra: 15., dec: 10., epoch: mjd + 1},
+         {identity: ids[2], ra: 20., dec: 5., epoch: mjd + 2},
+     ]
+-    text = f"  objects.{ra} > 5 AND sherlock_classifications.classification != 'other.table'\n "
++    text = (f"  objects.{ra} > 5 AND sherlock_classifications.classification != 'other.table'\n"
++            " AND NewTable.score > 0 AND objects_ext.score > 0"
++            " AND `OtherTable`.`quality` > 0 AND NewTable.rank >= 1 ")
+     calls = []
+ 
+     def request(spec, params, headers=None):
+@@ -101,7 +105,7 @@ def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, mon
+     execution = execute_dsl(program, graph=graph, executor=executor, continue_from=None)
+     assert len(calls) == 1
+     assert calls[0]["conditions"] == text
+-    assert calls[0]["tables"] == "objects,sherlock_classifications"
++    assert calls[0]["tables"] == "objects,sherlock_classifications,NewTable,objects_ext,`OtherTable`"
+     assert calls[0]["selected"].split(",")[0] == f"objects.{identity}"
+     assert (calls[0]["offset"], calls[0]["limit"]) == (0, 1000)
+     receipt, = execution.staged.execution.steps[0].executions
+@@ -112,6 +116,26 @@ def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, mon
+     assert f"lasair/{origin}/query" in cite_run(execution)
+ 
+ 
++@pytest.mark.parametrize("origin", ("ztf", "lsst"))
++def test_native_lasair_reports_the_brokers_query_error(graph, monkeypatch, origin):
++    monkeypatch.setenv(f"LASAIR_{origin.upper()}_TOKEN", "fixture")
++    message = "Query with LIMIT 1000 returned: Unknown table in query: MissingTable"
++    calls = []
++
++    def reject(request):
++        assert request.full_url.endswith("/api/query/")
++        calls.append(request)
++        body = BytesIO(json.dumps({"error": message}).encode())
++        raise HTTPError(request.full_url, 400, "Bad Request", {}, body)
++
++    monkeypatch.setattr("alertissimo.data_layer.execution.transports.urlopen", reject)
++    source = f'objects from {origin} via lasair\nwhere native "MissingTable.score > 0"'
++    with pytest.raises(WorkflowExecutionError, match="Unknown table in query: MissingTable") as failure:
++        execute_dsl(source, graph=graph, continue_from=None)
++    assert len(calls) == 1
++    assert message in failure.value.workflow_run.steps[0].error
++
++
+ def test_native_lasair_fails_when_the_bounded_response_is_saturated(graph, monkeypatch):
+     monkeypatch.setenv("LASAIR_ZTF_TOKEN", "fixture")
+     calls = []
+@@ -202,8 +226,8 @@ def test_native_antares_rejects_at_3000_before_survey_filtering(graph, monkeypat
+     ("antares", '{"query":{},"query":{"match_all":{}}}', "duplicate fields"),
+     ("lasair", "objects.ncand > 3 LIMIT 10", "Alertissimo sets"),
+     ("lasair", "objects.ncand > 3 -- comment", "without comments"),
+-    ("lasair", "watchlist_hits.name = 'x'", "cannot infer"),
+-    ("lasair", "objects_ext.ra > 3", "cannot infer"),
++    ("lasair", "SELECT objects.objectId FROM objects", "Alertissimo sets"),
++    ("lasair", "objects.ncand > 3;", "without comments"),
+ ])
+ def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, text, message):
+     source = f"objects from ztf via {broker}\nwhere native {json.dumps(text)}"
