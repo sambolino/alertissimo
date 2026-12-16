@@ -104,7 +104,7 @@ endpoints:
     output:
       type: iterator
       item: locus
-    operation_types: [locus_search, object_search, object_summary]
+    operation_types: [locus_search, object_search, object_summary, native_search]
     server_filters: [query]
     post_filter: false
     projection:

@@ -180,7 +180,8 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
         "- **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.",
         "- **Client-managed paging** is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering "
         f"and fails on reaching {iterator_ceiling} loci in one execution. The ceiling uses the default automatic page size "
-        "multiplied by the page allowance. Narrow your search if the ceiling is reached.",
+        "multiplied by the page allowance. ANTARES `search` also has a fixed upper ceiling of 3000 loci. "
+        "Narrow your search if the ceiling is reached.",
         "",
         f"**Run-wide evidence budgets.** Alertissimo warns above {policy['evidence_soft_calls']} planned evidence calls "
         f"and fails before exceeding {policy['evidence_max_calls']} actual evidence calls. "

@@ -31,7 +31,7 @@ from alertissimo.data_layer.semantic_model.index import (
 from alertissimo.data_layer.semantic_model.validation import (
     validate_portfolio_against_semantic_model,
 )
-from alertissimo.data_layer.transforms.antares import LOCUS_PAYLOADS, excluded_locus_fields, has_rubin_object_id
+from alertissimo.data_layer.transforms.antares import LOCUS_PAYLOADS, excluded_locus_fields, has_rubin_object_id, has_ztf_object_id
 
 from .capability_graph import split_semantic_path
 from .classification_headline import derive_output_taxa, load_policy
@@ -705,11 +705,13 @@ def build_portfolios_from_execution(
             continue
         antares_locus = broker == "antares" and payload_key in LOCUS_PAYLOADS
         rubin_cone = antares_locus and origin == "lsst" and payload_key == "cone_loci"
-        missing_rubin_id = 0
+        native_search = antares_locus and payload_key == "search_loci" and "native_text" in params
+        check_identity = (has_rubin_object_id if origin == "lsst" else has_ztf_object_id)
+        missing_survey_id = 0
         for item in items:
             row = item.value
-            if rubin_cone and not has_rubin_object_id(row):
-                missing_rubin_id += 1
+            if (rubin_cone or native_search) and not check_identity(row):
+                missing_survey_id += 1
                 continue
             excluded_raw_fields = excluded_locus_fields(row, origin) if antares_locus else ()
             blame = None
@@ -861,10 +863,11 @@ def build_portfolios_from_execution(
                     )
                 )
 
-        if missing_rubin_id and diagnostics is not None:
+        if missing_survey_id and diagnostics is not None:
+            survey = "Rubin" if origin == "lsst" else "ZTF"
             diagnostics.append(
                 f"candidate_survey_identity_missing: {broker}/{origin}/{endpoint} "
-                f"excluded {missing_rubin_id} loci without a Rubin object ID"
+                f"excluded {missing_survey_id} loci without a {survey} object ID"
             )
 
     try:

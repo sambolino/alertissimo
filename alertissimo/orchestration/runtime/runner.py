@@ -11,13 +11,13 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor, EndpointPaginationError, ExecutionPolicyLimitError
-from alertissimo.data_layer.execution.policy import load_execution_policy
+from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, load_execution_policy
 from alertissimo.data_layer.execution.models import ExecutionResult
 from alertissimo.orchestration.binding.models import (
     BoundEndpointCall,
     StepBindingResult,
 )
-from alertissimo.orchestration.ir.models import ConfirmStep, DeriveStep, GetStep, MatchStep
+from alertissimo.orchestration.ir.models import ConfirmStep, DeriveStep, GetStep, MatchStep, SearchStep
 
 from .models import EndpointPlan, StepRun, StepRunState, WorkflowRun
 
@@ -86,6 +86,23 @@ def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
             or plan.candidate_input_from_plan is not None)
 
 
+def _native_receipt(step, call, result):
+    """Keep the authored text beside the actual request and reject saturated results."""
+    plan = call.endpoint_plan
+    ceiling = ANTARES_SEARCH_RESULT_CEILING if plan.broker == "antares" else call.params["limit"]
+    route = f"{plan.broker}/{plan.origin}/{plan.endpoint}"
+    if not isinstance(result.payload, (list, tuple)):
+        raise EndpointPaginationError(f"{route} native discovery did not return a row collection")
+    if len(result.payload) >= ceiling:
+        noun = "loci" if plan.broker == "antares" else "rows"
+        raise ExecutionPolicyLimitError(f"{route} reached the native result ceiling of {ceiling} {noun}; narrow your search.")
+    provenance = result.execution_provenance
+    return replace(result, execution_provenance=replace(
+        provenance, params={**dict(call.params), **dict(provenance.params),
+                            "native_text": step.provider_selection.text},
+    ))
+
+
 def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cache=None,
                            validate_semantic_model=True):
     """One acquisition path for strict confirmation/Gets and automatic evidence."""
@@ -95,6 +112,9 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
     )
     try:
         result = execute_bound_call(call, executor, **({"evidence_budget": budget} if budget is not None else {}))
+        if (isinstance(step, SearchStep) and step.provider_selection is not None
+            and step.provider_selection.kind == "native"):
+            result = _native_receipt(step, call, result)
         if automatic:
             # Bound parameters are actual invocation evidence even when a fake or
             # client executor omits them. Native expanded parameters win.

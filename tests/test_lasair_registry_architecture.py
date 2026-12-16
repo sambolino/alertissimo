@@ -98,7 +98,7 @@ def test_recipe_owned_endpoints_retire_operation_tags() -> None:
         endpoints = load(origin, "endpoints.yaml")["endpoints"]
         for name in names:
             assert "operation_types" not in endpoints[name]
-        assert endpoints["query"]["operation_types"] == ["sql_query"]
+        assert endpoints["query"]["operation_types"] == ["sql_query", "native_search"]
         assert endpoints["sherlock_position"]["operation_types"] == ["context_lookup"]
 
 

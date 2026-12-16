@@ -678,7 +678,7 @@ def initial_discovery_steps(workflow, graph):
     if not workflow.steps or not isinstance(workflow.steps[0], SearchStep):
         return None
     step = workflow.steps[0]
-    if len(step.sources) < 2:
+    if step.provider_selection is not None or len(step.sources) < 2:
         return None
     boundary = next((index for index, item in enumerate(workflow.steps[1:], 1)
                      if not isinstance(item, GetStep)), None)
@@ -1558,7 +1558,7 @@ def candidate_capabilities(
     step: Step, graph: CapabilityGraph
 ) -> tuple[EndpointCapability, ...]:
     if isinstance(step, SearchStep) and step.provider_selection is not None:
-        return ()
+        return validate_step_capabilities(step, graph).candidates
     keyed = {
         (item.broker, item.origin, item.endpoint): item
         for source in _sources(step)
@@ -1583,6 +1583,41 @@ def provider_selection_issue(kind: str, sources: tuple[Source, ...]) -> str | No
     return None
 
 
+def native_selection_params(text: str, endpoint: EndpointCapability) -> dict:
+    from alertissimo.data_layer.transforms.elasticsearch import antares_native_params
+    from alertissimo.data_layer.transforms.sql import lasair_native_params
+
+    if endpoint.broker == "lasair":
+        return lasair_native_params(text, endpoint.origin)
+    return antares_native_params(text)
+
+
+def _native_selection_capabilities(step: SearchStep, graph: CapabilityGraph):
+    selection = step.provider_selection
+    results = []
+    for source in step.sources:
+        routes = graph.query_endpoints(broker=source.broker, origin=source.origin,
+                                      operation_type="native_search", semantic_record_noun=step.semantic_type)
+        if len(routes) != 1:
+            reason = "native discovery requires one declared endpoint for the candidate summaries"
+        elif step.criteria or isinstance(step, ConeSearchStep) or getattr(step, "time_context", None) is not None:
+            reason = "put spatial and temporal conditions inside the native query"
+        elif step.selection is not None and source.broker == "antares":
+            reason = "ANTARES native latest requires survey-attributed detection histories"
+        else:
+            try:
+                native_selection_params(selection.text, routes[0])
+            except ValueError as error:
+                reason = str(error)
+            else:
+                results.append(SourceCapabilityResult(source, "supported", routes, "matching native discovery route"))
+                continue
+        results.append(SourceCapabilityResult(source, "unsupported", (), reason))
+    failure = next((item.reason for item in results if item.status == "unsupported"), None)
+    return CapabilityValidationResult(step.op, step.semantic_type, "unsupported" if failure else "supported",
+                                      tuple(results), failure or "matching native discovery routes")
+
+
 def validate_step_capabilities(
     step: Step, graph: CapabilityGraph
 ) -> CapabilityValidationResult:
@@ -1592,6 +1627,8 @@ def validate_step_capabilities(
     if isinstance(step, SearchStep) and step.provider_selection is not None:
         kind = step.provider_selection.kind
         issue = provider_selection_issue(kind, tuple(step.sources))
+        if issue is None and kind == "native":
+            return _native_selection_capabilities(step, graph)
         status = "unsupported" if issue else "deferred"
         reason = issue or f"not runnable yet: {kind} discovery execution is pending"
         return CapabilityValidationResult(operation, semantic_type, status, tuple(

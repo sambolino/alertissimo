@@ -1,17 +1,22 @@
-"""DSL v41 provider selections and delivery are compile-only."""
+"""DSL v41 native discovery, opaque selection and delivery contracts."""
 
 from dataclasses import replace
 from datetime import timedelta
 import json
+import sys
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
 
-from alertissimo.api import execute_dsl, validate_dsl
+from alertissimo.api import cite_run, execute_dsl, validate_dsl
+from alertissimo.data_layer.execution import RegistryEndpointExecutor
+from alertissimo.data_layer.execution.models import TransportResult
 from alertissimo.data_layer.execution.policy import load_execution_policy
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.ir import WorkflowIR
 from alertissimo.orchestration.planner import PendingExecutionError
+from alertissimo.orchestration.runtime import WorkflowExecutionError
 from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
 
 
@@ -30,20 +35,23 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
     source = (
         f"objects from {origin} via {broker}\n"
         f"where (summary.position.ra > 5 or summary.position.dec < -10) and {kind} {json.dumps(text)} "
-        "and summary.position.ra < 180\nlatest 2"
+        "and summary.position.ra < 180"
     )
+    if kind == "topic" or broker == "lasair":
+        source += "\nlatest 2"
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid
-    assert not result.is_runnable
-    assert result.plan is None
-    assert f"not runnable yet: {kind} discovery" in str(result.lowering_error)
+    assert result.is_runnable == (kind == "native")
+    if kind == "topic":
+        assert "not runnable yet: topic discovery" in str(result.lowering_error)
     workflow = result.compilation.workflow
     discovery, local = workflow.steps
     assert workflow.dsl_version == 41
     assert discovery.provider_selection.model_dump() == {"kind": kind, "text": text}
     assert (discovery.sources[0].broker, discovery.sources[0].origin) == (broker, origin)
     assert discovery.predicate is None
-    assert discovery.selection.after_step == 1
+    if discovery.selection is not None:
+        assert discovery.selection.after_step == 1
     assert local.op == "filter"
     assert local.predicate.operator == "and"
     assert local.predicate.operands[0].operator == "or"
@@ -63,6 +71,144 @@ def test_ordinary_version_40_search_loads_without_delivery_fields(graph):
     raw = {**result.compilation.workflow.model_dump(), "dsl_version": 40}
     assert "provider_selection" not in raw["steps"][0]
     assert WorkflowIR.model_validate(raw).model_dump() == raw
+
+
+@pytest.mark.parametrize("origin", ("ztf", "lsst"))
+def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, monkeypatch, origin):
+    ztf = origin == "ztf"
+    ids = ("ZTF20aaaaaaa", "ZTF20bbbbbbb", "ZTF20ccccccc") if ztf else (100, 200, 300)
+    identity, ra, dec, epoch = (("objectId", "ramean", "decmean", "jdmax") if ztf
+                               else ("diaObjectId", "ra", "decl", "lastDiaSourceMjdTai"))
+    mjd = 61200.0 + (2400000.5 if ztf else 0)
+    rows = [
+        {identity: ids[0], ra: 10., dec: -10., epoch: mjd + 4},
+        {identity: ids[1], ra: 15., dec: 10., epoch: mjd + 1},
+        {identity: ids[2], ra: 20., dec: 5., epoch: mjd + 2},
+    ]
+    text = f"  objects.{ra} > 5 AND sherlock_classifications.classification != 'other.table'\n "
+    calls = []
+
+    def request(spec, params, headers=None):
+        calls.append(dict(params))
+        assert spec.endpoint == "query" and spec.url.endswith("/api/query/")
+        assert headers["Authorization"] == "Token fixture"
+        return TransportResult(rows, status_code=200)
+
+    monkeypatch.setenv(f"LASAIR_{origin.upper()}_TOKEN", "fixture")
+    executor = RegistryEndpointExecutor(transports={"rest": SimpleNamespace(execute=request)})
+    program = (f"objects from {origin} via lasair\nwhere native {json.dumps(text)} "
+               "and summary.position.dec > 0\nlatest 1")
+    execution = execute_dsl(program, graph=graph, executor=executor, continue_from=None)
+    assert len(calls) == 1
+    assert calls[0]["conditions"] == text
+    assert calls[0]["tables"] == "objects,sherlock_classifications"
+    assert calls[0]["selected"].split(",")[0] == f"objects.{identity}"
+    assert (calls[0]["offset"], calls[0]["limit"]) == (0, 1000)
+    receipt, = execution.staged.execution.steps[0].executions
+    assert receipt.execution_provenance.params["native_text"] == text
+    assert receipt.payload == rows
+    [portfolio] = execution.portfolios
+    assert str(portfolio.records[0].get("identity.object_id")) == str(ids[2])
+    assert f"lasair/{origin}/query" in cite_run(execution)
+
+
+def test_native_lasair_fails_when_the_bounded_response_is_saturated(graph, monkeypatch):
+    monkeypatch.setenv("LASAIR_ZTF_TOKEN", "fixture")
+    calls = []
+
+    def request(spec, params, headers=None):
+        calls.append(params)
+        return TransportResult([{}] * params["limit"], status_code=200)
+
+    executor = RegistryEndpointExecutor(transports={"rest": SimpleNamespace(execute=request)})
+    source = 'objects from ztf via lasair\nwhere native "objects.ncand >= 3"'
+    with pytest.raises(WorkflowExecutionError, match="1000 rows; narrow your search"):
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert len(calls) == 1 and calls[0]["offset"] == 0
+
+
+def test_native_discovery_feeds_the_same_object_bindings_as_an_explicit_lookup(graph):
+    oid = "ZTF20acpwljl"
+    text = f" objects.objectId = '{oid}' "
+    executor = FixtureEndpointExecutor({
+        fixture_key("lasair", "ztf", "query", conditions=text, tables="objects", offset=0, limit=1000,
+                    selected="objects.objectId,objects.ramean,objects.decmean,objects.jdmax,objects.jdmin,objects.ncand"):
+            "../../../tests/fixtures/lasair/ztf/capture_20260813T110413Z/query_core.json",
+        fixture_key("fink", "ztf", "objects", objectId=oid): "fink_objects_ztf20acpwljl_quality.json",
+    })
+    source = f"objects from ztf via lasair\nwhere native {json.dumps(text)}"
+    prior = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    enriched = execute_dsl("with lightcurve via fink", graph=graph, executor=executor, continue_from=prior)
+    receipt, = enriched.staged.execution.steps[0].executions
+    assert receipt.execution_provenance.params["native_text"] == text
+    assert [(broker, endpoint) for broker, _, endpoint, _ in executor.calls] == [
+        ("lasair", "query"), ("fink", "objects"),
+    ]
+    assert any(record.semantic_type.startswith("measurement@ztf:fink")
+               for portfolio in enriched.portfolios for record in portfolio.records)
+
+
+@pytest.mark.parametrize("origin", ("ztf", "lsst"))
+def test_native_antares_keeps_raw_loci_and_materializes_only_requested_survey(graph, monkeypatch, origin):
+    text = ' { "query" : {"range": {"ra": {"gte": 2}}} }\n'
+    loci = [
+        {"locus_id": "ANTztf", "ra": 4., "dec": 2., "properties": {"ztf_object_id": "ZTF20aaaaaaa"}},
+        {"locus_id": "ANTrubin", "ra": 5., "dec": 3.,
+         "properties": {"survey": {"lsst": {"dia_object_id": [150]}}}},
+    ]
+    calls = []
+
+    def search(query):
+        calls.append(query)
+        return iter(loci)
+
+    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(search=search))
+    program = f"objects from {origin} via antares\nwhere native {json.dumps(text)}"
+    execution = execute_dsl(program, graph=graph, continue_from=None)
+    assert calls == [json.loads(text)]
+    receipt, = execution.staged.execution.steps[0].executions
+    assert receipt.execution_provenance.params["native_text"] == text
+    assert receipt.payload == tuple(loci)
+    [portfolio] = execution.portfolios
+    [record] = [record for record in portfolio.records if record.semantic_type.startswith("summary@")]
+    assert str(record.get("identity.object_id")) == ("ZTF20aaaaaaa" if origin == "ztf" else "150")
+    assert f"antares/{origin}/search" in cite_run(execution)
+    assert json.loads(cite_run(execution, format="json"))["answered_routes"] == [
+        {"broker": "antares", "origin": origin, "endpoint": "search"},
+    ]
+
+
+@pytest.mark.parametrize("origin", ("ztf", "lsst"))
+def test_native_antares_rejects_at_3000_before_survey_filtering(graph, monkeypatch, origin):
+    consumed = []
+
+    def search(query):
+        for index in range(3100):
+            consumed.append(index)
+            yield {"locus_id": f"ANT{index}", "properties": {}}
+
+    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(search=search))
+    policy = replace(load_execution_policy(), default_auto_page_size=1000, max_auto_pages=6)
+    executor = RegistryEndpointExecutor(policy=policy)
+    source = f'objects from {origin} via antares\nwhere native "{{\\"query\\": {{\\"match_all\\": {{}}}}}}"'
+    with pytest.raises(WorkflowExecutionError, match=r"3000.*narrow your search") as failure:
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert len(consumed) == 3000
+    assert not failure.value.completed_steps[0].executions
+
+
+@pytest.mark.parametrize("broker,text,message", [
+    ("antares", '{"query":{"match_all":{}},"size":10}', "Alertissimo owns paging"),
+    ("antares", '{"query":{},"query":{"match_all":{}}}', "duplicate fields"),
+    ("lasair", "objects.ncand > 3 LIMIT 10", "Alertissimo sets"),
+    ("lasair", "objects.ncand > 3 -- comment", "without comments"),
+    ("lasair", "watchlist_hits.name = 'x'", "cannot infer"),
+])
+def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, text, message):
+    source = f"objects from ztf via {broker}\nwhere native {json.dumps(text)}"
+    result = validate_dsl(source, graph=graph, continue_from=None)
+    assert result.is_valid and not result.is_runnable
+    assert message in str(result.lowering_error)
 
 
 @pytest.mark.parametrize("clauses,message", [
