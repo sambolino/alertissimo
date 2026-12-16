@@ -1,0 +1,903 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 1336d6b..0ec2410 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -43,8 +43,31 @@ original conditions, with Alertissimo controlling the tables, projection and
+ row limit. ANTARES receives the decoded query and counts all delivered loci
+ before keeping those with an identity in the requested survey. The receipt
+ keeps the original text alongside the issued parameters, and citations name
+-the answered route. The compiler exposes the IR for topics, monitoring and
+-actions while their runners are pending.
++the answered route. `alertissimo.api.monitor_dsl` runs a batch monitor through
++the ordinary planner and executor. Pass a local `state_path` and iterate over
++the `MonitorBatch` results. Each successful batch checkpoints its start time
++and reported survey/object pairs. The first batch looks back one interval.
++Structured searches intersect that polling window with any authored window.
++Explicit object lists and watch fragments refresh their IDs. The first poll
++uses the lookback window. Later polls compare each broker's latest detection
++with the last one recorded for that object, including detections delivered
++after their observation window. A watch fragment takes its IDs and brokers from
++the previous result's final Portfolios.
++
++Native monitors repeat the original request and warn from 90 percent of the
++physical ceiling. Each batch retains the original provider receipts and exposes
++new objects in its result view. If supplied, the delivery handler receives
++those objects and the authored action Steps before the checkpoint advances.
++The state file uses an adjacent process lock and an atomic replacement.
++Topics, live monitoring, and built-in export and email runners are pending.
++
++```python
++from alertissimo.api import monitor_dsl
++
++program = "objects from ztf via lasair\nmonitor batch 15min"
++for batch in monitor_dsl(program, state_path="lasair-ztf-monitor.json"):
++    print(batch.end, len(batch.portfolios))
++```
+ 
+ Beta ranking composes `with <product> using <method>` (registered local derivation
+ into a separate `@alertissimo` product) and ordinary `order by` on one produced
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index 5149de1..2b06a4d 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -7,21 +7,31 @@ and post-normalization semantic finalization themselves.
+ 
+ from __future__ import annotations
+ 
++from collections import defaultdict
++from collections.abc import Callable, Iterator
++from contextlib import contextmanager
+ from dataclasses import dataclass, replace
+-from datetime import datetime
++from datetime import datetime, timezone
+ from enum import Enum
++from hashlib import sha256
+ import json
++import math
++import os
++from pathlib import Path
++from tempfile import NamedTemporaryFile
+ from threading import RLock
++from time import sleep
+ from typing import Any, Literal
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
+-from alertissimo.data_layer.execution.policy import ExecutionPolicy
++from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, ExecutionPolicy, load_execution_policy
+ from alertissimo.data_layer.representations import Portfolio
+ from alertissimo.data_layer.runtime.capability_graph import (
+     CapabilityGraph,
+     build_capability_graph,
+ )
+ from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
++from alertissimo.data_layer.transforms.temporal import mjd_to_utc, resolve_time_context, time_bound, utc_instant
+ from alertissimo.dsl import (
+     DSLParseError,
+     SurfaceCapabilityReport,
+@@ -39,19 +49,23 @@ from alertissimo.dsl import (
+     validate_surface_fragment_semantics,
+     validate_surface_semantics,
+ )
++from alertissimo.dsl.surface import LookupCandidateSet
+ from alertissimo.orchestration.incremental import (
+     IncrementalExecutionError,
+     execute_incremental_workflow_run,
+ )
+-from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.ir import ExportStep, LookupStep, MonitorStep, NotifyStep, SearchStep, TimeContext, WorkflowIR
+ from alertissimo.orchestration.local_semantics import finalize_local_semantics
+ from alertissimo.orchestration.normalization import WorkflowPortfolioResult
++from alertissimo.orchestration.normalization.models import summary_object_identity
+ from alertissimo.orchestration.pipeline import (
+     EndpointExecutor,
+     StagedWorkflowResult,
+     execute_staged_workflow_run,
+ )
+-from alertissimo.orchestration.planner import PendingExecutionError, PlanningError, plan_workflow
++from alertissimo.orchestration.planner import (
++    BatchRunnerRequiredError, PendingExecutionError, PlanningError, plan_workflow, validate_batch_monitor,
++)
+ from alertissimo.orchestration.results import ResultViewSpec, apply_result_view
+ from alertissimo.orchestration.runtime import WorkflowRun
+ from alertissimo.orchestration.runtime.runner import WorkflowExecutionResult
+@@ -291,14 +305,17 @@ def validate_dsl(
+             plan = plan_workflow(compilation.workflow, effective_graph,
+                                  **({"previous_run": previous.run} if previous is not None else {}),
+                                  **({"policy": policy} if policy is not None else {}))
+-        except PendingExecutionError as error:
++        except (BatchRunnerRequiredError, PendingExecutionError) as error:
+             return DSLValidationResult(
+                 source=source,
+                 surface=surface,
+                 semantic=semantic,
+                 capabilities=capabilities,
+                 compilation=compilation,
+-                lowering_error=SurfaceLoweringError(str(error), code="not_runnable_yet"),
++                lowering_error=SurfaceLoweringError(
++                    str(error), code="monitor_batch_runner" if isinstance(error, BatchRunnerRequiredError)
++                    else "not_runnable_yet",
++                ),
+             )
+         except PlanningError as error:
+             return DSLValidationResult(
+@@ -368,64 +385,332 @@ def execute_dsl(
+                 name=name,
+             )
+         )
+-        execution_policy = getattr(executor, "policy", None)
+-        run = plan_workflow(compilation.workflow, effective_graph,
+-                            **({"previous_run": previous.run} if previous is not None else {}),
+-                            **({"policy": execution_policy} if execution_policy is not None else {}))
+-
+-        effective_registry = registry if registry is not None else EndpointRegistry()
+-        effective_executor = (
+-            executor
+-            if executor is not None
+-            else RegistryEndpointExecutor(registry=effective_registry)
+-        )
+-        from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+-        # Selection claims must come from the same graph used for planning.
+-        # Rebuilding it in staging would silently ignore caller-supplied claims.
+-        component_options = ({"graph": effective_graph} if any(
+-            getattr(step, "selection", None) is not None
+-            or getattr(step, "required_components", ()) or contains_collection_predicate(getattr(step, "predicate", None))
+-            for step in getattr(compilation.workflow, "steps", ())
+-        ) else {})
+-        if previous is None:
+-            staged = execute_staged_workflow_run(
+-                run,
+-                effective_registry,
+-                effective_executor,
+-                validate_semantic_model=validate_semantic_model,
+-                **component_options,
+-                **({"reference_time": reference_time} if reference_time is not None else {}),
+-            )
+-        else:
+-            staged = execute_incremental_workflow_run(
+-                run,
+-                previous,
+-                effective_registry,
+-                effective_executor,
+-                validate_semantic_model=validate_semantic_model,
+-                **component_options,
+-                **({"reference_time": reference_time} if reference_time is not None else {}),
+-            )
+-        result = finalize_local_semantics(
+-            staged.normalized,
+-            preserved_step_count=len(previous.run.steps) if previous is not None else 0,
+-        )
+-        # Continuation consumes the frozen semantic prefix, including its stored
+-        # headline interpretations, while retaining physical execution replay.
+-        staged = replace(staged, normalized=result)
+-
+-        execution = DSLExecutionResult(
+-            source=source,
+-            surface=surface,
+-            compilation=compilation,
+-            staged=staged,
+-            result=result,
++        execution = _execute_compilation(
++            source, surface, compilation, effective_graph, registry, executor,
++            previous=previous, reference_time=reference_time,
++            validate_semantic_model=validate_semantic_model,
+         )
+         if continue_from is _ContinuationMode.ACTIVE:
+-            _active_workflow = staged
++            _active_workflow = execution.staged
+         return execution
+ 
+ 
++def _execute_compilation(source, surface, compilation, graph, registry, executor, *,
++                         previous=None, reference_time=None, validate_semantic_model=True):
++    """Execute one compiled occurrence, including optional continuation replay."""
++    from alertissimo.orchestration.ir.predicates import contains_collection_predicate
++
++    execution_policy = getattr(executor, "policy", None)
++    run = plan_workflow(compilation.workflow, graph,
++                        **({"previous_run": previous.run} if previous is not None else {}),
++                        **({"policy": execution_policy} if execution_policy is not None else {}))
++    registry = registry if registry is not None else EndpointRegistry()
++    executor = executor if executor is not None else RegistryEndpointExecutor(registry=registry)
++    # Selection claims must come from the same graph used for planning.
++    options = {"validate_semantic_model": validate_semantic_model}
++    if any(getattr(step, "selection", None) is not None or getattr(step, "required_components", ())
++           or contains_collection_predicate(getattr(step, "predicate", None)) for step in compilation.workflow.steps):
++        options["graph"] = graph
++    if reference_time is not None:
++        options["reference_time"] = reference_time
++    if previous is None:
++        staged = execute_staged_workflow_run(run, registry, executor, **options)
++    else:
++        staged = execute_incremental_workflow_run(run, previous, registry, executor, **options)
++    result = finalize_local_semantics(
++        staged.normalized, preserved_step_count=len(previous.run.steps) if previous is not None else 0,
++    )
++    # Continuation consumes the frozen semantic prefix and its physical replay.
++    return DSLExecutionResult(source, surface, compilation, replace(staged, normalized=result), result)
++
++
++@dataclass(frozen=True)
++class MonitorBatch:
++    """One completed polling window and its newly reportable results."""
++
++    start: datetime
++    end: datetime
++    results: tuple[DSLExecutionResult, ...]
++    actions: tuple[ExportStep | NotifyStep, ...]
++    warnings: tuple[str, ...]
++
++    @property
++    def portfolios(self) -> tuple[Portfolio, ...]:
++        return tuple(portfolio for result in self.results
++                     for portfolio in apply_result_view(result.portfolios, result.view))
++
++
++@contextmanager
++def _monitor_lock(path: Path):
++    """Keep one runner per state path; the OS releases the lock on exit."""
++    path.parent.mkdir(parents=True, exist_ok=True)
++    with path.with_name(path.name + ".lock").open("a+b") as lock:
++        try:
++            if os.name == "nt":
++                import msvcrt
++
++                if not lock.tell():
++                    lock.write(b"\0")
++                    lock.flush()
++                lock.seek(0)
++                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
++            else:
++                import fcntl
++
++                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
++        except OSError as error:
++            raise ValueError(f"cannot acquire monitor state lock for {path}: {error}") from error
++        yield
++
++
++def _read_monitor_state(path, fingerprint):
++    try:
++        raw = path.read_text(encoding="utf-8")
++    except FileNotFoundError:
++        return None, set(), {}
++    try:
++        state = json.loads(raw)
++        if not isinstance(state, dict) or type(state.get("version")) is not int or state["version"] != 1:
++            raise ValueError("unknown state version")
++        if state.get("program") != fingerprint:
++            raise ValueError("state belongs to a different monitor program or watch list")
++        last = utc_instant(datetime.fromisoformat(state["last_run_utc"]))
++        rows = state["reported"]
++        if not isinstance(rows, list) or any(
++            not isinstance(row, list) or len(row) != 2 or any(not isinstance(value, str) or not value for value in row)
++            for row in rows
++        ):
++            raise ValueError("invalid reported object identities")
++        epochs = state.get("watch_epochs", [])
++        if not isinstance(epochs, list) or any(
++            not isinstance(row, list) or len(row) != 4
++            or any(not isinstance(key, str) or not key for key in row[:3])
++            or type(row[3]) not in (int, float) or not math.isfinite(row[3]) or row[3] <= 0
++            for row in epochs
++        ):
++            raise ValueError("invalid watched detection times")
++        return last, {tuple(row) for row in rows}, {tuple(row[:3]): row[3] for row in epochs}
++    except (ValueError, TypeError, KeyError) as error:
++        raise ValueError(f"invalid monitor state at {path}: {error}") from error
++
++
++def _write_monitor_state(path, fingerprint, end, reported, watched):
++    state = {"version": 1, "program": fingerprint, "last_run_utc": end.isoformat(), "reported": sorted(reported),
++             "watch_epochs": [(*key, epoch) for key, epoch in sorted(watched.items())]}
++    stream = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
++    temporary = Path(stream.name)
++    try:
++        with stream:
++            json.dump(state, stream)
++            stream.write("\n")
++            stream.flush()
++            os.fsync(stream.fileno())
++        temporary.replace(path)
++    finally:
++        temporary.unlink(missing_ok=True)
++
++
++def _watch_surfaces(fragment, result):
++    """Freeze the final materialized objects with their available survey/broker identities."""
++    groups = defaultdict(set)
++    for portfolio in result.portfolios:
++        identity = summary_object_identity(portfolio)
++        if identity is None:
++            raise ValueError("monitor batch requires one survey/object identity for each watched portfolio")
++        origin, oid = identity
++        brokers = tuple(sorted({record.semantic_type.partition(":")[2] for record in portfolio.records
++                                if record.semantic_type.startswith(f"summary@{origin}:")
++                                and str(record.get("identity.object_id")) == oid}))
++        if not brokers or not all(brokers):
++            raise ValueError("monitor batch requires an identified broker for each watched object")
++        groups[(origin, brokers)].add(oid)
++    if not groups:
++        raise ValueError("monitor batch requires a non-empty materialized watch list")
++    return tuple(SurfaceScript(
++        candidates=LookupCandidateSet(
++            origins=(origin,), broker=brokers[0] if len(brokers) == 1 else None,
++            brokers=brokers if len(brokers) > 1 else (), ids=tuple(sorted(ids)), target_kind="object",
++        ), clauses=fragment.clauses,
++    ) for (origin, brokers), ids in sorted(groups.items()))
++
++
++def _monitor_window(workflow, start, end):
++    search = workflow.steps[0]
++    if not isinstance(search, SearchStep) or search.provider_selection is not None:
++        return workflow
++    context = search.time_context
++    mode = context.mode if context is not None else "detection"
++    if context is not None:
++        authored = resolve_time_context(context.model_dump(), end)
++        start, end = max(start, authored["start"]), min(end, authored["end"])
++        if start > end:
++            return None
++    bounded = search.model_copy(update={"time_context": TimeContext(mode=mode, start_time=start, end_time=end)})
++    return workflow.model_copy(update={"steps": [bounded, *workflow.steps[1:]]})
++
++
++def _watch_times(portfolio, identity):
++    origin, oid = identity
++    scale = "tai" if origin == "lsst" else "utc"
++    for record in portfolio.records:
++        if str(record.get("identity.object_id")) != oid:
++            continue
++        if record.semantic_type.startswith(f"summary@{origin}:"):
++            epoch = record.get("time.last_mjd")
++        elif record.semantic_type.startswith(f"measurement@{origin}:") and record.get("identity.source_id") is not None:
++            if not any(path.startswith("photometry.") and path.endswith((".mag", ".flux"))
++                       and "limit" not in path.split(".") and type(value) in (int, float) and math.isfinite(value)
++                       for path, value in record.fields.items()):
++                continue
++            epoch = record.get("time.mjd")
++        else:
++            continue
++        if type(epoch) in (int, float) and math.isfinite(epoch) and epoch > 0:
++            yield record.semantic_type.partition(":")[2], mjd_to_utc(epoch, scale)
++
++
++def _updated_watches(result, watch_ids, start, end, watched):
++    """Compare per-broker detection times with the last captured watch material."""
++    lower, upper = time_bound(time_context={"start": start, "end": end}, bound="range", encoding="mjd")
++    current = {}
++    views = result.result.steps if len(result.result.steps) == 1 else (result.result.steps[0], result.result.steps[-1])
++    for view in views:
++        for portfolio in view.portfolios:
++            identity = summary_object_identity(portfolio)
++            if identity not in watch_ids:
++                continue
++            for broker, epoch in _watch_times(portfolio, identity):
++                if epoch <= upper:
++                    key = (*identity, broker)
++                    current[key] = max(epoch, current.get(key, 0))
++    advanced = {key[:2] for key, epoch in current.items() if epoch > watched.get(key, lower)}
++    for key, epoch in current.items():
++        watched[key] = max(epoch, watched.get(key, 0))
++    return advanced, {key[:2] for key in current}
++
++
++def _select_monitor_results(result, start, end, reported, watched, policy):
++    retained = []
++    warnings = []
++    unknown = 0
++    root = result.workflow.steps[0]
++    watch_ids = {(source.origin, str(oid)) for source in root.sources for oid in root.target.ids} if isinstance(
++        root, LookupStep) else set()
++    advanced, observed = _updated_watches(result, watch_ids, start, end, watched) if watch_ids else (set(), set())
++    for portfolio in result.portfolios:
++        identity = summary_object_identity(portfolio)
++        if identity is None:
++            unknown += 1
++            continue
++        if identity in reported:
++            continue
++        if watch_ids:
++            if identity not in watch_ids:
++                continue
++            if identity not in observed:
++                unknown += 1
++            if identity not in advanced:
++                continue
++        reported.add(identity)
++        retained.append(portfolio)
++    if unknown:
++        warnings.append(f"Skipped {unknown} candidates without sufficient object identity or detection time.")
++    for receipt in result.staged.execution.steps[0].executions:
++        provenance = receipt.execution_provenance
++        if "native_text" not in provenance.params:
++            continue
++        cap = (min(ANTARES_SEARCH_RESULT_CEILING, policy.client_iterator_result_ceiling)
++               if provenance.broker == "antares" else provenance.params["limit"])
++        rows = len(receipt.payload)
++        if rows * 10 >= cap * 9:
++            route = f"{provenance.broker}/{provenance.origin}/{provenance.endpoint}"
++            warnings.append(f"{route} returned {rows} of {cap} rows; narrow your search before it reaches the ceiling.")
++    steps = result.result.steps
++    filtered = replace(result.result, steps=(*steps[:-1], replace(steps[-1], materialized_portfolios=tuple(retained))))
++    return replace(result, staged=replace(result.staged, normalized=filtered), result=filtered), warnings
++
++
++def _monitor_now():
++    return datetime.now(timezone.utc)
++
++
++def monitor_dsl(
++    source: str,
++    *,
++    state_path: str | Path,
++    continue_from: DSLExecutionResult | None = None,
++    graph: CapabilityGraph | None = None,
++    registry: EndpointRegistry | None = None,
++    executor: EndpointExecutor | None = None,
++    deliver: Callable[[MonitorBatch], None] | None = None,
++) -> Iterator[MonitorBatch]:
++    """Yield committed batches from a repeating DSL program and a local checkpoint.
++
++    A fragment uses the final objects of an explicit prior execution as a fixed
++    watch list. Each poll acquires fresh material. A delivery handler runs before
++    checkpointing and receives only new results plus the declared action steps.
++    Close the iterator to release the checkpoint lock.
++    """
++    graph = graph if graph is not None else build_capability_graph()
++    registry = registry if registry is not None else EndpointRegistry()
++    executor = executor if executor is not None else RegistryEndpointExecutor(registry=registry)
++    policy = getattr(executor, "policy", None) or load_execution_policy()
++    surface, _ = _parse_dsl_turn(source, continue_from=continue_from)
++    surfaces = _watch_surfaces(surface, continue_from) if isinstance(surface, SurfaceFragment) else (surface,)
++    programs = tuple(compile_surface(script, graph=graph) for script in surfaces)
++    monitors = tuple(step for step in programs[0].workflow.steps if isinstance(step, MonitorStep))
++    if len(monitors) != 1 or monitors[0].mode != "batch":
++        raise ValueError("monitor_dsl requires a monitor batch clause")
++    monitor = monitors[0]
++    roots = tuple(program.workflow.steps[0] for program in programs)
++    validate_batch_monitor(monitor, policy, sum(len(root.target.ids) for root in roots if isinstance(root, LookupStep)))
++    if any(isinstance(root, SearchStep) and root.provider_selection is not None
++           and root.provider_selection.kind == "topic" for root in roots):
++        raise PendingExecutionError("not runnable yet: topic discovery execution is pending")
++    actions = tuple(step for step in programs[0].workflow.steps if isinstance(step, (ExportStep, NotifyStep)))
++    if actions and deliver is None:
++        raise PendingExecutionError("not runnable yet: declared monitor actions require a delivery handler")
++
++    fingerprint = sha256(json.dumps(
++        [program.model_dump(mode="json") for program in programs], sort_keys=True,
++    ).encode()).hexdigest()
++    programs = tuple(program.model_copy(update={
++        "workflow": program.workflow.model_copy(update={"steps": [
++            step for step in program.workflow.steps if not isinstance(step, (MonitorStep, ExportStep, NotifyStep))
++        ]}),
++    }) for program in programs)
++    path = Path(state_path).expanduser().resolve()
++    with _monitor_lock(path):
++        last, reported, watched = _read_monitor_state(path, fingerprint)
++        while True:
++            end = _monitor_now()
++            if last is not None:
++                if end < last:
++                    raise ValueError("monitor clock is earlier than the last committed batch")
++                remaining = (last + monitor.interval - end).total_seconds()
++                if remaining > 0:
++                    sleep(remaining)
++                    continue
++            start = last if last is not None else end - monitor.interval
++            results, warnings = [], []
++            next_reported, next_watched = reported.copy(), watched.copy()
++            for program in programs:
++                workflow = _monitor_window(program.workflow, start, end)
++                if workflow is None:
++                    continue
++                compilation = program.model_copy(update={"workflow": workflow})
++                result = _execute_compilation(source, surface, compilation, graph, registry, executor, reference_time=end)
++                result, notices = _select_monitor_results(result, start, end, next_reported, next_watched, policy)
++                results.append(result)
++                warnings.extend(notices)
++            batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings))
++            if deliver is not None and batch.portfolios:
++                deliver(batch)
++            _write_monitor_state(path, fingerprint, end, next_reported, next_watched)
++            last, reported, watched = end, next_reported, next_watched
++            yield batch
++
++
+ def cite_run(run: DSLExecutionResult | WorkflowExecutionResult, *,
+             format: Literal["text", "bibtex", "json"] = "text") -> str:
+     """Render credits for the answered calls in a completed run, without network access."""
+@@ -440,7 +725,9 @@ __all__ = [
+     "DSLExecutionResult",
+     "DSLValidationResult",
+     "IncrementalExecutionError",
++    "MonitorBatch",
+     "cite_run",
+     "execute_dsl",
++    "monitor_dsl",
+     "validate_dsl",
+ ]
+diff --git a/alertissimo/orchestration/planner/__init__.py b/alertissimo/orchestration/planner/__init__.py
+index e2f046b..3c166cc 100644
+--- a/alertissimo/orchestration/planner/__init__.py
++++ b/alertissimo/orchestration/planner/__init__.py
+@@ -2,6 +2,7 @@
+ 
+ from alertissimo.orchestration.runtime import EndpointPlan, PredicateRealization, WorkflowRun
+ from .planner import (
++    BatchRunnerRequiredError,
+     PendingExecutionError,
+     PlanningAmbiguityError,
+     PlanningDeferredError,
+@@ -10,6 +11,7 @@ from .planner import (
+     UnsupportedStepError,
+     plan_step,
+     plan_workflow,
++    validate_batch_monitor,
+ )
+ from .predicate_realization import realize_predicate
+ 
+@@ -17,6 +19,7 @@ __all__ = [
+     "EndpointPlan",
+     "PredicateRealization",
+     "WorkflowRun",
++    "BatchRunnerRequiredError",
+     "PendingExecutionError",
+     "PlanningAmbiguityError",
+     "PlanningDeferredError",
+@@ -25,5 +28,6 @@ __all__ = [
+     "UnsupportedStepError",
+     "plan_step",
+     "plan_workflow",
++    "validate_batch_monitor",
+     "realize_predicate",
+ ]
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 3a2dca3..8fb3c5b 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -98,6 +98,10 @@ class PendingExecutionError(PlanningDeferredError):
+     """An admitted workflow uses a clause whose execution is pending."""
+ 
+ 
++class BatchRunnerRequiredError(PlanningError):
++    """A repeating program must be handed to the batch runner."""
++
++
+ class PlanningNotApplicableError(PlanningError):
+     """Raised for a local/orchestration step that needs no provider endpoint."""
+ 
+@@ -1185,12 +1189,22 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
+     return reports, warnings
+ 
+ 
++def validate_batch_monitor(step: MonitorStep, policy: ExecutionPolicy, watched_count: int) -> None:
++    minimum = policy.monitor_min_batch_seconds
++    if step.interval.total_seconds() < minimum:
++        raise PlanningError(f"monitor batch interval must be at least {minimum} seconds")
++    maximum = policy.monitor_max_watched_objects
++    if watched_count > maximum:
++        raise PlanningError(f"monitor supports at most {maximum} watched objects; narrow your search")
++
++
+ def _check_delivery_execution(
+     workflow: WorkflowIR, policy: ExecutionPolicy | None, *, continuation: bool,
+ ) -> None:
+     if workflow.dsl_version < DELIVERY_LANGUAGE_VERSION:
+         return
+     reasons = []
++    batch = False
+     for step in workflow.steps:
+         if (isinstance(step, SearchStep) and step.provider_selection is not None
+             and step.provider_selection.kind == "topic"):
+@@ -1198,20 +1212,20 @@ def _check_delivery_execution(
+         elif isinstance(step, MonitorStep) and step.mode is not None:
+             if step.mode == "batch":
+                 policy = policy or load_execution_policy()
+-                minimum = policy.monitor_min_batch_seconds
+-                if step.interval.total_seconds() < minimum:
+-                    raise PlanningError(f"monitor batch interval must be at least {minimum} seconds")
+                 initial = workflow.steps[0]
+-                maximum = policy.monitor_max_watched_objects
+-                if not continuation and isinstance(initial, LookupStep) and len(initial.target.ids or ()) > maximum:
+-                    raise PlanningError(f"monitor supports at most {maximum} watched objects; narrow your search")
+-            reasons.append(f"monitor {step.mode} execution is pending")
++                watched = len(initial.target.ids) if isinstance(initial, LookupStep) and not continuation else 0
++                validate_batch_monitor(step, policy, watched)
++                batch = True
++            else:
++                reasons.append(f"monitor {step.mode} execution is pending")
+         elif isinstance(step, ExportStep):
+             reasons.append(f"{step.format} export execution is pending")
+         elif isinstance(step, NotifyStep):
+             reasons.append(f"{step.channel} notification execution is pending")
+     if reasons:
+         raise PendingExecutionError("not runnable yet: " + "; ".join(dict.fromkeys(reasons)))
++    if batch:
++        raise BatchRunnerRequiredError("monitor batch requires monitor_dsl with a local state path")
+ 
+ 
+ def plan_workflow(
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index 239483f..b078cc8 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -118,8 +118,29 @@ original conditions, with Alertissimo controlling the tables, projection and
+ row limit. ANTARES receives the decoded query and counts all delivered loci
+ before keeping those with an identity in the requested survey. The receipt
+ keeps the original text alongside the issued parameters, and citations name
+-the answered route. The compiler exposes the IR for topics, monitoring and
+-actions while their runners are pending.</p>
++the answered route. <code>alertissimo.api.monitor_dsl</code> runs a batch monitor through
++the ordinary planner and executor. Pass a local <code>state_path</code> and iterate over
++the <code>MonitorBatch</code> results. Each successful batch checkpoints its start time
++and reported survey/object pairs. The first batch looks back one interval.
++Structured searches intersect that polling window with any authored window.
++Explicit object lists and watch fragments refresh their IDs. The first poll
++uses the lookback window. Later polls compare each broker's latest detection
++with the last one recorded for that object, including detections delivered
++after their observation window. A watch fragment takes its IDs and brokers from
++the previous result's final Portfolios.</p>
++<p>Native monitors repeat the original request and warn from 90 percent of the
++physical ceiling. Each batch retains the original provider receipts and exposes
++new objects in its result view. If supplied, the delivery handler receives
++those objects and the authored action Steps before the checkpoint advances.
++The state file uses an adjacent process lock and an atomic replacement.
++Topics, live monitoring, and built-in export and email runners are pending.</p>
++<div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">alertissimo.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">monitor_dsl</span>
++
++<span class="n">program</span> <span class="o">=</span> <span class="s2">"objects from ztf via lasair</span><span class="se">\n</span><span class="s2">monitor batch 15min"</span>
++<span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">monitor_dsl</span><span class="p">(</span><span class="n">program</span><span class="p">,</span> <span class="n">state_path</span><span class="o">=</span><span class="s2">"lasair-ztf-monitor.json"</span><span class="p">):</span>
++    <span class="nb">print</span><span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">portfolios</span><span class="p">))</span>
++</code></pre></div>
++</div>
+ <p>Beta ranking composes <code>with &lt;product&gt; using &lt;method&gt;</code> (registered local derivation
+ into a separate <code>@alertissimo</code> product) and ordinary <code>order by</code> on one produced
+ attribute. <code>ranked by</code> remains in grammar/code as retained, unscoped future custom
+diff --git a/tests/test_dsl_delivery.py b/tests/test_dsl_delivery.py
+index efdc7aa..659a81d 100644
+--- a/tests/test_dsl_delivery.py
++++ b/tests/test_dsl_delivery.py
+@@ -15,7 +15,7 @@ from alertissimo.data_layer.execution.models import TransportResult
+ from alertissimo.data_layer.execution.policy import load_execution_policy
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+ from alertissimo.orchestration.ir import WorkflowIR
+-from alertissimo.orchestration.planner import PendingExecutionError
++from alertissimo.orchestration.planner import BatchRunnerRequiredError, PendingExecutionError
+ from alertissimo.orchestration.runtime import WorkflowExecutionError
+ from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
+ 
+@@ -316,6 +316,7 @@ def test_batch_fragment_preserves_executed_prefix(graph):
+     assert result.is_valid and not result.is_runnable
+     assert result.compilation.workflow.steps[:-1] == prior.workflow.steps
+     assert result.compilation.workflow.steps[-1].interval == timedelta(hours=1)
+-    with pytest.raises(PendingExecutionError, match="monitor batch"):
++    assert result.lowering_error.code == "monitor_batch_runner"
++    with pytest.raises(BatchRunnerRequiredError, match="monitor batch"):
+         execute_dsl("monitor batch 1h", graph=graph, executor=executor, continue_from=prior)
+     assert executor.calls == calls and prior.to_dict() == before
+diff --git a/tests/test_dsl_monitor_batch.py b/tests/test_dsl_monitor_batch.py
+new file mode 100644
+index 0000000..856d9f2
+--- /dev/null
++++ b/tests/test_dsl_monitor_batch.py
+@@ -0,0 +1,220 @@
++"""Exercise the batch runner through real compilation, binding and normalization."""
++
++from contextlib import closing
++from dataclasses import replace
++from datetime import datetime, timedelta, timezone
++import json
++
++import pytest
++
++import alertissimo.api as api
++from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.execution.policy import load_execution_policy
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.data_layer.transforms.temporal import time_bound
++from alertissimo.orchestration.normalization.models import summary_object_identity
++from alertissimo.orchestration.planner import PendingExecutionError, PlanningError
++from alertissimo.orchestration.runtime import WorkflowExecutionError
++
++
++NOW = datetime(2026, 12, 15, tzinfo=timezone.utc)
++INTERVAL = timedelta(minutes=15)
++FIRST, SECOND = "ZTF20aaaaaaa", "ZTF20bbbbbbb"
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++@pytest.fixture
++def clock(monkeypatch):
++    class Clock:
++        def __init__(self):
++            self.now = NOW
++            self.delays = []
++
++        def wait(self, seconds):
++            self.delays.append(seconds)
++            self.now += timedelta(seconds=seconds)
++
++    clock = Clock()
++    monkeypatch.setattr(api, "_monitor_now", lambda: clock.now)
++    monkeypatch.setattr(api, "sleep", clock.wait)
++    return clock
++
++
++def mjd(instant, *, scale="utc"):
++    return time_bound(time_context={"start": instant}, bound="start", encoding="mjd", time_scale=scale)
++
++
++def ids(batch):
++    return [summary_object_identity(portfolio) for portfolio in batch.portfolios]
++
++
++class Broker:
++    def __init__(self, read, *, policy=None):
++        self.read = read
++        self.policy = policy or load_execution_policy()
++        self.calls = []
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        self.calls.append((broker, origin, endpoint, params))
++        payload = self.read(endpoint, params)
++        return ExecutionResult(payload, InternalExecutionProvenance(
++            InternalExecutionId(f"monitor:{len(self.calls)}"), broker, origin, endpoint,
++            params=dict(params), status="success",
++        ))
++
++
++def test_structured_poll_checks_detections_and_resumes_from_the_committed_window(graph, clock, tmp_path):
++    path = tmp_path / "batch.json"
++
++    def read(endpoint, params):
++        if endpoint == "query_objects":
++            return {"items": [
++                {"oid": FIRST, "meanra": 10, "meandec": 2, "lastmjd": mjd(clock.now - timedelta(minutes=3))},
++                {"oid": SECOND, "meanra": 10, "meandec": 2, "lastmjd": mjd(NOW + timedelta(minutes=12))},
++            ]}
++        assert endpoint == "query_lightcurve"
++        oid = params["oid"]
++        observed = clock.now - timedelta(minutes=3) if oid == FIRST else NOW + timedelta(minutes=12)
++        return {"detections": [{"oid": oid, "candid": 1, "mjd": mjd(observed), "fid": 1, "magpsf": 20,
++                                "sigmapsf": 0.1}], "non_detections": []}
++
++    executor = Broker(read)
++    source = "objects from ztf via alerce\nmonitor batch 15min"
++    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor)) as runner:
++        initial = next(runner)
++        assert ids(initial) == [("ztf", FIRST)]
++        assert (initial.start, initial.end) == (NOW - INTERVAL, NOW)
++        assert len(initial.results[0].staged.execution.steps[0].executions) == 3
++    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor)) as runner:
++        resumed = next(runner)
++        assert ids(resumed) == [("ztf", SECOND)]
++        assert (resumed.start, resumed.end) == (NOW, NOW + INTERVAL)
++        assert ids(next(runner)) == []
++
++    time_filters = [params["lastmjd"][0] for _, _, endpoint, params in executor.calls if endpoint == "query_objects"]
++    assert time_filters == pytest.approx([mjd(NOW - INTERVAL), mjd(NOW), mjd(NOW + INTERVAL)])
++    assert clock.delays == [900, 900]
++    state = json.loads(path.read_text())
++    assert state["last_run_utc"] == (NOW + 2 * INTERVAL).isoformat()
++    assert state["reported"] == [["ztf", FIRST], ["ztf", SECOND]]
++
++
++def test_structured_authored_window_intersects_the_batch_window(graph, clock, tmp_path):
++    executor = Broker(lambda endpoint, params: {"items": []})
++    source = "objects from ztf via alerce\nlast within 5min\nmonitor batch 15min"
++    with closing(api.monitor_dsl(source, state_path=tmp_path / "windows.json", graph=graph, executor=executor)) as runner:
++        batch = next(runner)
++    actual = batch.results[0].workflow.steps[0].time_context
++    assert actual.mode == "last"
++    assert actual.start_time == NOW - timedelta(minutes=5) and actual.end_time == NOW
++    assert executor.calls[0][-1]["lastmjd"] == pytest.approx([mjd(actual.start_time), mjd(actual.end_time)])
++
++
++@pytest.mark.parametrize("from_fragment", [False, True])
++def test_watch_polls_fixed_ids_and_requires_a_fresh_detection(graph, clock, tmp_path, from_fragment):
++    cut = NOW - INTERVAL - timedelta(minutes=5)
++    payload = {"oid": FIRST, "meanra": 10, "meandec": 2, "lastmjd": mjd(cut)}
++    executor = Broker(lambda *_: dict(payload))
++    lookup = f"object {FIRST} from ztf via alerce"
++    prior = api.execute_dsl(lookup, continue_from=None, graph=graph, executor=executor) if from_fragment else None
++    before = prior.to_dict() if prior else None
++    source = "monitor batch 15min" if from_fragment else lookup + "\nmonitor batch 15min"
++    path = tmp_path / "watch.json"
++
++    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor, continue_from=prior)) as runner:
++        assert not next(runner).portfolios
++    # The broker delivered a newer detection from before the last polling window.
++    payload["lastmjd"] = mjd(cut + timedelta(minutes=1))
++    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor, continue_from=prior)) as runner:
++        assert ids(next(runner)) == [("ztf", FIRST)]
++        payload["lastmjd"] = mjd(NOW + timedelta(minutes=20))
++        assert not next(runner).portfolios
++
++    assert [params["oid"] for _, _, _, params in executor.calls] == [FIRST] * (4 if from_fragment else 3)
++    if prior:
++        assert prior.to_dict() == before
++
++
++def test_rubin_watches_compare_native_tai_to_the_utc_batch_window(graph, clock, tmp_path):
++    # Five seconds before the UTC start is inside if the TAI offset is ignored.
++    payload = {"oid": 123, "lastmjd": mjd(NOW - INTERVAL - timedelta(seconds=5), scale="tai")}
++    executor = Broker(lambda *_: dict(payload))
++    source = "object 123 from lsst via alerce\nmonitor batch 15min"
++    with closing(api.monitor_dsl(source, state_path=tmp_path / "rubin.json", graph=graph, executor=executor)) as runner:
++        assert ids(next(runner)) == []
++        payload["lastmjd"] = mjd(NOW + timedelta(seconds=5), scale="tai")
++        assert ids(next(runner)) == [("lsst", "123")]
++
++
++def test_native_batches_keep_query_receipts_and_warn_near_the_cap(graph, clock, tmp_path):
++    policy = replace(load_execution_policy(), default_auto_page_size=10, max_auto_pages=1)
++    rows = [{"locus_id": "ANTone", "ra": 21.5, "dec": -4.0, "properties": {"ztf_object_id": FIRST}}] * 9
++    executor = Broker(lambda *_: rows, policy=policy)
++    text = ' { "query": {"match_all": {}} }\n'
++    source = f"objects from ztf via antares\nwhere native {json.dumps(text)}\nmonitor batch 15min"
++    with closing(api.monitor_dsl(source, state_path=tmp_path / "native.json", graph=graph, executor=executor)) as runner:
++        first = next(runner)
++        second = next(runner)
++    assert ids(first) == [("ztf", FIRST)] and not second.portfolios
++    assert all(params["query"] == json.loads(text) for _, _, _, params in executor.calls)
++    assert all(batch.results[0].staged.execution.steps[0].executions[0].execution_provenance.params["native_text"] == text
++               for batch in (first, second))
++    assert "9 of 10 rows" in first.warnings[0] and "narrow your search" in first.warnings[0]
++
++
++def test_failed_delivery_and_failed_poll_leave_the_previous_checkpoint(graph, clock, tmp_path):
++    path = tmp_path / "delivery.json"
++    source = f"object {FIRST} from ztf via alerce\nmonitor batch 15min\nexport as jsonl"
++    payload = {"oid": FIRST, "lastmjd": mjd(NOW - timedelta(minutes=1))}
++    executor = Broker(lambda *_: payload)
++    with pytest.raises(PendingExecutionError, match="delivery handler"):
++        next(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor))
++    assert not executor.calls and not path.exists()
++
++    def failing(batch):
++        assert ids(batch) == [("ztf", FIRST)]
++        assert batch.actions[0].format == "jsonl"
++        raise RuntimeError("delivery interrupted")
++
++    with pytest.raises(RuntimeError, match="delivery interrupted"):
++        next(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor, deliver=failing))
++    assert not path.exists()
++
++    reports = []
++    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor, deliver=reports.append)) as runner:
++        next(runner)
++        previous = path.read_bytes()
++        assert len(reports) == 1 and ids(reports[0]) == [("ztf", FIRST)]
++
++    def unavailable(*_):
++        raise TimeoutError("fixture unavailable")
++
++    with pytest.raises(WorkflowExecutionError, match="TimeoutError"):
++        next(api.monitor_dsl(source, state_path=path, graph=graph, executor=Broker(unavailable), deliver=reports.append))
++    assert path.read_bytes() == previous and len(reports) == 1
++
++
++def test_watch_cap_and_checkpoint_lock_are_enforced_before_provider_calls(graph, clock, tmp_path):
++    path = tmp_path / "locked.json"
++    policy = replace(load_execution_policy(), monitor_max_watched_objects=1)
++    executor = Broker(lambda endpoint, params: {"oid": params["oid"]}, policy=policy)
++    with pytest.raises(PlanningError, match="narrow your search"):
++        next(api.monitor_dsl(f"objects {FIRST},{SECOND} from ztf via alerce\nmonitor batch 15min",
++                             state_path=path, graph=graph, executor=executor))
++    assert not executor.calls
++
++    source = f"object {FIRST} from ztf via alerce\nmonitor batch 15min"
++    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor)) as runner:
++        first = next(runner)
++        assert "without sufficient object identity or detection time" in first.warnings[0]
++        with pytest.raises(ValueError, match="state lock"):
++            next(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor))
++        assert len(executor.calls) == 1
++    with pytest.raises(ValueError, match="different monitor program"):
++        next(api.monitor_dsl(source.replace(FIRST, SECOND), state_path=path, graph=graph, executor=executor))
++    assert len(executor.calls) == 1
