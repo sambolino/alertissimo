@@ -7,21 +7,31 @@ and post-normalization semantic finalization themselves.
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
+from hashlib import sha256
 import json
+import math
+import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from threading import RLock
+from time import sleep
 from typing import Any, Literal
 
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
-from alertissimo.data_layer.execution.policy import ExecutionPolicy
+from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, ExecutionPolicy, load_execution_policy
 from alertissimo.data_layer.representations import Portfolio
 from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     build_capability_graph,
 )
 from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
+from alertissimo.data_layer.transforms.temporal import mjd_to_utc, resolve_time_context, time_bound, utc_instant
 from alertissimo.dsl import (
     DSLParseError,
     SurfaceCapabilityReport,
@@ -39,19 +49,23 @@ from alertissimo.dsl import (
     validate_surface_fragment_semantics,
     validate_surface_semantics,
 )
+from alertissimo.dsl.surface import LookupCandidateSet
 from alertissimo.orchestration.incremental import (
     IncrementalExecutionError,
     execute_incremental_workflow_run,
 )
-from alertissimo.orchestration.ir import WorkflowIR
+from alertissimo.orchestration.ir import ExportStep, LookupStep, MonitorStep, NotifyStep, SearchStep, TimeContext, WorkflowIR
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from alertissimo.orchestration.normalization import WorkflowPortfolioResult
+from alertissimo.orchestration.normalization.models import summary_object_identity
 from alertissimo.orchestration.pipeline import (
     EndpointExecutor,
     StagedWorkflowResult,
     execute_staged_workflow_run,
 )
-from alertissimo.orchestration.planner import PendingExecutionError, PlanningError, plan_workflow
+from alertissimo.orchestration.planner import (
+    BatchRunnerRequiredError, PendingExecutionError, PlanningError, plan_workflow, validate_batch_monitor,
+)
 from alertissimo.orchestration.results import ResultViewSpec, apply_result_view
 from alertissimo.orchestration.runtime import WorkflowRun
 from alertissimo.orchestration.runtime.runner import WorkflowExecutionResult
@@ -291,14 +305,17 @@ def validate_dsl(
             plan = plan_workflow(compilation.workflow, effective_graph,
                                  **({"previous_run": previous.run} if previous is not None else {}),
                                  **({"policy": policy} if policy is not None else {}))
-        except PendingExecutionError as error:
+        except (BatchRunnerRequiredError, PendingExecutionError) as error:
             return DSLValidationResult(
                 source=source,
                 surface=surface,
                 semantic=semantic,
                 capabilities=capabilities,
                 compilation=compilation,
-                lowering_error=SurfaceLoweringError(str(error), code="not_runnable_yet"),
+                lowering_error=SurfaceLoweringError(
+                    str(error), code="monitor_batch_runner" if isinstance(error, BatchRunnerRequiredError)
+                    else "not_runnable_yet",
+                ),
             )
         except PlanningError as error:
             return DSLValidationResult(
@@ -368,62 +385,331 @@ def execute_dsl(
                 name=name,
             )
         )
-        execution_policy = getattr(executor, "policy", None)
-        run = plan_workflow(compilation.workflow, effective_graph,
-                            **({"previous_run": previous.run} if previous is not None else {}),
-                            **({"policy": execution_policy} if execution_policy is not None else {}))
-
-        effective_registry = registry if registry is not None else EndpointRegistry()
-        effective_executor = (
-            executor
-            if executor is not None
-            else RegistryEndpointExecutor(registry=effective_registry)
-        )
-        from alertissimo.orchestration.ir.predicates import contains_collection_predicate
-        # Selection claims must come from the same graph used for planning.
-        # Rebuilding it in staging would silently ignore caller-supplied claims.
-        component_options = ({"graph": effective_graph} if any(
-            getattr(step, "selection", None) is not None
-            or getattr(step, "required_components", ()) or contains_collection_predicate(getattr(step, "predicate", None))
-            for step in getattr(compilation.workflow, "steps", ())
-        ) else {})
-        if previous is None:
-            staged = execute_staged_workflow_run(
-                run,
-                effective_registry,
-                effective_executor,
-                validate_semantic_model=validate_semantic_model,
-                **component_options,
-                **({"reference_time": reference_time} if reference_time is not None else {}),
-            )
-        else:
-            staged = execute_incremental_workflow_run(
-                run,
-                previous,
-                effective_registry,
-                effective_executor,
-                validate_semantic_model=validate_semantic_model,
-                **component_options,
-                **({"reference_time": reference_time} if reference_time is not None else {}),
-            )
-        result = finalize_local_semantics(
-            staged.normalized,
-            preserved_step_count=len(previous.run.steps) if previous is not None else 0,
-        )
-        # Continuation consumes the frozen semantic prefix, including its stored
-        # headline interpretations, while retaining physical execution replay.
-        staged = replace(staged, normalized=result)
-
-        execution = DSLExecutionResult(
-            source=source,
-            surface=surface,
-            compilation=compilation,
-            staged=staged,
-            result=result,
+        execution = _execute_compilation(
+            source, surface, compilation, effective_graph, registry, executor,
+            previous=previous, reference_time=reference_time,
+            validate_semantic_model=validate_semantic_model,
         )
         if continue_from is _ContinuationMode.ACTIVE:
-            _active_workflow = staged
+            _active_workflow = execution.staged
         return execution
+
+
+def _execute_compilation(source, surface, compilation, graph, registry, executor, *,
+                         previous=None, reference_time=None, validate_semantic_model=True):
+    """Execute one compiled occurrence, including optional continuation replay."""
+    from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+
+    execution_policy = getattr(executor, "policy", None)
+    run = plan_workflow(compilation.workflow, graph,
+                        **({"previous_run": previous.run} if previous is not None else {}),
+                        **({"policy": execution_policy} if execution_policy is not None else {}))
+    registry = registry if registry is not None else EndpointRegistry()
+    executor = executor if executor is not None else RegistryEndpointExecutor(registry=registry)
+    # Selection claims must come from the same graph used for planning.
+    options = {"validate_semantic_model": validate_semantic_model}
+    if any(getattr(step, "selection", None) is not None or getattr(step, "required_components", ())
+           or contains_collection_predicate(getattr(step, "predicate", None))
+           for step in getattr(compilation.workflow, "steps", ())):
+        options["graph"] = graph
+    if reference_time is not None:
+        options["reference_time"] = reference_time
+    if previous is None:
+        staged = execute_staged_workflow_run(run, registry, executor, **options)
+    else:
+        staged = execute_incremental_workflow_run(run, previous, registry, executor, **options)
+    result = finalize_local_semantics(
+        staged.normalized, preserved_step_count=len(previous.run.steps) if previous is not None else 0,
+    )
+    # Continuation consumes the frozen semantic prefix and its physical replay.
+    return DSLExecutionResult(source, surface, compilation, replace(staged, normalized=result), result)
+
+
+@dataclass(frozen=True)
+class MonitorBatch:
+    """One completed polling window and its newly reportable results."""
+
+    start: datetime
+    end: datetime
+    results: tuple[DSLExecutionResult, ...]
+    actions: tuple[ExportStep | NotifyStep, ...]
+    warnings: tuple[str, ...]
+
+    @property
+    def portfolios(self) -> tuple[Portfolio, ...]:
+        return tuple(portfolio for result in self.results
+                     for portfolio in apply_result_view(result.portfolios, result.view))
+
+
+@contextmanager
+def _monitor_lock(path: Path):
+    """Keep one runner per state path; the OS releases the lock on exit."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.with_name(path.name + ".lock").open("a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                if not lock.tell():
+                    lock.write(b"\0")
+                    lock.flush()
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise ValueError(f"cannot acquire monitor state lock for {path}: {error}") from error
+        yield
+
+
+def _read_monitor_state(path, fingerprint):
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None, set(), {}
+    try:
+        state = json.loads(raw)
+        if not isinstance(state, dict) or type(state.get("version")) is not int or state["version"] != 1:
+            raise ValueError("unknown state version")
+        if state.get("program") != fingerprint:
+            raise ValueError("state belongs to a different monitor program or watch list")
+        last = utc_instant(datetime.fromisoformat(state["last_run_utc"]))
+        rows = state["reported"]
+        if not isinstance(rows, list) or any(
+            not isinstance(row, list) or len(row) != 2 or any(not isinstance(value, str) or not value for value in row)
+            for row in rows
+        ):
+            raise ValueError("invalid reported object identities")
+        epochs = state.get("watch_epochs", [])
+        if not isinstance(epochs, list) or any(
+            not isinstance(row, list) or len(row) != 4
+            or any(not isinstance(key, str) or not key for key in row[:3])
+            or type(row[3]) not in (int, float) or not math.isfinite(row[3]) or row[3] <= 0
+            for row in epochs
+        ):
+            raise ValueError("invalid watched detection times")
+        return last, {tuple(row) for row in rows}, {tuple(row[:3]): row[3] for row in epochs}
+    except (ValueError, TypeError, KeyError) as error:
+        raise ValueError(f"invalid monitor state at {path}: {error}") from error
+
+
+def _write_monitor_state(path, fingerprint, end, reported, watched):
+    state = {"version": 1, "program": fingerprint, "last_run_utc": end.isoformat(), "reported": sorted(reported),
+             "watch_epochs": [(*key, epoch) for key, epoch in sorted(watched.items())]}
+    stream = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            json.dump(state, stream)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _watch_surfaces(fragment, result):
+    """Freeze the final materialized objects with their available survey/broker identities."""
+    groups = defaultdict(set)
+    for portfolio in result.portfolios:
+        identity = summary_object_identity(portfolio)
+        if identity is None:
+            raise ValueError("monitor batch requires one survey/object identity for each watched portfolio")
+        origin, oid = identity
+        brokers = tuple(sorted({record.semantic_type.partition(":")[2] for record in portfolio.records
+                                if record.semantic_type.startswith(f"summary@{origin}:")
+                                and str(record.get("identity.object_id")) == oid}))
+        if not brokers or not all(brokers):
+            raise ValueError("monitor batch requires an identified broker for each watched object")
+        groups[(origin, brokers)].add(oid)
+    if not groups:
+        raise ValueError("monitor batch requires a non-empty materialized watch list")
+    return tuple(SurfaceScript(
+        candidates=LookupCandidateSet(
+            origins=(origin,), broker=brokers[0] if len(brokers) == 1 else None,
+            brokers=brokers if len(brokers) > 1 else (), ids=tuple(sorted(ids)), target_kind="object",
+        ), clauses=fragment.clauses,
+    ) for (origin, brokers), ids in sorted(groups.items()))
+
+
+def _monitor_window(workflow, start, end):
+    search = workflow.steps[0]
+    if not isinstance(search, SearchStep) or search.provider_selection is not None:
+        return workflow
+    context = search.time_context
+    mode = context.mode if context is not None else "detection"
+    if context is not None:
+        authored = resolve_time_context(context.model_dump(), end)
+        start, end = max(start, authored["start"]), min(end, authored["end"])
+        if start > end:
+            return None
+    bounded = search.model_copy(update={"time_context": TimeContext(mode=mode, start_time=start, end_time=end)})
+    return workflow.model_copy(update={"steps": [bounded, *workflow.steps[1:]]})
+
+
+def _watch_times(portfolio, identity):
+    origin, oid = identity
+    scale = "tai" if origin == "lsst" else "utc"
+    for record in portfolio.records:
+        if str(record.get("identity.object_id")) != oid:
+            continue
+        if record.semantic_type.startswith(f"summary@{origin}:"):
+            epoch = record.get("time.last_mjd")
+        elif record.semantic_type.startswith(f"measurement@{origin}:") and record.get("identity.source_id") is not None:
+            if not any(path.startswith("photometry.") and path.endswith((".mag", ".flux"))
+                       and "limit" not in path.split(".") and type(value) in (int, float) and math.isfinite(value)
+                       for path, value in record.fields.items()):
+                continue
+            epoch = record.get("time.mjd")
+        else:
+            continue
+        if type(epoch) in (int, float) and math.isfinite(epoch) and epoch > 0:
+            yield record.semantic_type.partition(":")[2], mjd_to_utc(epoch, scale)
+
+
+def _updated_watches(result, watch_ids, start, end, watched):
+    """Compare per-broker detection times with the last captured watch material."""
+    lower, upper = time_bound(time_context={"start": start, "end": end}, bound="range", encoding="mjd")
+    current = {}
+    views = result.result.steps if len(result.result.steps) == 1 else (result.result.steps[0], result.result.steps[-1])
+    for view in views:
+        for portfolio in view.portfolios:
+            identity = summary_object_identity(portfolio)
+            if identity not in watch_ids:
+                continue
+            for broker, epoch in _watch_times(portfolio, identity):
+                if epoch <= upper:
+                    key = (*identity, broker)
+                    current[key] = max(epoch, current.get(key, 0))
+    advanced = {key[:2] for key, epoch in current.items() if epoch > watched.get(key, lower)}
+    for key, epoch in current.items():
+        watched[key] = max(epoch, watched.get(key, 0))
+    return advanced, {key[:2] for key in current}
+
+
+def _select_monitor_results(result, start, end, reported, watched, policy):
+    retained = []
+    warnings = []
+    unknown = 0
+    root = result.workflow.steps[0]
+    watch_ids = {(source.origin, str(oid)) for source in root.sources for oid in root.target.ids} if isinstance(
+        root, LookupStep) else set()
+    advanced, observed = _updated_watches(result, watch_ids, start, end, watched) if watch_ids else (set(), set())
+    for portfolio in result.portfolios:
+        identity = summary_object_identity(portfolio)
+        if identity is None:
+            unknown += 1
+            continue
+        if identity in reported:
+            continue
+        if watch_ids:
+            if identity not in watch_ids:
+                continue
+            if identity not in observed:
+                unknown += 1
+            if identity not in advanced:
+                continue
+        reported.add(identity)
+        retained.append(portfolio)
+    if unknown:
+        warnings.append(f"Skipped {unknown} candidates without sufficient object identity or detection time.")
+    for receipt in result.staged.execution.steps[0].executions:
+        provenance = receipt.execution_provenance
+        if "native_text" not in provenance.params:
+            continue
+        cap = (min(ANTARES_SEARCH_RESULT_CEILING, policy.client_iterator_result_ceiling)
+               if provenance.broker == "antares" else provenance.params["limit"])
+        rows = len(receipt.payload)
+        if rows * 10 >= cap * 9:
+            route = f"{provenance.broker}/{provenance.origin}/{provenance.endpoint}"
+            warnings.append(f"{route} returned {rows} of {cap} rows; narrow your search before it reaches the ceiling.")
+    steps = result.result.steps
+    filtered = replace(result.result, steps=(*steps[:-1], replace(steps[-1], materialized_portfolios=tuple(retained))))
+    return replace(result, staged=replace(result.staged, normalized=filtered), result=filtered), warnings
+
+
+def _monitor_now():
+    return datetime.now(timezone.utc)
+
+
+def monitor_dsl(
+    source: str,
+    *,
+    state_path: str | Path,
+    continue_from: DSLExecutionResult | None = None,
+    graph: CapabilityGraph | None = None,
+    registry: EndpointRegistry | None = None,
+    executor: EndpointExecutor | None = None,
+    deliver: Callable[[MonitorBatch], None] | None = None,
+) -> Iterator[MonitorBatch]:
+    """Yield committed batches from a repeating DSL program and a local checkpoint.
+
+    A fragment uses the final objects of an explicit prior execution as a fixed
+    watch list. Each poll acquires fresh material. A delivery handler runs before
+    checkpointing and receives only new results plus the declared action steps.
+    Close the iterator to release the checkpoint lock.
+    """
+    graph = graph if graph is not None else build_capability_graph()
+    registry = registry if registry is not None else EndpointRegistry()
+    executor = executor if executor is not None else RegistryEndpointExecutor(registry=registry)
+    policy = getattr(executor, "policy", None) or load_execution_policy()
+    surface, _ = _parse_dsl_turn(source, continue_from=continue_from)
+    surfaces = _watch_surfaces(surface, continue_from) if isinstance(surface, SurfaceFragment) else (surface,)
+    programs = tuple(compile_surface(script, graph=graph) for script in surfaces)
+    monitors = tuple(step for step in programs[0].workflow.steps if isinstance(step, MonitorStep))
+    if len(monitors) != 1 or monitors[0].mode != "batch":
+        raise ValueError("monitor_dsl requires a monitor batch clause")
+    monitor = monitors[0]
+    roots = tuple(program.workflow.steps[0] for program in programs)
+    validate_batch_monitor(monitor, policy, sum(len(root.target.ids) for root in roots if isinstance(root, LookupStep)))
+    if any(isinstance(root, SearchStep) and root.provider_selection is not None
+           and root.provider_selection.kind == "topic" for root in roots):
+        raise PendingExecutionError("not runnable yet: topic discovery execution is pending")
+    actions = tuple(step for step in programs[0].workflow.steps if isinstance(step, (ExportStep, NotifyStep)))
+    if actions and deliver is None:
+        raise PendingExecutionError("not runnable yet: declared monitor actions require a delivery handler")
+
+    fingerprint = sha256(json.dumps(
+        [program.model_dump(mode="json") for program in programs], sort_keys=True,
+    ).encode()).hexdigest()
+    programs = tuple(program.model_copy(update={
+        "workflow": program.workflow.model_copy(update={"steps": [
+            step for step in program.workflow.steps if not isinstance(step, (MonitorStep, ExportStep, NotifyStep))
+        ]}),
+    }) for program in programs)
+    path = Path(state_path).expanduser().resolve()
+    with _monitor_lock(path):
+        last, reported, watched = _read_monitor_state(path, fingerprint)
+        while True:
+            end = _monitor_now()
+            if last is not None:
+                if end < last:
+                    raise ValueError("monitor clock is earlier than the last committed batch")
+                remaining = (last + monitor.interval - end).total_seconds()
+                if remaining > 0:
+                    sleep(remaining)
+                    continue
+            start = last if last is not None else end - monitor.interval
+            results, warnings = [], []
+            next_reported, next_watched = reported.copy(), watched.copy()
+            for program in programs:
+                workflow = _monitor_window(program.workflow, start, end)
+                if workflow is None:
+                    continue
+                compilation = program.model_copy(update={"workflow": workflow})
+                result = _execute_compilation(source, surface, compilation, graph, registry, executor, reference_time=end)
+                result, notices = _select_monitor_results(result, start, end, next_reported, next_watched, policy)
+                results.append(result)
+                warnings.extend(notices)
+            batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings))
+            if deliver is not None and batch.portfolios:
+                deliver(batch)
+            _write_monitor_state(path, fingerprint, end, next_reported, next_watched)
+            last, reported, watched = end, next_reported, next_watched
+            yield batch
 
 
 def cite_run(run: DSLExecutionResult | WorkflowExecutionResult, *,
@@ -440,7 +726,9 @@ __all__ = [
     "DSLExecutionResult",
     "DSLValidationResult",
     "IncrementalExecutionError",
+    "MonitorBatch",
     "cite_run",
     "execute_dsl",
+    "monitor_dsl",
     "validate_dsl",
 ]

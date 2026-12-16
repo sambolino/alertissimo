@@ -43,8 +43,31 @@ original conditions, with Alertissimo controlling the tables, projection and
 row limit. ANTARES receives the decoded query and counts all delivered loci
 before keeping those with an identity in the requested survey. The receipt
 keeps the original text alongside the issued parameters, and citations name
-the answered route. The compiler exposes the IR for topics, monitoring and
-actions while their runners are pending.
+the answered route. `alertissimo.api.monitor_dsl` runs a batch monitor through
+the ordinary planner and executor. Pass a local `state_path` and iterate over
+the `MonitorBatch` results. Each successful batch checkpoints its start time
+and reported survey/object pairs. The first batch looks back one interval.
+Structured searches intersect that polling window with any authored window.
+Explicit object lists and watch fragments refresh their IDs. The first poll
+uses the lookback window. Later polls compare each broker's latest detection
+with the last one recorded for that object, including detections delivered
+after their observation window. A watch fragment takes its IDs and brokers from
+the previous result's final Portfolios.
+
+Native monitors repeat the original request and warn from 90 percent of the
+physical ceiling. Each batch retains the original provider receipts and exposes
+new objects in its result view. If supplied, the delivery handler receives
+those objects and the authored action Steps before the checkpoint advances.
+The state file uses an adjacent process lock and an atomic replacement.
+Topics, live monitoring, and built-in export and email runners are pending.
+
+```python
+from alertissimo.api import monitor_dsl
+
+program = "objects from ztf via lasair\nmonitor batch 15min"
+for batch in monitor_dsl(program, state_path="lasair-ztf-monitor.json"):
+    print(batch.end, len(batch.portfolios))
+```
 
 Beta ranking composes `with <product> using <method>` (registered local derivation
 into a separate `@alertissimo` product) and ordinary `order by` on one produced
