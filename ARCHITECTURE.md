@@ -67,7 +67,7 @@ physical ceiling. Each batch retains the original provider receipts and exposes
 new objects in its result view. If supplied, the delivery handler receives
 those objects and the authored action Steps before the checkpoint advances.
 The state file uses an adjacent process lock and an atomic replacement.
-Topics, live monitoring, and built-in email delivery are pending.
+Topics and live monitoring are pending.
 
 One-off runs and nonempty monitor batches accept `export as json`,
 `jsonl`, `csv`, `ecsv`, or `watchlist-csv`. Supply `to "path"` to
@@ -86,6 +86,25 @@ Monitor JSON Lines appends each reported batch. The other formats replace
 the previous file with the latest nonempty batch. An interruption between
 export and the checkpoint can cause a batch to be written again on restart.
 A custom delivery handler owns delivery when supplied.
+
+`notify email to me` uses `ALERTISSIMO_EMAIL_TO`. An explicit recipient uses
+`notify email to "name@example.org"`. Alertissimo sends one digest for a one-off
+run or a nonempty monitor batch. Each digest includes up to 25 objects in
+result order, their survey, position, values used by the program, broker links
+and run citations. A monitor checkpoints after the digest succeeds.
+
+Set `ALERTISSIMO_SMTP_SENDER` and `ALERTISSIMO_SMTP_HOST` for live delivery.
+`ALERTISSIMO_SMTP_PORT` defaults to 587 with STARTTLS. Port 465 uses implicit
+TLS. Set `ALERTISSIMO_SMTP_USER` and `ALERTISSIMO_SMTP_PASSWORD` together when
+authentication is required. Preview files use the configured sender and
+recipient addresses and require no SMTP connection.
+
+```bash
+python -m alertissimo.api program.dsl --dry-run --email-directory previews
+```
+
+Add `--state monitor.json` for a batch monitor. The Python facade accepts
+`dry_run=True` and `email_directory` on both entry points.
 
 ```python
 from alertissimo.api import monitor_dsl

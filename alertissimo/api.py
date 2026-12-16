@@ -9,9 +9,14 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
+from email.errors import HeaderParseError
+from email.headerregistry import Address
+from email.message import EmailMessage
+from email.policy import SMTP
+from email.utils import format_datetime, make_msgid
 from enum import Enum
 from hashlib import sha256
 import json
@@ -19,10 +24,13 @@ import math
 import os
 from pathlib import Path
 from shutil import copyfileobj
+import smtplib
+import ssl
 from tempfile import NamedTemporaryFile
 from threading import RLock
 from time import sleep
 from typing import Any, Literal
+from uuid import uuid4
 
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
 from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, ExecutionPolicy, load_execution_policy
@@ -31,7 +39,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     build_capability_graph,
 )
-from alertissimo.data_layer.runtime.serialization import export_path, portfolio_to_dict, render_export
+from alertissimo.data_layer.runtime.serialization import export_path, format_email_digest, portfolio_to_dict, render_export
 from alertissimo.data_layer.transforms.temporal import first_appearance_lags, mjd_to_utc, resolve_time_context, time_bound, utc_instant
 from alertissimo.dsl import (
     DSLParseError,
@@ -355,6 +363,8 @@ def execute_dsl(
     validate_semantic_model: bool = True,
     continue_from: DSLExecutionResult | None | _ContinuationMode = _ContinuationMode.ACTIVE,
     reference_time: datetime | None = None,
+    dry_run: bool = False,
+    email_directory: str | Path = ".",
 ) -> DSLExecutionResult:
     """Execute a complete DSL program or continue a prior execution result.
 
@@ -366,6 +376,7 @@ def execute_dsl(
     implicit active workflow; omitting the argument retains script compatibility.
     ``reference_time`` optionally pins new relative discovery windows to an aware
     datetime. Continuation retains prior occurrence clocks when replaying its prefix.
+    For email notifications, dry_run writes .eml files to email_directory.
     """
 
     global _active_workflow
@@ -387,29 +398,41 @@ def execute_dsl(
             )
         )
         prior_count = len(previous.run.steps) if previous is not None else 0
-        exports = _export_destinations(step for step in getattr(compilation.workflow, "steps", ())[prior_count:]
-                                       if isinstance(step, ExportStep))
+        new_steps = getattr(compilation.workflow, "steps", ())[prior_count:]
+        exports = _export_destinations(step for step in new_steps if isinstance(step, ExportStep))
+        notifications = tuple(step for step in new_steps if isinstance(step, NotifyStep))
+        run = _plan_compilation(compilation, effective_graph, executor, previous) if notifications else None
+        send_digest = _email_delivery(notifications, dry_run=dry_run, directory=email_directory)
         execution = _execute_compilation(
             source, surface, compilation, effective_graph, registry, executor,
-            previous=previous, reference_time=reference_time,
+            previous=previous, reference_time=reference_time, run=run,
             validate_semantic_model=validate_semantic_model,
         )
-        if exports:
-            _write_exports(exports, (execution,), apply_result_view(execution.portfolios, execution.view))
+        if exports or send_digest:
+            portfolios = apply_result_view(execution.portfolios, execution.view)
+            if exports:
+                _write_exports(exports, (execution,), portfolios)
+            if send_digest:
+                send_digest((execution,), portfolios, name=execution.workflow.name, end=_monitor_now())
         if continue_from is _ContinuationMode.ACTIVE:
             _active_workflow = execution.staged
         return execution
 
 
+def _plan_compilation(compilation, graph, executor, previous):
+    execution_policy = getattr(executor, "policy", None)
+    return plan_workflow(compilation.workflow, graph,
+                         **({"previous_run": previous.run} if previous is not None else {}),
+                         **({"policy": execution_policy} if execution_policy is not None else {}))
+
+
 def _execute_compilation(source, surface, compilation, graph, registry, executor, *,
-                         previous=None, reference_time=None, validate_semantic_model=True):
+                         previous=None, reference_time=None, validate_semantic_model=True, run=None):
     """Execute one compiled occurrence, including optional continuation replay."""
     from alertissimo.orchestration.ir.predicates import contains_collection_predicate
 
-    execution_policy = getattr(executor, "policy", None)
-    run = plan_workflow(compilation.workflow, graph,
-                        **({"previous_run": previous.run} if previous is not None else {}),
-                        **({"policy": execution_policy} if execution_policy is not None else {}))
+    if run is None:
+        run = _plan_compilation(compilation, graph, executor, previous)
     registry = registry if registry is not None else EndpointRegistry()
     executor = executor if executor is not None else RegistryEndpointExecutor(registry=registry)
     # Selection claims must come from the same graph used for planning.
@@ -576,6 +599,73 @@ def _write_exports(destinations, results, portfolios, *, batch=None):
                 _write_local_file(path, data, append=True)
         else:
             _write_local_file(path, data)
+
+
+def _email_address(value, setting):
+    if value:
+        try:
+            address = Address(addr_spec=value)
+        except (ValueError, IndexError, HeaderParseError):
+            pass
+        else:
+            if address.username and address.domain:
+                return address
+    raise ValueError(f"{setting} requires a single email address")
+
+
+def _email_delivery(actions, *, dry_run, directory):
+    """Configure one digest delivery before any provider calls."""
+    if not actions:
+        return None
+    sender = _email_address(os.environ.get("ALERTISSIMO_SMTP_SENDER"), "ALERTISSIMO_SMTP_SENDER")
+    me = os.environ.get("ALERTISSIMO_EMAIL_TO")
+    addresses = (_email_address(action.recipient or me,
+                                "notify recipient" if action.recipient else "ALERTISSIMO_EMAIL_TO")
+                 for action in actions)
+    recipients = tuple({address.addr_spec: address for address in addresses}.values())
+    if dry_run:
+        directory = Path(directory).expanduser().resolve()
+    else:
+        host = os.environ.get("ALERTISSIMO_SMTP_HOST")
+        if not host:
+            raise ValueError("ALERTISSIMO_SMTP_HOST is required for email delivery")
+        try:
+            port = int(os.environ.get("ALERTISSIMO_SMTP_PORT", "587"))
+        except ValueError:
+            port = 0
+        if not 1 <= port <= 65535:
+            raise ValueError("ALERTISSIMO_SMTP_PORT must be in [1, 65535]")
+        user = os.environ.get("ALERTISSIMO_SMTP_USER")
+        password = os.environ.get("ALERTISSIMO_SMTP_PASSWORD")
+        if bool(user) != bool(password):
+            raise ValueError("provide both ALERTISSIMO_SMTP_USER and ALERTISSIMO_SMTP_PASSWORD for authentication")
+
+    def send(results, portfolios, *, name, end, start=None):
+        program = " ".join((name or "DSL program").split())
+        message = EmailMessage(policy=SMTP)
+        message["Subject"] = f"Alertissimo: {program}"
+        message["From"] = sender
+        message["To"] = recipients
+        message["Date"] = format_datetime(end)
+        message["Message-ID"] = make_msgid()
+        message.set_content(format_email_digest(results, portfolios, name=program, end=end, start=start))
+        if dry_run:
+            filename = f"alertissimo-{end:%Y%m%dT%H%M%S}-{uuid4().hex}.eml"
+            _write_local_file(directory / filename, message.as_bytes())
+            return
+        context = ssl.create_default_context()
+        if port == 465:
+            connection = smtplib.SMTP_SSL(host, port, timeout=30, context=context)
+        else:
+            connection = smtplib.SMTP(host, port, timeout=30)
+        with connection as server:
+            if port != 465:
+                server.starttls(context=context)
+            if user:
+                server.login(user, password)
+            server.send_message(message)
+
+    return send
 
 
 def _watch_surfaces(fragment, result):
@@ -763,12 +853,15 @@ def monitor_dsl(
     source: str,
     *,
     state_path: str | Path,
+    name: str | None = None,
     continue_from: DSLExecutionResult | None = None,
     graph: CapabilityGraph | None = None,
     registry: EndpointRegistry | None = None,
     executor: EndpointExecutor | None = None,
     deliver: Callable[[MonitorBatch], None] | None = None,
     availability_path: str | Path | None = None,
+    dry_run: bool = False,
+    email_directory: str | Path = ".",
 ) -> Iterator[MonitorBatch]:
     """Yield committed batches from a repeating DSL program and a local checkpoint.
 
@@ -776,6 +869,7 @@ def monitor_dsl(
     watch list. Each poll acquires fresh material. A delivery handler runs before
     checkpointing and receives only new results plus the declared action steps.
     Pass an availability probe or audit JSON to supply measured ingestion lags.
+    For built-in email notifications, dry_run writes .eml files to email_directory.
     Close the iterator to release the checkpoint lock.
     """
     graph = graph if graph is not None else build_capability_graph()
@@ -784,6 +878,8 @@ def monitor_dsl(
     policy = getattr(executor, "policy", None) or load_execution_policy()
     surface, _ = _parse_dsl_turn(source, continue_from=continue_from)
     surfaces = _watch_surfaces(surface, continue_from) if isinstance(surface, SurfaceFragment) else (surface,)
+    if name is None and continue_from is not None:
+        name = continue_from.workflow.name
     programs = tuple(compile_surface(script, graph=graph) for script in surfaces)
     monitors = tuple(step for step in programs[0].workflow.steps if isinstance(step, MonitorStep))
     if len(monitors) != 1 or monitors[0].mode != "batch":
@@ -795,8 +891,9 @@ def monitor_dsl(
            and root.provider_selection.kind == "topic" for root in roots):
         raise PendingExecutionError("not runnable yet: topic discovery execution is pending")
     actions = tuple(step for step in programs[0].workflow.steps if isinstance(step, (ExportStep, NotifyStep)))
-    if deliver is None and any(isinstance(action, NotifyStep) for action in actions):
-        raise PendingExecutionError("not runnable yet: email notification requires a delivery handler")
+    notifications = tuple(action for action in actions if isinstance(action, NotifyStep))
+    send_digest = (_email_delivery(notifications, dry_run=dry_run, directory=email_directory)
+                   if deliver is None else None)
 
     fingerprint = sha256(json.dumps(
         [program.model_dump(mode="json") for program in programs], sort_keys=True,
@@ -841,11 +938,15 @@ def monitor_dsl(
                 results.append(result)
                 warnings.extend(notices)
             batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings))
-            if batch.portfolios:
+            portfolios = batch.portfolios
+            if portfolios:
                 if deliver is not None:
                     deliver(batch)
-                elif exports:
-                    _write_exports(exports, batch.results, batch.portfolios, batch=batch)
+                else:
+                    if exports:
+                        _write_exports(exports, batch.results, portfolios, batch=batch)
+                    if send_digest:
+                        send_digest(batch.results, portfolios, name=name, start=start, end=end)
             _write_monitor_state(path, fingerprint, end, next_reported, next_watched, next_watch_reported)
             last, reported, watched, watch_reported = end, next_reported, next_watched, next_watch_reported
             yield batch
@@ -871,3 +972,27 @@ __all__ = [
     "monitor_dsl",
     "validate_dsl",
 ]
+
+
+def _main(argv=None):
+    """Run a DSL file and optionally save email notifications for review."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description=_main.__doc__)
+    parser.add_argument("program", type=Path, help="DSL program file")
+    parser.add_argument("--state", type=Path, help="Checkpoint for a batch monitor")
+    parser.add_argument("--dry-run", action="store_true", help="Write .eml files instead of sending email")
+    parser.add_argument("--email-directory", type=Path, default=Path("."))
+    args = parser.parse_args(argv)
+    source = args.program.read_text(encoding="utf-8")
+    options = {"name": args.program.stem, "dry_run": args.dry_run, "email_directory": args.email_directory}
+    if args.state is None:
+        print(execute_dsl(source, continue_from=None, **options).to_json())
+    else:
+        with closing(monitor_dsl(source, state_path=args.state, **options)) as batches:
+            for batch in batches:
+                print(f"{batch.end.isoformat()}  {len(batch.portfolios)} objects", flush=True)
+
+
+if __name__ == "__main__":
+    _main()

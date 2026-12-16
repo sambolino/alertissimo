@@ -14,7 +14,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.transforms.temporal import time_bound
 from alertissimo.orchestration.normalization.models import summary_object_identity
-from alertissimo.orchestration.planner import PendingExecutionError, PlanningError
+from alertissimo.orchestration.planner import PlanningError
 from alertissimo.orchestration.runtime import WorkflowExecutionError
 
 
@@ -191,12 +191,13 @@ def test_native_batches_keep_query_receipts_and_warn_near_the_cap(graph, clock, 
     assert "9 of 10 rows" in first.warnings[0] and "narrow your search" in first.warnings[0]
 
 
-def test_failed_delivery_and_failed_poll_leave_the_previous_checkpoint(graph, clock, tmp_path):
+def test_failed_delivery_and_failed_poll_leave_the_previous_checkpoint(graph, clock, tmp_path, monkeypatch):
     path = tmp_path / "delivery.json"
     source = f"object {FIRST} from ztf via alerce\nmonitor batch 15min\nexport as jsonl"
     payload = {"oid": FIRST, "lastmjd": mjd(NOW - timedelta(minutes=1))}
     executor = Broker(lambda *_: payload)
-    with pytest.raises(PendingExecutionError, match="notification requires"):
+    monkeypatch.delenv("ALERTISSIMO_SMTP_SENDER", raising=False)
+    with pytest.raises(ValueError, match="ALERTISSIMO_SMTP_SENDER"):
         next(api.monitor_dsl(source + "\nnotify email to me", state_path=path, graph=graph, executor=executor))
     assert not executor.calls and not path.exists()
 
