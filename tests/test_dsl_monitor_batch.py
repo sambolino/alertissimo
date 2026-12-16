@@ -70,34 +70,43 @@ class Broker:
 
 def test_structured_poll_checks_detections_and_resumes_from_the_committed_window(graph, clock, tmp_path):
     path = tmp_path / "batch.json"
+    availability = tmp_path / "availability.json"
+    lag = timedelta(minutes=40)
+    delayed = NOW - timedelta(minutes=30)
+    availability.write_text(json.dumps({"ztf": {"routes": {"alerce/ztf/query_objects": {"samples": [
+        {"status": "ok", "lag_seconds": lag.total_seconds()},
+        {"status": "unavailable"},
+    ]}}}}))
 
     def read(endpoint, params):
         if endpoint == "query_objects":
-            return {"items": [
-                {"oid": FIRST, "meanra": 10, "meandec": 2, "lastmjd": mjd(clock.now - timedelta(minutes=3))},
-                {"oid": SECOND, "meanra": 10, "meandec": 2, "lastmjd": mjd(NOW + timedelta(minutes=12))},
-            ]}
+            rows = [{"oid": FIRST, "meanra": 10, "meandec": 2, "lastmjd": mjd(clock.now - timedelta(minutes=3))}]
+            if clock.now > NOW:
+                rows.append({"oid": SECOND, "meanra": 10, "meandec": 2, "lastmjd": mjd(delayed)})
+            return {"items": rows}
         assert endpoint == "query_lightcurve"
         oid = params["oid"]
-        observed = clock.now - timedelta(minutes=3) if oid == FIRST else NOW + timedelta(minutes=12)
+        observed = clock.now - timedelta(minutes=3) if oid == FIRST else delayed
         return {"detections": [{"oid": oid, "candid": 1, "mjd": mjd(observed), "fid": 1, "magpsf": 20,
                                 "sigmapsf": 0.1}], "non_detections": []}
 
     executor = Broker(read)
     source = "objects from ztf via alerce\nmonitor batch 15min"
-    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor)) as runner:
+    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor,
+                                 availability_path=availability)) as runner:
         initial = next(runner)
         assert ids(initial) == [("ztf", FIRST)]
         assert (initial.start, initial.end) == (NOW - INTERVAL, NOW)
-        assert len(initial.results[0].staged.execution.steps[0].executions) == 3
-    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor)) as runner:
+        assert len(initial.results[0].staged.execution.steps[0].executions) == 2
+    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor,
+                                 availability_path=availability)) as runner:
         resumed = next(runner)
         assert ids(resumed) == [("ztf", SECOND)]
         assert (resumed.start, resumed.end) == (NOW, NOW + INTERVAL)
         assert ids(next(runner)) == []
 
     time_filters = [params["lastmjd"][0] for _, _, endpoint, params in executor.calls if endpoint == "query_objects"]
-    assert time_filters == pytest.approx([mjd(NOW - INTERVAL), mjd(NOW), mjd(NOW + INTERVAL)])
+    assert time_filters == pytest.approx([mjd(NOW - INTERVAL - lag), mjd(NOW - lag), mjd(NOW + INTERVAL - lag)])
     assert clock.delays == [900, 900]
     state = json.loads(path.read_text())
     assert state["last_run_utc"] == (NOW + 2 * INTERVAL).isoformat()
@@ -111,7 +120,8 @@ def test_structured_authored_window_intersects_the_batch_window(graph, clock, tm
         batch = next(runner)
     actual = batch.results[0].workflow.steps[0].time_context
     assert actual.mode == "last"
-    assert actual.start_time == NOW - timedelta(minutes=5) and actual.end_time == NOW
+    overlap = timedelta(seconds=executor.policy.monitor_default_delay_seconds)
+    assert actual.start_time == NOW - timedelta(minutes=5) - overlap and actual.end_time == NOW
     assert executor.calls[0][-1]["lastmjd"] == pytest.approx([mjd(actual.start_time), mjd(actual.end_time)])
 
 
@@ -128,14 +138,20 @@ def test_watch_polls_fixed_ids_and_requires_a_fresh_detection(graph, clock, tmp_
 
     with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor, continue_from=prior)) as runner:
         assert not next(runner).portfolios
+    # A C6 checkpoint stored watch identities in the discovery deduplication set.
+    legacy = json.loads(path.read_text())
+    legacy.pop("watch_reported_epochs")
+    legacy["reported"] = [["ztf", FIRST]]
+    path.write_text(json.dumps(legacy))
     # The broker delivered a newer detection from before the last polling window.
     payload["lastmjd"] = mjd(cut + timedelta(minutes=1))
     with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor, continue_from=prior)) as runner:
         assert ids(next(runner)) == [("ztf", FIRST)]
         payload["lastmjd"] = mjd(NOW + timedelta(minutes=20))
+        assert ids(next(runner)) == [("ztf", FIRST)]
         assert not next(runner).portfolios
 
-    assert [params["oid"] for _, _, _, params in executor.calls] == [FIRST] * (4 if from_fragment else 3)
+    assert [params["oid"] for _, _, _, params in executor.calls] == [FIRST] * (5 if from_fragment else 4)
     if prior:
         assert prior.to_dict() == before
 

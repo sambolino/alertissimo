@@ -58,6 +58,7 @@ def test_default_execution_policy_is_loaded_from_yaml():
     assert policy.max_auto_pages == 3
     assert policy.monitor_min_batch_seconds == 900
     assert policy.monitor_max_watched_objects == 100
+    assert policy.monitor_default_delay_seconds == 3600
     assert policy.source_path.name == "policy.yaml"
 
 
@@ -66,11 +67,13 @@ def test_monitor_policy_loads_custom_limits_and_defaults_older_files(tmp_path):
     policy = yaml.safe_load(defaults.source_path.read_text())
     path = tmp_path / "policy.yaml"
     policy.pop("monitor_min_batch_seconds")
+    policy.pop("monitor_default_delay_seconds")
     policy["monitor_max_watched_objects"] = 25
     path.write_text(yaml.safe_dump(policy))
     local = load_execution_policy(path)
     assert local.monitor_min_batch_seconds == defaults.monitor_min_batch_seconds
     assert local.monitor_max_watched_objects == 25
+    assert local.monitor_default_delay_seconds == defaults.monitor_default_delay_seconds
     policy["monitor_min_batch_seconds"] = 0
     path.write_text(yaml.safe_dump(policy))
     with pytest.raises(ExecutionPolicyError, match="monitor_min_batch_seconds"):

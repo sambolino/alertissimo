@@ -46,13 +46,19 @@ keeps the original text alongside the issued parameters, and citations name
 the answered route. `alertissimo.api.monitor_dsl` runs a batch monitor through
 the ordinary planner and executor. Pass a local `state_path` and iterate over
 the `MonitorBatch` results. Each successful batch checkpoints its start time
-and reported survey/object pairs. The first batch looks back one interval.
-Structured searches intersect that polling window with any authored window.
+and reported survey/object pairs. The first batch starts with one interval.
+Structured searches extend the lower bound by the declared cadence or the
+measured lag, with a one-hour policy default when both are unavailable.
+A search spanning several broker/survey pairs uses their largest lookback
+to keep a shared candidate population. Relative authored windows get the same
+overlap. Absolute authored windows keep their original bounds.
 Explicit object lists and watch fragments refresh their IDs. The first poll
 uses the lookback window. Later polls compare each broker's latest detection
 with the last one recorded for that object, including detections delivered
-after their observation window. A watch fragment takes its IDs and brokers from
-the previous result's final Portfolios.
+after their observation window. A discovery reports each object once. A watch
+reports an object again when its newest reported detection time advances. A
+watch fragment takes its IDs and brokers from the previous result's final
+Portfolios.
 
 Native monitors repeat the original request and warn from 90 percent of the
 physical ceiling. Each batch retains the original provider receipts and exposes

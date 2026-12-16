@@ -47,6 +47,7 @@ class EndpointCapability:
     output_format_params: tuple[str, ...] = ()
     # Required caller inputs after parameter and transport defaults are applied.
     required_params: tuple[str, ...] = ()
+    data_availability: str | None = None
 
 
 @dataclass(frozen=True)
@@ -512,6 +513,7 @@ def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGrap
                     if isinstance(declaration, dict) and declaration.get("required")
                     and declaration.get("default") is None and name not in fixed_params
                 )),
+                data_availability=spec.get("data_availability"),
             ))
 
         payload_defs = _dict(mappings_doc.get("payloads"), f"{mapping_path}: payloads")

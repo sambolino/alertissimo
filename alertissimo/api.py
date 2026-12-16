@@ -11,7 +11,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from hashlib import sha256
 import json
@@ -468,7 +468,7 @@ def _read_monitor_state(path, fingerprint):
     try:
         raw = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        return None, set(), {}
+        return None, set(), {}, {}
     try:
         state = json.loads(raw)
         if not isinstance(state, dict) or type(state.get("version")) is not int or state["version"] != 1:
@@ -490,14 +490,33 @@ def _read_monitor_state(path, fingerprint):
             for row in epochs
         ):
             raise ValueError("invalid watched detection times")
-        return last, {tuple(row) for row in rows}, {tuple(row[:3]): row[3] for row in epochs}
+        reported = {tuple(row) for row in rows}
+        watched = {tuple(row[:3]): row[3] for row in epochs}
+        watch_reports = state.get("watch_reported_epochs")
+        if watch_reports is None:
+            # Older checkpoints used the discovery set for watches as well.
+            watch_reported = {}
+            for identity, epoch in watched.items():
+                if identity[:2] in reported:
+                    watch_reported[identity[:2]] = max(epoch, watch_reported.get(identity[:2], 0))
+        else:
+            if not isinstance(watch_reports, list) or any(
+                not isinstance(row, list) or len(row) != 3
+                or any(not isinstance(key, str) or not key for key in row[:2])
+                or type(row[2]) not in (int, float) or not math.isfinite(row[2]) or row[2] <= 0
+                for row in watch_reports
+            ):
+                raise ValueError("invalid reported watch detections")
+            watch_reported = {tuple(row[:2]): row[2] for row in watch_reports}
+        return last, reported, watched, watch_reported
     except (ValueError, TypeError, KeyError) as error:
         raise ValueError(f"invalid monitor state at {path}: {error}") from error
 
 
-def _write_monitor_state(path, fingerprint, end, reported, watched):
+def _write_monitor_state(path, fingerprint, end, reported, watched, watch_reported):
     state = {"version": 1, "program": fingerprint, "last_run_utc": end.isoformat(), "reported": sorted(reported),
-             "watch_epochs": [(*key, epoch) for key, epoch in sorted(watched.items())]}
+             "watch_epochs": [(*key, epoch) for key, epoch in sorted(watched.items())],
+             "watch_reported_epochs": [(*key, epoch) for key, epoch in sorted(watch_reported.items())]}
     stream = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
     temporary = Path(stream.name)
     try:
@@ -535,15 +554,67 @@ def _watch_surfaces(fragment, result):
     ) for (origin, brokers), ids in sorted(groups.items()))
 
 
-def _monitor_window(workflow, start, end):
+_DECLARED_AVAILABILITY_DELAY = {
+    "Database updated daily after the observing night": 86400,
+    "Database updated in real time": 0,
+}
+
+
+def _measured_monitor_delays(availability_path):
+    path = (Path(availability_path) if availability_path is not None
+            else Path(__file__).resolve().parents[1] / "docs" / "limits-audit.json")
+    if availability_path is None and not path.is_file():
+        return {}
+    state = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(state, dict):
+        raise ValueError(f"expected a data-availability report at {path}")
+    runs = state.get("data_availability", state)
+    delays = {}
+    for origin, run in runs.items():
+        if origin not in {"ztf", "lsst"}:
+            continue
+        for route, series in run["routes"].items():
+            broker, survey, _ = route.split("/", 2)
+            if survey != origin:
+                continue
+            for sample in series["samples"]:
+                lag = sample.get("lag_seconds")
+                if sample.get("status") == "ok" and type(lag) in (int, float) and math.isfinite(lag) and lag >= 0:
+                    key = (broker, origin)
+                    delays[key] = max(delays.get(key, 0), math.ceil(lag))
+    return delays
+
+
+def _monitor_delay(workflow, graph, measured, policy):
+    initial = workflow.steps[0]
+    if not isinstance(initial, SearchStep) or initial.provider_selection is not None:
+        return timedelta(0)
+    declared = {}
+    pairs = set()
+    for source in initial.sources:
+        for endpoint in graph.query_endpoints(broker=source.broker, origin=source.origin):
+            key = (endpoint.broker, endpoint.origin)
+            pairs.add(key)
+            if endpoint.data_availability in _DECLARED_AVAILABILITY_DELAY:
+                delay = _DECLARED_AVAILABILITY_DELAY[endpoint.data_availability]
+                declared[key] = max(declared.get(key, 0), delay)
+    evidence = {key: max(declared.get(key, 0), measured.get(key, 0)) for key in declared.keys() | measured.keys()}
+    seconds = max((evidence.get(key, policy.monitor_default_delay_seconds) for key in pairs),
+                  default=policy.monitor_default_delay_seconds)
+    return timedelta(seconds=seconds)
+
+
+def _monitor_window(workflow, start, end, delay):
     search = workflow.steps[0]
     if not isinstance(search, SearchStep) or search.provider_selection is not None:
         return workflow
+    start -= delay
     context = search.time_context
     mode = context.mode if context is not None else "detection"
     if context is not None:
         authored = resolve_time_context(context.model_dump(), end)
-        start, end = max(start, authored["start"]), min(end, authored["end"])
+        authored_start = authored["start"] - delay if context.window is not None else authored["start"]
+        start, end = max(start, authored_start), min(end, authored["end"])
         if start > end:
             return None
     bounded = search.model_copy(update={"time_context": TimeContext(mode=mode, start_time=start, end_time=end)})
@@ -584,35 +655,40 @@ def _updated_watches(result, watch_ids, start, end, watched):
                 if epoch <= upper:
                     key = (*identity, broker)
                     current[key] = max(epoch, current.get(key, 0))
-    advanced = {key[:2] for key, epoch in current.items() if epoch > watched.get(key, lower)}
+    advanced = {}
     for key, epoch in current.items():
+        if epoch > watched.get(key, lower):
+            advanced[key[:2]] = max(advanced.get(key[:2], 0), epoch)
         watched[key] = max(epoch, watched.get(key, 0))
     return advanced, {key[:2] for key in current}
 
 
-def _select_monitor_results(result, start, end, reported, watched, policy):
+def _select_monitor_results(result, start, end, reported, watched, watch_reported, policy):
     retained = []
     warnings = []
     unknown = 0
     root = result.workflow.steps[0]
     watch_ids = {(source.origin, str(oid)) for source in root.sources for oid in root.target.ids} if isinstance(
         root, LookupStep) else set()
-    advanced, observed = _updated_watches(result, watch_ids, start, end, watched) if watch_ids else (set(), set())
+    advanced, observed = _updated_watches(result, watch_ids, start, end, watched) if watch_ids else ({}, set())
     for portfolio in result.portfolios:
         identity = summary_object_identity(portfolio)
         if identity is None:
             unknown += 1
-            continue
-        if identity in reported:
             continue
         if watch_ids:
             if identity not in watch_ids:
                 continue
             if identity not in observed:
                 unknown += 1
-            if identity not in advanced:
+            epoch = advanced.get(identity)
+            if epoch is None or epoch <= watch_reported.get(identity, 0):
                 continue
-        reported.add(identity)
+            watch_reported[identity] = epoch
+        elif identity in reported:
+            continue
+        else:
+            reported.add(identity)
         retained.append(portfolio)
     if unknown:
         warnings.append(f"Skipped {unknown} candidates without sufficient object identity or detection time.")
@@ -644,12 +720,14 @@ def monitor_dsl(
     registry: EndpointRegistry | None = None,
     executor: EndpointExecutor | None = None,
     deliver: Callable[[MonitorBatch], None] | None = None,
+    availability_path: str | Path | None = None,
 ) -> Iterator[MonitorBatch]:
     """Yield committed batches from a repeating DSL program and a local checkpoint.
 
     A fragment uses the final objects of an explicit prior execution as a fixed
     watch list. Each poll acquires fresh material. A delivery handler runs before
     checkpointing and receives only new results plus the declared action steps.
+    Pass an availability probe or audit JSON to supply measured ingestion lags.
     Close the iterator to release the checkpoint lock.
     """
     graph = graph if graph is not None else build_capability_graph()
@@ -680,9 +758,13 @@ def monitor_dsl(
             step for step in program.workflow.steps if not isinstance(step, (MonitorStep, ExportStep, NotifyStep))
         ]}),
     }) for program in programs)
+    measured = _measured_monitor_delays(availability_path) if (
+        availability_path is not None or any(isinstance(root, SearchStep) and root.provider_selection is None
+                                             for root in roots)) else {}
+    delays = tuple(_monitor_delay(program.workflow, graph, measured, policy) for program in programs)
     path = Path(state_path).expanduser().resolve()
     with _monitor_lock(path):
-        last, reported, watched = _read_monitor_state(path, fingerprint)
+        last, reported, watched, watch_reported = _read_monitor_state(path, fingerprint)
         while True:
             end = _monitor_now()
             if last is not None:
@@ -695,20 +777,23 @@ def monitor_dsl(
             start = last if last is not None else end - monitor.interval
             results, warnings = [], []
             next_reported, next_watched = reported.copy(), watched.copy()
-            for program in programs:
-                workflow = _monitor_window(program.workflow, start, end)
+            next_watch_reported = watch_reported.copy()
+            for program, delay in zip(programs, delays, strict=True):
+                workflow = _monitor_window(program.workflow, start, end, delay)
                 if workflow is None:
                     continue
                 compilation = program.model_copy(update={"workflow": workflow})
                 result = _execute_compilation(source, surface, compilation, graph, registry, executor, reference_time=end)
-                result, notices = _select_monitor_results(result, start, end, next_reported, next_watched, policy)
+                result, notices = _select_monitor_results(
+                    result, start, end, next_reported, next_watched, next_watch_reported, policy,
+                )
                 results.append(result)
                 warnings.extend(notices)
             batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings))
             if deliver is not None and batch.portfolios:
                 deliver(batch)
-            _write_monitor_state(path, fingerprint, end, next_reported, next_watched)
-            last, reported, watched = end, next_reported, next_watched
+            _write_monitor_state(path, fingerprint, end, next_reported, next_watched, next_watch_reported)
+            last, reported, watched, watch_reported = end, next_reported, next_watched, next_watch_reported
             yield batch
 
 
