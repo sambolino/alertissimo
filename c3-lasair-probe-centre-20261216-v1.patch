@@ -1,0 +1,277 @@
+diff --git a/.github/workflows/probe-data-availability.yml b/.github/workflows/probe-data-availability.yml
+index b72ea0e..c0eb723 100644
+--- a/.github/workflows/probe-data-availability.yml
++++ b/.github/workflows/probe-data-availability.yml
+@@ -13,13 +13,13 @@ on:
+         type: string
+         required: true
+       ra:
+-        description: Observed field right ascension in degrees
++        description: Cone right ascension in degrees (leave both coordinates blank to use Lasair)
+         type: string
+-        required: true
++        required: false
+       dec:
+-        description: Observed field declination in degrees
++        description: Cone declination in degrees (leave both coordinates blank to use Lasair)
+         type: string
+-        required: true
++        required: false
+       radius:
+         description: Cone radius in arcseconds
+         type: string
+@@ -57,10 +57,13 @@ jobs:
+           PROBE_RA: ${{ inputs.ra }}
+           PROBE_DEC: ${{ inputs.dec }}
+           PROBE_RADIUS: ${{ inputs.radius }}
+-        run: >-
+-          PYTHONPATH=. python scripts/probe_data_availability.py
+-          --survey "$PROBE_SURVEY" --night "$PROBE_NIGHT"
+-          --ra="$PROBE_RA" --dec="$PROBE_DEC" --radius="$PROBE_RADIUS"
++        run: |
++          coordinates=()
++          if [[ -n "$PROBE_RA" ]]; then coordinates+=(--ra="$PROBE_RA"); fi
++          if [[ -n "$PROBE_DEC" ]]; then coordinates+=(--dec="$PROBE_DEC"); fi
++          PYTHONPATH=. python scripts/probe_data_availability.py \
++            --survey "$PROBE_SURVEY" --night "$PROBE_NIGHT" \
++            --radius="$PROBE_RADIUS" "${coordinates[@]}"
+       - uses: actions/upload-artifact@v4
+         with:
+           name: provider-data-availability
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index 913e70d..e7bded6 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -627,6 +627,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </table>
+ </div><h2 id="measured-data-availability">Measured data availability<a class="headerlink" href="#measured-data-availability" title="Link to this section">#</a></h2>
+ <p>Lag is measured from request time to the newest detection time in the sampled response. Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.</p>
++<p>The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object returned by Lasair for the selected survey.</p>
+ <p>No observing-window probes have been published.</p>
+     </article>
+     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/limits.md"><code>docs/limits.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+diff --git a/docs/limits.md b/docs/limits.md
+index aa029a8..0325014 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -114,4 +114,6 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ 
+ Lag is measured from request time to the newest detection time in the sampled response. Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.
+ 
++The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object returned by Lasair for the selected survey.
++
+ No observing-window probes have been published.
+diff --git a/scripts/probe_data_availability.py b/scripts/probe_data_availability.py
+index a6e061e..86102f3 100644
+--- a/scripts/probe_data_availability.py
++++ b/scripts/probe_data_availability.py
+@@ -26,6 +26,10 @@ PROBE_INTERVAL_SECONDS = 15 * 60
+ PROBE_SAMPLES = 24
+ MJD_EPOCH = datetime(1858, 11, 17, tzinfo=timezone.utc)
+ CONE_SUMMARY_MAX = 25
++LASAIR_OBJECT_FIELDS = {
++    "ztf": ("objectId", "jdmax", "ramean", "decmean"),
++    "lsst": ("diaObjectId", "lastDiaSourceMjdTai", "ra", "decl"),
++}
+ 
+ 
+ @dataclass(frozen=True)
+@@ -65,8 +69,7 @@ def _rows(payload, wrapper):
+ 
+ def _lasair_epochs(route, field, requested, read):
+     ztf = route.survey == "ztf"
+-    column = "jdmax" if ztf else "lastDiaSourceMjdTai"
+-    id_field = "objectId" if ztf else "diaObjectId"
++    id_field, column, _, _ = LASAIR_OBJECT_FIELDS[route.survey]
+     query = Route("lasair", route.survey, "query", route.sample)
+     if route.route == "cone":
+         rows = _rows(read(route, {**field, "requestType": "all"}), "objects")
+@@ -96,6 +99,35 @@ def _lasair_epochs(route, field, requested, read):
+     return [row.get(column) for row in rows]
+ 
+ 
++def _valid_coordinates(ra, dec):
++    return (type(ra) in (int, float) and type(dec) in (int, float)
++            and 0 <= ra < 360 and -90 <= dec <= 90)
++
++
++def _lasair_center(survey, read):
++    id_field, epoch, ra_field, dec_field = LASAIR_OBJECT_FIELDS[survey]
++    route = Route("lasair", survey, "query", "Newest object at probe startup")
++    params = {
++        "selected": f"{id_field},{epoch},{ra_field},{dec_field}",
++        "tables": "objects",
++        "conditions": f"{epoch} IS NOT NULL ORDER BY {epoch} DESC, {id_field} DESC",
++        "offset": 0,
++        "limit": 1,
++    }
++    context = f"Cannot choose a cone centre from Lasair/{survey}"
++    action = "provide both --ra and --dec"
++    try:
++        rows = _rows(read(route, params), "items")
++    except Exception as error:
++        raise ValueError(f"{context} ({_limit_failure(error)}); {action}") from None
++    if not rows:
++        raise ValueError(f"{context} (no objects returned); {action}")
++    row = rows[0]
++    if not isinstance(row, dict) or not _valid_coordinates(row.get(ra_field), row.get(dec_field)):
++        raise ValueError(f"{context} (the newest object has no valid position); {action}")
++    return {"ra": row[ra_field], "dec": row[dec_field]}
++
++
+ def _antares_epochs(route, field, read):
+     center = skycoord_icrs_degrees(ra=field["ra"], dec=field["dec"])
+     radius = angle_arcsec(radius=field["radius"])
+@@ -170,6 +202,8 @@ def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc
+             sample_count=PROBE_SAMPLES):
+     routes = discovery_routes(survey)
+     started_at = now().isoformat()
++    if field.get("ra") is None and field.get("dec") is None:
++        field = {**field, **_lasair_center(survey, read)}
+     series = {route.key: {"selection": route.sample, "samples": []} for route in routes}
+     with ThreadPoolExecutor(max_workers=len(routes)) as pool:
+         first_tick = timer()
+@@ -185,11 +219,15 @@ def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc
+ 
+ 
+ def main(argv=None):
+-    parser = argparse.ArgumentParser(description=__doc__)
++    parser = argparse.ArgumentParser(
++        description=__doc__,
++        epilog="Omit both --ra and --dec to use the newest Lasair object's position.",
++    )
+     parser.add_argument("--survey", choices=("ztf", "lsst"))
+     parser.add_argument("--night", type=date.fromisoformat, help="Local calendar date at the start of observations")
+-    for axis in ("ra", "dec", "radius"):
+-        parser.add_argument(f"--{axis}", type=float)
++    parser.add_argument("--ra", type=float, help="Cone right ascension in degrees, supplied with --dec")
++    parser.add_argument("--dec", type=float, help="Cone declination in degrees, supplied with --ra")
++    parser.add_argument("--radius", type=float, help="Cone radius in arcseconds")
+     parser.add_argument("--output", type=Path, default=Path("availability.json"))
+     parser.add_argument("--publish", type=Path, metavar="PROBE_RESULT")
+     args = parser.parse_args(argv)
+@@ -206,9 +244,10 @@ def main(argv=None):
+         return
+ 
+     field = {"ra": args.ra, "dec": args.dec, "radius": args.radius}
+-    if (args.survey is None or args.night is None or any(value is None or not math.isfinite(value) for value in field.values())
+-            or not (0 <= args.ra < 360 and -90 <= args.dec <= 90 and 0 < args.radius <= 1000)):
+-        parser.error("provide a survey, observing night, RA in [0,360), Dec in [-90,90], and radius in (0,1000] arcsec")
++    if args.survey is None or args.night is None or args.radius is None or not 0 < args.radius <= 1000:
++        parser.error("provide a survey, observing night, and radius in (0,1000] arcsec")
++    if (args.ra is not None or args.dec is not None) and not _valid_coordinates(args.ra, args.dec):
++        parser.error("provide both --ra in [0,360) and --dec in [-90,90], or omit both for Lasair")
+     socket.setdefaulttimeout(20)
+     # These SDKs initialize overlapping Astropy modules. Load them before the
+     # workers to avoid an import deadlock on the first simultaneous requests.
+@@ -220,7 +259,10 @@ def main(argv=None):
+     def read(route, params):
+         return _limit_probe(route, params, registry, transports)
+ 
+-    result = collect(args.survey, args.night, field, read)
++    try:
++        result = collect(args.survey, args.night, field, read)
++    except ValueError as error:
++        parser.exit(1, f"{parser.prog}: {error}\n")
+     args.output.write_text(json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+ 
+ 
+diff --git a/scripts/provider_limits.py b/scripts/provider_limits.py
+index d2e989f..cb42ded 100644
+--- a/scripts/provider_limits.py
++++ b/scripts/provider_limits.py
+@@ -131,6 +131,8 @@ def _availability_lines(runs):
+         "## Measured data availability", "",
+         "Lag is measured from request time to the newest detection time in the sampled response. "
+         "Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.", "",
++        "The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object "
++        "returned by Lasair for the selected survey.", "",
+     ]
+     if not runs:
+         return lines + ["No observing-window probes have been published.", ""]
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index b85fc96..eb69c6f 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -777,6 +777,8 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
+         elapsed += delay
+ 
+     def read(route, params):
++        if route.key == f"lasair/{survey}/query":
++            assert params["limit"] == 20  # An explicit centre needs no startup query.
+         if route.broker == "fink":
+             raise TimeoutError("secret fixture response")
+         return []
+@@ -795,6 +797,72 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
+     assert "secret fixture" not in json.dumps(run)
+ 
+ 
++@pytest.mark.parametrize("survey,identity,epoch,ra,dec", [
++    ("ztf", "objectId", "jdmax", "ramean", "decmean"),
++    ("lsst", "diaObjectId", "lastDiaSourceMjdTai", "ra", "decl"),
++])
++def test_availability_probe_resolves_the_newest_lasair_object_once(survey, identity, epoch, ra, dec):
++    from scripts import probe_data_availability as probe
++
++    calls = []
++    centre = {"ra": 0.0, "dec": -37.2, "radius": 300}
++
++    def read(route, params):
++        calls.append((route.key, params))
++        if params.get("limit") == 1:
++            return {"items": [{ra: centre["ra"], dec: centre["dec"]}]}
++        return []
++
++    field = {"ra": None, "dec": None, "radius": 300}
++    run = probe.collect(survey, date(2026, 12, 14), field, read,
++                        timer=lambda: 0, wait=lambda _: None, sample_count=2)[survey]
++
++    assert calls[0] == (f"lasair/{survey}/query", {
++        "selected": f"{identity},{epoch},{ra},{dec}", "tables": "objects",
++        "conditions": f"{epoch} IS NOT NULL ORDER BY {epoch} DESC, {identity} DESC", "offset": 0, "limit": 1,
++    })
++    assert sum(params.get("limit") == 1 for _, params in calls) == 1
++    for key, extra in (
++        (f"lasair/{survey}/cone", {"requestType": "all"}),
++        (f"fink/{survey}/conesearch", {"n": 10000 if survey == "ztf" else 100,
++                                     "columns": "i:jd" if survey == "ztf" else "r:midpointMjdTai"}),
++    ):
++        assert [params for route, params in calls if route == key] == [{**centre, **extra}] * 2
++    assert run["cone"] == centre
++    assert field == {"ra": None, "dec": None, "radius": 300}
++
++
++@pytest.mark.parametrize("rows,reason", [
++    ([], "no objects returned"),
++    ([{"ramean": None, "decmean": 12}, {"ramean": 30, "decmean": 2}], "newest object has no valid position"),
++    ([{"ramean": 14, "decmean": 92}], "newest object has no valid position"),
++    (TimeoutError("secret upstream detail"), "Timeout"),
++])
++def test_availability_probe_stops_before_sampling_if_the_startup_position_fails(rows, reason):
++    from scripts import probe_data_availability as probe
++
++    def read(route, params):
++        assert route.key == "lasair/ztf/query" and params["limit"] == 1
++        if isinstance(rows, Exception):
++            raise rows
++        return rows
++
++    with pytest.raises(ValueError, match=reason) as error:
++        probe.collect("ztf", date(2026, 12, 14), {"radius": 300}, read)
++    assert "provide both --ra and --dec" in str(error.value)
++    assert "secret upstream detail" not in str(error.value)
++
++
++@pytest.mark.parametrize("coordinate", ["--ra=0", "--dec=-30"])
++def test_availability_probe_requires_explicit_coordinates_as_a_pair(coordinate, capsys):
++    from scripts import probe_data_availability as probe
++
++    with pytest.raises(SystemExit) as error:
++        probe.main(["--survey", "ztf", "--night", "2026-12-14", "--radius=300", coordinate])
++    assert error.value.code == 2
++    assert "provide both --ra" in capsys.readouterr().err
++
++
+ def test_availability_probe_uses_survey_clock_and_refuses_to_attribute_mixed_loci():
+     from scripts import probe_data_availability as probe
+     from alertissimo.data_layer.transforms.temporal import time_bound
