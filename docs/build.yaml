@@ -71,6 +71,11 @@ documents:
     title: Provider limits
     group: Language
     summary: Page sizes, scan caps, evidence call budgets, and the latest provider audit results.
+  - source: docs/monitoring.md
+    output: monitoring.html
+    title: Monitoring, native queries and delivery
+    group: Language
+    summary: Native queries and topics, batch and live monitors, export, email, and how fresh each broker's data is.
 
   - source: docs/classification_headline_policy.md
     output: classification-policy.html
