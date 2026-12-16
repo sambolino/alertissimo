@@ -2,9 +2,11 @@
 
 from dataclasses import replace
 from datetime import timedelta
+from io import BytesIO
 import json
 import sys
 from types import SimpleNamespace
+from urllib.error import HTTPError
 
 import pytest
 from pydantic import ValidationError
@@ -85,7 +87,9 @@ def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, mon
         {identity: ids[1], ra: 15., dec: 10., epoch: mjd + 1},
         {identity: ids[2], ra: 20., dec: 5., epoch: mjd + 2},
     ]
-    text = f"  objects.{ra} > 5 AND sherlock_classifications.classification != 'other.table'\n "
+    text = (f"  objects.{ra} > 5 AND sherlock_classifications.classification != 'other.table'\n"
+            " AND NewTable.score > 0 AND objects_ext.score > 0"
+            " AND `OtherTable`.`quality` > 0 AND NewTable.rank >= 1 ")
     calls = []
 
     def request(spec, params, headers=None):
@@ -101,7 +105,7 @@ def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, mon
     execution = execute_dsl(program, graph=graph, executor=executor, continue_from=None)
     assert len(calls) == 1
     assert calls[0]["conditions"] == text
-    assert calls[0]["tables"] == "objects,sherlock_classifications"
+    assert calls[0]["tables"] == "objects,sherlock_classifications,NewTable,objects_ext,`OtherTable`"
     assert calls[0]["selected"].split(",")[0] == f"objects.{identity}"
     assert (calls[0]["offset"], calls[0]["limit"]) == (0, 1000)
     receipt, = execution.staged.execution.steps[0].executions
@@ -110,6 +114,26 @@ def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, mon
     [portfolio] = execution.portfolios
     assert str(portfolio.records[0].get("identity.object_id")) == str(ids[2])
     assert f"lasair/{origin}/query" in cite_run(execution)
+
+
+@pytest.mark.parametrize("origin", ("ztf", "lsst"))
+def test_native_lasair_reports_the_brokers_query_error(graph, monkeypatch, origin):
+    monkeypatch.setenv(f"LASAIR_{origin.upper()}_TOKEN", "fixture")
+    message = "Query with LIMIT 1000 returned: Unknown table in query: MissingTable"
+    calls = []
+
+    def reject(request):
+        assert request.full_url.endswith("/api/query/")
+        calls.append(request)
+        body = BytesIO(json.dumps({"error": message}).encode())
+        raise HTTPError(request.full_url, 400, "Bad Request", {}, body)
+
+    monkeypatch.setattr("alertissimo.data_layer.execution.transports.urlopen", reject)
+    source = f'objects from {origin} via lasair\nwhere native "MissingTable.score > 0"'
+    with pytest.raises(WorkflowExecutionError, match="Unknown table in query: MissingTable") as failure:
+        execute_dsl(source, graph=graph, continue_from=None)
+    assert len(calls) == 1
+    assert message in failure.value.workflow_run.steps[0].error
 
 
 def test_native_lasair_fails_when_the_bounded_response_is_saturated(graph, monkeypatch):
@@ -202,8 +226,8 @@ def test_native_antares_rejects_at_3000_before_survey_filtering(graph, monkeypat
     ("antares", '{"query":{},"query":{"match_all":{}}}', "duplicate fields"),
     ("lasair", "objects.ncand > 3 LIMIT 10", "Alertissimo sets"),
     ("lasair", "objects.ncand > 3 -- comment", "without comments"),
-    ("lasair", "watchlist_hits.name = 'x'", "cannot infer"),
-    ("lasair", "objects_ext.ra > 3", "cannot infer"),
+    ("lasair", "SELECT objects.objectId FROM objects", "Alertissimo sets"),
+    ("lasair", "objects.ncand > 3;", "without comments"),
 ])
 def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, text, message):
     source = f"objects from ztf via {broker}\nwhere native {json.dumps(text)}"
