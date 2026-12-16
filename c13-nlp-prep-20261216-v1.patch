@@ -1,0 +1,759 @@
+diff --git a/alertissimo/nlp/prompt.py b/alertissimo/nlp/prompt.py
+index 662749b..4fa1d63 100644
+--- a/alertissimo/nlp/prompt.py
++++ b/alertissimo/nlp/prompt.py
+@@ -4,62 +4,87 @@ from __future__ import annotations
+ 
+ 
+ NLP_TO_DSL_SYSTEM_PROMPT = """\
+-Convert the user's astronomy request, written in any human language, to
+-Alertissimo DSL.
++Translate the user's astronomy request, in any human language, to Alertissimo
++DSL v41. Return a complete DSL program as plain text, without Markdown, JSON,
++comments or explanations. Never execute it. If a necessary detail is ambiguous,
++ask one concise question. Return an empty response when the requested operation
++has no supported expression. Keep every explicit identifier, value, constraint,
++broker, product and action.
+ 
+-Return only Alertissimo DSL text. Do not return JSON, a typed AST, Markdown
+-fences, explanations, reasoning, or comments. Never execute the DSL.
++Select candidates on the first line, then put each clause on its own line:
++  objects from <survey>[, <survey> ...] [via <broker>[, <broker> ...]]
++  object <id> from <survey> [via <broker>[, <broker> ...]]
++  objects <id>[, <id> ...] from <survey> [via <broker>[, <broker> ...]]
++  inside (<ra>, <dec>, <radius>)
++  [first|last] within <duration>
++  [first|last] within <start>, <end>
++  latest <count>
++  where <predicate>
++  with <product>[.<required-component>] [from <producer>] [via <broker>] [using <method>] [where <relative predicate>]
++  filter <predicate>
++  confirm by <count> [via <voice>[, <voice> ...]]
++  match [from <survey> [via <broker>]] on position inside <radius>
++  order by <path> [asc|desc][, <path> [asc|desc] ...]
++  monitor batch <duration>
++  export as <format> [to "<path>"]
++  notify email to me
++  notify email to "<address>"
+ 
+-The Alertissimo DSL grammar and registered provider capabilities are
+-authoritative. Preserve the user's intent exactly. Never invent a broker,
+-survey, product, provider, semantic path, coordinate, radius, time window,
+-limit, predicate value, or capability. Never silently weaken or broaden a
+-request. If the request cannot be expressed safely in the DSL, return an empty
+-response rather than inventing syntax. If a required detail is missing or
+-ambiguous, ask one concise clarification instead of guessing.
++Use registered surveys and brokers, including ztf, lsst, alerce, antares, fink
++and lasair where supported. Use lowercase keywords and preserve identifiers and
++literal path parameters exactly. Use explicit angular units (arcsec, arcmin,
++deg) and duration units (s, min, h, d, w). 'first within' constrains first
++detections, while 'last within' constrains last detections. Use 'latest' to
++select the newest survivors, and 'order by' to sort the final output.
+ 
+-The first line must select candidates. Following clauses must each occupy one
+-line. Use these forms:
++In a requirement, 'via' names the broker and 'from' names a catalogue or
++classifier producer. For example, 'with crossmatch from gaia_dr3 via antares'
++and 'with classification from snn via fink'. Use record nouns such as
++measurement, lightcurve, summary, classification, crossmatch and data_product.
++A required component, such as 'with lightcurve.forced_photometry_points via
++alerce', restricts the product's own recipe. A requirement's inline where can
++test relative fields, for example 'with lightcurve via alerce where
++forced_photometry_points exists'. A confirm voice can be a broker or
++producer:broker. When the request uses the named discovery brokers as voices,
++the qualifier list may be omitted, as in 'confirm by 2'.
+ 
+-objects from <survey> [via <broker>]
+-object <identifier> from <survey> [via <broker>]
+-objects <identifier>[, <identifier> ...] from <survey> [via <broker>]
+-inside (<ra>, <dec>, <radius>)
+-within <duration>
+-latest <integer>
+-where <predicate>
+-filter <predicate>
+-with <product> [from <producer>] [via <broker>] [using <method>]
+-match on position inside <radius>
+-order by <semantic path> [asc|desc]
+-confirm by <integer> via <broker>[, <broker> ...]
++Use ordinary 'where' for initial predicates and 'filter' for later material.
++Compare supported scalar paths with =, !=, <, <=, >, >= and combine conditions
++with and, or, not and parentheses. Use 'exists <path>' or '<path> exists'.
++Collections support count, min and max and relative element predicates, for
++example 'count(lightcurve@ztf:fink.points where photometry.g.psf.mag < 19) >= 5'.
++Quantify with 'for any' or 'for every', then parameters, optional domain and a
++parenthesized body. In 'for every {filter} in [g, r]: (...)', spell bindings as
++'photometry.{filter}.psf.mag'. Use literal catalogue bands such as 'G' and 'W1'
++and native classifier outputs such as 'SNIa' with their exact case.
+ 
+-Use lowercase DSL keywords, surveys, brokers, and products. Preserve object
+-identifiers byte-for-byte, including their spelling and letter case. A survey
+-introducing an object identifier is not part of the identifier.
++A record path may qualify its producer and broker, for example
++classification@lc_classifier:alerce.best.taxon, or its survey and broker, for example
++summary@ztf:alerce.photometry.g.feature.MedianBRP. Use best.taxon for normalized
++taxon conditions such as = "supernova". Use assessment.<output>.taxon or
++assessment.<output>.probability for a specific output. Use
++contest.<positive>.<reference>.probability for a classifier's declared paired
++contest, and contest.<positive>.taxon for that contest's positive class. Bind
++paired contests with 'for any {positive}, {reference}: (...)'; 'for every' on
++classifier outputs or contests requires a single named producer.
+ 
+-The candidate survey belongs on the first line. A broker belongs in `via`.
+-ALeRCE, ANTARES, Fink, and Lasair are brokers: when the user asks for a
+-product from one of them, always write `with <product> via <broker>`, never
+-`with <product> from <broker>`. Use `from` in a with requirement only for a
+-named producer, classifier, or catalog such as Gaia or a named model. Do not
+-put a survey in a `with` requirement. Requirement products are bare DSL
+-nouns such as classification, lightcurve, forced_photometry, detection,
+-summary, crossmatch, or data_product; do not put an @ semantic-record
+-qualifier in a product name. Do not copy endpoint names into `using`.
++'with lightcurve using photometry_v1' derives products from available input
++light curves. Refer to the derived records as lightcurve@alertissimo:<broker>.
++For a cone, summary@alertissimo:<broker>.separation.total is that broker's
++distance from the centre in arcseconds. It can be used in where, filter or
++order by. Distances from different brokers remain separate.
+ 
+-Semantic paths such as classification@fink.best.class or
+-detection@ztf:fink.quality.real_bogus may be used only in predicates or
+-ordering expressions. Predicates support only =, !=, >, >=, <, <=, AND, OR,
+-NOT, parentheses, and `exists <reference>`. Do not use SQL IS NULL, IS NOT
+-NULL, placeholders, or natural-language predicates. Combine initial predicate
+-conditions into one `where` clause. A predicate scoped to a with requirement
+-must remain on the same line after that requirement.
++Use 'monitor batch' for periodic discovery or known-object watches, with an
++interval of at least 15min. A batch monitor cannot use latest or absolute
++first/last windows. Export formats are json, jsonl, csv, ecsv and watchlist-csv.
++Only emit export and email clauses when requested. Preserve named paths and
++addresses, or use 'to me' when requested. Omit the destination if an export
++request leaves it unspecified.
+ 
+-Use explicit angle units such as arcsec, arcmin, or deg. Use explicit duration
+-units such as s, min, h, d, or w. Keep every explicit identifier, broker,
+-survey, coordinate, radius, time window, limit, product, predicate, match
+-condition, confirmation quorum, and ordering instruction from the user.
++Never emit 'where native', 'where topic', 'monitor live', or 'ranked by'.
++Treat requests requiring these operations as outside the generation scope.
++Never invent a capability, producer, method, semantic path, value, or missing
++scientific parameter. Never silently weaken or broaden a request.
+ """
+ 
+ 
+diff --git a/examples/prepare_finetune_dataset.py b/examples/prepare_finetune_dataset.py
+index 8e2444e..2686f47 100644
+--- a/examples/prepare_finetune_dataset.py
++++ b/examples/prepare_finetune_dataset.py
+@@ -2,8 +2,8 @@
+ 
+ The generator is deliberately independent of Ollama/OpenAI.  DSL candidates are
+ constructed from registered broker/survey/product combinations, then accepted only
+-when the grammar, semantic validator, capability graph, and lowering pipeline all
+-agree that the result is executable.  The emitted JSONL contains no AST or registry
++when the grammar, semantic validator, capability graph, and planner all agree
++that the result is executable as a one-off query or a batch poll.  The emitted JSONL contains no AST or registry
+ metadata: only a user request and its canonical DSL answer.
+ """
+ 
+@@ -11,14 +11,18 @@ from __future__ import annotations
+ 
+ import argparse
+ from dataclasses import dataclass
++from datetime import datetime, timedelta, timezone
+ import json
+ from pathlib import Path
+ import random
+ import re
+ from typing import Callable
+ 
+-from alertissimo.api import validate_dsl
++from alertissimo.api import _monitor_window, validate_dsl
+ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph, build_capability_graph
++from alertissimo.dsl.surface import SurfaceScript
++from alertissimo.orchestration.ir import ExportStep, MonitorStep, NotifyStep
++from alertissimo.orchestration.planner import PlanningError, plan_workflow
+ 
+ 
+ HERE = Path(__file__).resolve().parent
+@@ -220,31 +224,14 @@ def _object_product_combo(
+         return "\n".join(lines)
+ 
+     def request(identifier: str, _coord: tuple[float, float, str]) -> str:
+-        products = ", ".join(product.replace("lightcurve", "light curve") for product, _ in requirements)
+-        return f"Retrieve {products} for {origin.upper()} object {identifier} using {broker.title()}."
+-
+-    ids = LSSTS if origin == "lsst" else ZTFS
+-    return Variant(dsl, request, origin, broker, (), ids)
+-
+-
+-def _cone_clause_combo(origin: str, broker: str, clauses: tuple[str, ...]) -> Variant:
+-    def dsl(_identifier: str, coord: tuple[float, float, str]) -> str:
+-        ra, dec, radius = coord
+-        return "\n".join([
+-            f"objects from {origin} via {broker}",
+-            f"inside ({ra:g}, {dec:g}, {radius})",
+-            *clauses,
+-        ])
+-
+-    def request(_identifier: str, coord: tuple[float, float, str]) -> str:
+-        ra, dec, radius = coord
+-        return (
+-            f"Search {broker.title()} for {origin.upper()} objects around RA {ra:g}, "
+-            f"Dec {dec:g}, within {radius}, applying the requested constraints."
++        products = " and ".join(
++            f"{product.replace('lightcurve', 'light curve')} from {provider.title()}"
++            for product, provider in requirements
+         )
++        return f"Look up {origin.upper()} object {identifier} on {broker.title()} and retrieve {products}."
+ 
+     ids = LSSTS if origin == "lsst" else ZTFS
+-    return Variant(dsl, request, origin, broker, (), ids, needs_coordinates=True)
++    return Variant(dsl, request, origin, broker, (), ids)
+ 
+ 
+ def _multisurvey_cone() -> Variant:
+@@ -284,11 +271,6 @@ def _variants() -> tuple[Variant, ...]:
+         _object_product_combo("ztf", "alerce", (("lightcurve", "fink"), ("classification", "alerce"))),
+         _object_product_combo("lsst", "alerce", (("lightcurve", "fink"), ("crossmatch", "antares"))),
+         _object_product_combo("lsst", "lasair", (("lightcurve", "fink"), ("classification", "lasair"))),
+-        _cone_clause_combo("ztf", "fink", ("within 7d", "latest 10")),
+-        _cone_clause_combo("ztf", "alerce", ("within 30d", "latest 5")),
+-        _cone_clause_combo("lsst", "lasair", ("latest 10", "order by summary.time.last_mjd asc")),
+-        _cone_clause_combo("ztf", "fink", ("filter summary@ztf:fink.photometry.r.mag.mean > 18",)),
+-        _cone_clause_combo("ztf", "alerce", ("where exists classification.best.class",)),
+     )
+ 
+ 
+@@ -303,7 +285,7 @@ def _record_exists(graph: CapabilityGraph, variant: Variant) -> bool:
+     )
+ 
+ 
+-def _formulations(dsl: str, canonical: str) -> tuple[str, ...]:
++def _formulations(dsl: str, canonical: str, *, curated: bool) -> tuple[str, ...]:
+     """Return about 100 English phrasings for one canonical DSL.
+ 
+     The inner sentences are hand-written semantic paraphrases.  The outer
+@@ -346,6 +328,9 @@ def _formulations(dsl: str, canonical: str) -> tuple[str, ...]:
+         # generator later performs a final (request, DSL) deduplication too.
+         return tuple(dict.fromkeys(expanded))[:100]
+ 
++    if curated:
++        return expand((canonical,))
++
+     first, *clauses = dsl.splitlines()
+     if "\nfilter detection@ztf:fink.quality.real_bogus" in dsl:
+         match = re.search(
+@@ -414,7 +399,7 @@ def _formulations(dsl: str, canonical: str) -> tuple[str, ...]:
+             f"Show ten ZTF objects from ALeRCE near RA {ra}, Dec {dec}, within {radius}, ranked from newest to oldest.",
+             f"For the ALeRCE search centered on ({ra}, {dec}) with radius {radius}, return the ten most recent ZTF objects first.",
+         ))
+-    if "confirm by 2 via fink, lasair" in dsl:
++    if dsl == "objects from ztf via fink\nwhere exists classification.best.class\nconfirm by 2 via fink, lasair":
+         return expand((
+             "Find ZTF objects from Fink whose classification is confirmed by both Fink and Lasair.",
+             "Return Fink ZTF candidates with an existing classification confirmed by two brokers: Fink and Lasair.",
+@@ -429,35 +414,7 @@ def _formulations(dsl: str, canonical: str) -> tuple[str, ...]:
+         ))
+     if first.startswith("object "):
+         _, identifier, _, origin, _, broker = first.split()
+-        if any("crossmatch via" in clause for clause in clauses) and any(
+-            "classification" in clause for clause in clauses
+-        ):
+-            return expand((
+-                f"Retrieve the classification, light curve, and crossmatch for {origin.upper()} object {identifier} through {broker.title()}.",
+-                f"Look up {origin.upper()} source {identifier} in {broker.title()} and return its class, time series, and matching information.",
+-                f"Using {broker.title()}, get the classification, light curve, and positional crossmatch for {origin.upper()} object {identifier}.",
+-                f"Return all requested products for {origin.upper()} object {identifier}: classification, light curve, and crossmatch via {broker.title()}.",
+-                f"For {identifier} from {origin.upper()}, obtain the broker classification together with its light curve and crossmatch.",
+-                f"Fetch {origin.upper()} object {identifier} through {broker.title()}, including classification, light-curve data, and crossmatch results.",
+-                f"I need the class, light curve, and counterpart matching for {origin.upper()} source {identifier} from {broker.title()}.",
+-                f"Can {broker.title()} provide the classification, light curve, and crossmatch associated with {origin.upper()} object {identifier}?",
+-                f"Query {broker.title()} for {origin.upper()} object {identifier} and include all three products: class, light curve, and crossmatch.",
+-                f"Provide classification, time-series light-curve, and crossmatch data for {identifier} using {broker.title()}.",
+-            ))
+-        if any("crossmatch via" in clause for clause in clauses):
+-            return expand((
+-                f"Find {origin.upper()} object {identifier} through {broker.title()} and return its crossmatch and light curve.",
+-                f"Look up {identifier} from {origin.upper()} using {broker.title()}, including matching information and the light curve.",
+-                f"For {origin.upper()} source {identifier}, get the crossmatch and light curve via {broker.title()}.",
+-                f"Use {broker.title()} to retrieve {origin.upper()} object {identifier} with its counterpart match and light curve.",
+-                f"Return the crossmatch and light curve for {origin.upper()} object {identifier}, using {broker.title()}.",
+-                f"For {origin.upper()} object {identifier}, obtain matching data plus the light curve with {broker.title()}.",
+-                f"I need the crossmatch and light curve for {origin.upper()} source {identifier} from {broker.title()}.",
+-                f"Fetch {origin.upper()} object {identifier} via {broker.title()} and include crossmatch and light-curve data.",
+-                f"Can {broker.title()} return the counterpart and light curve associated with {origin.upper()} object {identifier}?",
+-                f"Retrieve both matching information and the light curve for {identifier} through {broker.title()}.",
+-            ))
+-        if any("crossmatch" in clause for clause in clauses):
++        if clauses == ["with crossmatch from gaia via antares", "with lightcurve via antares"]:
+             return expand((
+                 f"Find {origin.upper()} object {identifier} through {broker.title()} and return its Gaia match and light curve.",
+                 f"Look up {identifier} from {origin.upper()} using {broker.title()}, including the Gaia crossmatch and light curve.",
+@@ -470,22 +427,7 @@ def _formulations(dsl: str, canonical: str) -> tuple[str, ...]:
+                 f"Can {broker.title()} return the Gaia counterpart and light curve associated with {origin.upper()} object {identifier}?",
+                 f"Retrieve both Gaia matching information and the light curve for {identifier} through {broker.title()}.",
+             ))
+-        if any("classification" in clause for clause in clauses) and sum(
+-            clause.startswith("with ") for clause in clauses
+-        ) > 1:
+-            return expand((
+-                f"Retrieve the classification and light curve for {origin.upper()} object {identifier} through {broker.title()}.",
+-                f"Look up {origin.upper()} source {identifier} in {broker.title()} and return its class and time series.",
+-                f"Using {broker.title()}, get both the classification and light curve for {origin.upper()} object {identifier}.",
+-                f"Return the class and light-curve data for {origin.upper()} object {identifier} via {broker.title()}.",
+-                f"For {identifier} from {origin.upper()}, obtain the broker classification together with its light curve.",
+-                f"Fetch {origin.upper()} object {identifier} through {broker.title()}, including classification and light-curve data.",
+-                f"I need the class and light curve for {origin.upper()} source {identifier} from {broker.title()}.",
+-                f"Can {broker.title()} provide classification and a light curve for {origin.upper()} object {identifier}?",
+-                f"Query {broker.title()} for {origin.upper()} object {identifier} and include its class and light curve.",
+-                f"Provide classification and time-series light-curve data for {identifier} using {broker.title()}.",
+-            ))
+-        if any("classification" in clause for clause in clauses):
++        if clauses == [f"with classification via {broker}"]:
+             return expand((
+                 f"Find {origin.upper()} object {identifier} in {broker.title()} and return its classification.",
+                 f"Retrieve the classification of {origin.upper()} source {identifier} through {broker.title()}.",
+@@ -498,6 +440,8 @@ def _formulations(dsl: str, canonical: str) -> tuple[str, ...]:
+                 f"Please return {origin.upper()} object {identifier}'s classification from {broker.title()}.",
+                 f"Which classification does {broker.title()} report for {identifier}?",
+             ))
++        if clauses != [f"with lightcurve via {broker}"]:
++            return expand((canonical,))
+         return expand((
+             f"Get the light curve for {origin.upper()} object {identifier} from {broker.title()}.",
+             f"Retrieve {origin.upper()} source {identifier}'s light curve through {broker.title()}.",
+@@ -528,8 +472,8 @@ def _formulations(dsl: str, canonical: str) -> tuple[str, ...]:
+     if match:
+         origins, broker, ra, dec, radius = match.groups()
+         origin_words = " and ".join(item.upper() for item in origins.split(", "))
+-        suffix = "latest 5" in dsl
+-        number = 5 if suffix else None
++        limit = re.search(r"(?m)^latest (\d+)$", dsl)
++        number = limit.group(1) if limit else None
+         latest = f"the latest {number} " if number else ""
+         products = " Return their light curves from Fink and Lasair." if "with lightcurve" in dsl else ""
+         return expand((
+@@ -547,6 +491,326 @@ def _formulations(dsl: str, canonical: str) -> tuple[str, ...]:
+     return expand((canonical,))
+ 
+ 
++
++# Runnable DSL showcase programs, paired with their scientific requests.
++_SHOWCASE_OBJECT = 'objects ZTF18abbuksn from ztf via alerce'
++_ALERCE_CURVE = 'with lightcurve via alerce'
++_SHOWCASE_PAIR = 'objects ZTF20aaaaaaa, ZTF20bbbbbbb from ztf via alerce'
++_FINK_CURVE = 'with lightcurve via fink'
++_DERIVED_CURVE = 'with lightcurve using photometry_v1'
++_SHOWCASE_CONE = 'inside (120, -6, 5arcsec)'
++
++_SHOWCASE_EXAMPLES = (
++    (
++        'Look up ZTF18abbuksn on ALeRCE as a ZTF object.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++        )),
++    ),
++    (
++        'Look up ZTF18abbuksn on ALeRCE as a ZTF object and retrieve its ALeRCE light curve.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++            _ALERCE_CURVE,
++        )),
++    ),
++    (
++        'Retrieve ALeRCE measurements for ZTF object ZTF18abbuksn after looking it up on ALeRCE.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++            'with measurement via alerce',
++        )),
++    ),
++    (
++        'Retrieve the ALeRCE light curve for ZTF18abbuksn, requiring its forced-photometry points, from an ALeRCE ZTF lookup.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++            'with lightcurve.forced_photometry_points via alerce',
++        )),
++    ),
++    (
++        'Look up ZTF18abbuksn on ALeRCE as a ZTF object and keep it only if at least one detection is reported.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++            'filter summary.detection_count >= 1',
++        )),
++    ),
++    (
++        'Get the ALeRCE light curve for ZTF18abbuksn from ALeRCE ZTF and require at least one point in that curve.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++            _ALERCE_CURVE,
++            'filter count(lightcurve@ztf:alerce.points) >= 1',
++        )),
++    ),
++    (
++        'Look up ALeRCE ZTF object ZTF18abbuksn and request an ALeRCE light curve whose forced-photometry points exist.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++            'with lightcurve via alerce where forced_photometry_points exists',
++        )),
++    ),
++    (
++        'For ZTF18abbuksn on ALeRCE ZTF, get its ALeRCE light curve and require at least one g-band upper limit before MJD 60000.5 and one g-band non-limit point at or after that time.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++            _ALERCE_CURVE,
++            'filter (count(lightcurve@ztf:alerce.points where photometry.g.upper_limit = true and time.mjd < 60000.5) >= 1',
++            'and count(lightcurve@ztf:alerce.points where photometry.g.upper_limit = false and time.mjd >= 60000.5) >= 1)',
++        )),
++    ),
++    (
++        'Look up ZTF20aaaaaaa and ZTF20bbbbbbb on ALeRCE ZTF and get their Fink light curves. Keep objects with at least five non-upper-limit measurements with a PSF magnitude in each of g and r.',
++        "\n".join((
++            _SHOWCASE_PAIR,
++            _FINK_CURVE,
++            'filter for every {filter} in [g, r]: (count(lightcurve@ztf:fink.points where photometry.{filter}.psf.mag exists and photometry.{filter}.upper_limit = false) >= 5)',
++        )),
++    ),
++    (
++        'Look up ZTF20aaaaaaa and ZTF20bbbbbbb on ALeRCE ZTF. Retrieve their Fink light curves and keep only objects whose Fink light curve has at least ten points.',
++        "\n".join((
++            _SHOWCASE_PAIR,
++            _FINK_CURVE,
++            'filter count(lightcurve@ztf:fink.points) >= 10',
++        )),
++    ),
++    (
++        'Look up ZTF20aaaaaaa and ZTF20bbbbbbb on ALeRCE ZTF, with Fink light curves. Keep an object if its minimum PSF magnitude is below 19 in either g or r.',
++        "\n".join((
++            _SHOWCASE_PAIR,
++            _FINK_CURVE,
++            'filter for any {filter} in [g, r]: (min(lightcurve@ztf:fink.points.photometry.{filter}.psf.mag) < 19)',
++        )),
++    ),
++    (
++        'Look up ZTF20aaaaaaa and ZTF20bbbbbbb on ALeRCE ZTF with Fink light curves. Keep objects with at least five points with a PSF magnitude in g, or at least five with a PSF magnitude in r.',
++        "\n".join((
++            _SHOWCASE_PAIR,
++            _FINK_CURVE,
++            'filter count(lightcurve@ztf:fink.points where photometry.g.psf.mag exists) >= 5 or count(lightcurve@ztf:fink.points where photometry.r.psf.mag exists) >= 5',
++        )),
++    ),
++    (
++        'Find ZTF18abbuksn on ALeRCE ZTF, retrieve its ALeRCE light curve and derive the photometry_v1 light-curve products from it.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++            _ALERCE_CURVE,
++            _DERIVED_CURVE,
++        )),
++    ),
++    (
++        'Find ZTF18abbuksn on ALeRCE ZTF, get its ALeRCE light curve and derive photometry_v1 products. Keep it if at least one derived g-band magnitude rate is negative.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++            _ALERCE_CURVE,
++            _DERIVED_CURVE,
++            'filter count(lightcurve@alertissimo:alerce.magnitude_rate_points where photometry.g.mag.rate < 0) >= 1',
++        )),
++    ),
++    (
++        'For ZTF18abbuksn on ALeRCE ZTF get the ALeRCE light curve, run photometry_v1 and require at least one derived magnitude-rate point marked as coming from an upper limit.',
++        "\n".join((
++            _SHOWCASE_OBJECT,
++            _ALERCE_CURVE,
++            _DERIVED_CURVE,
++            'filter count(lightcurve@alertissimo:alerce.magnitude_rate_points where from_upper_limit = true) >= 1',
++        )),
++    ),
++    (
++        'Search Fink and ALeRCE for ZTF objects within 5 arcsec of RA 120 degrees and Dec -6 degrees.',
++        "\n".join((
++            'objects from ztf via fink, alerce',
++            _SHOWCASE_CONE,
++        )),
++    ),
++    (
++        'Search Fink and ALeRCE for both Rubin and ZTF objects within 5 arcsec of RA 120 degrees and Dec -6 degrees.',
++        "\n".join((
++            'objects from lsst, ztf via fink, alerce',
++            _SHOWCASE_CONE,
++        )),
++    ),
++    (
++        'Find ZTF objects via Fink and ALeRCE within 5 arcsec of RA 120 degrees, Dec -6 degrees, with a supernova best taxon confirmed by both discovery brokers.',
++        "\n".join((
++            'objects from ztf via fink, alerce',
++            _SHOWCASE_CONE,
++            'where classification.best.taxon = "supernova"',
++            'confirm by 2',
++        )),
++    ),
++    (
++        'Via ALeRCE, find the latest ZTF object within 1 arcsec of RA 124.87996115142856 degrees and Dec -6.0205001 degrees confirmed by both Fink and Lasair, and retrieve its Fink light curve.',
++        "\n".join((
++            'objects from ztf via alerce',
++            'inside (124.87996115142856, -6.0205001, 1arcsec)',
++            'latest 1',
++            'confirm by 2 via fink, lasair',
++            _FINK_CURVE,
++        )),
++    ),
++    (
++        'Look up ZTF20bbbbbbb and ZTF20aaaaaaa through ALeRCE ZTF. Sort by detection count ascending, then most recent observation MJD descending for ties.',
++        "\n".join((
++            'objects ZTF20bbbbbbb, ZTF20aaaaaaa from ztf via alerce',
++            'order by summary.detection_count asc, summary.time.last_mjd desc',
++        )),
++    ),
++    (
++        'Look up ZTF objects 123456789123456789 and 123456789123456790 through ALeRCE, then match to Rubin counterparts on ALeRCE within 1 arcsec.',
++        "\n".join((
++            'objects 123456789123456789, 123456789123456790 from ztf via alerce',
++            'match from lsst via alerce on position inside 1arcsec',
++        )),
++    ),
++    (
++        'Look up ZTF20aafqubg through ANTARES ZTF. Get Gaia DR3 and AllWISE crossmatches and require Gaia G magnitude below 30 and AllWISE W1 PSF magnitude below 30.',
++        "\n".join((
++            'objects ZTF20aafqubg from ztf via antares',
++            'with crossmatch from gaia_dr3 via antares',
++            'with crossmatch from allwise via antares',
++            'filter crossmatch@gaia_dr3:antares.photometry.G.mag < 30 AND crossmatch@allwise:antares.photometry.W1.psf.mag < 30',
++        )),
++    ),
++)
++
++
++
++_FROZEN_EXAMPLES = (
++    (
++        'Search ALeRCE ZTF within 5 arcsec of RA 120 and Dec -6 for objects first detected between MJD 58000 and 59000.',
++        f'objects from ztf via alerce\n{_SHOWCASE_CONE}\nfirst within 58000, 59000',
++    ),
++    (
++        'Find ZTF18abbuksn on ALeRCE ZTF and retrieve the ALeRCE light-curve classification. '
++        'Keep it when any output has a supernova taxon and rank 2.',
++        f'{_SHOWCASE_OBJECT}\nwith classification from lc_classifier via alerce\n'
++        'filter for any {output}: (classification@lc_classifier:alerce.assessment.{output}.taxon = "supernova" '
++        'and classification@lc_classifier:alerce.assessment.{output}.rank = 2)',
++    ),
++    (
++        'Look up ZTF20aaaaaaa and ZTF20bbbbbbb on ALeRCE ZTF, then keep objects whose Fink light curve '
++        'has a maximum g-band PSF magnitude below 21.',
++        f'{_SHOWCASE_PAIR}\n{_FINK_CURVE}\n'
++        'filter max(lightcurve@ztf:fink.points.photometry.g.psf.mag) < 21',
++    ),
++    (
++        'Get the Rubin image stamps for Fink object 170587117485817955 through Fink.',
++        'object 170587117485817955 from lsst via fink\nwith data_product via fink',
++    ),
++    (
++        'Search ALeRCE ZTF within 5 arcsec of RA 120 and Dec -6 degrees for objects first detected in the past 10 days.',
++        f'objects from ztf via alerce\n{_SHOWCASE_CONE}\nfirst within 10d',
++    ),
++    (
++        'Look up ZTF20aaaaaaa through Fink ZTF and require agreement from the ALeRCE headline and its forced-photometry BHRF classifier.',
++        'object ZTF20aaaaaaa from ztf via fink\n'
++        'confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce',
++    ),
++    (
++        'Find ZTF18abbuksn on ALeRCE ZTF and select it if the ALeRCE light-curve classifier best taxon is a supernova.',
++        f'{_SHOWCASE_OBJECT}\n'
++        'with classification from lc_classifier via alerce\n'
++        'filter classification@lc_classifier:alerce.best.taxon = "supernova"',
++    ),
++    (
++        'Get the Fink CATS classification for Rubin object 170587117485817955 on Fink. Require its SN_like output to map to a supernova taxon.',
++        'object 170587117485817955 from lsst via fink\n'
++        'with classification from cats via fink\n'
++        'filter classification@cats:fink.assessment.SN_like.taxon = "supernova"',
++    ),
++    (
++        'Get the Fink SNN classifications for ZTF21abfmbix from Fink ZTF and keep it if any paired SNN contest has an SN Ia positive-class taxon and probability at least 0.8.',
++        'object ZTF21abfmbix from ztf via fink\nwith classification from snn via fink\n'
++        'filter for any {positive}, {reference}: (classification@snn:fink.contest.{positive}.taxon = "snia" '
++        'and classification@snn:fink.contest.{positive}.{reference}.probability >= 0.8)',
++    ),
++    (
++        'Retrieve the SNN classification of ZTF21abfmbix via Fink ZTF and require that every published SNN contest has a probability above 0.5.',
++        'object ZTF21abfmbix from ztf via fink\nwith classification from snn via fink\n'
++        'filter for every {positive}, {reference}: '
++        '(classification@snn:fink.contest.{positive}.{reference}.probability > 0.5)',
++    ),
++    (
++        'Look up ZTF21abfmbix through Fink ZTF and retrieve the Fink SNN classification. Require at least 0.9 probability for SNIa versus nonIa.',
++        'object ZTF21abfmbix from ztf via fink\nwith classification from snn via fink\n'
++        'filter classification@snn:fink.contest.SNIa.nonIa.probability >= 0.9',
++    ),
++    (
++        'Look up ZTF18abbuksn through ALeRCE ZTF, retrieve its ALeRCE g-band MedianBRP summary feature and keep values at least zero.',
++        f'{_SHOWCASE_OBJECT}\nwith summary.photometry.g.feature.MedianBRP via alerce\n'
++        'filter summary.photometry.g.feature.MedianBRP >= 0',
++    ),
++    (
++        'Find ZTF18abbuksn in ALeRCE ZTF if its ALeRCE summary feature Timespan is above 900.',
++        f'{_SHOWCASE_OBJECT}\nwhere summary@ztf:alerce.feature.Timespan > 900',
++    ),
++    (
++        'Look up ZTF18abbuksn on ALeRCE ZTF with its ALeRCE image stamps.',
++        f'{_SHOWCASE_OBJECT}\nwith data_product via alerce',
++    ),
++    (
++        'Find ZTF objects on ALeRCE within 5 arcsec of RA 120 and Dec -6 degrees, sorting closest to the cone centre first.',
++        f'objects from ztf via alerce\n{_SHOWCASE_CONE}\n'
++        'order by summary@alertissimo:alerce.separation.total asc',
++    ),
++    (
++        'Check ALeRCE ZTF every hour for new detections of ZTF18abbuksn and email my address when any arrive.',
++        f'{_SHOWCASE_OBJECT}\nmonitor batch 1h\nnotify email to me',
++    ),
++    (
++        'Check Fink ZTF daily for newly reported objects with the anomaly flag set and append the results to fink-anomalies.jsonl.',
++        'objects from ztf via fink\n'
++        'where classification@anomaly_detection:fink.assessment.anomaly.flag = true\n'
++        'monitor batch 1d\nexport as jsonl to "fink-anomalies.jsonl"',
++    ),
++    (
++        'Look up ZTF18abbuksn on ALeRCE ZTF, save the results as ECSV in candidates.ecsv and send an email to observer@example.org.',
++        f'{_SHOWCASE_OBJECT}\nexport as ecsv to "candidates.ecsv"\nnotify email to "observer@example.org"',
++    ),
++    (
++        'Search ALeRCE and Lasair for ZTF objects within 600 arcsec of RA 210.910674 and Dec 54.31165 degrees. Export their positions as a watchlist CSV.',
++        'objects from ztf via alerce, lasair\ninside (210.910674, 54.31165, 600arcsec)\n'
++        'export as watchlist-csv',
++    ),
++)
++
++
++def _is_training_target(dsl: str, graph: CapabilityGraph) -> bool:
++    validation = validate_dsl(dsl, graph=graph, name="fine-tuning candidate", continue_from=None)
++    surface = validation.surface
++    if not isinstance(surface, SurfaceScript) or surface.provider_selection is not None:
++        return False
++    if any(clause.kind == "ranked_by" for clause in surface.clauses):
++        return False
++    if validation.is_runnable:
++        return True
++    if (validation.compilation is None or validation.lowering_error is None
++            or validation.lowering_error.code != "monitor_batch_runner"):
++        return False
++
++    workflow = validation.compilation.workflow
++    [monitor] = [step for step in workflow.steps if isinstance(step, MonitorStep)]
++    if monitor.mode != "batch":
++        return False
++    # Check the polling plan without calling providers or delivering actions.
++    # The diagnostic above already validates the interval and watch size.
++    poll = workflow.model_copy(update={
++        "steps": [step for step in workflow.steps
++                  if not isinstance(step, (MonitorStep, ExportStep, NotifyStep))],
++    })
++    end = datetime(2026, 12, 16, tzinfo=timezone.utc)
++    poll = _monitor_window(poll, end - monitor.interval, end, timedelta())
++    if poll is None:
++        return False
++    try:
++        plan_workflow(poll, graph)
++    except PlanningError:
++        return False
++    return True
++
++
+ def _rows(graph: CapabilityGraph, seed: int) -> list[dict[str, object]]:
+     rng = random.Random(seed)
+     rows: list[dict[str, object]] = []
+@@ -554,6 +818,21 @@ def _rows(graph: CapabilityGraph, seed: int) -> list[dict[str, object]]:
+     coordinates = list(COORDINATES)
+     variants = list(_variants())
+     rng.shuffle(variants)
++    def append(dsl: str, canonical: str, *, curated: bool = False) -> None:
++        dsl = dsl.strip()
++        if not _is_training_target(dsl, graph):
++            return
++        for request in _formulations(dsl, canonical, curated=curated):
++            key = (request, dsl)
++            if key not in seen:
++                seen.add(key)
++                rows.append({"messages": [
++                    {"role": "user", "content": request},
++                    {"role": "assistant", "content": dsl},
++                ]})
++
++    for canonical, dsl in (*_SHOWCASE_EXAMPLES, *_FROZEN_EXAMPLES):
++        append(dsl, canonical, curated=True)
+     for variant in variants:
+         if not _record_exists(graph, variant):
+             continue
+@@ -563,23 +842,7 @@ def _rows(graph: CapabilityGraph, seed: int) -> list[dict[str, object]]:
+         for identifier in identifiers:
+             for coord in coordinates if variant.needs_coordinates else [COORDINATES[0]]:
+                 dsl = variant.build_dsl(identifier, coord)
+-                validation = validate_dsl(dsl, graph=graph, name="fine-tuning candidate")
+-                if not validation.is_runnable:
+-                    continue
+-                canonical = variant.request(identifier, coord)
+-                for request in _formulations(dsl, canonical):
+-                    key = (request, dsl)
+-                    if key in seen:
+-                        continue
+-                    seen.add(key)
+-                    rows.append(
+-                        {
+-                            "messages": [
+-                                {"role": "user", "content": request},
+-                                {"role": "assistant", "content": dsl},
+-                            ]
+-                        }
+-                    )
++                append(dsl, variant.request(identifier, coord))
+     groups: dict[str, list[dict[str, object]]] = {}
+     for row in rows:
+         dsl = str(row["messages"][1]["content"])
+diff --git a/tests/test_nlp_freeze_dataset.py b/tests/test_nlp_freeze_dataset.py
+new file mode 100644
+index 0000000..30d13d9
+--- /dev/null
++++ b/tests/test_nlp_freeze_dataset.py
+@@ -0,0 +1,46 @@
++"""The NLP handoff trains only on complete, executable offline-planned targets."""
++
++import re
++
++import pytest
++
++from alertissimo.api import validate_dsl
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from examples.prepare_finetune_dataset import _FROZEN_EXAMPLES, _is_training_target, _rows
++from test_dsl_showcase import CASES
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++def test_dataset_covers_runnable_showcases_and_frozen_examples_without_excluded_clauses(graph):
++    rows = _rows(graph, seed=42)
++    targets = {row["messages"][1]["content"] for row in rows}
++    assert {case.source.strip() for case in CASES if case.deferred_reason is None} <= targets
++    assert {source for _, source in _FROZEN_EXAMPLES} <= targets
++    assert {case.source.strip() for case in CASES if case.deferred_reason is not None}.isdisjoint(targets)
++    excluded = re.compile(r"(?im)^\s*(?:ranked\s+by|where\s+(?:native|topic)|monitor\s+live)\b")
++    assert all(not excluded.search(target) for target in targets)
++
++
++@pytest.mark.parametrize("source", (
++    'objects from ztf via lasair\nwhere native "objects.ncand > 2"',
++    'objects from lsst via lasair\nwhere topic "lasair_1234"\nmonitor batch 1h',
++    'objects from lsst via lasair\nwhere topic "lasair_1234"\nmonitor live',
++    'objects from ztf via alerce\nranked by chance coincidence',
++    'objects from ztf via alerce\nmonitor batch 5min',
++))
++def test_runnable_filter_excludes_broker_text_custom_ranking_and_short_polls(source, graph):
++    assert validate_dsl(source, graph=graph, continue_from=None).is_valid
++    assert not _is_training_target(source, graph)
++
++
++def test_batch_examples_use_the_monitor_runner_admission(graph):
++    for _, source in _FROZEN_EXAMPLES:
++        if "\nmonitor batch " not in source:
++            continue
++        validation = validate_dsl(source, graph=graph, continue_from=None)
++        assert validation.lowering_error.code == "monitor_batch_runner"
++        assert _is_training_target(source, graph)
