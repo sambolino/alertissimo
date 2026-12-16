@@ -353,6 +353,7 @@ class _Node:
     items: "_Node | None" = None
     domains: dict[str, tuple[str, ...]] = field(default_factory=dict)
     producer_domains: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    unit: str | None = None
 
     @property
     def parameter(self) -> str | None:
@@ -464,6 +465,8 @@ class SemanticPathModel:
                 continue
             if stack and line.strip() == "type: array":
                 stack[-1][1].is_array = True
+            if stack and line.strip().startswith("unit:"):
+                stack[-1][1].unit = line.partition(":")[2].strip().strip("'\"")
             if stack and line.strip() == "items:":
                 node = _Node("")
                 stack[-1][1].items = node
@@ -572,6 +575,28 @@ class SemanticPathModel:
             if any(node.is_array for node in self._path_nodes(prefix)):
                 result.append(prefix)
         return tuple(result)
+
+    def field_unit(self, semantic_path: str) -> str | None:
+        """Resolve one declared scalar unit, including reusable quantity references."""
+        def units(node, seen):
+            if node.unit is not None:
+                return {node.unit}
+            result = set()
+            for name in node.references:
+                target = name if name in self.roots else name.removeprefix("_")
+                if target in self.roots and target not in seen:
+                    result.update(units(self.roots[target], seen | {target}))
+            return result
+
+        if not self.is_scalar_path(semantic_path):
+            return None
+        path = semantic_path
+        while "." in path:
+            declared = {unit for node in self._path_nodes(path) for unit in units(node, set())}
+            if declared:
+                return next(iter(declared)) if len(declared) == 1 else None
+            path = path.rsplit(".", 1)[0]
+        return None
 
     def parameter_scopes(self, semantic_path: str) -> tuple[tuple[str, str], ...]:
         """Keep each parameter attached to its path, rather than a global name."""

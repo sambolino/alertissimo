@@ -139,7 +139,23 @@ physical ceiling. Each batch retains the original provider receipts and exposes
 new objects in its result view. If supplied, the delivery handler receives
 those objects and the authored action Steps before the checkpoint advances.
 The state file uses an adjacent process lock and an atomic replacement.
-Topics, live monitoring, and built-in export and email runners are pending.</p>
+Topics, live monitoring, and built-in email delivery are pending.</p>
+<p>One-off runs and nonempty monitor batches accept <code>export as json</code>,
+<code>jsonl</code>, <code>csv</code>, <code>ecsv</code>, or <code>watchlist-csv</code>. Supply <code>to "path"</code> to
+choose a local file. The defaults are <code>alertissimo.json</code>, <code>alertissimo.jsonl</code>,
+<code>alertissimo.csv</code>, <code>alertissimo.ecsv</code>, and <code>alertissimo-watchlist.csv</code> in the
+working directory. JSON includes the workflow, run, final portfolios, and
+citations for the executed routes. JSON Lines writes one canonical portfolio
+per line. Both use normalized material and execution receipts. CSV and ECSV
+write one row per survey/object ID with position and the producer-qualified
+fields used by <code>where</code>, <code>filter</code>, and <code>order by</code>. Cells with several values
+use JSON arrays. ECSV also carries declared ontology units. Watchlist CSV
+writes headerless RA, Dec, ID, and a two-arcsecond radius. Each watchlist row
+requires a unique ID and an unambiguous sky position.</p>
+<p>Monitor JSON Lines appends each reported batch. The other formats replace
+the previous file with the latest nonempty batch. An interruption between
+export and the checkpoint can cause a batch to be written again on restart.
+A custom delivery handler owns delivery when supplied.</p>
 <div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">alertissimo.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">monitor_dsl</span>
 
 <span class="n">program</span> <span class="o">=</span> <span class="s2">"objects from ztf via lasair</span><span class="se">\n</span><span class="s2">monitor batch 15min"</span>

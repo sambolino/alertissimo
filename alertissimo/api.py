@@ -18,6 +18,7 @@ import json
 import math
 import os
 from pathlib import Path
+from shutil import copyfileobj
 from tempfile import NamedTemporaryFile
 from threading import RLock
 from time import sleep
@@ -30,7 +31,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     build_capability_graph,
 )
-from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
+from alertissimo.data_layer.runtime.serialization import export_path, portfolio_to_dict, render_export
 from alertissimo.data_layer.transforms.temporal import mjd_to_utc, resolve_time_context, time_bound, utc_instant
 from alertissimo.dsl import (
     DSLParseError,
@@ -385,11 +386,16 @@ def execute_dsl(
                 name=name,
             )
         )
+        prior_count = len(previous.run.steps) if previous is not None else 0
+        exports = _export_destinations(step for step in getattr(compilation.workflow, "steps", ())[prior_count:]
+                                       if isinstance(step, ExportStep))
         execution = _execute_compilation(
             source, surface, compilation, effective_graph, registry, executor,
             previous=previous, reference_time=reference_time,
             validate_semantic_model=validate_semantic_model,
         )
+        if exports:
+            _write_exports(exports, (execution,), apply_result_view(execution.portfolios, execution.view))
         if continue_from is _ContinuationMode.ACTIVE:
             _active_workflow = execution.staged
         return execution
@@ -442,8 +448,8 @@ class MonitorBatch:
 
 
 @contextmanager
-def _monitor_lock(path: Path):
-    """Keep one runner per state path; the OS releases the lock on exit."""
+def _file_lock(path: Path, label: str = "monitor state"):
+    """Serialize updates at a local path; the OS releases the lock on exit."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.with_name(path.name + ".lock").open("a+b") as lock:
         try:
@@ -460,7 +466,7 @@ def _monitor_lock(path: Path):
 
                 fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as error:
-            raise ValueError(f"cannot acquire monitor state lock for {path}: {error}") from error
+            raise ValueError(f"cannot acquire {label} lock for {path}: {error}") from error
         yield
 
 
@@ -517,17 +523,59 @@ def _write_monitor_state(path, fingerprint, end, reported, watched, watch_report
     state = {"version": 1, "program": fingerprint, "last_run_utc": end.isoformat(), "reported": sorted(reported),
              "watch_epochs": [(*key, epoch) for key, epoch in sorted(watched.items())],
              "watch_reported_epochs": [(*key, epoch) for key, epoch in sorted(watch_reported.items())]}
-    stream = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
+    _write_local_file(path, (json.dumps(state) + "\n").encode())
+
+
+def _write_local_file(path, data, *, append=False):
+    """Stage each file on the same filesystem and atomically replace its destination."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stream = NamedTemporaryFile(mode="wb", dir=path.parent, delete=False)
     temporary = Path(stream.name)
     try:
         with stream:
-            json.dump(state, stream)
-            stream.write("\n")
+            if append and path.exists():
+                with path.open("rb") as previous:
+                    copyfileobj(previous, stream)
+                    if previous.tell():
+                        previous.seek(-1, os.SEEK_END)
+                        if previous.read(1) != b"\n":
+                            stream.write(b"\n")
+            stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _export_destinations(actions, *, reserved=(), monitor=False):
+    destinations = {}
+    occupied = set(reserved)
+    for action in actions:
+        path = export_path(action)
+        paths = {path}
+        if monitor and action.format == "jsonl":
+            paths.add(path.with_name(path.name + ".lock"))
+        if conflict := occupied.intersection(paths):
+            raise ValueError(f"export destination conflicts with another output or checkpoint: {min(conflict)}")
+        if path.is_dir():
+            raise ValueError(f"export destination is a directory: {path}")
+        occupied.update(paths)
+        destinations[path] = action.format
+    return destinations
+
+
+def _write_exports(destinations, results, portfolios, *, batch=None):
+    # Render all outputs before touching paths. A bad position or unsupported
+    # value must not leave an earlier format partly written.
+    rendered = [(path, format, render_export(format, results, portfolios, batch=batch).encode("utf-8"))
+                for path, format in destinations.items()]
+    for path, format, data in rendered:
+        if batch is not None and format == "jsonl":
+            with _file_lock(path, "JSON Lines export"):
+                _write_local_file(path, data, append=True)
+        else:
+            _write_local_file(path, data)
 
 
 def _watch_surfaces(fragment, result):
@@ -747,8 +795,8 @@ def monitor_dsl(
            and root.provider_selection.kind == "topic" for root in roots):
         raise PendingExecutionError("not runnable yet: topic discovery execution is pending")
     actions = tuple(step for step in programs[0].workflow.steps if isinstance(step, (ExportStep, NotifyStep)))
-    if actions and deliver is None:
-        raise PendingExecutionError("not runnable yet: declared monitor actions require a delivery handler")
+    if deliver is None and any(isinstance(action, NotifyStep) for action in actions):
+        raise PendingExecutionError("not runnable yet: email notification requires a delivery handler")
 
     fingerprint = sha256(json.dumps(
         [program.model_dump(mode="json") for program in programs], sort_keys=True,
@@ -763,7 +811,10 @@ def monitor_dsl(
                                              for root in roots)) else {}
     delays = tuple(_monitor_delay(program.workflow, graph, measured, policy) for program in programs)
     path = Path(state_path).expanduser().resolve()
-    with _monitor_lock(path):
+    exports = (_export_destinations((action for action in actions if isinstance(action, ExportStep)),
+                                    reserved=(path, path.with_name(path.name + ".lock")), monitor=True)
+               if deliver is None else {})
+    with _file_lock(path):
         last, reported, watched, watch_reported = _read_monitor_state(path, fingerprint)
         while True:
             end = _monitor_now()
@@ -790,8 +841,11 @@ def monitor_dsl(
                 results.append(result)
                 warnings.extend(notices)
             batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings))
-            if deliver is not None and batch.portfolios:
-                deliver(batch)
+            if batch.portfolios:
+                if deliver is not None:
+                    deliver(batch)
+                elif exports:
+                    _write_exports(exports, batch.results, batch.portfolios, batch=batch)
             _write_monitor_state(path, fingerprint, end, next_reported, next_watched, next_watch_reported)
             last, reported, watched, watch_reported = end, next_reported, next_watched, next_watch_reported
             yield batch

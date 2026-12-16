@@ -65,7 +65,25 @@ physical ceiling. Each batch retains the original provider receipts and exposes
 new objects in its result view. If supplied, the delivery handler receives
 those objects and the authored action Steps before the checkpoint advances.
 The state file uses an adjacent process lock and an atomic replacement.
-Topics, live monitoring, and built-in export and email runners are pending.
+Topics, live monitoring, and built-in email delivery are pending.
+
+One-off runs and nonempty monitor batches accept `export as json`,
+`jsonl`, `csv`, `ecsv`, or `watchlist-csv`. Supply `to "path"` to
+choose a local file. The defaults are `alertissimo.json`, `alertissimo.jsonl`,
+`alertissimo.csv`, `alertissimo.ecsv`, and `alertissimo-watchlist.csv` in the
+working directory. JSON includes the workflow, run, final portfolios, and
+citations for the executed routes. JSON Lines writes one canonical portfolio
+per line. Both use normalized material and execution receipts. CSV and ECSV
+write one row per survey/object ID with position and the producer-qualified
+fields used by `where`, `filter`, and `order by`. Cells with several values
+use JSON arrays. ECSV also carries declared ontology units. Watchlist CSV
+writes headerless RA, Dec, ID, and a two-arcsecond radius. Each watchlist row
+requires a unique ID and an unambiguous sky position.
+
+Monitor JSON Lines appends each reported batch. The other formats replace
+the previous file with the latest nonempty batch. An interruption between
+export and the checkpoint can cause a batch to be written again on restart.
+A custom delivery handler owns delivery when supplied.
 
 ```python
 from alertissimo.api import monitor_dsl

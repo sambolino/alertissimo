@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
 from alertissimo.orchestration.derivation import derive_step_portfolios
-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, MatchStep, LightcurveStep
+from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, ExportStep, MatchStep, LightcurveStep
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import (
     StepPortfolioResult,
@@ -197,6 +197,15 @@ def finalize_local_semantics(
 
         if isinstance(step, LightcurveStep) and steps[step_index].materialized_portfolios is not None:
             run = _mark_succeeded(run, step_index)
+            continue
+
+        if isinstance(step, ExportStep):
+            reference = step_run.material_input_from
+            if reference is None or reference.step_index >= step_index:
+                raise LocalSemanticExecutionError(f"export step_index {step_index} requires earlier material")
+            steps[step_index] = StepPortfolioResult(
+                step_index=step_index, executions=(), materialized_portfolios=steps[reference.step_index].portfolios,
+            )
             continue
 
         if isinstance(step, MatchStep) and step.sources and steps[step_index].materialized_portfolios is not None:

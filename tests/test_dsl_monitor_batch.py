@@ -188,8 +188,8 @@ def test_failed_delivery_and_failed_poll_leave_the_previous_checkpoint(graph, cl
     source = f"object {FIRST} from ztf via alerce\nmonitor batch 15min\nexport as jsonl"
     payload = {"oid": FIRST, "lastmjd": mjd(NOW - timedelta(minutes=1))}
     executor = Broker(lambda *_: payload)
-    with pytest.raises(PendingExecutionError, match="delivery handler"):
-        next(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor))
+    with pytest.raises(PendingExecutionError, match="notification requires"):
+        next(api.monitor_dsl(source + "\nnotify email to me", state_path=path, graph=graph, executor=executor))
     assert not executor.calls and not path.exists()
 
     def failing(batch):
@@ -234,3 +234,38 @@ def test_watch_cap_and_checkpoint_lock_are_enforced_before_provider_calls(graph,
     with pytest.raises(ValueError, match="different monitor program"):
         next(api.monitor_dsl(source.replace(FIRST, SECOND), state_path=path, graph=graph, executor=executor))
     assert len(executor.calls) == 1
+
+
+def test_builtin_exports_append_json_lines_and_replace_snapshots(graph, clock, tmp_path):
+    checkpoint, stream, snapshot = (tmp_path / name for name in ("state.json", "results.jsonl", "latest.json"))
+    payload = {"oid": FIRST, "lastmjd": mjd(NOW - timedelta(minutes=1))}
+    executor = Broker(lambda *_: dict(payload))
+    source = (f"object {FIRST} from ztf via alerce\nmonitor batch 15min\n"
+              f'export as jsonl to "{stream}"\nexport as json to "{snapshot}"')
+    with closing(api.monitor_dsl(source, state_path=checkpoint, graph=graph, executor=executor)) as runner:
+        first = next(runner)
+        assert ids(first) == [("ztf", FIRST)]
+        first_line = stream.read_bytes()
+        payload["lastmjd"] = mjd(NOW + timedelta(minutes=14))
+        second = next(runner)
+        assert ids(second) == [("ztf", FIRST)]
+        assert stream.read_bytes().startswith(first_line)
+        documents = [json.loads(line) for line in stream.read_text().splitlines()]
+        assert documents == [result.to_dict()["portfolios"][0] for result in (first.results[0], second.results[0])]
+        latest = json.loads(snapshot.read_text())
+        assert latest["batch"]["end_utc"] == second.end.isoformat()
+        assert latest["portfolios"] == [documents[1]]
+        assert latest["citations"] == json.loads(api.cite_run(second.results[0], format="json"))
+        before = stream.read_bytes(), snapshot.read_bytes()
+        assert not next(runner).portfolios
+        assert (stream.read_bytes(), snapshot.read_bytes()) == before
+
+
+def test_monitor_json_lines_lock_cannot_share_output_or_checkpoint_paths(graph, clock, tmp_path):
+    stream = tmp_path / "results.jsonl"
+    checkpoint = tmp_path / "results.jsonl.lock"
+    executor = Broker(lambda *_: pytest.fail("Unexpected provider request"))
+    source = f'object {FIRST} from ztf via alerce\nmonitor batch 15min\nexport as jsonl to "{stream}"'
+    with pytest.raises(ValueError, match="export destination conflicts"):
+        next(api.monitor_dsl(source, state_path=checkpoint, graph=graph, executor=executor))
+    assert not executor.calls and not checkpoint.exists()

@@ -262,7 +262,7 @@ def test_topic_delivery_targets_final_result_and_refuses_to_execute(graph, tmp_p
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and not result.is_runnable
     assert result.lowering_error.code == "not_runnable_yet"
-    for reason in ("topic discovery", "monitor live", "watchlist-csv export", "email notification"):
+    for reason in ("topic discovery", "monitor live", "email notification"):
         assert reason in str(result.lowering_error)
     search, lightcurve, local, monitor, notification, export = result.compilation.workflow.steps
     assert search.provider_selection.text == "My Topic"
@@ -279,7 +279,7 @@ def test_topic_delivery_targets_final_result_and_refuses_to_execute(graph, tmp_p
 @pytest.mark.parametrize("name", ("json", "jsonl", "csv", "ecsv", "watchlist-csv"))
 def test_one_off_export_without_destination(graph, name):
     result = validate_dsl(f"objects from ztf via alerce\nexport as {name}", graph=graph, continue_from=None)
-    assert result.is_valid and not result.is_runnable
+    assert result.is_valid and result.is_runnable
     export = result.compilation.workflow.steps[-1]
     assert (export.format, export.destination) == (name, None)
 
