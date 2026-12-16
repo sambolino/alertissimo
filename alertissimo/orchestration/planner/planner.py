@@ -596,7 +596,7 @@ def _mark_candidate_dependencies(
             current_material_index = step_index
             continue
 
-        if isinstance(step, (DeriveStep, ExportStep)):
+        if isinstance(step, (DeriveStep, ExportStep, NotifyStep)):
             if current_material_index is None:
                 raise PlanningNotApplicableError(
                     f"{step.op} step_index {step_index} requires an earlier materialized view"
@@ -1047,7 +1047,8 @@ def _plan_workflow_step(
                 raise PlanningDeferredError("external counterpart acquisition requires version 12; recompile from its DSL text")
             return _counterpart_plans(step, graph)
         return ()
-    if isinstance(step, (FilterStep, ExportStep)):
+    if (isinstance(step, (FilterStep, ExportStep))
+        or isinstance(step, NotifyStep) and step.channel == "email" and step.message is None):
         return ()
     candidates = initial_discovery_steps(workflow, graph) if not earlier else None
     if candidates is not None:
@@ -1218,7 +1219,7 @@ def _check_delivery_execution(
                 batch = True
             else:
                 reasons.append(f"monitor {step.mode} execution is pending")
-        elif isinstance(step, NotifyStep):
+        elif isinstance(step, NotifyStep) and (step.channel != "email" or step.message is not None):
             reasons.append(f"{step.channel} notification execution is pending")
     if reasons:
         raise PendingExecutionError("not runnable yet: " + "; ".join(dict.fromkeys(reasons)))

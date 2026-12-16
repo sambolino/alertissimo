@@ -10,6 +10,7 @@ import re
 from collections.abc import Iterable, Mapping
 from hashlib import sha256
 from typing import Any
+from urllib.parse import quote
 
 from alertissimo.data_layer.paths import SEMANTIC_MODEL_ROOT
 from alertissimo.data_layer.representations import InternalExecutionProvenance, InternalRecordId, InternalRecordSource, Portfolio
@@ -320,6 +321,59 @@ def export_path(action) -> Path:
 
 def render_export(format, results, portfolios, *, batch=None):
     return EXPORT_FORMATS[format][1](results, portfolios, batch)
+
+
+_EMAIL_MAX_OBJECTS = 25
+_BROKER_OBJECT_PAGES = {
+    ("alerce", "ztf"): "https://alerce.online/object/{oid}",
+    ("alerce", "lsst"): "https://lsst.alerce.online/object/{oid}?survey=lsst",
+    ("fink", "ztf"): "https://ztf.fink-portal.org/{oid}",
+    ("fink", "lsst"): "https://lsst.fink-portal.org/{oid}",
+    ("lasair", "ztf"): "https://lasair-ztf.lsst.ac.uk/objects/{oid}/",
+    ("lasair", "lsst"): "https://lasair.lsst.ac.uk/objects/{oid}/",
+}
+
+
+def _broker_object_links(portfolio, survey, oid):
+    encoded_id = quote(oid, safe="")
+    brokers = sorted({receipt.broker for receipt in portfolio.executions if receipt.origin == survey})
+    for broker in brokers:
+        page = _BROKER_OBJECT_PAGES.get((broker, survey))
+        if page is not None:
+            yield broker, page.format(oid=encoded_id)
+        elif broker == "antares":
+            locus = next((value for record in portfolio.records
+                          if record.semantic_type == f"summary@{survey}:antares"
+                          and (value := record.get("identity.antares_locus_id"))), None)
+            path = quote(str(locus), safe="") if locus else f"lookup/{encoded_id}"
+            yield broker, f"https://antares.noirlab.edu/loci/{path}"
+
+
+def format_email_digest(results, portfolios, *, name, end, start=None):
+    """Render the final semantic view, capped at the first 25 objects."""
+    included = portfolios[:_EMAIL_MAX_OBJECTS]
+    columns, rows = _export_table(results, included)
+    window = (f"Batch (UTC): {start.isoformat()} to {end.isoformat()}" if start is not None
+              else f"Run completed (UTC): {end.isoformat()}")
+    lines = [f"Program: {name}", window, f"Objects: {len(portfolios)}", ""]
+    for portfolio, row in zip(included, rows, strict=True):
+        survey, oid = row["survey"], row["object_id"]
+        lines.append(f"{survey.upper()} {oid}")
+        if row["ra"] is not None and row["dec"] is not None:
+            lines.append(f"  RA, Dec (deg): {_table_cell(row['ra'])}, {_table_cell(row['dec'])}")
+        else:
+            lines.append("  Position: unavailable")
+        for column in columns[len(_BASE_COLUMNS):]:
+            if (value := row.get(column)) is not None:
+                lines.append(f"  {column}: {_table_cell(value)}")
+        lines.extend(f"  {broker}: {url}" for broker, url in _broker_object_links(portfolio, survey, oid))
+        lines.append("")
+    if remaining := len(portfolios) - len(included):
+        lines.extend((f"{remaining} additional objects omitted.", ""))
+    receipts = (entry.execution_provenance for result in results for step in result.staged.execution.steps
+                for entry in step.executions)
+    lines.extend(("Citations", format_run_citations(receipts, format="text")))
+    return "\n".join(lines)
 
 
 CITATIONS_PATH = SEMANTIC_MODEL_ROOT / "citations.yaml"

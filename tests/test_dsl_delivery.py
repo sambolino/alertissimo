@@ -286,7 +286,7 @@ def test_topic_delivery_targets_final_result_and_refuses_to_execute(graph, tmp_p
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and not result.is_runnable
     assert result.lowering_error.code == "not_runnable_yet"
-    for reason in ("topic discovery", "monitor live", "email notification"):
+    for reason in ("topic discovery", "monitor live"):
         assert reason in str(result.lowering_error)
     search, lightcurve, local, monitor, notification, export = result.compilation.workflow.steps
     assert search.provider_selection.text == "My Topic"
@@ -321,7 +321,7 @@ def test_monitor_batch_uses_configured_limits_and_defers_window_materialization(
         assert message in str(result.lowering_error)
     source = 'objects from ztf via lasair\nmonitor batch 30min\nnotify email to "a@example.org"'
     result = validate_dsl(source, graph=graph, policy=policy, continue_from=None)
-    assert result.lowering_error.code == "not_runnable_yet"
+    assert result.lowering_error.code == "monitor_batch_runner"
     search, monitor, notify = result.compilation.workflow.steps
     assert search.time_context is None
     assert monitor.mode == "batch" and monitor.interval == timedelta(minutes=30)
