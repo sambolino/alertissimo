@@ -267,8 +267,7 @@ Each catalogue keeps its own bands: Gaia's `G`, `BP`, `RP`; WISE's `W1` to `W4`;
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch via alerce
-filter for every {filter}: (crossmatch@unwise:alerce.photometry.{filter}.psf.mag < 18)
+where for every {filter}: (crossmatch@unwise:alerce.photometry.{filter}.psf.mag < 18)
 ```
 
 This keeps 3C 273 (W1 11.1, W2 10.8) and AT 2026pab, whose unWISE source is the host galaxy 5.2″ away (W1 13.4, W2 14.0). It drops SN 2026gzf and AT 2026ekf, whose unWISE sources are fainter than 19. SN 2023ixf is **unknown**: the capture mapped W1 (16.7) but not W2. Without a catalogue, "every band" has no meaning, and the program is rejected:
@@ -308,9 +307,7 @@ When independent routes report the same source with the same values, you can tru
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce, fink
-with crossmatch via alerce
-with crossmatch via fink
-filter crossmatch@gaia_dr1:alerce.photometry.G.mag < 21 and crossmatch@gaia_dr1:fink.photometry.G.mag < 21
+where crossmatch@gaia_dr1:alerce.photometry.G.mag < 21 and crossmatch@gaia_dr1:fink.photometry.G.mag < 21
 ```
 
 This asks both routes about Gaia DR1 and keeps an object only if both report a source brighter than magnitude 21. It keeps SN 2023ixf (G = 20.444 from both) and AT 2026pab (G = 16.874 from both, a star 7″ away). The other three are unknown: ALeRCE has no Gaia DR1 match inside 10″ for SN 2026gzf and AT 2026ekf, and Fink has no record of 3C 273.
@@ -347,8 +344,7 @@ A galaxy less than 2″ away in SDSS DR10, through ALeRCE:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch via alerce
-filter count(crossmatch@sdss_dr10:alerce where separation.total < 2 and classification.assessment.catalogue.class = "galaxy") >= 1
+where count(crossmatch@sdss_dr10:alerce where separation.total < 2 and classification.assessment.catalogue.class = "galaxy") >= 1
 ```
 
 This keeps AT 2026ekf (0.39″). SDSS DR10 calls the sources at SN 2026gzf and 3C 273 stars, because both are point-like in SDSS images: the bright nucleus of SN 2026gzf's host and the quasar. Those two are unknown, as are the objects with no SDSS match, because a count can't show that no record qualifies.
@@ -370,16 +366,14 @@ A significant Gaia parallax means a star in our Galaxy:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch via alerce
-filter crossmatch@gaia_dr2:alerce.astrometric_solution.parallax > 1 and crossmatch@gaia_dr2:alerce.astrometric_solution.parallax.error < 0.2
+where crossmatch@gaia_dr2:alerce.astrometric_solution.parallax > 1 and crossmatch@gaia_dr2:alerce.astrometric_solution.parallax.error < 0.2
 ```
 
 No object passes. 3C 273's Gaia DR2 parallax is 0.011 ± 0.041 mas, as expected for a quasar, and the star 7″ from AT 2026pab has 0.49 ± 0.10 mas, a star about 2 kpc away that happens to lie near the supernova's host. The other three are unknown: their Gaia DR2 sources have no parallax, or there is no Gaia DR2 match. Gaia's astrometric excess noise tells extended sources from clean points:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch via alerce
-filter crossmatch@gaia_dr2:alerce.astrometric_solution.excess_noise.significance > 2
+where crossmatch@gaia_dr2:alerce.astrometric_solution.excess_noise.significance > 2
 ```
 
 This keeps SN 2023ixf (significance 81, a knot in M101) and SN 2026gzf (20, its host's nucleus). It drops 3C 273 (0) and the star near AT 2026pab (1.2), which are clean point sources.
@@ -388,8 +382,7 @@ This keeps SN 2023ixf (significance 81, a knot in M101) and SN 2026gzf (20, its 
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch via alerce
-filter exists crossmatch@vsx:alerce.position.ra
+where exists crossmatch@vsx:alerce.position.ra
 ```
 
 This keeps 3C 273, listed in VSX 0.94″ away, and drops the others. `exists` asks whether ALeRCE returned a VSX match inside its 10″ radius, so a dropped object only means that this broker found no VSX star in this search. The same form with `xmm_dr7` keeps 3C 273 (0.14″) and SN 2023ixf, whose XMM source is 5.0″ away.
