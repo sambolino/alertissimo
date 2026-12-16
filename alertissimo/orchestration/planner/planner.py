@@ -70,6 +70,7 @@ from alertissimo.orchestration.validation import (
     confirmation_voice_issues,
     predicate_material_gaps,
     initial_discovery_steps,
+    native_selection_params,
     retrieval_record_requirement as _get_record_requirement,
     validate_step_capabilities,
 )
@@ -375,7 +376,14 @@ def plan_step(step: Step, graph: CapabilityGraph, *, plan_offset: int = 0) -> tu
     plans: list[EndpointPlan] = []
     for source_result in validation.source_results:
         endpoint = _select_one(validation, source_result)
-        if source_result.recipes:
+        if isinstance(step, SearchStep) and step.provider_selection is not None:
+            plans.append(_check_plan_constants(EndpointPlan(
+                broker=endpoint.broker, origin=endpoint.origin, endpoint=endpoint.endpoint,
+                semantic_type=step.semantic_type, parameter_sources={},
+                request_params=native_selection_params(step.provider_selection.text, endpoint),
+                recency_time_scale="tai" if endpoint.origin == "lsst" else "utc",
+            ), graph))
+        elif source_result.recipes:
             recipe, = source_result.recipes
             plans.extend(_recipe_plans(
                 step, recipe, validation, graph, plan_offset=plan_offset + len(plans),
@@ -1058,7 +1066,7 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
 
     endpoints = {(item.broker, item.origin, item.endpoint): item for item in graph.endpoint_capabilities}
     initial = workflow.steps[0] if workflow.steps else None
-    walk_enabled = (workflow.dsl_version >= 10 and isinstance(initial, SearchStep)
+    walk_enabled = (workflow.dsl_version >= 10 and isinstance(initial, SearchStep) and initial.provider_selection is None
                     and initial.selection is not None and bool(steps[0].endpoint_plans)
                     and all(plan.candidate_input_from_plan is None and plan.execution_reuse_from is None
                         and (binding := graph.latest_selection_for(plan.broker, plan.origin, plan.endpoint)) is not None
@@ -1184,7 +1192,8 @@ def _check_delivery_execution(
         return
     reasons = []
     for step in workflow.steps:
-        if isinstance(step, SearchStep) and step.provider_selection is not None:
+        if (isinstance(step, SearchStep) and step.provider_selection is not None
+            and step.provider_selection.kind == "topic"):
             reasons.append(f"{step.provider_selection.kind} discovery execution is pending")
         elif isinstance(step, MonitorStep) and step.mode is not None:
             if step.mode == "batch":

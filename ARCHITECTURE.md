@@ -37,9 +37,14 @@ refills latest slots.
 DSL version 41 stores an explicit `where native` or `where topic` as an
 opaque candidate source on the search step. A native query's text or the saved
 topic name is preserved verbatim. Other `where` terms become a local filter
-over the returned candidates. The existing monitor, export and notify steps
-carry delivery intent for the final result. The compiler exposes their IR
-and planning reports the pending runners before making any provider calls.
+over the returned candidates. One-off native discovery uses Lasair's query
+or the ANTARES search iterator for the requested survey. Lasair receives the
+original conditions, with Alertissimo controlling the tables, projection and
+row limit. ANTARES receives the decoded query and counts all delivered loci
+before keeping those with an identity in the requested survey. The receipt
+keeps the original text alongside the issued parameters, and citations name
+the answered route. The compiler exposes the IR for topics, monitoring and
+actions while their runners are pending.
 
 Beta ranking composes `with <product> using <method>` (registered local derivation
 into a separate `@alertissimo` product) and ordinary `order by` on one produced

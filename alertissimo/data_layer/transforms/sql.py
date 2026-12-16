@@ -11,6 +11,38 @@ from .temporal import time_bound
 
 
 _COLUMN = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
+_SQL_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_NATIVE_TOKENS = re.compile(
+    r"""'(?:''|\\.|[^'\\])*'|"(?:""|\\.|[^"\\])*"|\x60[A-Za-z_][A-Za-z0-9_]*\x60"""
+    r"""|--|/\*|[A-Za-z_][A-Za-z0-9_]*|\S""",
+    re.DOTALL,
+)
+_LASAIR_NATIVE_TABLES = frozenset({"objects", "objects_ext", "sherlock_classifications", "crossmatch_tns"})
+_LASAIR_NATIVE_COLUMNS = {
+    "ztf": "objects.objectId,objects.ramean,objects.decmean,objects.jdmax,objects.jdmin,objects.ncand",
+    "lsst": ("objects.diaObjectId,objects.ra,objects.decl,objects.firstDiaSourceMjdTai,"
+             "objects.lastDiaSourceMjdTai,objects.nDiaSources"),
+}
+
+
+def lasair_native_params(text: str, origin: str) -> dict:
+    """Infer documented joins from SQL qualifiers without changing conditions."""
+    tokens = _NATIVE_TOKENS.findall(text)
+    if not tokens or any(token in {"'", '"', "`", ";", "--", "/*", "#", "\0"} for token in tokens):
+        raise ValueError("Lasair native queries require one condition without comments or statement separators")
+    if any(token.lower() in {"select", "where", "union", "limit", "offset", "into", "procedure"}
+           for token in tokens):
+        raise ValueError("Lasair native queries take only conditions; Alertissimo sets the projection and row limit")
+    joins = set()
+    for left, dot, right in zip(tokens, tokens[1:], tokens[2:]):
+        if dot == "." and _SQL_IDENTIFIER.fullmatch(left.strip("`")) and _SQL_IDENTIFIER.fullmatch(right.strip("`")):
+            qualifier = left.strip("`").lower()
+            if qualifier not in _LASAIR_NATIVE_TABLES:
+                raise ValueError(f"Lasair cannot infer a native table join for {qualifier!r}")
+            if qualifier not in {"objects", "objects_ext"}:
+                joins.add(qualifier)
+    return {"selected": _LASAIR_NATIVE_COLUMNS[origin], "tables": ",".join(("objects", *sorted(joins))),
+            "conditions": text, "limit": 1000, "offset": 0}
 
 
 def string_membership_condition(

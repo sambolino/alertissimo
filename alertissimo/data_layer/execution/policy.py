@@ -26,6 +26,9 @@ class ExecutionPolicyLimitError(EndpointPaginationError):
     """A physical execution reached a configured operational safety limit."""
 
 
+ANTARES_SEARCH_RESULT_CEILING = 3000
+
+
 @dataclass(frozen=True)
 class ExecutionPolicy:
     """Validated runtime representation of declarative execution limits."""

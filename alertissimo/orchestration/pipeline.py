@@ -1050,7 +1050,7 @@ def _walk_eligible(run, graph):
     if not run.steps or not isinstance(run.workflow.steps[0], SearchStep):
         return False
     search = run.workflow.steps[0]
-    if search.selection is None or search.semantic_type != "summary":
+    if search.provider_selection is not None or search.selection is None or search.semantic_type != "summary":
         return False
     boundary = search.selection.after_step or 0
     if any(not isinstance(step, (GetStep, FilterStep, ConfirmStep)) for step in run.workflow.steps[1:boundary + 1]):

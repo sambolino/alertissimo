@@ -27,6 +27,14 @@ def has_rubin_object_id(row):
         return False
 
 
+def has_ztf_object_id(row):
+    try:
+        value = extract_raw_field(row, "properties.ztf_object_id")
+    except RawFieldMissing:
+        return False
+    return isinstance(value, str) and bool(value.strip())
+
+
 def _single_survey(properties, origin):
     surveys = properties.get("survey", {})
     if not isinstance(surveys, Mapping):

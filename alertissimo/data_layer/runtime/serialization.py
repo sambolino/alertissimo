@@ -122,8 +122,11 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
     content = CITATIONS_PATH.read_bytes()
     registry_digest = sha256(content).hexdigest()
     registry = safe_load_yaml(content, source=CITATIONS_PATH)
-    routes = sorted({(receipt.broker, receipt.origin, receipt.endpoint) for receipt in receipts
-                     if receipt.response_status_code is not None or receipt.status in (None, "success", "succeeded")})
+    answered = tuple(receipt for receipt in receipts if receipt.response_status_code is not None
+                     or receipt.status in (None, "success", "succeeded"))
+    routes = sorted({(receipt.broker, receipt.origin, receipt.endpoint) for receipt in answered})
+    native_routes = sorted({f"{receipt.broker}/{receipt.origin}/{receipt.endpoint}"
+                            for receipt in answered if "native_text" in receipt.params})
     subjects: dict[str, set[str]] = {group: set() for group in CITATION_GROUPS}
     subjects["software"].add("alertissimo")  # Every run is an Alertissimo run, answered calls or not.
     pairs = {}
@@ -155,8 +158,12 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
 
     digest_line = f"Citation registry SHA-256: {registry_digest}"
     if format == "bibtex":
-        return _run_citations_bibtex(groups, selected, digest_line)
+        return "".join(f"% Native discovery route: {route}\n" for route in native_routes) + _run_citations_bibtex(
+            groups, selected, digest_line)
     lines = [digest_line]
+    if native_routes:
+        lines.extend(("", "Native discovery routes"))
+        lines.extend(f"- {route}" for route in native_routes)
     for group, entries in groups.items():
         if entries:
             lines.extend(("", CITATION_GROUPS[group]))

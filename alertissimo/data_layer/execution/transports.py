@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 from .models import EndpointSpec, TransportResult
-from .policy import ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
+from .policy import ANTARES_SEARCH_RESULT_CEILING, ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
 
 
 def http_error_status(error: Exception) -> int | None:
@@ -146,12 +146,16 @@ class PythonClientTransport:
                 raise TypeError(f"{spec.broker}/{spec.origin}/{spec.endpoint}: expected a row iterator")
             policy = self.policy or load_execution_policy()
             ceiling = policy.client_iterator_result_ceiling
+            antares_search = (spec.broker, spec.endpoint) == ("antares", "search")
+            if antares_search:
+                ceiling = min(ceiling, ANTARES_SEARCH_RESULT_CEILING)
             rows = tuple(islice(payload, ceiling))
             if len(rows) == ceiling:
                 route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
+                unit = "loci" if antares_search else "rows"
                 raise ExecutionPolicyLimitError(
                     f"{route} reached the client iterator result ceiling of {ceiling} "
-                    "rows. Please narrow your search."
+                    f"{unit}. Please narrow your search."
                 )
             payload = rows
         elif isinstance(payload, Iterator):

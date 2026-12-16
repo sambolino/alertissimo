@@ -203,7 +203,7 @@ endpoints:
         role: pagination
         description: Offset of the first returned record.
     output: {type: array}
-    operation_types: [sql_query]
+    operation_types: [sql_query, native_search]
     server_filters: [selected, tables, conditions, limit, offset]
     projection: {supports_columns: true, param: selected}
 

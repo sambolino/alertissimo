@@ -166,6 +166,7 @@ endpoints:
       type: array
     operation_types:
     - sql_query
+    - native_search
     server_filters:
     - selected
     - tables
