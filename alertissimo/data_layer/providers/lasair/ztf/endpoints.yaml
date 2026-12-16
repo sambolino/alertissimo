@@ -6,6 +6,19 @@ transport_defaults:
   request_encoding: form
 
 endpoints:
+  topic:
+    citations: [none]
+    description: Consume a saved Lasair filter as discovery triggers.
+    transport:
+      kind: kafka
+      url: kafka.lsst.ac.uk:9092
+    stream_retention: "Approximately 7 days"
+    stream_retention_source: "https://lasair.readthedocs.io/en/develop/core_functions/alert-streams.html"
+    output:
+      type: object
+      item: filter_trigger
+    projection: {supports_columns: false}
+
   latest_image_links:
     citations: [none]
     path: alertissimo.data_layer.execution.transports.lasair_latest_image_links

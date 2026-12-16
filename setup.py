@@ -46,5 +46,6 @@ setup(
     extras_require={
         # scripts/build_docs.py; exact pins keep the committed HTML reproducible.
         "docs": ["Markdown==3.11.4", "Pygments==2.21.0"],
+        "kafka": ["confluent-kafka>=2.6,<3"],
     },
 )

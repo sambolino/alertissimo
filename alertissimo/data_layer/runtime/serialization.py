@@ -64,30 +64,33 @@ def _edge_to_dict(edge) -> dict[str, Any]:
     return result
 
 
+def execution_to_dict(execution: InternalExecutionProvenance) -> dict[str, Any]:
+    """Return an execution receipt's metadata without the physical payload."""
+    return {
+        "internal_execution_id": execution.internal_execution_id.value,
+        "broker": execution.broker,
+        "origin": execution.origin,
+        "endpoint": execution.endpoint,
+        "params": _plain(execution.params),
+        "status": execution.status,
+        "started_at": execution.started_at,
+        "finished_at": execution.finished_at,
+        "payload_fingerprint": execution.payload_fingerprint,
+        "registry_version": execution.registry_version,
+        "adapter_version": execution.adapter_version,
+        "elapsed_ms": execution.elapsed_ms,
+        "transport": execution.transport,
+        "method": execution.method,
+        "url": execution.url,
+        "response_status_code": execution.response_status_code,
+        "response_content_type": execution.response_content_type,
+        "raw_size_bytes": execution.raw_size_bytes,
+    }
+
+
 def portfolio_to_dict(portfolio: Portfolio) -> dict[str, Any]:
     """Return a deterministic plain-data representation without provider payloads."""
-    executions = []
-    for execution in portfolio.executions:
-        executions.append({
-            "internal_execution_id": execution.internal_execution_id.value,
-            "broker": execution.broker,
-            "origin": execution.origin,
-            "endpoint": execution.endpoint,
-            "params": _plain(execution.params),
-            "status": execution.status,
-            "started_at": execution.started_at,
-            "finished_at": execution.finished_at,
-            "payload_fingerprint": execution.payload_fingerprint,
-            "registry_version": execution.registry_version,
-            "adapter_version": execution.adapter_version,
-            "elapsed_ms": execution.elapsed_ms,
-            "transport": execution.transport,
-            "method": execution.method,
-            "url": execution.url,
-            "response_status_code": execution.response_status_code,
-            "response_content_type": execution.response_content_type,
-            "raw_size_bytes": execution.raw_size_bytes,
-        })
+    executions = [execution_to_dict(execution) for execution in portfolio.executions]
     records = [{
         "internal_record_id": record.internal_record_id.value,
         "semantic_type": record.semantic_type,
@@ -120,6 +123,11 @@ def _export_json(results, portfolios, batch):
     if batch is not None:
         document["batch"] = {"start_utc": batch.start.isoformat(), "end_utc": batch.end.isoformat(),
                              "warnings": batch.warnings}
+        if batch.topic_receipt is not None:
+            document["batch"]["topic_receipt"] = execution_to_dict(batch.topic_receipt.execution_provenance)
+            document["citations"] = json.loads(format_run_citations(
+                delivery_receipts(results, batch.topic_receipt), format="json",
+            ))
     return json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
 
 
@@ -349,7 +357,15 @@ def _broker_object_links(portfolio, survey, oid):
             yield broker, f"https://antares.noirlab.edu/loci/{path}"
 
 
-def format_email_digest(results, portfolios, *, name, end, start=None):
+def delivery_receipts(results, topic_receipt=None):
+    if topic_receipt is not None:
+        yield topic_receipt.execution_provenance
+    for result in results:
+        for step in result.staged.execution.steps:
+            yield from (entry.execution_provenance for entry in step.executions)
+
+
+def format_email_digest(results, portfolios, *, name, end, start=None, topic_receipt=None):
     """Render the final semantic view, capped at the first 25 objects."""
     included = portfolios[:_EMAIL_MAX_OBJECTS]
     columns, rows = _export_table(results, included)
@@ -370,9 +386,7 @@ def format_email_digest(results, portfolios, *, name, end, start=None):
         lines.append("")
     if remaining := len(portfolios) - len(included):
         lines.extend((f"{remaining} additional objects omitted.", ""))
-    receipts = (entry.execution_provenance for result in results for step in result.staged.execution.steps
-                for entry in step.executions)
-    lines.extend(("Citations", format_run_citations(receipts, format="text")))
+    lines.extend(("Citations", format_run_citations(delivery_receipts(results, topic_receipt), format="text")))
     return "\n".join(lines)
 
 
@@ -399,6 +413,8 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
     routes = sorted({(receipt.broker, receipt.origin, receipt.endpoint) for receipt in answered})
     native_routes = sorted({f"{receipt.broker}/{receipt.origin}/{receipt.endpoint}"
                             for receipt in answered if "native_text" in receipt.params})
+    topic_routes = sorted({f"{receipt.broker}/{receipt.origin}/{receipt.endpoint}"
+                           for receipt in answered if receipt.transport == "kafka"})
     subjects: dict[str, set[str]] = {group: set() for group in CITATION_GROUPS}
     subjects["software"].add("alertissimo")  # Every run is an Alertissimo run, answered calls or not.
     pairs = {}
@@ -430,12 +446,16 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
 
     digest_line = f"Citation registry SHA-256: {registry_digest}"
     if format == "bibtex":
-        return "".join(f"% Native discovery route: {route}\n" for route in native_routes) + _run_citations_bibtex(
-            groups, selected, digest_line)
+        routes_comment = "".join(f"% Native discovery route: {route}\n" for route in native_routes)
+        routes_comment += "".join(f"% Kafka discovery route: {route}\n" for route in topic_routes)
+        return routes_comment + _run_citations_bibtex(groups, selected, digest_line)
     lines = [digest_line]
     if native_routes:
         lines.extend(("", "Native discovery routes"))
         lines.extend(f"- {route}" for route in native_routes)
+    if topic_routes:
+        lines.extend(("", "Kafka discovery routes"))
+        lines.extend(f"- {route}" for route in topic_routes)
     for group, entries in groups.items():
         if entries:
             lines.extend(("", CITATION_GROUPS[group]))

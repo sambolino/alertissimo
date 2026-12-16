@@ -5,8 +5,11 @@ from __future__ import annotations
 import importlib
 import json
 import math
+import os
+import re
 import zlib
 from collections.abc import Iterator
+from datetime import datetime, timezone
 from http.client import HTTPException
 from itertools import islice
 from typing import Any, Mapping
@@ -14,7 +17,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from .models import EndpointSpec, TransportResult
+from alertissimo.data_layer.representations import InternalExecutionProvenance
+
+from .ids import new_internal_execution_id
+from .models import EndpointSpec, ExecutionResult, TransportResult
 from .policy import ANTARES_SEARCH_RESULT_CEILING, ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
 
 
@@ -60,6 +66,171 @@ def _form_value(value: Any) -> Any:
 def _set_default_content_type(headers: dict[str, str], value: str) -> None:
     if not any(name.lower() == "content-type" for name in headers):
         headers["Content-Type"] = value
+
+
+class LasairTopicConsumer:
+    """Read one saved filter, acknowledging only explicitly processed offsets."""
+
+    timeout = 20
+
+    def __init__(self, spec, topic, group, *, live):
+        self.spec = spec
+        self.topic = topic
+        self.group = group
+        self.live = live
+        self.offsets = {}
+        self.consumer = None
+
+    def __enter__(self):
+        try:
+            self.kafka = importlib.import_module("confluent_kafka")
+        except ModuleNotFoundError as error:
+            if error.name != "confluent_kafka":
+                raise
+            raise RuntimeError("Lasair topics require the kafka extra: pip install 'alertissimo[kafka]'") from error
+        self.consumer = self.kafka.Consumer({
+            "bootstrap.servers": os.environ.get(f"LASAIR_{self.spec.origin.upper()}_KAFKA_BOOTSTRAP_SERVERS",
+                                                 self.spec.url),
+            "group.id": self.group,
+            "auto.offset.reset": "earliest",
+            "enable.auto.commit": False,
+            "enable.auto.offset.store": False,
+            "allow.auto.create.topics": False,
+            "enable.partition.eof": True,
+        })
+        try:
+            if self.live:
+                self.consumer.subscribe([self.topic])
+        except BaseException:
+            self.consumer.close()
+            raise
+        return self
+
+    def __exit__(self, *_):
+        self.consumer.close()
+
+    def _partition(self, partition, offset=None):
+        if offset is None:
+            return self.kafka.TopicPartition(self.topic, partition)
+        return self.kafka.TopicPartition(self.topic, partition, offset)
+
+    def _unknown_topic(self, error):
+        return error.code() in (self.kafka.KafkaError.UNKNOWN_TOPIC_OR_PART, self.kafka.KafkaError._UNKNOWN_TOPIC)
+
+    def _batch_boundaries(self):
+        metadata = self.consumer.list_topics(self.topic, timeout=self.timeout)
+        topic = metadata.topics.get(self.topic)
+        if topic is None or (topic.error is not None and self._unknown_topic(topic.error)):
+            # Lasair creates the Kafka topic when the filter first returns data.
+            return {}
+        if topic.error is not None:
+            raise self.kafka.KafkaException(topic.error)
+        partitions = [self._partition(partition) for partition in sorted(topic.partitions)]
+        committed = self.consumer.committed(partitions, timeout=self.timeout)
+        assign, stop = [], {}
+        for item in committed:
+            if item.error is not None:
+                raise self.kafka.KafkaException(item.error)
+            bounds = self.consumer.get_watermark_offsets(item, timeout=self.timeout)
+            if bounds is None:
+                raise TimeoutError(f"Lasair topic {self.topic!r} did not return partition boundaries")
+            low, high = bounds
+            start = low if item.offset < 0 else item.offset
+            if not low <= start <= high:
+                raise ValueError(f"Lasair topic {self.topic!r} partition {item.partition} no longer contains "
+                                 f"committed offset {start}; available offsets are {low} through {high}")
+            if start < high:
+                stop[item.partition] = high
+                assign.append(self._partition(item.partition, start))
+        if assign:
+            self.consumer.assign(assign)
+        return stop
+
+    def read(self, *, limit):
+        """Return a bounded Kafka receipt. Live reads at most one message."""
+        started = datetime.now(timezone.utc)
+        self.offsets = {}
+        payload = []
+        raw_size = 0
+        stop = self._batch_boundaries() if not self.live else {}
+        while self.live or stop:
+            record = self.consumer.poll(timeout=1 if self.live else self.timeout)
+            if record is None:
+                if self.live:
+                    break
+                raise TimeoutError(f"Lasair topic {self.topic!r} did not finish reading the batch snapshot")
+            error = record.error()
+            if error is not None:
+                if self.live and self._unknown_topic(error):
+                    break
+                if error.code() != self.kafka.KafkaError._PARTITION_EOF:
+                    raise self.kafka.KafkaException(error)
+                if self.live:
+                    continue
+            partition, offset = record.partition(), record.offset()
+            if not self.live and (partition not in stop or offset >= stop[partition]):
+                if partition in stop:
+                    self.offsets[partition] = stop.pop(partition)
+                    self.consumer.pause([self._partition(partition)])
+                continue
+            if error is not None:
+                continue
+            if len(payload) >= limit:
+                raise ExecutionPolicyLimitError(f"Lasair topic {self.topic!r} batch exceeds {limit} messages; "
+                                                "narrow your search")
+            raw = record.value()
+            try:
+                item = json.loads(raw)
+            except (TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError(f"Lasair topic {self.topic!r} delivered invalid JSON at {partition}:{offset}") from exc
+            if not isinstance(item, dict):
+                raise ValueError(f"Lasair topic {self.topic!r} expected a JSON object at {partition}:{offset}")
+            raw_size += len(raw)
+            payload.append(item)
+            self.offsets[partition] = offset + 1
+            if self.live:
+                break
+            if offset + 1 == stop[partition]:
+                stop.pop(partition)
+                self.consumer.pause([self._partition(partition)])
+        return ExecutionResult(tuple(payload), InternalExecutionProvenance(
+            new_internal_execution_id(), self.spec.broker, self.spec.origin, self.spec.endpoint,
+            params={"topic": self.topic, "group_id": self.group, "next_offsets": dict(self.offsets)},
+            status="success", transport="kafka", response_content_type="application/json", raw_size_bytes=raw_size,
+            started_at=started.isoformat(), finished_at=datetime.now(timezone.utc).isoformat(),
+        ))
+
+    def acknowledge(self):
+        if self.offsets:
+            offsets = [self._partition(partition, offset) for partition, offset in sorted(self.offsets.items())]
+            for item in self.consumer.commit(offsets=offsets, asynchronous=False):
+                if item.error is not None:
+                    raise self.kafka.KafkaException(item.error)
+
+
+def lasair_topic_object_ids(receipt):
+    """Read survey IDs from filter projections, including Rubin's full-alert shape."""
+    origin = receipt.execution_provenance.origin
+    field = "objectId" if origin == "ztf" else "diaObjectId"
+    found = {}
+    for item in receipt.payload:
+        oid = item.get(field)
+        if oid is None and origin == "lsst":
+            alert = item.get("alert")
+            obj = alert.get("diaObject") if isinstance(alert, dict) else None
+            if isinstance(obj, dict):
+                oid = obj.get(field)
+        if origin == "ztf":
+            if isinstance(oid, str) and re.fullmatch(r"ZTF[0-9]{2}[a-z]{7}", oid):
+                found[oid] = None
+                continue
+        elif ((type(oid) is int and oid > 0)
+              or (isinstance(oid, str) and re.fullmatch(r"[0-9]{1,19}", oid) and int(oid) > 0)):
+            found[str(int(oid))] = None
+            continue
+        raise ValueError(f"Lasair topic {receipt.execution_provenance.params['topic']!r} requires valid {field}; "
+                         f"include objects.{field} in the saved filter's projection")
+    return tuple(found)
 
 
 class RestTransport:

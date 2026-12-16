@@ -67,7 +67,25 @@ physical ceiling. Each batch retains the original provider receipts and exposes
 new objects in its result view. If supplied, the delivery handler receives
 those objects and the authored action Steps before the checkpoint advances.
 The state file uses an adjacent process lock and an atomic replacement.
-Topics and live monitoring are pending.
+For a saved Lasair filter, use `where topic "lasair_2ExactTopic"` with
+`monitor batch 15min` or `monitor live`, and select the survey that owns the
+filter. Include `objects.objectId` (ZTF) or `objects.diaObjectId` (Rubin) in the
+filter's projection. Set initial sky and time constraints in the Lasair filter.
+Install the optional consumer with `pip install '.[kafka]'`. The public Kafka
+servers are declared per survey. Local deployments can override them with
+`LASAIR_ZTF_KAFKA_BOOTSTRAP_SERVERS` or `LASAIR_LSST_KAFKA_BOOTSTRAP_SERVERS`.
+Object lookups use the ordinary Lasair API token for the survey.
+
+A fresh program starts at the earliest retained offset. A batch reads the
+messages available at its Kafka partition snapshot. Live mode processes one
+message at a time. Both use a consumer group derived from the compiled program
+and its resolved checkpoint path. Topic messages trigger ordinary lookups and
+stay in `MonitorBatch.topic_receipt`. Only the lookups supply scientific
+records and local predicates. The JSON export carries topic receipt metadata,
+and citations include the Kafka route. Objects already reported by the program
+are deduplicated. Kafka offsets are acknowledged after delivery and local
+checkpointing. An object that has yet to appear in Lasair's lookup responses
+fails the batch with the offsets available for retry.
 
 One-off runs and nonempty monitor batches accept `export as json`,
 `jsonl`, `csv`, `ecsv`, or `watchlist-csv`. Supply `to "path"` to

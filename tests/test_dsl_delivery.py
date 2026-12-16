@@ -17,7 +17,7 @@ from alertissimo.data_layer.execution.models import TransportResult
 from alertissimo.data_layer.execution.policy import load_execution_policy
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.ir import WorkflowIR
-from alertissimo.orchestration.planner import BatchRunnerRequiredError, PendingExecutionError
+from alertissimo.orchestration.planner import BatchRunnerRequiredError
 from alertissimo.orchestration.runtime import WorkflowExecutionError
 from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
 
@@ -45,7 +45,7 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
     assert result.is_valid
     assert result.is_runnable == (kind == "native")
     if kind == "topic":
-        assert "not runnable yet: topic discovery" in str(result.lowering_error)
+        assert "where topic requires monitor batch or monitor live" in str(result.lowering_error)
     workflow = result.compilation.workflow
     discovery, local = workflow.steps
     assert workflow.dsl_version == 41
@@ -272,30 +272,28 @@ def test_delivery_validation_rejects_incompatible_intent(graph, source, code):
     assert result.semantic.errors[0].code == code
 
 
-def test_topic_delivery_targets_final_result_and_refuses_to_execute(graph, tmp_path):
+def test_topic_delivery_targets_final_result_and_requires_monitor_runner(graph, tmp_path):
     output = tmp_path / "my watchlist # 1.csv"
     source = (
         'objects from lsst via lasair\n'
         'notify email to me\n'
         f'export as watchlist-csv to {json.dumps(str(output))}\n'
         'monitor live\n'
-        'where topic "My Topic"\n'
+        'where topic "lasair_2MyTopic"\n'
         'with lightcurve\n'
         'filter summary.position.dec < -10'
     )
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and not result.is_runnable
-    assert result.lowering_error.code == "not_runnable_yet"
-    for reason in ("topic discovery", "monitor live"):
-        assert reason in str(result.lowering_error)
+    assert "monitor live requires monitor_dsl" in str(result.lowering_error)
     search, lightcurve, local, monitor, notification, export = result.compilation.workflow.steps
-    assert search.provider_selection.text == "My Topic"
+    assert search.provider_selection.text == "lasair_2MyTopic"
     assert [lightcurve.op, local.op] == ["get_lightcurve", "filter"]
     assert monitor.mode == "live" and monitor.interval is None
     assert notification.channel == "email" and notification.recipient is None
     assert export.destination == str(output) and export.format == "watchlist-csv"
     executor = FixtureEndpointExecutor({})
-    with pytest.raises(PendingExecutionError, match="not runnable yet"):
+    with pytest.raises(BatchRunnerRequiredError, match="monitor live requires monitor_dsl"):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert not executor.calls and not output.exists()
 
