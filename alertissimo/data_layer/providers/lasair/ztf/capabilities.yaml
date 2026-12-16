@@ -11,6 +11,18 @@ selection_bindings:
       # Walks compile recency DESC plus identity; complete scans retain identity ordering.
       params: {}
 recipes:
+  get_cutout:
+    - target_kind: object
+      calls:
+        - endpoint: latest_image_links
+          params:
+            objectId: {from: step.target.ids}
+  get_data_product:
+    - target_kind: object
+      calls:
+        - endpoint: latest_image_links
+          params:
+            objectId: {from: step.target.ids}
   semantic_search:
     - calls:
         - endpoint: query

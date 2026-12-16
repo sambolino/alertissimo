@@ -5,12 +5,14 @@ from __future__ import annotations
 import importlib
 import json
 import math
+import zlib
 from collections.abc import Iterator
+from http.client import HTTPException
 from itertools import islice
 from typing import Any, Mapping
-from urllib.parse import urlencode
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.parse import urlencode
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 from .models import EndpointSpec, TransportResult
 from .policy import ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
@@ -270,3 +272,109 @@ def fink_lsst_latest_stamp_arrays(*, diaObjectId):
         raise ValueError(f"latest LSST source {source_id} has no complete archive stamp triplet")
     return {**stamps, "object_id": diaObjectId, "source_id": source_id, "mjd": mjd,
             "type": "cutout", "format": "json", "sources": rows}
+
+
+def _archive_url(uri, prefixes):
+    return (isinstance(uri, str) and uri.startswith(tuple(prefixes))
+            and not any(char.isspace() or char == "\\" for char in uri))
+
+
+class _ArchiveRedirects(HTTPRedirectHandler):
+    def __init__(self, prefixes):
+        self.prefixes = prefixes
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _archive_url(newurl, self.prefixes):
+            raise ValueError("redirect outside the declared image archive")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _image_link_evidence(uri, *, prefixes, image_format):
+    if not uri:
+        return {"status": "missing_link"}
+    if not _archive_url(uri, prefixes):
+        return {"status": "unrecognized_archive", "uri": uri}
+    # The object API token is scoped to object lookup. The image check only
+    # reads a bounded prefix and verifies actual bytes, including empty FITS
+    # responses that still carry a successful status and a FITS media type.
+    try:
+        request = Request(uri, headers={"Range": "bytes=0-511", "Accept-Encoding": "identity"})
+        opener = build_opener(_ArchiveRedirects(prefixes))
+        with opener.open(request, timeout=10) as response:
+            prefix = response.read(512)
+            evidence = {"uri": uri, "resolved_uri": response.geturl(), "http_status": response.status}
+        if prefix.startswith(b"\x1f\x8b"):
+            prefix = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(prefix, 80)
+    except HTTPError as error:
+        error.close()
+        return {"status": "http_error", "uri": uri, "http_status": error.code}
+    except (HTTPException, OSError, ValueError, zlib.error) as error:
+        return {"status": type(error).__name__, "uri": uri}
+    if image_format == "fits":
+        valid = len(prefix) >= 80 and prefix.startswith(b"SIMPLE  =")
+    else:
+        valid = len(prefix) >= 24 and prefix.startswith(b"\x89PNG\r\n\x1a\n") and prefix[12:16] == b"IHDR"
+    status = "verified" if valid else "unexpected_content" if prefix else "empty_response"
+    return {**evidence, "status": status}
+
+
+def _latest_image_links(*, oid, source_id, mjd, links, prefixes, image_format):
+    """Build URI products for proven links and retain evidence for every role."""
+    products = []
+    checks = {}
+    mime_type = "application/fits" if image_format == "fits" else "image/png"
+    for role in ("science", "template", "difference"):
+        urls = list(dict.fromkeys(links.get(role, ())))
+        if len(urls) > 1:
+            check = {"status": "ambiguous_link", "uris": urls}
+        else:
+            check = _image_link_evidence(urls[0] if urls else None, prefixes=prefixes, image_format=image_format)
+        checks[role] = check
+        if check["status"] == "verified":
+            products.append({"object_id": oid, "source_id": source_id, "mjd": mjd, "type": "cutout",
+                             "role": role, "format": "fits" if image_format == "fits" else "image",
+                             "mime_type": mime_type, "uri": check["resolved_uri"]})
+    if not products:
+        failures = []
+        for role, check in checks.items():
+            reason = f"HTTP {check['http_status']}" if check["status"] == "http_error" else check["status"]
+            failures.append(f"{role}={reason}")
+        raise ValueError(f"latest source {source_id} has no verified cutout links ({', '.join(failures)})")
+    return {"products": products, "link_checks": checks}
+
+
+def lasair_latest_image_links(*, objectId, survey, archive_urls):
+    """Get the latest source's advertised image links from the Lasair object response."""
+    from .executor import RegistryEndpointExecutor
+    from .registry import EndpointRegistry
+
+    spec = EndpointRegistry().resolve("lasair", survey, "object")
+    headers = RegistryEndpointExecutor._resolved_headers(spec, None)
+    obj = RestTransport().execute(spec, {"objectId": str(objectId), "lasair_added": True}, headers).payload
+    ztf = survey == "ztf"
+    owner = "objectId" if ztf else "diaObjectId"
+    if not isinstance(obj, dict) or str(obj.get(owner)) != str(objectId):
+        raise ValueError("Lasair object response does not identify the requested object")
+    source_field = "candid" if ztf else "diaSourceId"
+    raw_rows = obj.get("candidates" if ztf else "diaSourcesList")
+    if not isinstance(raw_rows, list) or any(not isinstance(row, Mapping) for row in raw_rows):
+        raise ValueError("Lasair object response lacks a valid source history")
+    rows = [row for row in raw_rows if row.get(source_field) is not None] if ztf else raw_rows
+    source_id, epoch = _latest_stamp_source(
+        rows, oid=objectId, identity=source_field, epoch="jd" if ztf else "midpointMjdTai", owners=(owner,),
+    )
+    if ztf:
+        advertised = [row.get("image_urls") for row in rows if str(row[source_field]) == str(source_id)]
+    else:
+        context = obj.get("lasairData")
+        images = context.get("imageUrls") if isinstance(context, Mapping) else None
+        if not isinstance(images, list):
+            images = []
+        advertised = [row for row in images
+                      if isinstance(row, Mapping) and str(row.get(source_field)) == str(source_id)]
+    links = {role: [item[role.capitalize()] for item in advertised if isinstance(item, Mapping)
+                    and isinstance(item.get(role.capitalize()), str)]
+             for role in ("science", "template", "difference")}
+    result = _latest_image_links(oid=objectId, source_id=source_id, mjd=epoch - 2400000.5 if ztf else epoch,
+                                 links=links, prefixes=archive_urls, image_format="fits")
+    return {**result, "object_response": obj}

@@ -2381,3 +2381,15 @@ unmapped:
 - locus#catalog_match_response.meta.count:
     reason: bookkeeping
     candidate_meaning: Match response envelope metadata, retained in the receipt.
+- latest_thumbnail_links#alerts:
+    reason: bookkeeping
+    note: Native locus alert history used to select the owning detection.
+- latest_thumbnail_links#locus_id:
+    reason: bookkeeping
+    note: ANTARES locus identifier used to retrieve the alert history.
+- latest_thumbnail_links#thumbnail_response:
+    reason: bookkeeping
+    note: Unmodified ANTARES thumbnail listing for the selected alert.
+- latest_thumbnail_links#link_checks:
+    reason: bookkeeping
+    note: Advertised URIs and response checks, including missing, ambiguous and unusable links.

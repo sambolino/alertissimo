@@ -5,8 +5,8 @@ import yaml
 
 ROOT = Path("alertissimo/data_layer/providers/antares")
 EXPECTED_ENDPOINTS = {
-    "lsst": {"get_by_lsst_dia_object_id", "get_by_lsst_ss_object_id", "get_by_id", "cone_search", "search"},
-    "ztf": {"get_by_ztf_object_id", "get_by_id", "cone_search", "search"},
+    "lsst": {"get_by_lsst_dia_object_id", "get_by_lsst_ss_object_id", "get_by_id", "cone_search", "search", "latest_thumbnail_links"},
+    "ztf": {"get_by_ztf_object_id", "get_by_id", "cone_search", "search", "latest_thumbnail_links"},
 }
 FORBIDDEN_ENDPOINT_KEYS = {"provides", "output_type", "capabilities", "binding", "input", "value_from"}
 ALLOWED_MAPPING_KEYS = {"broker", "origin", "payloads", "mappings", "transforms"}
@@ -25,13 +25,16 @@ def test_python_client_endpoints(origin):
     for name, endpoint in endpoints.items():
         assert endpoint["method"] == "python"
         module = ("alertissimo.data_layer.execution.antares" if name in {
-            "get_by_ztf_object_id", "get_by_lsst_dia_object_id"
+            "get_by_ztf_object_id", "get_by_lsst_dia_object_id", "latest_thumbnail_links",
         } else "antares_client.search")
         assert endpoint["path"] == f"{module}.{name}"
         assert endpoint["path"] not in OLD_REST_PATHS
         assert not FORBIDDEN_ENDPOINT_KEYS & endpoint.keys()
         assert "survey" not in endpoint.get("params", {})
-        assert endpoint["output"]["type"] in {"object_or_null", "iterator"}
+        if name == "latest_thumbnail_links":
+            assert endpoint["output"] == {"type": "object", "item": "cutout_links"}
+        else:
+            assert endpoint["output"]["type"] in {"object_or_null", "iterator"}
         params = endpoint.get("params", {})
         assert set(endpoint.get("server_filters", [])) <= set(params)
         assert all(definition["description"].strip() for definition in params.values())

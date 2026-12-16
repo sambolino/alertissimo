@@ -5,6 +5,34 @@ transport_defaults:
   kind: rest
   request_encoding: form
 endpoints:
+  latest_image_links:
+    citations: [none]
+    path: alertissimo.data_layer.execution.transports.lasair_latest_image_links
+    method: python
+    description: Retrieve verified cutout links for the latest detection of one LSST object.
+    transport:
+      kind: python
+      fixed_params:
+        survey: lsst
+        archive_urls:
+          - https://lasair.lsst.ac.uk/fits/
+          - https://lasair-lsst.lsst.ac.uk/fits/
+          - https://api.lasair.lsst.ac.uk/fits/
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+    params:
+      objectId:
+        type: string
+        required: true
+        bind: target_id
+        description: Survey object identifier for the source history and its latest cutouts.
+    output:
+      type: object
+      item: cutout_links
+    server_filters: [objectId]
+    post_filter: false
+    projection: {supports_columns: false}
+
   object:
     rate_limit: "100 calls per hour per standard API account"
     rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"

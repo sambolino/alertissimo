@@ -1,8 +1,14 @@
 """Product calls require explicit identity and compatible normalization evidence."""
 
+from io import BytesIO
+import json
+from pathlib import Path
 import shutil
 import sys
 from types import SimpleNamespace
+from urllib.error import HTTPError
+from urllib.parse import unquote
+from urllib.request import Request
 
 import numpy as np
 import pytest
@@ -10,6 +16,7 @@ import yaml
 
 from alertissimo.api import execute_dsl
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult, RegistryEndpointExecutor, TransportResult
+from alertissimo.data_layer.execution import antares, transports
 from alertissimo.data_layer.execution.transports import RestTransport
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
@@ -291,3 +298,137 @@ def test_fink_rubin_object_product_binds_latest_diasource_and_keeps_native_recei
     product_record = _image_product(result, "lsst", "fink")
     assert product_record.get("identity.source_id") == latest
     assert product_record.get("payload") == {"science": [[10.]], "template": [[12.]], "difference": [[-2.]]}
+
+
+def _image_products(portfolios, origin, broker):
+    return {record.get("role"): record for portfolio in portfolios for record in portfolio.records
+            if record.semantic_type == f"data_product@{origin}:{broker}"}
+
+
+@pytest.mark.parametrize("origin,capture,source_id", [
+    ("ztf", "capture_20260813T110413Z", 1440461051415015012),
+    ("lsst", "capture_20260813T140948Z", 170666304482574503),
+])
+@pytest.mark.parametrize("all_dead", [False, True])
+def test_lasair_verifies_only_the_latest_sources_links_and_keeps_role_failures(
+    graph, monkeypatch, origin, capture, source_id, all_dead,
+):
+    file = Path(__file__).parent / "fixtures/lasair" / origin / capture / "object_default.json"
+    raw = json.loads(file.read_text())
+    oid = raw["objectId" if origin == "ztf" else "diaObjectId"]
+    if origin == "lsst":
+        # The link rows and measurement rows can arrive in different orders.
+        raw["lasairData"]["imageUrls"].reverse()
+    history = raw["candidates" if origin == "ztf" else "diaSourcesList"]
+    history.reverse()
+    monkeypatch.setenv(f"LASAIR_{origin.upper()}_TOKEN", "fixture_token")
+
+    def api(_, spec, params, headers=None):
+        assert spec.endpoint in {"object", "objects"}
+        assert headers == {"Authorization": "Token fixture_token"}
+        return TransportResult(raw if spec.endpoint == "object" else [raw])
+
+    seen = []
+
+    def image(request, timeout):
+        seen.append(request.full_url)
+        assert str(source_id) in request.full_url
+        assert request.get_header("Authorization") is None
+        assert request.get_header("Range") == "bytes=0-511"
+        if "Template" in request.full_url:
+            raise HTTPError(request.full_url, 410, "Expired", None, BytesIO())
+        header = b"SIMPLE  =                    T".ljust(80)
+        content = b"" if all_dead or "Difference" in request.full_url else header
+        response = BytesIO(content)
+        response.status = 206 if content else 200
+        response.geturl = lambda: request.full_url
+        return response
+
+    monkeypatch.setattr(RestTransport, "execute", api)
+    monkeypatch.setattr(transports, "build_opener", lambda *_: SimpleNamespace(open=image))
+    program = f"object {oid} from {origin} via lasair\nwith data_product"
+    if all_dead:
+        with pytest.raises(WorkflowExecutionError, match="science=empty_response, template=HTTP 410"):
+            execute_dsl(program, graph=graph, continue_from=None)
+    else:
+        result = execute_dsl(program, graph=graph, continue_from=None)
+        products = _image_products(result.portfolios, origin, "lasair")
+        assert set(products) == {"science"}
+        record = products["science"]
+        assert record.get("identity.source_id") == source_id
+        assert str(record.get("identity.object_id")) == str(oid)
+        assert record.get("mime_type") == "application/fits"
+        assert record.get("uri") == seen[0]
+        receipt, = result.staged.execution.steps[-1].executions
+        assert receipt.payload["object_response"] is raw
+        assert receipt.payload["link_checks"]["template"]["http_status"] == 410
+        assert receipt.payload["link_checks"]["difference"]["status"] == "empty_response"
+        replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+        assert _image_products(replay.steps[-1].portfolios, origin, "lasair")["science"].get("uri") == seen[0]
+    assert len(seen) == 3
+
+
+@pytest.mark.parametrize("origin,oid", [("ztf", "ZTF20aaaaaaa"), ("lsst", "170587117485817955")])
+def test_antares_thumbnails_have_latest_local_alert_ownership(graph, monkeypatch, origin, oid):
+    ztf = origin == "ztf"
+    prefix = "ztf_candidate:" if ztf else "lsst:"
+
+    def alert(survey, owner, source_id, mjd):
+        if survey == "ztf":
+            return SimpleNamespace(alert_id=f"ztf_candidate:{source_id}", mjd=mjd,
+                                   properties={"ztf_object_id": owner, "ztf_candid": source_id})
+        return SimpleNamespace(alert_id=f"lsst:{source_id}", mjd=mjd, properties={
+            "lsst_diaSource_diaObjectId": owner, "lsst_diaSource_diaSourceId": source_id,
+            "lsst_diaSource_midpointMjdTai": mjd,
+        })
+
+    locus = SimpleNamespace(
+        locus_id="ANTfixture", ra=10., dec=2., catalog_objects={}, tags=[], catalogs=[],
+        properties={"ztf_object_id": oid if ztf else "ZTF20foreign",
+                    "survey": {"lsst": {"dia_object_id": [123 if ztf else int(oid)]}}},
+        alerts=[alert(origin, oid, 17, 61200.), alert(origin, oid, 18, 61201.),
+                alert("lsst" if ztf else "ztf", 123 if ztf else "ZTF20foreign", 19, 61203.),
+                alert(origin, "ZTF20foreign" if ztf else 123, 20, 61202.)],
+    )
+    monkeypatch.setattr(antares, "_with_catalogue_matches", lambda value: value)
+    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(
+        get_by_ztf_object_id=lambda value: locus, get_by_lsst_dia_object_id=lambda value: locus,
+    ))
+    monkeypatch.setitem(sys.modules, "antares_client.config", SimpleNamespace(config={"API_TIMEOUT": 10}))
+    root = f"https://storage.googleapis.com/antares-production-{origin}-stamps/"
+    roles = ("science", "template", "difference")
+    thumb_payload = {"data": [{"thumbnail_type": role, "src": root + role + ".png"} for role in roles]}
+
+    def thumbnails(url, timeout):
+        assert unquote(url) == f"https://api.antares.noirlab.edu/v2/alerts/{prefix}18/thumbnails"
+        return BytesIO(json.dumps(thumb_payload).encode())
+
+    def image(request, timeout):
+        response = BytesIO(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + bytes(8))
+        response.status = 206
+        response.geturl = lambda: request.full_url
+        return response
+
+    monkeypatch.setattr(antares, "urlopen", thumbnails)
+    monkeypatch.setattr(transports, "build_opener", lambda *_: SimpleNamespace(open=image))
+    result = execute_dsl(f"object {oid} from {origin} via antares\nwith data_product",
+                         graph=graph, continue_from=None)
+    records = _image_products(result.portfolios, origin, "antares")
+    assert set(records) == set(roles)
+    for role, record in records.items():
+        assert record.get("identity.source_id") == 18
+        assert record.get("time.mjd") == 61201.
+        assert record.get("uri") == root + role + ".png"
+    receipt, = result.staged.execution.steps[-1].executions
+    assert receipt.payload["thumbnail_response"] == thumb_payload
+
+
+def test_cutout_archive_verification_bounds_origins_before_following_redirects(monkeypatch):
+    prefixes = ("https://lasair.lsst.ac.uk/fits/",)
+    monkeypatch.setattr(transports, "build_opener", lambda *_: pytest.fail("unverified archive was fetched"))
+    failed = transports._image_link_evidence("https://lasair.lsst.ac.uk.other.example/fits/x",
+                                             prefixes=prefixes, image_format="fits")
+    assert failed["status"] == "unrecognized_archive"
+    redirect = transports._ArchiveRedirects(prefixes)
+    with pytest.raises(ValueError, match="redirect outside"):
+        redirect.redirect_request(Request(prefixes[0] + "test"), None, 302, "", {}, "https://elsewhere.example/")

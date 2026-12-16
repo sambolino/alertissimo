@@ -438,3 +438,9 @@ unmapped:
 - object#lasairData.z_fpFluxMeanErr: *legacy_forced_mean
 - object#lasairData.y_fpFluxMean: *legacy_forced_mean
 - object#lasairData.y_fpFluxMeanErr: *legacy_forced_mean
+- latest_image_links#object_response:
+    reason: bookkeeping
+    note: Native object response and per-source image links retained for ownership and replay.
+- latest_image_links#link_checks:
+    reason: bookkeeping
+    note: Advertised URIs and response checks, including missing, ambiguous and unusable links.

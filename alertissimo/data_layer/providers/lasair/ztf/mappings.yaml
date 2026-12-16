@@ -2,6 +2,10 @@ broker: lasair
 origin: ztf
 description: Minimal semantic mappings for fields returned by the Lasair ZTF REST API.
 payloads:
+  latest_image_links:
+    endpoint: latest_image_links
+    path: products[]
+    object_partition: {mode: single}
   object:
     endpoint: object
     path: .
@@ -88,6 +92,22 @@ payloads:
       mode: root_field
       field: objectId
 mappings:
+  data_product@ztf:lasair.identity.object_id:
+  - latest_image_links#object_id
+  data_product@ztf:lasair.identity.source_id:
+  - latest_image_links#source_id
+  data_product@ztf:lasair.time.mjd:
+  - latest_image_links#mjd
+  data_product@ztf:lasair.type:
+  - latest_image_links#type
+  data_product@ztf:lasair.role:
+  - latest_image_links#role
+  data_product@ztf:lasair.format:
+  - latest_image_links#format
+  data_product@ztf:lasair.mime_type:
+  - latest_image_links#mime_type
+  data_product@ztf:lasair.uri:
+  - latest_image_links#uri
   summary@ztf:lasair.identity.object_id:
   - object#objectId
   - objects#objectId
