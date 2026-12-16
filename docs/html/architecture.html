@@ -118,8 +118,29 @@ original conditions, with Alertissimo controlling the tables, projection and
 row limit. ANTARES receives the decoded query and counts all delivered loci
 before keeping those with an identity in the requested survey. The receipt
 keeps the original text alongside the issued parameters, and citations name
-the answered route. The compiler exposes the IR for topics, monitoring and
-actions while their runners are pending.</p>
+the answered route. <code>alertissimo.api.monitor_dsl</code> runs a batch monitor through
+the ordinary planner and executor. Pass a local <code>state_path</code> and iterate over
+the <code>MonitorBatch</code> results. Each successful batch checkpoints its start time
+and reported survey/object pairs. The first batch looks back one interval.
+Structured searches intersect that polling window with any authored window.
+Explicit object lists and watch fragments refresh their IDs. The first poll
+uses the lookback window. Later polls compare each broker's latest detection
+with the last one recorded for that object, including detections delivered
+after their observation window. A watch fragment takes its IDs and brokers from
+the previous result's final Portfolios.</p>
+<p>Native monitors repeat the original request and warn from 90 percent of the
+physical ceiling. Each batch retains the original provider receipts and exposes
+new objects in its result view. If supplied, the delivery handler receives
+those objects and the authored action Steps before the checkpoint advances.
+The state file uses an adjacent process lock and an atomic replacement.
+Topics, live monitoring, and built-in export and email runners are pending.</p>
+<div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">alertissimo.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">monitor_dsl</span>
+
+<span class="n">program</span> <span class="o">=</span> <span class="s2">"objects from ztf via lasair</span><span class="se">\n</span><span class="s2">monitor batch 15min"</span>
+<span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">monitor_dsl</span><span class="p">(</span><span class="n">program</span><span class="p">,</span> <span class="n">state_path</span><span class="o">=</span><span class="s2">"lasair-ztf-monitor.json"</span><span class="p">):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">portfolios</span><span class="p">))</span>
+</code></pre></div>
+</div>
 <p>Beta ranking composes <code>with &lt;product&gt; using &lt;method&gt;</code> (registered local derivation
 into a separate <code>@alertissimo</code> product) and ordinary <code>order by</code> on one produced
 attribute. <code>ranked by</code> remains in grammar/code as retained, unscoped future custom

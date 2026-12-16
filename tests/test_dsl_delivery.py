@@ -15,7 +15,7 @@ from alertissimo.data_layer.execution.models import TransportResult
 from alertissimo.data_layer.execution.policy import load_execution_policy
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.ir import WorkflowIR
-from alertissimo.orchestration.planner import PendingExecutionError
+from alertissimo.orchestration.planner import BatchRunnerRequiredError, PendingExecutionError
 from alertissimo.orchestration.runtime import WorkflowExecutionError
 from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
 
@@ -316,6 +316,7 @@ def test_batch_fragment_preserves_executed_prefix(graph):
     assert result.is_valid and not result.is_runnable
     assert result.compilation.workflow.steps[:-1] == prior.workflow.steps
     assert result.compilation.workflow.steps[-1].interval == timedelta(hours=1)
-    with pytest.raises(PendingExecutionError, match="monitor batch"):
+    assert result.lowering_error.code == "monitor_batch_runner"
+    with pytest.raises(BatchRunnerRequiredError, match="monitor batch"):
         execute_dsl("monitor batch 1h", graph=graph, executor=executor, continue_from=prior)
     assert executor.calls == calls and prior.to_dict() == before

@@ -98,6 +98,10 @@ class PendingExecutionError(PlanningDeferredError):
     """An admitted workflow uses a clause whose execution is pending."""
 
 
+class BatchRunnerRequiredError(PlanningError):
+    """A repeating program must be handed to the batch runner."""
+
+
 class PlanningNotApplicableError(PlanningError):
     """Raised for a local/orchestration step that needs no provider endpoint."""
 
@@ -1185,12 +1189,22 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
     return reports, warnings
 
 
+def validate_batch_monitor(step: MonitorStep, policy: ExecutionPolicy, watched_count: int) -> None:
+    minimum = policy.monitor_min_batch_seconds
+    if step.interval.total_seconds() < minimum:
+        raise PlanningError(f"monitor batch interval must be at least {minimum} seconds")
+    maximum = policy.monitor_max_watched_objects
+    if watched_count > maximum:
+        raise PlanningError(f"monitor supports at most {maximum} watched objects; narrow your search")
+
+
 def _check_delivery_execution(
     workflow: WorkflowIR, policy: ExecutionPolicy | None, *, continuation: bool,
 ) -> None:
     if workflow.dsl_version < DELIVERY_LANGUAGE_VERSION:
         return
     reasons = []
+    batch = False
     for step in workflow.steps:
         if (isinstance(step, SearchStep) and step.provider_selection is not None
             and step.provider_selection.kind == "topic"):
@@ -1198,20 +1212,20 @@ def _check_delivery_execution(
         elif isinstance(step, MonitorStep) and step.mode is not None:
             if step.mode == "batch":
                 policy = policy or load_execution_policy()
-                minimum = policy.monitor_min_batch_seconds
-                if step.interval.total_seconds() < minimum:
-                    raise PlanningError(f"monitor batch interval must be at least {minimum} seconds")
                 initial = workflow.steps[0]
-                maximum = policy.monitor_max_watched_objects
-                if not continuation and isinstance(initial, LookupStep) and len(initial.target.ids or ()) > maximum:
-                    raise PlanningError(f"monitor supports at most {maximum} watched objects; narrow your search")
-            reasons.append(f"monitor {step.mode} execution is pending")
+                watched = len(initial.target.ids) if isinstance(initial, LookupStep) and not continuation else 0
+                validate_batch_monitor(step, policy, watched)
+                batch = True
+            else:
+                reasons.append(f"monitor {step.mode} execution is pending")
         elif isinstance(step, ExportStep):
             reasons.append(f"{step.format} export execution is pending")
         elif isinstance(step, NotifyStep):
             reasons.append(f"{step.channel} notification execution is pending")
     if reasons:
         raise PendingExecutionError("not runnable yet: " + "; ".join(dict.fromkeys(reasons)))
+    if batch:
+        raise BatchRunnerRequiredError("monitor batch requires monitor_dsl with a local state path")
 
 
 def plan_workflow(
