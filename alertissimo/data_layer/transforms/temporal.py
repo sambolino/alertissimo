@@ -95,6 +95,34 @@ def utc_instant(value: datetime) -> datetime:
     return value.astimezone(timezone.utc)
 
 
+
+def first_appearance_lags(samples):
+    """Measure lag when a route's newest observed detection advances."""
+    frontier = None
+    had_empty_sample = False
+    delays = []
+    for sample in samples:
+        if sample.get("status") == "empty":
+            had_empty_sample = True
+        if sample.get("status") != "ok":
+            continue
+        epoch = sample.get("newest_detection_utc")
+        if not isinstance(epoch, str):
+            continue
+        try:
+            detected = utc_instant(datetime.fromisoformat(epoch))
+        except ValueError:
+            continue
+        if frontier is not None and detected <= frontier:
+            continue
+        lag = sample.get("lag_seconds")
+        if ((frontier is not None or had_empty_sample) and type(lag) in (int, float)
+            and math.isfinite(lag) and lag >= 0):
+            delays.append(lag)
+        frontier = detected
+    return delays
+
+
 def validate_time_context(context: Mapping) -> None:
     """Check representability without reading a clock or resolving relative intent."""
     if not isinstance(context, Mapping):

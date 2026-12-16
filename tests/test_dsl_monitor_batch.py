@@ -73,10 +73,18 @@ def test_structured_poll_checks_detections_and_resumes_from_the_committed_window
     availability = tmp_path / "availability.json"
     lag = timedelta(minutes=40)
     delayed = NOW - timedelta(minutes=30)
-    availability.write_text(json.dumps({"ztf": {"routes": {"alerce/ztf/query_objects": {"samples": [
-        {"status": "ok", "lag_seconds": lag.total_seconds()},
+    evidence = [
+        {"status": "ok", "newest_detection_utc": "2026-12-12T00:00:00+00:00", "lag_seconds": 172800},
+        {"status": "ok", "newest_detection_utc": "2026-12-12T00:00:00+00:00", "lag_seconds": 173700},
         {"status": "unavailable"},
-    ]}}}}))
+        {"status": "ok", "newest_detection_utc": "2026-12-15T00:00:00+00:00", "lag_seconds": 1500},
+        {"status": "ok", "newest_detection_utc": "2026-12-14T00:00:00+00:00", "lag_seconds": 90000},
+    ]
+    availability.write_text(json.dumps({"ztf": {"interval_seconds": 900, "routes": {
+        "alerce/ztf/query_objects": {"samples": evidence},
+        "alerce/ztf/cone": {"samples": evidence[:3]},
+    }}}))
+    assert api._measured_monitor_delays(availability) == {("alerce", "ztf"): lag.total_seconds()}
 
     def read(endpoint, params):
         if endpoint == "query_objects":

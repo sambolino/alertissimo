@@ -6,10 +6,16 @@ import argparse
 from dataclasses import dataclass
 import json
 from pathlib import Path
+from statistics import median
+import sys
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
+
+from alertissimo.data_layer.transforms.temporal import first_appearance_lags
 PROVIDERS = ROOT / "alertissimo/data_layer/providers"
 POLICY = ROOT / "alertissimo/data_layer/execution/policy.yaml"
 STATE = ROOT / "docs/limits-audit.json"
@@ -129,34 +135,38 @@ def availability_runs(*states):
 def _availability_lines(runs):
     lines = [
         "## Measured data availability", "",
-        "Lag is measured from request time to the newest detection time in the sampled response. "
-        "Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.", "",
-        "The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object "
-        "returned by Lasair for the selected survey.", "",
+        "First-appearance delay is measured from a detection time to the first sample in which it advances the route's "
+        "newest detection. The first timed sample establishes a baseline unless the route was previously empty. "
+        "Typical is the median. Cone and named selections describe their sampled populations.", "",
+        "When RA and Dec are omitted, the probe fixes the cone centre at the first sample where Lasair's newest "
+        "object has a detection less than one hour old and a valid position.", "",
     ]
     if not runs:
         return lines + ["No observing-window probes have been published.", ""]
     for survey, run in sorted(runs.items()):
         cone = run["cone"]
+        field = (f"Sampled cone at ({cone['ra']}°, {cone['dec']}°), {cone['radius']} arcsec."
+                 if cone.get("ra") is not None else "No fresh Lasair detection supplied a cone centre.")
         lines += [
             f"### {survey.upper()} observing night of {run['night']}", "",
             f"Started {run['started_at_utc']}. Cadence {run['interval_seconds'] // 60} minutes. "
-            f"Sampled cone at ({cone['ra']}°, {cone['dec']}°), {cone['radius']} arcsec.", "",
-            "| Discovery route | Sample | Timed responses | Newest detection in last timed response (UTC) | Lag range (minutes) | Other responses |",
+            f"{field}", "",
+            "| Discovery route | Sample | Timed responses | Newest detection in last timed response (UTC) | First-appearance delay (minutes) | Other responses |",
             "|---|---|---|---|---|---|",
         ]
         for route, evidence in sorted(run["routes"].items()):
             samples = evidence["samples"]
             timed = [point for point in samples if point["status"] == "ok"]
-            lags = [point["lag_seconds"] / 60 for point in timed]
-            lag_range = f"{min(lags):.1f} to {max(lags):.1f}" if lags else "—"
+            lags = first_appearance_lags(samples)
+            delays = (f"{median(lags) / 60:.1f} typical, {max(lags) / 60:.1f} longest"
+                      if lags else "no new detection during the run")
             newest = timed[-1]["newest_detection_utc"] if timed else "—"
             other = ", ".join(
                 f"{count} {status.replace('_', ' ')}"
-                for status in ("empty", "no_observation_time", "unavailable")
+                for status in ("empty", "no_observation_time", "unavailable", "waiting_for_cone")
                 if (count := sum(point["status"] == status for point in samples))
             ) or "—"
-            lines.append(f"| `{route}` | {evidence['selection']} | {len(timed)}/{len(samples)} | {newest} | {lag_range} | {other} |")
+            lines.append(f"| `{route}` | {evidence['selection']} | {len(timed)}/{len(samples)} | {newest} | {delays} | {other} |")
         lines.append("")
     return lines
 
