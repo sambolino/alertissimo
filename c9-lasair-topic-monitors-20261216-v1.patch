@@ -1,0 +1,1227 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 06525c4..dc6d0fe 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -67,7 +67,25 @@ physical ceiling. Each batch retains the original provider receipts and exposes
+ new objects in its result view. If supplied, the delivery handler receives
+ those objects and the authored action Steps before the checkpoint advances.
+ The state file uses an adjacent process lock and an atomic replacement.
+-Topics and live monitoring are pending.
++For a saved Lasair filter, use `where topic "lasair_2ExactTopic"` with
++`monitor batch 15min` or `monitor live`, and select the survey that owns the
++filter. Include `objects.objectId` (ZTF) or `objects.diaObjectId` (Rubin) in the
++filter's projection. Set initial sky and time constraints in the Lasair filter.
++Install the optional consumer with `pip install '.[kafka]'`. The public Kafka
++servers are declared per survey. Local deployments can override them with
++`LASAIR_ZTF_KAFKA_BOOTSTRAP_SERVERS` or `LASAIR_LSST_KAFKA_BOOTSTRAP_SERVERS`.
++Object lookups use the ordinary Lasair API token for the survey.
++
++A fresh program starts at the earliest retained offset. A batch reads the
++messages available at its Kafka partition snapshot. Live mode processes one
++message at a time. Both use a consumer group derived from the compiled program
++and its resolved checkpoint path. Topic messages trigger ordinary lookups and
++stay in `MonitorBatch.topic_receipt`. Only the lookups supply scientific
++records and local predicates. The JSON export carries topic receipt metadata,
++and citations include the Kafka route. Objects already reported by the program
++are deduplicated. Kafka offsets are acknowledged after delivery and local
++checkpointing. An object that has yet to appear in Lasair's lookup responses
++fails the batch with the offsets available for retry.
+ 
+ One-off runs and nonempty monitor batches accept `export as json`,
+ `jsonl`, `csv`, `ecsv`, or `watchlist-csv`. Supply `to "path"` to
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index 61b2cb4..c7303c4 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -9,7 +9,7 @@ from __future__ import annotations
+ 
+ from collections import defaultdict
+ from collections.abc import Callable, Iterator
+-from contextlib import closing, contextmanager
++from contextlib import ExitStack, closing, contextmanager, nullcontext
+ from dataclasses import dataclass, replace
+ from datetime import datetime, timedelta, timezone
+ from email.errors import HeaderParseError
+@@ -33,13 +33,17 @@ from typing import Any, Literal
+ from uuid import uuid4
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
++from alertissimo.data_layer.execution.models import ExecutionResult
++from alertissimo.data_layer.execution.transports import LasairTopicConsumer, lasair_topic_object_ids
+ from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, ExecutionPolicy, load_execution_policy
+ from alertissimo.data_layer.representations import Portfolio
+ from alertissimo.data_layer.runtime.capability_graph import (
+     CapabilityGraph,
+     build_capability_graph,
+ )
+-from alertissimo.data_layer.runtime.serialization import export_path, format_email_digest, portfolio_to_dict, render_export
++from alertissimo.data_layer.runtime.serialization import (
++    delivery_receipts, export_path, format_email_digest, portfolio_to_dict, render_export,
++)
+ from alertissimo.data_layer.transforms.temporal import first_appearance_lags, mjd_to_utc, resolve_time_context, time_bound, utc_instant
+ from alertissimo.dsl import (
+     DSLParseError,
+@@ -63,7 +67,7 @@ from alertissimo.orchestration.incremental import (
+     IncrementalExecutionError,
+     execute_incremental_workflow_run,
+ )
+-from alertissimo.orchestration.ir import ExportStep, LookupStep, MonitorStep, NotifyStep, SearchStep, TimeContext, WorkflowIR
++from alertissimo.orchestration.ir import ExportStep, LookupStep, MonitorStep, NotifyStep, SearchStep, TargetSelector, TimeContext, WorkflowIR
+ from alertissimo.orchestration.local_semantics import finalize_local_semantics
+ from alertissimo.orchestration.normalization import WorkflowPortfolioResult
+ from alertissimo.orchestration.normalization.models import summary_object_identity
+@@ -463,6 +467,7 @@ class MonitorBatch:
+     results: tuple[DSLExecutionResult, ...]
+     actions: tuple[ExportStep | NotifyStep, ...]
+     warnings: tuple[str, ...]
++    topic_receipt: ExecutionResult | None = None
+ 
+     @property
+     def portfolios(self) -> tuple[Portfolio, ...]:
+@@ -640,7 +645,7 @@ def _email_delivery(actions, *, dry_run, directory):
+         if bool(user) != bool(password):
+             raise ValueError("provide both ALERTISSIMO_SMTP_USER and ALERTISSIMO_SMTP_PASSWORD for authentication")
+ 
+-    def send(results, portfolios, *, name, end, start=None):
++    def send(results, portfolios, *, name, end, start=None, topic_receipt=None):
+         program = " ".join((name or "DSL program").split())
+         message = EmailMessage(policy=SMTP)
+         message["Subject"] = f"Alertissimo: {program}"
+@@ -648,7 +653,8 @@ def _email_delivery(actions, *, dry_run, directory):
+         message["To"] = recipients
+         message["Date"] = format_datetime(end)
+         message["Message-ID"] = make_msgid()
+-        message.set_content(format_email_digest(results, portfolios, name=program, end=end, start=start))
++        message.set_content(format_email_digest(results, portfolios, name=program, end=end, start=start,
++                                                topic_receipt=topic_receipt))
+         if dry_run:
+             filename = f"alertissimo-{end:%Y%m%dT%H%M%S}-{uuid4().hex}.eml"
+             _write_local_file(directory / filename, message.as_bytes())
+@@ -801,12 +807,12 @@ def _updated_watches(result, watch_ids, start, end, watched):
+     return advanced, {key[:2] for key in current}
+ 
+ 
+-def _select_monitor_results(result, start, end, reported, watched, watch_reported, policy):
++def _select_monitor_results(result, start, end, reported, watched, watch_reported, policy, *, topic=False):
+     retained = []
+     warnings = []
+     unknown = 0
+     root = result.workflow.steps[0]
+-    watch_ids = {(source.origin, str(oid)) for source in root.sources for oid in root.target.ids} if isinstance(
++    watch_ids = {(source.origin, str(oid)) for source in root.sources for oid in root.target.ids} if not topic and isinstance(
+         root, LookupStep) else set()
+     advanced, observed = _updated_watches(result, watch_ids, start, end, watched) if watch_ids else ({}, set())
+     for portfolio in result.portfolios:
+@@ -863,7 +869,7 @@ def monitor_dsl(
+     dry_run: bool = False,
+     email_directory: str | Path = ".",
+ ) -> Iterator[MonitorBatch]:
+-    """Yield committed batches from a repeating DSL program and a local checkpoint.
++    """Yield committed polling windows or live topic events using a local checkpoint.
+ 
+     A fragment uses the final objects of an explicit prior execution as a fixed
+     watch list. Each poll acquires fresh material. A delivery handler runs before
+@@ -882,14 +888,18 @@ def monitor_dsl(
+         name = continue_from.workflow.name
+     programs = tuple(compile_surface(script, graph=graph) for script in surfaces)
+     monitors = tuple(step for step in programs[0].workflow.steps if isinstance(step, MonitorStep))
+-    if len(monitors) != 1 or monitors[0].mode != "batch":
+-        raise ValueError("monitor_dsl requires a monitor batch clause")
++    if len(monitors) != 1:
++        raise ValueError("monitor_dsl requires a monitor batch or monitor live clause")
+     monitor = monitors[0]
++    live = monitor.mode == "live"
+     roots = tuple(program.workflow.steps[0] for program in programs)
+-    validate_batch_monitor(monitor, policy, sum(len(root.target.ids) for root in roots if isinstance(root, LookupStep)))
+-    if any(isinstance(root, SearchStep) and root.provider_selection is not None
+-           and root.provider_selection.kind == "topic" for root in roots):
+-        raise PendingExecutionError("not runnable yet: topic discovery execution is pending")
++    initial = roots[0]
++    topic = (isinstance(initial, SearchStep) and initial.provider_selection is not None
++             and initial.provider_selection.kind == "topic")
++    if live and not topic:
++        raise ValueError("monitor live requires where topic")
++    if not live:
++        validate_batch_monitor(monitor, policy, sum(len(root.target.ids) for root in roots if isinstance(root, LookupStep)))
+     actions = tuple(step for step in programs[0].workflow.steps if isinstance(step, (ExportStep, NotifyStep)))
+     notifications = tuple(action for action in actions if isinstance(action, NotifyStep))
+     send_digest = (_email_delivery(notifications, dry_run=dry_run, directory=email_directory)
+@@ -911,52 +921,94 @@ def monitor_dsl(
+     exports = (_export_destinations((action for action in actions if isinstance(action, ExportStep)),
+                                     reserved=(path, path.with_name(path.name + ".lock")), monitor=True)
+                if deliver is None else {})
+-    with _file_lock(path):
++    def topic_consumer():
++        owner = initial.sources[0]
++        spec = registry.resolve(owner.broker, owner.origin, "topic")
++        group = "alertissimo-" + sha256(f"{path}\0{fingerprint}".encode()).hexdigest()
++        return LasairTopicConsumer(spec, initial.provider_selection.text, group, live=live)
++
++    with _file_lock(path), ExitStack() as stack:
+         last, reported, watched, watch_reported = _read_monitor_state(path, fingerprint)
++        live_stream = stack.enter_context(topic_consumer()) if live else None
+         while True:
+             end = _monitor_now()
+-            if last is not None:
+-                if end < last:
+-                    raise ValueError("monitor clock is earlier than the last committed batch")
++            if last is not None and end < last:
++                raise ValueError("monitor clock is earlier than the last committed batch")
++            if last is not None and not live:
+                 remaining = (last + monitor.interval - end).total_seconds()
+                 if remaining > 0:
+                     sleep(remaining)
+                     continue
+-            start = last if last is not None else end - monitor.interval
+-            results, warnings = [], []
+-            next_reported, next_watched = reported.copy(), watched.copy()
+-            next_watch_reported = watch_reported.copy()
+-            for program, delay in zip(programs, delays, strict=True):
+-                workflow = _monitor_window(program.workflow, start, end, delay)
+-                if workflow is None:
+-                    continue
+-                compilation = program.model_copy(update={"workflow": workflow})
+-                result = _execute_compilation(source, surface, compilation, graph, registry, executor, reference_time=end)
+-                result, notices = _select_monitor_results(
+-                    result, start, end, next_reported, next_watched, next_watch_reported, policy,
+-                )
+-                results.append(result)
+-                warnings.extend(notices)
+-            batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings))
+-            portfolios = batch.portfolios
+-            if portfolios:
+-                if deliver is not None:
+-                    deliver(batch)
+-                else:
+-                    if exports:
+-                        _write_exports(exports, batch.results, portfolios, batch=batch)
+-                    if send_digest:
+-                        send_digest(batch.results, portfolios, name=name, start=start, end=end)
+-            _write_monitor_state(path, fingerprint, end, next_reported, next_watched, next_watch_reported)
++            with (topic_consumer() if topic and not live else nullcontext(live_stream)) as stream:
++                receipt = stream.read(limit=policy.client_iterator_result_ceiling) if topic else None
++                if live:
++                    if not receipt.payload:
++                        continue
++                    end = _monitor_now()
++                start = last or end
++                if last is None and not live:
++                    start -= monitor.interval
++                results, warnings = [], []
++                next_reported, next_watched = reported.copy(), watched.copy()
++                next_watch_reported = watch_reported.copy()
++                for program, delay in zip(programs, delays, strict=True):
++                    workflow = (_topic_lookup_workflow(program.workflow, receipt, reported) if receipt is not None
++                                else _monitor_window(program.workflow, start, end, delay))
++                    if workflow is None:
++                        continue
++                    compilation = program.model_copy(update={"workflow": workflow})
++                    result = _execute_compilation(source, surface, compilation, graph, registry, executor, reference_time=end)
++                    if topic:
++                        _verify_topic_lookups(result)
++                    result, notices = _select_monitor_results(
++                        result, start, end, next_reported, next_watched, next_watch_reported, policy, topic=topic,
++                    )
++                    results.append(result)
++                    warnings.extend(notices)
++                batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings), topic_receipt=receipt)
++                portfolios = batch.portfolios
++                if portfolios:
++                    if deliver is not None:
++                        deliver(batch)
++                    else:
++                        if exports:
++                            _write_exports(exports, batch.results, portfolios, batch=batch)
++                        if send_digest:
++                            send_digest(batch.results, portfolios, name=name, start=start, end=end, topic_receipt=receipt)
++                _write_monitor_state(path, fingerprint, end, next_reported, next_watched, next_watch_reported)
++                if stream is not None:
++                    stream.acknowledge()
+             last, reported, watched, watch_reported = end, next_reported, next_watched, next_watch_reported
+             yield batch
+ 
+ 
+-def cite_run(run: DSLExecutionResult | WorkflowExecutionResult, *,
++def _topic_lookup_workflow(workflow, receipt, reported):
++    initial = workflow.steps[0]
++    origin = initial.sources[0].origin
++    ids = [oid for oid in lasair_topic_object_ids(receipt) if (origin, oid) not in reported]
++    if not ids:
++        return None
++    root = LookupStep(sources=initial.sources, target=TargetSelector(kind="object", ids=ids))
++    return workflow.model_copy(update={"steps": [root, *workflow.steps[1:]]})
++
++
++def _verify_topic_lookups(result):
++    root = result.workflow.steps[0]
++    origin = root.sources[0].origin
++    material = {summary_object_identity(portfolio) for portfolio in result.result.steps[0].portfolios}
++    missing = [oid for oid in root.target.ids if (origin, oid) not in material]
++    if missing:
++        raise ValueError(f"Lasair/{origin} topic lookup returned no object for {len(missing)} IDs, "
++                         f"including {missing[:5]!r}; retry after Lasair publishes the object summaries.")
++
++
++def cite_run(run: DSLExecutionResult | WorkflowExecutionResult | MonitorBatch, *,
+             format: Literal["text", "bibtex", "json"] = "text") -> str:
+     """Render credits for the answered calls in a completed run, without network access."""
+     from alertissimo.data_layer.runtime.serialization import format_run_citations
+ 
++    if isinstance(run, MonitorBatch):
++        return format_run_citations(delivery_receipts(run.results, run.topic_receipt), format=format)
+     execution = run.staged.execution if isinstance(run, DSLExecutionResult) else run
+     return format_run_citations((receipt.execution_provenance for step in execution.steps
+                                  for receipt in step.executions), format=format)
+@@ -980,7 +1032,7 @@ def _main(argv=None):
+ 
+     parser = argparse.ArgumentParser(description=_main.__doc__)
+     parser.add_argument("program", type=Path, help="DSL program file")
+-    parser.add_argument("--state", type=Path, help="Checkpoint for a batch monitor")
++    parser.add_argument("--state", type=Path, help="Checkpoint for a batch or live monitor")
+     parser.add_argument("--dry-run", action="store_true", help="Write .eml files instead of sending email")
+     parser.add_argument("--email-directory", type=Path, default=Path("."))
+     args = parser.parse_args(argv)
+diff --git a/alertissimo/data_layer/execution/transports.py b/alertissimo/data_layer/execution/transports.py
+index 7394c37..39d762e 100644
+--- a/alertissimo/data_layer/execution/transports.py
++++ b/alertissimo/data_layer/execution/transports.py
+@@ -5,8 +5,11 @@ from __future__ import annotations
+ import importlib
+ import json
+ import math
++import os
++import re
+ import zlib
+ from collections.abc import Iterator
++from datetime import datetime, timezone
+ from http.client import HTTPException
+ from itertools import islice
+ from typing import Any, Mapping
+@@ -14,7 +17,10 @@ from urllib.error import HTTPError
+ from urllib.parse import urlencode
+ from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+ 
+-from .models import EndpointSpec, TransportResult
++from alertissimo.data_layer.representations import InternalExecutionProvenance
++
++from .ids import new_internal_execution_id
++from .models import EndpointSpec, ExecutionResult, TransportResult
+ from .policy import ANTARES_SEARCH_RESULT_CEILING, ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
+ 
+ 
+@@ -62,6 +68,171 @@ def _set_default_content_type(headers: dict[str, str], value: str) -> None:
+         headers["Content-Type"] = value
+ 
+ 
++class LasairTopicConsumer:
++    """Read one saved filter, acknowledging only explicitly processed offsets."""
++
++    timeout = 20
++
++    def __init__(self, spec, topic, group, *, live):
++        self.spec = spec
++        self.topic = topic
++        self.group = group
++        self.live = live
++        self.offsets = {}
++        self.consumer = None
++
++    def __enter__(self):
++        try:
++            self.kafka = importlib.import_module("confluent_kafka")
++        except ModuleNotFoundError as error:
++            if error.name != "confluent_kafka":
++                raise
++            raise RuntimeError("Lasair topics require the kafka extra: pip install 'alertissimo[kafka]'") from error
++        self.consumer = self.kafka.Consumer({
++            "bootstrap.servers": os.environ.get(f"LASAIR_{self.spec.origin.upper()}_KAFKA_BOOTSTRAP_SERVERS",
++                                                 self.spec.url),
++            "group.id": self.group,
++            "auto.offset.reset": "earliest",
++            "enable.auto.commit": False,
++            "enable.auto.offset.store": False,
++            "allow.auto.create.topics": False,
++            "enable.partition.eof": True,
++        })
++        try:
++            if self.live:
++                self.consumer.subscribe([self.topic])
++        except BaseException:
++            self.consumer.close()
++            raise
++        return self
++
++    def __exit__(self, *_):
++        self.consumer.close()
++
++    def _partition(self, partition, offset=None):
++        if offset is None:
++            return self.kafka.TopicPartition(self.topic, partition)
++        return self.kafka.TopicPartition(self.topic, partition, offset)
++
++    def _unknown_topic(self, error):
++        return error.code() in (self.kafka.KafkaError.UNKNOWN_TOPIC_OR_PART, self.kafka.KafkaError._UNKNOWN_TOPIC)
++
++    def _batch_boundaries(self):
++        metadata = self.consumer.list_topics(self.topic, timeout=self.timeout)
++        topic = metadata.topics.get(self.topic)
++        if topic is None or (topic.error is not None and self._unknown_topic(topic.error)):
++            # Lasair creates the Kafka topic when the filter first returns data.
++            return {}
++        if topic.error is not None:
++            raise self.kafka.KafkaException(topic.error)
++        partitions = [self._partition(partition) for partition in sorted(topic.partitions)]
++        committed = self.consumer.committed(partitions, timeout=self.timeout)
++        assign, stop = [], {}
++        for item in committed:
++            if item.error is not None:
++                raise self.kafka.KafkaException(item.error)
++            bounds = self.consumer.get_watermark_offsets(item, timeout=self.timeout)
++            if bounds is None:
++                raise TimeoutError(f"Lasair topic {self.topic!r} did not return partition boundaries")
++            low, high = bounds
++            start = low if item.offset < 0 else item.offset
++            if not low <= start <= high:
++                raise ValueError(f"Lasair topic {self.topic!r} partition {item.partition} no longer contains "
++                                 f"committed offset {start}; available offsets are {low} through {high}")
++            if start < high:
++                stop[item.partition] = high
++                assign.append(self._partition(item.partition, start))
++        if assign:
++            self.consumer.assign(assign)
++        return stop
++
++    def read(self, *, limit):
++        """Return a bounded Kafka receipt. Live reads at most one message."""
++        started = datetime.now(timezone.utc)
++        self.offsets = {}
++        payload = []
++        raw_size = 0
++        stop = self._batch_boundaries() if not self.live else {}
++        while self.live or stop:
++            record = self.consumer.poll(timeout=1 if self.live else self.timeout)
++            if record is None:
++                if self.live:
++                    break
++                raise TimeoutError(f"Lasair topic {self.topic!r} did not finish reading the batch snapshot")
++            error = record.error()
++            if error is not None:
++                if self.live and self._unknown_topic(error):
++                    break
++                if error.code() != self.kafka.KafkaError._PARTITION_EOF:
++                    raise self.kafka.KafkaException(error)
++                if self.live:
++                    continue
++            partition, offset = record.partition(), record.offset()
++            if not self.live and (partition not in stop or offset >= stop[partition]):
++                if partition in stop:
++                    self.offsets[partition] = stop.pop(partition)
++                    self.consumer.pause([self._partition(partition)])
++                continue
++            if error is not None:
++                continue
++            if len(payload) >= limit:
++                raise ExecutionPolicyLimitError(f"Lasair topic {self.topic!r} batch exceeds {limit} messages; "
++                                                "narrow your search")
++            raw = record.value()
++            try:
++                item = json.loads(raw)
++            except (TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
++                raise ValueError(f"Lasair topic {self.topic!r} delivered invalid JSON at {partition}:{offset}") from exc
++            if not isinstance(item, dict):
++                raise ValueError(f"Lasair topic {self.topic!r} expected a JSON object at {partition}:{offset}")
++            raw_size += len(raw)
++            payload.append(item)
++            self.offsets[partition] = offset + 1
++            if self.live:
++                break
++            if offset + 1 == stop[partition]:
++                stop.pop(partition)
++                self.consumer.pause([self._partition(partition)])
++        return ExecutionResult(tuple(payload), InternalExecutionProvenance(
++            new_internal_execution_id(), self.spec.broker, self.spec.origin, self.spec.endpoint,
++            params={"topic": self.topic, "group_id": self.group, "next_offsets": dict(self.offsets)},
++            status="success", transport="kafka", response_content_type="application/json", raw_size_bytes=raw_size,
++            started_at=started.isoformat(), finished_at=datetime.now(timezone.utc).isoformat(),
++        ))
++
++    def acknowledge(self):
++        if self.offsets:
++            offsets = [self._partition(partition, offset) for partition, offset in sorted(self.offsets.items())]
++            for item in self.consumer.commit(offsets=offsets, asynchronous=False):
++                if item.error is not None:
++                    raise self.kafka.KafkaException(item.error)
++
++
++def lasair_topic_object_ids(receipt):
++    """Read survey IDs from filter projections, including Rubin's full-alert shape."""
++    origin = receipt.execution_provenance.origin
++    field = "objectId" if origin == "ztf" else "diaObjectId"
++    found = {}
++    for item in receipt.payload:
++        oid = item.get(field)
++        if oid is None and origin == "lsst":
++            alert = item.get("alert")
++            obj = alert.get("diaObject") if isinstance(alert, dict) else None
++            if isinstance(obj, dict):
++                oid = obj.get(field)
++        if origin == "ztf":
++            if isinstance(oid, str) and re.fullmatch(r"ZTF[0-9]{2}[a-z]{7}", oid):
++                found[oid] = None
++                continue
++        elif ((type(oid) is int and oid > 0)
++              or (isinstance(oid, str) and re.fullmatch(r"[0-9]{1,19}", oid) and int(oid) > 0)):
++            found[str(int(oid))] = None
++            continue
++        raise ValueError(f"Lasair topic {receipt.execution_provenance.params['topic']!r} requires valid {field}; "
++                         f"include objects.{field} in the saved filter's projection")
++    return tuple(found)
++
++
+ class RestTransport:
+     name = "rest"
+ 
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+index 564fb2a..f1b4d33 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+@@ -5,6 +5,19 @@ transport_defaults:
+   kind: rest
+   request_encoding: form
+ endpoints:
++  topic:
++    citations: [none]
++    description: Consume a saved Lasair filter as discovery triggers.
++    transport:
++      kind: kafka
++      url: lasair-lsst-kafka_pub.lsst.ac.uk:9092
++    stream_retention: "Approximately 7 days"
++    stream_retention_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/alert-streams.html"
++    output:
++      type: object
++      item: filter_trigger
++    projection: {supports_columns: false}
++
+   latest_image_links:
+     citations: [none]
+     path: alertissimo.data_layer.execution.transports.lasair_latest_image_links
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+index d9560ce..2635a35 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+@@ -6,6 +6,19 @@ transport_defaults:
+   request_encoding: form
+ 
+ endpoints:
++  topic:
++    citations: [none]
++    description: Consume a saved Lasair filter as discovery triggers.
++    transport:
++      kind: kafka
++      url: kafka.lsst.ac.uk:9092
++    stream_retention: "Approximately 7 days"
++    stream_retention_source: "https://lasair.readthedocs.io/en/develop/core_functions/alert-streams.html"
++    output:
++      type: object
++      item: filter_trigger
++    projection: {supports_columns: false}
++
+   latest_image_links:
+     citations: [none]
+     path: alertissimo.data_layer.execution.transports.lasair_latest_image_links
+diff --git a/alertissimo/data_layer/runtime/serialization.py b/alertissimo/data_layer/runtime/serialization.py
+index af81309..d1edb86 100644
+--- a/alertissimo/data_layer/runtime/serialization.py
++++ b/alertissimo/data_layer/runtime/serialization.py
+@@ -64,30 +64,33 @@ def _edge_to_dict(edge) -> dict[str, Any]:
+     return result
+ 
+ 
++def execution_to_dict(execution: InternalExecutionProvenance) -> dict[str, Any]:
++    """Return an execution receipt's metadata without the physical payload."""
++    return {
++        "internal_execution_id": execution.internal_execution_id.value,
++        "broker": execution.broker,
++        "origin": execution.origin,
++        "endpoint": execution.endpoint,
++        "params": _plain(execution.params),
++        "status": execution.status,
++        "started_at": execution.started_at,
++        "finished_at": execution.finished_at,
++        "payload_fingerprint": execution.payload_fingerprint,
++        "registry_version": execution.registry_version,
++        "adapter_version": execution.adapter_version,
++        "elapsed_ms": execution.elapsed_ms,
++        "transport": execution.transport,
++        "method": execution.method,
++        "url": execution.url,
++        "response_status_code": execution.response_status_code,
++        "response_content_type": execution.response_content_type,
++        "raw_size_bytes": execution.raw_size_bytes,
++    }
++
++
+ def portfolio_to_dict(portfolio: Portfolio) -> dict[str, Any]:
+     """Return a deterministic plain-data representation without provider payloads."""
+-    executions = []
+-    for execution in portfolio.executions:
+-        executions.append({
+-            "internal_execution_id": execution.internal_execution_id.value,
+-            "broker": execution.broker,
+-            "origin": execution.origin,
+-            "endpoint": execution.endpoint,
+-            "params": _plain(execution.params),
+-            "status": execution.status,
+-            "started_at": execution.started_at,
+-            "finished_at": execution.finished_at,
+-            "payload_fingerprint": execution.payload_fingerprint,
+-            "registry_version": execution.registry_version,
+-            "adapter_version": execution.adapter_version,
+-            "elapsed_ms": execution.elapsed_ms,
+-            "transport": execution.transport,
+-            "method": execution.method,
+-            "url": execution.url,
+-            "response_status_code": execution.response_status_code,
+-            "response_content_type": execution.response_content_type,
+-            "raw_size_bytes": execution.raw_size_bytes,
+-        })
++    executions = [execution_to_dict(execution) for execution in portfolio.executions]
+     records = [{
+         "internal_record_id": record.internal_record_id.value,
+         "semantic_type": record.semantic_type,
+@@ -120,6 +123,11 @@ def _export_json(results, portfolios, batch):
+     if batch is not None:
+         document["batch"] = {"start_utc": batch.start.isoformat(), "end_utc": batch.end.isoformat(),
+                              "warnings": batch.warnings}
++        if batch.topic_receipt is not None:
++            document["batch"]["topic_receipt"] = execution_to_dict(batch.topic_receipt.execution_provenance)
++            document["citations"] = json.loads(format_run_citations(
++                delivery_receipts(results, batch.topic_receipt), format="json",
++            ))
+     return json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+ 
+ 
+@@ -349,7 +357,15 @@ def _broker_object_links(portfolio, survey, oid):
+             yield broker, f"https://antares.noirlab.edu/loci/{path}"
+ 
+ 
+-def format_email_digest(results, portfolios, *, name, end, start=None):
++def delivery_receipts(results, topic_receipt=None):
++    if topic_receipt is not None:
++        yield topic_receipt.execution_provenance
++    for result in results:
++        for step in result.staged.execution.steps:
++            yield from (entry.execution_provenance for entry in step.executions)
++
++
++def format_email_digest(results, portfolios, *, name, end, start=None, topic_receipt=None):
+     """Render the final semantic view, capped at the first 25 objects."""
+     included = portfolios[:_EMAIL_MAX_OBJECTS]
+     columns, rows = _export_table(results, included)
+@@ -370,9 +386,7 @@ def format_email_digest(results, portfolios, *, name, end, start=None):
+         lines.append("")
+     if remaining := len(portfolios) - len(included):
+         lines.extend((f"{remaining} additional objects omitted.", ""))
+-    receipts = (entry.execution_provenance for result in results for step in result.staged.execution.steps
+-                for entry in step.executions)
+-    lines.extend(("Citations", format_run_citations(receipts, format="text")))
++    lines.extend(("Citations", format_run_citations(delivery_receipts(results, topic_receipt), format="text")))
+     return "\n".join(lines)
+ 
+ 
+@@ -399,6 +413,8 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
+     routes = sorted({(receipt.broker, receipt.origin, receipt.endpoint) for receipt in answered})
+     native_routes = sorted({f"{receipt.broker}/{receipt.origin}/{receipt.endpoint}"
+                             for receipt in answered if "native_text" in receipt.params})
++    topic_routes = sorted({f"{receipt.broker}/{receipt.origin}/{receipt.endpoint}"
++                           for receipt in answered if receipt.transport == "kafka"})
+     subjects: dict[str, set[str]] = {group: set() for group in CITATION_GROUPS}
+     subjects["software"].add("alertissimo")  # Every run is an Alertissimo run, answered calls or not.
+     pairs = {}
+@@ -430,12 +446,16 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
+ 
+     digest_line = f"Citation registry SHA-256: {registry_digest}"
+     if format == "bibtex":
+-        return "".join(f"% Native discovery route: {route}\n" for route in native_routes) + _run_citations_bibtex(
+-            groups, selected, digest_line)
++        routes_comment = "".join(f"% Native discovery route: {route}\n" for route in native_routes)
++        routes_comment += "".join(f"% Kafka discovery route: {route}\n" for route in topic_routes)
++        return routes_comment + _run_citations_bibtex(groups, selected, digest_line)
+     lines = [digest_line]
+     if native_routes:
+         lines.extend(("", "Native discovery routes"))
+         lines.extend(f"- {route}" for route in native_routes)
++    if topic_routes:
++        lines.extend(("", "Kafka discovery routes"))
++        lines.extend(f"- {route}" for route in topic_routes)
+     for group, entries in groups.items():
+         if entries:
+             lines.extend(("", CITATION_GROUPS[group]))
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 3cbe471..6906048 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -1205,26 +1205,27 @@ def _check_delivery_execution(
+     if workflow.dsl_version < DELIVERY_LANGUAGE_VERSION:
+         return
+     reasons = []
+-    batch = False
++    monitor_mode = None
++    initial = next(iter(workflow.steps), None)
++    topic = (isinstance(initial, SearchStep) and initial.provider_selection is not None
++             and initial.provider_selection.kind == "topic")
+     for step in workflow.steps:
+-        if (isinstance(step, SearchStep) and step.provider_selection is not None
+-            and step.provider_selection.kind == "topic"):
+-            reasons.append(f"{step.provider_selection.kind} discovery execution is pending")
+-        elif isinstance(step, MonitorStep) and step.mode is not None:
+-            if step.mode == "batch":
++        if isinstance(step, MonitorStep) and step.mode is not None:
++            monitor_mode = step.mode
++            if monitor_mode == "batch":
+                 policy = policy or load_execution_policy()
+-                initial = workflow.steps[0]
+                 watched = len(initial.target.ids) if isinstance(initial, LookupStep) and not continuation else 0
+                 validate_batch_monitor(step, policy, watched)
+-                batch = True
+-            else:
+-                reasons.append(f"monitor {step.mode} execution is pending")
++            elif not topic:
++                reasons.append("monitor live requires where topic")
+         elif isinstance(step, NotifyStep) and (step.channel != "email" or step.message is not None):
+             reasons.append(f"{step.channel} notification execution is pending")
++    if topic and monitor_mode is None:
++        reasons.append("where topic requires monitor batch or monitor live")
+     if reasons:
+         raise PendingExecutionError("not runnable yet: " + "; ".join(dict.fromkeys(reasons)))
+-    if batch:
+-        raise BatchRunnerRequiredError("monitor batch requires monitor_dsl with a local state path")
++    if monitor_mode:
++        raise BatchRunnerRequiredError(f"monitor {monitor_mode} requires monitor_dsl with a local state path")
+ 
+ 
+ def plan_workflow(
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index b46e302..f84fe21 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -1580,6 +1580,8 @@ def provider_selection_issue(kind: str, sources: tuple[Source, ...]) -> str | No
+         return f"{broker} does not offer native queries in Alertissimo; use Lasair or ANTARES"
+     if any(source.origin not in {"ztf", "lsst"} for source in sources):
+         return f"where {kind} is available for ZTF and LSST"
++    if kind == "topic" and len(sources) != 1:
++        return "where topic requires the single survey that owns the saved Lasair filter"
+     return None
+ 
+ 
+@@ -1629,6 +1631,23 @@ def validate_step_capabilities(
+         issue = provider_selection_issue(kind, tuple(step.sources))
+         if issue is None and kind == "native":
+             return _native_selection_capabilities(step, graph)
++        if issue is None and kind == "topic":
++            if isinstance(step, ConeSearchStep) or getattr(step, "time_context", None) is not None or step.criteria:
++                issue = "put initial spatial and temporal conditions in the saved Lasair filter"
++            elif (not re.fullmatch(r"[A-Za-z0-9_.-]{1,249}", step.provider_selection.text)
++                  or step.provider_selection.text in {".", ".."}):
++                issue = "where topic requires the exact Kafka topic name shown by Lasair"
++            else:
++                source = step.sources[0]
++                lookups = tuple(recipe for recipe in graph.query_recipes(
++                    broker=source.broker, origin=source.origin, op="lookup",
++                ) if recipe.target_kind == "object")
++                if lookups:
++                    reason = "saved-filter triggers use the broker's object lookup"
++                    return CapabilityValidationResult(operation, semantic_type, "supported", (
++                        SourceCapabilityResult(source, "supported", (), reason, lookups),
++                    ), reason)
++                issue = "saved-filter discovery requires an object lookup route"
+         status = "unsupported" if issue else "deferred"
+         reason = issue or f"not runnable yet: {kind} discovery execution is pending"
+         return CapabilityValidationResult(operation, semantic_type, status, tuple(
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index 9974161..8da409c 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -141,7 +141,24 @@ physical ceiling. Each batch retains the original provider receipts and exposes
+ new objects in its result view. If supplied, the delivery handler receives
+ those objects and the authored action Steps before the checkpoint advances.
+ The state file uses an adjacent process lock and an atomic replacement.
+-Topics and live monitoring are pending.</p>
++For a saved Lasair filter, use <code>where topic "lasair_2ExactTopic"</code> with
++<code>monitor batch 15min</code> or <code>monitor live</code>, and select the survey that owns the
++filter. Include <code>objects.objectId</code> (ZTF) or <code>objects.diaObjectId</code> (Rubin) in the
++filter's projection. Set initial sky and time constraints in the Lasair filter.
++Install the optional consumer with <code>pip install '.[kafka]'</code>. The public Kafka
++servers are declared per survey. Local deployments can override them with
++<code>LASAIR_ZTF_KAFKA_BOOTSTRAP_SERVERS</code> or <code>LASAIR_LSST_KAFKA_BOOTSTRAP_SERVERS</code>.
++Object lookups use the ordinary Lasair API token for the survey.</p>
++<p>A fresh program starts at the earliest retained offset. A batch reads the
++messages available at its Kafka partition snapshot. Live mode processes one
++message at a time. Both use a consumer group derived from the compiled program
++and its resolved checkpoint path. Topic messages trigger ordinary lookups and
++stay in <code>MonitorBatch.topic_receipt</code>. Only the lookups supply scientific
++records and local predicates. The JSON export carries topic receipt metadata,
++and citations include the Kafka route. Objects already reported by the program
++are deduplicated. Kafka offsets are acknowledged after delivery and local
++checkpointing. An object that has yet to appear in Lasair's lookup responses
++fails the batch with the offsets available for retry.</p>
+ <p>One-off runs and nonempty monitor batches accept <code>export as json</code>,
+ <code>jsonl</code>, <code>csv</code>, <code>ecsv</code>, or <code>watchlist-csv</code>. Supply <code>to "path"</code> to
+ choose a local file. The defaults are <code>alertissimo.json</code>, <code>alertissimo.jsonl</code>,
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index f47cc6f..5e70816 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -393,6 +393,14 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </thead>
+ <tbody>
+ <tr>
++<td><code>topic</code></td>
++<td>object</td>
++<td>Stream retention</td>
++<td>Approximately 7 days</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/alert-streams.html">source</a>)</td>
++</tr>
++<tr>
+ <td><code>latest_image_links</code></td>
+ <td>object</td>
+ <td>Rate limit</td>
+@@ -480,6 +488,14 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </thead>
+ <tbody>
+ <tr>
++<td><code>topic</code></td>
++<td>object</td>
++<td>Stream retention</td>
++<td>Approximately 7 days</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/alert-streams.html">source</a>)</td>
++</tr>
++<tr>
+ <td><code>latest_image_links</code></td>
+ <td>object</td>
+ <td>Rate limit</td>
+diff --git a/docs/limits.md b/docs/limits.md
+index bd4022a..5ccf649 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -77,6 +77,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
++| `topic` | object | Stream retention | Approximately 7 days | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/alert-streams.html)) |
+ | `latest_image_links` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+ | `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+ | `cone` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
+@@ -91,6 +92,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
++| `topic` | object | Stream retention | Approximately 7 days | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/alert-streams.html)) |
+ | `latest_image_links` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+ | `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
+ | `object` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
+diff --git a/setup.py b/setup.py
+index cef12a5..75e07f4 100644
+--- a/setup.py
++++ b/setup.py
+@@ -46,5 +46,6 @@ setup(
+     extras_require={
+         # scripts/build_docs.py; exact pins keep the committed HTML reproducible.
+         "docs": ["Markdown==3.11.4", "Pygments==2.21.0"],
++        "kafka": ["confluent-kafka>=2.6,<3"],
+     },
+ )
+diff --git a/tests/test_dsl_delivery.py b/tests/test_dsl_delivery.py
+index 51ca15b..1629569 100644
+--- a/tests/test_dsl_delivery.py
++++ b/tests/test_dsl_delivery.py
+@@ -17,7 +17,7 @@ from alertissimo.data_layer.execution.models import TransportResult
+ from alertissimo.data_layer.execution.policy import load_execution_policy
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+ from alertissimo.orchestration.ir import WorkflowIR
+-from alertissimo.orchestration.planner import BatchRunnerRequiredError, PendingExecutionError
++from alertissimo.orchestration.planner import BatchRunnerRequiredError
+ from alertissimo.orchestration.runtime import WorkflowExecutionError
+ from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
+ 
+@@ -45,7 +45,7 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
+     assert result.is_valid
+     assert result.is_runnable == (kind == "native")
+     if kind == "topic":
+-        assert "not runnable yet: topic discovery" in str(result.lowering_error)
++        assert "where topic requires monitor batch or monitor live" in str(result.lowering_error)
+     workflow = result.compilation.workflow
+     discovery, local = workflow.steps
+     assert workflow.dsl_version == 41
+@@ -272,30 +272,28 @@ def test_delivery_validation_rejects_incompatible_intent(graph, source, code):
+     assert result.semantic.errors[0].code == code
+ 
+ 
+-def test_topic_delivery_targets_final_result_and_refuses_to_execute(graph, tmp_path):
++def test_topic_delivery_targets_final_result_and_requires_monitor_runner(graph, tmp_path):
+     output = tmp_path / "my watchlist # 1.csv"
+     source = (
+         'objects from lsst via lasair\n'
+         'notify email to me\n'
+         f'export as watchlist-csv to {json.dumps(str(output))}\n'
+         'monitor live\n'
+-        'where topic "My Topic"\n'
++        'where topic "lasair_2MyTopic"\n'
+         'with lightcurve\n'
+         'filter summary.position.dec < -10'
+     )
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and not result.is_runnable
+-    assert result.lowering_error.code == "not_runnable_yet"
+-    for reason in ("topic discovery", "monitor live"):
+-        assert reason in str(result.lowering_error)
++    assert "monitor live requires monitor_dsl" in str(result.lowering_error)
+     search, lightcurve, local, monitor, notification, export = result.compilation.workflow.steps
+-    assert search.provider_selection.text == "My Topic"
++    assert search.provider_selection.text == "lasair_2MyTopic"
+     assert [lightcurve.op, local.op] == ["get_lightcurve", "filter"]
+     assert monitor.mode == "live" and monitor.interval is None
+     assert notification.channel == "email" and notification.recipient is None
+     assert export.destination == str(output) and export.format == "watchlist-csv"
+     executor = FixtureEndpointExecutor({})
+-    with pytest.raises(PendingExecutionError, match="not runnable yet"):
++    with pytest.raises(BatchRunnerRequiredError, match="monitor live requires monitor_dsl"):
+         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert not executor.calls and not output.exists()
+ 
+diff --git a/tests/test_dsl_lasair_topics.py b/tests/test_dsl_lasair_topics.py
+new file mode 100644
+index 0000000..cea4849
+--- /dev/null
++++ b/tests/test_dsl_lasair_topics.py
+@@ -0,0 +1,291 @@
++"""Saved Lasair filters through the normal monitor and lookup entry points."""
++
++from contextlib import closing
++from dataclasses import dataclass, replace
++from datetime import datetime, timedelta, timezone
++import json
++import sys
++from types import SimpleNamespace
++
++import pytest
++
++from alertissimo import api
++from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.execution.policy import ExecutionPolicyLimitError, load_execution_policy
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.orchestration.normalization.models import summary_object_identity
++
++TOPIC = "lasair_42ExactCase"
++NOW = datetime(2026, 12, 16, 20, tzinfo=timezone.utc)
++ZTF = ("ZTF20aaaaaaa", "ZTF20bbbbbbb", "ZTF20ccccccc")
++RUBIN = ("313893021594681367", "313893021594681369", "313893021594681371")
++
++
++@dataclass
++class TopicPartition:
++    topic: str
++    partition: int
++    offset: int = -1001
++    error: object = None
++
++
++class Message:
++    def __init__(self, partition, offset, payload):
++        self.part, self.index, self.payload = partition, offset, payload
++
++    def offset(self):
++        return self.index
++
++    def partition(self):
++        return self.part
++
++    def value(self):
++        return json.dumps(self.payload).encode()
++
++    def error(self):
++        return None
++
++
++class Kafka:
++    def __init__(self):
++        self.data = {0: [], 1: []}
++        self.offsets = {}
++        self.consumers = []
++        self.commits = []
++        self.after_watermark = None
++
++    def append(self, payload, *, partition=0):
++        self.data[partition].append(payload)
++
++    def consumer(self, options):
++        instance = Consumer(self, options)
++        self.consumers.append(instance)
++        return instance
++
++
++class Consumer:
++    def __init__(self, kafka, options):
++        self.kafka, self.options = kafka, options
++        self.cursors = {}
++        self.closed = False
++
++    def subscribe(self, topics):
++        assert topics == [TOPIC]
++        self.assign(self.committed([TopicPartition(TOPIC, partition) for partition in self.kafka.data]))
++
++    def list_topics(self, topic, *, timeout):
++        assert topic == TOPIC
++        return SimpleNamespace(topics={TOPIC: SimpleNamespace(error=None, partitions=self.kafka.data)})
++
++    def committed(self, partitions, timeout=None):
++        return [TopicPartition(TOPIC, p.partition, self.kafka.offsets.get(p.partition, -1001)) for p in partitions]
++
++    def get_watermark_offsets(self, partition, *, timeout):
++        high = len(self.kafka.data[partition.partition])
++        if self.kafka.after_watermark is not None:
++            callback, self.kafka.after_watermark = self.kafka.after_watermark, None
++            callback()
++        return 0, high
++
++    def assign(self, partitions):
++        self.cursors = {p.partition: max(0, p.offset) for p in partitions}
++
++    def pause(self, partitions):
++        for p in partitions:
++            self.cursors.pop(p.partition)
++
++    def poll(self, *, timeout):
++        for partition, offset in self.cursors.items():
++            rows = self.kafka.data[partition]
++            if offset < len(rows):
++                self.cursors[partition] += 1
++                return Message(partition, offset, rows[offset])
++        return None
++
++    def commit(self, *, offsets, asynchronous):
++        assert not asynchronous
++        self.kafka.commits.append({p.partition: p.offset for p in offsets})
++        self.kafka.offsets.update(self.kafka.commits[-1])
++        return offsets
++
++    def close(self):
++        self.closed = True
++
++
++class Broker:
++    def __init__(self, survey, positions):
++        self.survey, self.positions = survey, positions
++        self.calls = []
++
++    def execute(self, broker, origin, endpoint, params=None):
++        self.calls.append((broker, origin, endpoint, params))
++        assert broker == "lasair" and self.survey == origin
++        assert endpoint in {"object", "objects"}
++        ids = [str(params["objectId"])] if endpoint == "object" else params["objectIds"].split(",")
++        rows = []
++        for oid in ids:
++            if oid not in self.positions:
++                continue
++            ra = self.positions[oid]
++            if origin == "ztf":
++                coords = {"ramean": ra, "decmean": 2.0}
++                rows.append({"objectId": oid, "objectData": coords})
++            else:
++                coords = {"ra": ra, "decl": 2.0}
++                rows.append({"diaObjectId": int(oid), "diaObject": coords})
++        payload = (rows[0] if rows else {}) if endpoint == "object" else rows
++        return ExecutionResult(payload, InternalExecutionProvenance(
++            InternalExecutionId(f"lookup:{len(self.calls)}"), broker, origin, endpoint, params=params, status="success",
++        ))
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++@pytest.fixture
++def kafka(monkeypatch):
++    instance = Kafka()
++    kafka_error = SimpleNamespace(_PARTITION_EOF=-191, _UNKNOWN_TOPIC=-188, UNKNOWN_TOPIC_OR_PART=3)
++    monkeypatch.setitem(sys.modules, "confluent_kafka", SimpleNamespace(
++        Consumer=instance.consumer, TopicPartition=TopicPartition, KafkaError=kafka_error, KafkaException=RuntimeError,
++    ))
++    return instance
++
++
++@pytest.fixture
++def clock(monkeypatch):
++    instant = NOW
++
++    def wait(seconds):
++        nonlocal instant
++        instant += timedelta(seconds=seconds)
++
++    monkeypatch.setattr(api, "_monitor_now", lambda: instant)
++    monkeypatch.setattr(api, "sleep", wait)
++
++
++def message(origin, oid):
++    return {"objectId": oid, "ra": 0, "raw_stream_field": "kept only in the receipt"} if origin == "ztf" else {
++        "alert": {"diaObject": {"diaObjectId": int(oid), "ra": 0}}, "raw_stream_field": "kept only in the receipt",
++    }
++
++
++def program(origin, mode):
++    return (f'objects from {origin} via lasair\nwhere topic "{TOPIC}" and summary.position.ra > 5\n'
++            f'monitor {mode}')
++
++
++@pytest.mark.parametrize("origin,ids,bootstrap", [
++    ("ztf", ZTF, "kafka.lsst.ac.uk:9092"),
++    ("lsst", RUBIN, "lasair-lsst-kafka_pub.lsst.ac.uk:9092"),
++])
++def test_topic_batch_freezes_offsets_and_uses_lookups_for_local_predicates(
++    origin, ids, bootstrap, graph, kafka, clock, tmp_path, monkeypatch,
++):
++    monkeypatch.delenv(f"LASAIR_{origin.upper()}_KAFKA_BOOTSTRAP_SERVERS", raising=False)
++    state, export = tmp_path / "state.json", tmp_path / "batch.json"
++    kafka.append(message(origin, ids[0]))
++    kafka.append(message(origin, ids[1]), partition=1)
++    kafka.append(message(origin, ids[0]), partition=1)
++    kafka.after_watermark = lambda: kafka.append(message(origin, ids[2]))
++    executor = Broker(origin, {ids[0]: 20, ids[1]: 2, ids[2]: 30})
++    source = program(origin, "batch 15min") + f'\nexport as json to "{export}"'
++
++    with closing(api.monitor_dsl(source, state_path=state, graph=graph, executor=executor)) as batches:
++        first = next(batches)
++        assert [summary_object_identity(p) for p in first.portfolios] == [(origin, ids[0])]
++        assert len(first.topic_receipt.payload) == 3
++        assert first.topic_receipt.payload[0] == message(origin, ids[0])
++        assert kafka.commits == [{0: 1, 1: 2}]
++        assert state.is_file() and kafka.consumers[0].closed
++        cited = json.loads(api.cite_run(first, format="json"))
++        assert {"broker": "lasair", "origin": origin, "endpoint": "topic"} in cited["answered_routes"]
++        document = json.loads(export.read_text())
++        assert document["batch"]["topic_receipt"]["params"]["topic"] == TOPIC
++        assert "raw_stream_field" not in export.read_text()
++        assert document["citations"] == cited
++        kafka.append(message(origin, ids[0]))
++        second = next(batches)
++
++    assert [summary_object_identity(p) for p in second.portfolios] == [(origin, ids[2])]
++    expected_calls = ["objects", "object"] if origin == "ztf" else ["object"] * 3
++    assert [call[2] for call in executor.calls] == expected_calls
++    assert [session.options["bootstrap.servers"] for session in kafka.consumers] == [bootstrap, bootstrap]
++    assert all(not session.options["enable.auto.commit"] for session in kafka.consumers)
++    assert len({session.options["group.id"] for session in kafka.consumers}) == 1
++
++
++@pytest.mark.parametrize("origin,ids", [("ztf", ZTF), ("lsst", RUBIN)])
++def test_live_topic_acknowledges_one_event_and_replays_failed_delivery(origin, ids, graph, kafka, clock, tmp_path):
++    state = tmp_path / "state.json"
++    source = program(origin, "live")
++    executor = Broker(origin, {ids[0]: 25, ids[1]: 30})
++    kafka.append(message(origin, ids[0]))
++    kafka.append(message(origin, ids[0]))
++    kafka.append(message(origin, ids[1]))
++
++    def fail(batch):
++        assert len(batch.topic_receipt.payload) == 1
++        assert not state.exists() and not kafka.commits
++        raise RuntimeError("interrupted delivery")
++
++    with pytest.raises(RuntimeError, match="interrupted delivery"):
++        next(api.monitor_dsl(source, state_path=state, graph=graph, executor=executor, deliver=fail))
++    assert not state.exists() and kafka.consumers[0].closed
++
++    deliveries = []
++    with closing(api.monitor_dsl(source, state_path=state, graph=graph, executor=executor,
++                                 deliver=deliveries.append)) as batches:
++        first, duplicate, second = next(batches), next(batches), next(batches)
++    assert [summary_object_identity(p) for p in first.portfolios + second.portfolios] == [
++        (origin, ids[0]), (origin, ids[1]),
++    ]
++    assert not duplicate.portfolios and len(duplicate.topic_receipt.payload) == 1
++    assert len(deliveries) == 2
++    assert kafka.commits == [{0: 1}, {0: 2}, {0: 3}]
++    assert len({session.options["group.id"] for session in kafka.consumers}) == 1
++    assert len(executor.calls) == 3 and all(session.closed for session in kafka.consumers)
++
++
++def test_topic_missing_id_does_not_advance_offsets(graph, kafka, clock, tmp_path):
++    state = tmp_path / "state.json"
++    kafka.append({"ra": 10})
++    executor = Broker("ztf", {})
++    with pytest.raises(ValueError, match=r"include objects\.objectId"):
++        next(api.monitor_dsl(program("ztf", "batch 15min"), state_path=state, graph=graph, executor=executor))
++    assert not kafka.commits and not executor.calls and not state.exists()
++
++
++def test_topic_lookup_missing_material_remains_uncommitted(graph, kafka, clock, tmp_path):
++    state = tmp_path / "state.json"
++    kafka.append(message("ztf", ZTF[0]))
++    with pytest.raises(ValueError, match="retry after Lasair publishes"):
++        next(api.monitor_dsl(program("ztf", "batch 15min"), state_path=state, graph=graph,
++                             executor=Broker("ztf", {})))
++    assert not kafka.commits and not state.exists()
++
++
++def test_topic_batch_rejects_over_budget_backlog_before_lookup(graph, kafka, clock, tmp_path):
++    state = tmp_path / "state.json"
++    kafka.append(message("ztf", ZTF[0]))
++    kafka.append(message("ztf", ZTF[1]))
++    executor = Broker("ztf", {})
++    executor.policy = replace(load_execution_policy(), default_auto_page_size=1, max_auto_pages=1)
++    with pytest.raises(ExecutionPolicyLimitError, match="narrow your search"):
++        next(api.monitor_dsl(program("ztf", "batch 15min"), state_path=state, graph=graph,
++                             executor=executor))
++    assert not kafka.commits and not executor.calls and not state.exists()
++
++
++def test_topic_requires_one_survey_and_a_valid_kafka_name(graph):
++    for source, reason in (
++        (program("ztf,lsst", "batch 15min"), "single survey"),
++        (program("lsst", "live").replace(TOPIC, "A filter title"), "exact Kafka topic name"),
++        (program("ztf", "batch 15min") + "\nwithin 2h", "conditions in the saved Lasair filter"),
++    ):
++        validation = api.validate_dsl(source, graph=graph, continue_from=None)
++        assert not validation.is_runnable
++        assert reason in str(validation.lowering_error or validation.semantic.errors)
+diff --git a/tests/test_lasair_registry_architecture.py b/tests/test_lasair_registry_architecture.py
+index 37edf28..b6d25f3 100644
+--- a/tests/test_lasair_registry_architecture.py
++++ b/tests/test_lasair_registry_architecture.py
+@@ -9,6 +9,7 @@ ENDPOINT_KEYS = {
+     "operation_types", "server_filters", "post_filter", "projection", "citations",
+     "enabled", "note", "notes", "transport",
+     "rate_limit", "rate_limit_source", "oldest_data_served", "oldest_data_served_source",
++    "stream_retention", "stream_retention_source",
+ }
+ FORBIDDEN_ENDPOINT_KEYS = {
+     "provides", "output_type", "capabilities", "binding", "input",
+@@ -33,11 +34,11 @@ def load(origin: str, filename: str) -> dict:
+ def test_endpoint_contracts_are_physical_operations() -> None:
+     expected = {
+         "lsst": {
+-            "object", "cone", "query", "sherlock_object", "sherlock_position", "latest_image_links",
++            "object", "cone", "query", "sherlock_object", "sherlock_position", "latest_image_links", "topic",
+         },
+         "ztf": {
+             "object", "objects", "lightcurves", "cone", "query",
+-            "sherlock_object", "sherlock_objects", "sherlock_position", "latest_image_links",
++            "sherlock_object", "sherlock_objects", "sherlock_position", "latest_image_links", "topic",
+         },
+     }
+     expected_baseurl = {
+@@ -61,6 +62,10 @@ def test_endpoint_contracts_are_physical_operations() -> None:
+                 assert endpoint["method"] == "python"
+                 assert endpoint["path"] == "alertissimo.data_layer.execution.transports.lasair_latest_image_links"
+                 assert endpoint["transport"]["fixed_params"]["survey"] == origin
++            elif name == "topic":
++                assert endpoint["transport"]["kind"] == "kafka"
++                assert endpoint["transport"]["url"].endswith(":9092")
++                assert endpoint["stream_retention_source"].startswith("https://")
+             else:
+                 assert endpoint["method"] == "POST"
+                 assert endpoint["path"].startswith("/api/")
