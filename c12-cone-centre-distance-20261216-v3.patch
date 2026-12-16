@@ -1,0 +1,997 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index ee7817d..c47a125 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -34,6 +34,38 @@ is a pure presentation helper used by UI and JSON export. Execution preserves
+ its scientific result order. An `order by` clause never selects candidates or
+ refills latest slots.
+ 
++### Distance from the cone centre
++
++An `inside` search derives `summary@alertissimo:<broker>.separation.total`
++in arcseconds from that broker's normalized summary position to the ICRS cone
++centre. The record includes `separation.reference` and `separation.method`.
++Its `--derived_from-->` edge identifies the broker summary that supplied the
++position. Missing or conflicting positions leave the distance unavailable.
++
++The calculation uses the Vincenty great-circle formula,
++`atan2(hypot(cos δ₂ sin Δα, cos δ₁ sin δ₂ − sin δ₁ cos δ₂ cos Δα),
++sin δ₁ sin δ₂ + cos δ₁ cos δ₂ cos Δα)`, converted to arcseconds.
++This form preserves precision for small angles and remains stable near
++the poles and antipodes.
++
++ALeRCE supplies its mean object coordinates, ANTARES its locus coordinates,
++and Fink the coordinates of the representative alert row returned by the
++cone, marked as a representative detection in position provenance. Lasair
++supplies mean ZTF object coordinates or Rubin diaObject
++coordinates through a compact summary query for the cone IDs.
++Fink's `v:separation_degree` and Lasair's upstream separation stay in the
++physical receipts. Replay computes the derived distance from the captured
++summary positions and cone coordinates.
++
++The distance helps identify a target among neighbours and compare it with
++a host position or a transient localization. Differences between brokers
++can be smaller than an arcsecond because they use different positions for
++the same object. Compare each separation with the position and localization
++uncertainties when assessing an association. Use the field in `where`,
++`filter`, or `order by`. For example, `order by
++summary@alertissimo:lasair.separation.total` selects Lasair's distance
++for display order.
++
+ DSL version 41 stores an explicit `where native` or `where topic` as an
+ opaque candidate source on the search step. A native query's text or the saved
+ topic name is preserved verbatim. Other `where` terms become a local filter
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index 27661f6..a4c8947 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -78,10 +78,14 @@ mappings:
+   summary@lsst:fink.time.last_mjd:
+   - objects#r:lastDiaSourceMjdTai
+   - conesearch#r:lastDiaSourceMjdTai
++  summary@lsst:fink.provenance.position_basis:
++  - conesearch#r:ra
+   summary@lsst:fink.position.ra:
+   - objects#r:ra
++  - conesearch#r:ra
+   summary@lsst:fink.position.dec:
+   - objects#r:dec
++  - conesearch#r:dec
+   summary@lsst:fink.position.ra.error:
+   - objects#r:raErr
+   summary@lsst:fink.position.dec.error:
+@@ -1070,6 +1074,8 @@ mappings:
+   - sources#r:templateMjdMax
+   - conesearch#r:templateMjdMax
+ transforms:
++  summary@lsst:fink.provenance.position_basis:
++    conesearch#r:ra: {type: value_map, map: {}, default: representative_detection}
+   data_product@lsst:fink.payload:
+     cutouts_array#b:cutoutScience: {object_key: science}
+     cutouts_array#b:cutoutTemplate: {object_key: template}
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index f54f679..c185b33 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -287,6 +287,12 @@ mappings:
+   - sso#i:jdstarthist
+   - latests#i:jdstarthist
+   - anomaly#i:jdstarthist
++  summary@ztf:fink.provenance.position_basis:
++  - conesearch#i:ra
++  summary@ztf:fink.position.ra:
++  - conesearch#i:ra
++  summary@ztf:fink.position.dec:
++  - conesearch#i:dec
+   summary@ztf:fink.time.last_mjd:
+   - objects#i:jdendhist
+   - sso#i:jdendhist
+@@ -935,6 +941,8 @@ mappings:
+   - objects#i:fink_broker_version
+   - anomaly#i:fink_broker_version
+ transforms:
++  summary@ztf:fink.provenance.position_basis:
++    conesearch#i:ra: {type: value_map, map: {}, default: representative_detection}
+   classification@anomaly_detection:fink.assessment.anomaly.flag:
+     anomaly#i:objectId:
+       type: value_map
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml b/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
+index a28cd96..2ae8e09 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
+@@ -34,6 +34,21 @@ recipes:
+           from: step.dec
+         radius:
+           from: step.radius
++    - endpoint: query
++      required: false
++      params:
++        selected:
++          value: objects.diaObjectId,objects.ra,objects.decl
++        tables:
++          value: objects
++        conditions:
++          from:
++            call: 0
++            path: summary.identity.object_id
++        limit:
++          value: 100
++        offset:
++          value: 0
+   - latest_selection:
+       call: 1
+       complete: true
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 74f13cb..7aaa99e 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -1912,7 +1912,8 @@ levels:
+ 
+ <summary>:
+   level: L0
+-  description: "Object-level aggregate summaries"
++  description: "Object-level aggregate summaries. Cone discovery can add a summary@alertissimo:<broker> with the great-circle separation in arcseconds from that broker's summary position to the ICRS cone centre. Its derived_from edge identifies the position used. The separation describes geometry and can be interpreted with the originating position's uncertainty."
++  $ref: <separation>
+   $ref: <time>(L0)
+   $ref: <identity>(L0)
+   $ref: <position>(L0)
+diff --git a/alertissimo/data_layer/transforms/astropy.py b/alertissimo/data_layer/transforms/astropy.py
+index 482fe07..f978284 100644
+--- a/alertissimo/data_layer/transforms/astropy.py
++++ b/alertissimo/data_layer/transforms/astropy.py
+@@ -6,6 +6,8 @@ acquire the optional dependency merely by importing Alertissimo's transform laye
+ 
+ from __future__ import annotations
+ 
++from math import degrees, radians, remainder
++
+ 
+ def skycoord_icrs_degrees(*, ra, dec):
+     """Build an ICRS ``SkyCoord`` from canonical decimal-degree coordinates."""
+@@ -25,4 +27,15 @@ def angle_arcsec(*, radius):
+     return Angle(float(radius), unit=u.arcsec)
+ 
+ 
+-__all__ = ["angle_arcsec", "skycoord_icrs_degrees"]
++
++def angular_separation_arcsec(left, right):
++    """Use Astropy's stable Vincenty form for ICRS coordinate pairs in degrees."""
++    from astropy.coordinates import angular_separation
++
++    ra1, dec1 = left
++    ra2, dec2 = right
++    delta_ra = radians(remainder(ra2 - ra1, 360))
++    return float(degrees(angular_separation(0, radians(dec1), delta_ra, radians(dec2))) * 3600)
++
++
++__all__ = ["angle_arcsec", "angular_separation_arcsec", "skycoord_icrs_degrees"]
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 07be4c3..8cd72ee 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
+ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph
+ from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, headline_reference
+ from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
++from alertissimo.orchestration.ir.predicates import cone_separation_reference
+ from alertissimo.orchestration.ir import (
+     BooleanPredicate,
+     ClassifyStep,
+@@ -367,8 +368,11 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
+             or validate_step_capabilities(candidate, graph).status == "supported"):
+             return None
+     references = tuple(iter_semantic_references(predicate))
++    cone_condition = any(isinstance(clause, InsideClause) for clause in initial) and any(
++        cone_separation_reference(ref) for ref in references
++    )
+     classification_only = all(ref.semantic_type in {"summary", "classification"} for ref in references)
+-    if classification_only and not (
++    if classification_only and not cone_condition and not (
+         any(_summary_feature_reference(ref) for ref in references)
+         and all(ref.semantic_type == "summary" for ref in references)
+     ):
+@@ -385,8 +389,8 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
+         # requested field is already supplied there. Enrichment then receives
+         # only survivors. Collections still need their explicit local stage;
+         # headline derivability alone does not prove the policy's recipe material.
+-        if (not contains_collection_predicate(predicate)
+-            and not any(classification_derived_reference(ref) for ref in iter_semantic_references(predicate))):
++        if (not cone_condition and not contains_collection_predicate(predicate)
++            and not any(classification_derived_reference(ref) for ref in references)):
+             try:
+                 candidate, _ = _candidate_operation(surface, record_types=record_types)
+             except SurfaceLoweringError:
+@@ -464,6 +468,13 @@ def _append_pair_initial_evidence(steps, predicate, graph, surface, record_types
+             discovery = [step.model_copy(update={"sources": [pair]}) for step in steps
+                          if isinstance(step, (SearchStep, LookupStep))]
+             absent.difference_update(summaries - set(initial_material_gaps(predicate, discovery, graph)))
++            cone_fields = {ref.qualified_record_type + "." + ref.field_path for ref in iter_semantic_references(predicate)
++                           if cone_separation_reference(ref)}
++            cones = [step for step in steps if isinstance(step, ConeSearchStep)]
++            # A broker-qualified cone distance can be unknown on objects discovered
++            # only by another broker. Evaluate that absence in the local condition.
++            if cone_fields and cones:
++                absent.difference_update(cone_fields - set(initial_material_gaps(predicate, cones, graph)))
+         return tuple(sorted(absent))
+     missing = set(material_gaps())
+     references = tuple(iter_semantic_references(predicate))
+@@ -1334,8 +1345,11 @@ def _lower_surface_intent(
+         record_types=record_types,
+     )
+     evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types, graph=graph) if graph is not None else None
++    local_cone_condition = (isinstance(candidate_step, ConeSearchStep) and candidate_step.predicate is not None
++                            and any(cone_separation_reference(ref)
++                                    for ref in iter_semantic_references(candidate_step.predicate)))
+     legacy_material_predicate = (
+-        candidate_step.predicate if surface.provider_selection is not None
++        candidate_step.predicate if surface.provider_selection is not None or (local_cone_condition and evidence_predicate is None)
+         else _initial_material_predicate(surface, candidate_step)
+     )
+     material_predicate = evidence_predicate or legacy_material_predicate
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index a4afaec..618f1ce 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -24,6 +24,7 @@ from .fragment import fragment_surface_context
+ from .surface import (
+     ExportClause,
+     FilterClause,
++    InsideClause,
+     LatestClause,
+     LookupCandidateSet,
+     MonitorClause,
+@@ -318,13 +319,22 @@ def extract_semantic_record_references(
+ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflow=None):
+     """Resolve one scalar in the final material scope; never choose a broker."""
+     from alertissimo.orchestration.results import ResultOrderSpec
+-    from alertissimo.orchestration.ir import GetStep, SearchStep, LookupStep
++    from alertissimo.orchestration.ir import ConeSearchStep, GetStep, SearchStep, LookupStep
++    from alertissimo.orchestration.ir.predicates import cone_separation_reference
+ 
+     key = ResultOrderSpec(expression=expression)
+     reference = key.reference
+     material = set()
++    cone_field = cone_separation_reference(reference)
++    if cone_field:
++        if any(isinstance(clause, InsideClause) for clause in surface.clauses):
++            material.update(("alertissimo", broker, origin) for origin in surface.candidates.origins
++                            for broker in surface.candidates.effective_brokers)
++        for step in base_workflow.steps if base_workflow is not None else ():
++            if isinstance(step, ConeSearchStep):
++                material.update(("alertissimo", source.broker, source.origin) for source in step.sources)
+     for origin in surface.candidates.origins:
+-        if reference.semantic_type == "summary":
++        if reference.semantic_type == "summary" and not cone_field:
+             material.update((origin, broker, origin)
+                             for broker in surface.candidates.effective_brokers or (None,))
+     for clause in surface.clauses:
+@@ -346,7 +356,7 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
+     for step in base_workflow.steps if base_workflow is not None else ():
+         noun = ("summary" if isinstance(step, (SearchStep, LookupStep))
+                 else step.op.removeprefix("get_") if isinstance(step, GetStep) else None)
+-        if noun != reference.semantic_type:
++        if noun != reference.semantic_type or cone_field:
+             continue
+         for source in step.sources:
+             for origin in ((source.origin,) if source.origin else surface.candidates.origins):
+diff --git a/alertissimo/orchestration/derivation/derive.py b/alertissimo/orchestration/derivation/derive.py
+index 515f7ff..7658acc 100644
+--- a/alertissimo/orchestration/derivation/derive.py
++++ b/alertissimo/orchestration/derivation/derive.py
+@@ -22,12 +22,14 @@ from alertissimo.data_layer.semantic_model import validate_portfolio_against_sem
+ from alertissimo.orchestration.ir import (
+     ColorColorStep,
+     ColorMagnitudeStep,
++    ConeSearchStep,
+     DeriveStep,
+     LightcurveStep,
+ )
+ from alertissimo.orchestration.normalization.models import (
+     StepPortfolioResult,
+     WorkflowPortfolioResult,
++    summary_object_identity,
+ )
+ from alertissimo.orchestration.runtime import StepRunState
+ 
+@@ -375,6 +377,62 @@ def _derive_photometry(portfolio, step):
+     return result
+ 
+ 
++def _cone_separation_portfolio(portfolio, centre):
++    from alertissimo.data_layer.transforms.astropy import angular_separation_arcsec
++
++    identity = summary_object_identity(portfolio)
++    if identity is None:
++        return portfolio
++    origin, oid = identity
++    positions = {}
++    prefix = f"summary@{origin}:"
++    for record in portfolio.records:
++        if not record.semantic_type.startswith(prefix) or str(record.get("identity.object_id")) != oid:
++            continue
++        ra = _finite_float(record.get("position.ra"))
++        dec = _finite_float(record.get("position.dec"))
++        if ra is not None and dec is not None and 0 <= ra < 360 and -90 <= dec <= 90:
++            broker = record.semantic_type.removeprefix(prefix)
++            positions.setdefault(broker, {}).setdefault((ra, dec), []).append(record.internal_record_id)
++    records, edges = list(portfolio.records), list(portfolio.edges)
++    existing = {record.internal_record_id for record in records}
++    reference = f"ICRS (RA {centre[0]} deg, Dec {centre[1]} deg)"
++    for broker, choices in positions.items():
++        if len(choices) != 1:
++            continue
++        position, parents = next(iter(choices.items()))
++        targets = sorted(parents, key=lambda item: item.value)
++        material = "\0".join((reference, *(target.value for target in targets)))
++        digest = sha256(material.encode()).hexdigest()[:24]
++        record_id = InternalRecordId(f"record:cone_separation:{digest}")
++        if record_id in existing:
++            continue
++        method = f"great-circle distance from the {broker} summary position"
++        records.append(SemanticRecord(record_id, f"summary@alertissimo:{broker}", {
++            "separation.total": angular_separation_arcsec(centre, position),
++            "separation.reference": reference,
++            "separation.method": method,
++        }))
++        edges.extend(SemanticEdge(InternalEdgeId(f"edge:cone_separation:{digest}:{index}"),
++                                  "--derived_from-->", record_id, target, {"method": method})
++                     for index, target in enumerate(targets))
++    if len(records) == len(portfolio.records):
++        return portfolio
++    return Portfolio(portfolio.internal_portfolio_id, executions=portfolio.executions,
++                     records=tuple(records), edges=tuple(edges))
++
++
++def apply_cone_separation(step, view):
++    """Add the cone's derived material before downstream predicates and ranking."""
++    if not isinstance(step, ConeSearchStep):
++        return view
++    centre = step.ra, step.dec
++    return StepPortfolioResult(
++        step_index=view.step_index, executions=view.executions,
++        materialized_portfolios=tuple(_cone_separation_portfolio(portfolio, centre) for portfolio in view.portfolios),
++    )
++
++
+ def derive_portfolio(
+     step: DeriveStep, portfolio: Portfolio, *, step_index: int
+ ) -> Portfolio:
+diff --git a/alertissimo/orchestration/ir/predicates.py b/alertissimo/orchestration/ir/predicates.py
+index b9233fc..0f635f9 100644
+--- a/alertissimo/orchestration/ir/predicates.py
++++ b/alertissimo/orchestration/ir/predicates.py
+@@ -82,6 +82,12 @@ class PredicateLiteral(PredicateModel):
+         return value
+ 
+ 
++def cone_separation_reference(reference: SemanticReference) -> bool:
++    """Identify the local scalar fields produced by cone discovery."""
++    return (reference.semantic_type == "summary" and reference.producer in (None, "alertissimo")
++            and reference.field_path in {"separation.total", "separation.reference", "separation.method"})
++
++
+ class ElementReference(PredicateModel):
+     """A path relative to the innermost count condition's element."""
+ 
+diff --git a/alertissimo/orchestration/matching/match.py b/alertissimo/orchestration/matching/match.py
+index 4545daa..3b139bb 100644
+--- a/alertissimo/orchestration/matching/match.py
++++ b/alertissimo/orchestration/matching/match.py
+@@ -69,7 +69,8 @@ def _finite_coordinate(value: Any, *, name: str) -> float:
+ def _summary_positions(portfolio: Portfolio) -> tuple[tuple[float, float], ...]:
+     positions: list[tuple[float, float]] = []
+     for record in portfolio.records:
+-        if record.semantic_type.split("@", 1)[0] != "summary":
++        if (record.semantic_type.split("@", 1)[0] != "summary"
++                or record.get("provenance.position_basis") == "representative_detection"):
+             continue
+         ra_value = record.get("position.ra")
+         dec_value = record.get("position.dec")
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index eb464f0..4b95c20 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -1234,6 +1234,8 @@ def normalize_workflow_execution(
+     never stored back as the base normalization.
+     """
+ 
++    from alertissimo.orchestration.derivation.derive import apply_cone_separation
++
+     _validate_workflow_alignment(result, allow_partial_evidence=_allow_partial_evidence)
+     # Graph-backed evidence helpers also need the registry for raw payload and
+     # identity declarations, including scalar headline replay without components.
+@@ -1319,8 +1321,9 @@ def normalize_workflow_execution(
+             })
+         if isinstance(step, SearchStep):
+             own = apply_walk_cutoff(step_run, own)
++        selected = apply_cone_separation(step, apply_time_selection(step, step_run, own))
+         view = apply_classification_selection(step, _materialize_enrichment_view(
+-            step_run, apply_search_selection(step, apply_time_selection(step, step_run, own), step_run), normalized_steps,
++            step_run, apply_search_selection(step, selected, step_run), normalized_steps,
+             physical_executions=active_step_execution(step_run, step_result)[1].executions,
+         ))
+         if isinstance(step, GetStep) and step.evidence_for is not None:
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 25a6fe1..5cbefb6 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -16,6 +16,7 @@ from typing import Protocol
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+ from alertissimo.data_layer.execution.executor import EndpointPaginationError, ExecutionPolicyLimitError
+ from alertissimo.data_layer.execution.policy import load_execution_policy
++from alertissimo.orchestration.derivation.derive import apply_cone_separation
+ from alertissimo.orchestration.runtime.runner import _is_evidence_plan, _execute_evidence_call
+ from alertissimo.data_layer.transforms.temporal import utc_instant
+ from alertissimo.data_layer.representations import Portfolio
+@@ -1007,7 +1008,7 @@ def execute_staged_workflow_run(
+                 succeeded = succeeded.model_copy(update={"warnings": tuple(warnings)})
+                 updated_run = _updated_run(updated_run, succeeded)
+             view = apply_classification_selection(step, view)
+-            view = apply_time_selection(step, succeeded, view)
++            view = apply_cone_separation(step, apply_time_selection(step, succeeded, view))
+             view = apply_search_selection(step, view, succeeded)
+             if isinstance(step, ConfirmStep):
+                 source_reference = succeeded.material_input_from
+@@ -1368,7 +1369,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+                 # A native window can be an overbroad response. Recheck its
+                 # membership before acquiring evidence or counting a survivor;
+                 # the preserved probe view will not be selected again later.
+-                own = apply_time_selection(search, root_owner, own)
++                own = apply_cone_separation(search, apply_time_selection(search, root_owner, own))
+                 view = StepPortfolioResult(step_index=0, executions=own.executions,
+                     materialized_portfolios=tuple(p for p in own.portfolios if summary_object_identity(p) == identity))
+                 mini = execute_staged_workflow_run(prefix_run, registry, counted, graph=graph,
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 51dbd0b..50df3e8 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -27,6 +27,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
+     canonical_semantic_noun,
+ )
+ from alertissimo.orchestration.ir.models import (
++    ConeSearchStep,
+     ConfirmStep,
+     DELIVERY_LANGUAGE_VERSION,
+     DeriveStep,
+@@ -1010,7 +1011,11 @@ def _counterpart_plans(step, graph):
+             plan.broker, plan.origin, plan.endpoint)
+             if field.semantic_record_type == f"summary@{plan.origin}:{plan.broker}"
+             and (columns is None or field.raw_field in columns)}
+-        return {"position.ra", "position.dec"} <= fields
++        # A position basis marks coordinates taken from a representative detection.
++        return (
++            {"position.ra", "position.dec"} <= fields
++            and "provenance.position_basis" not in fields
++        )
+ 
+     try:
+         plans = list(plan_step(_counterpart_cone(step), graph))
+@@ -1281,6 +1286,15 @@ def plan_workflow(
+                 endpoint_plans = grouped
+             else:
+                 endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
++            if previous_run is not None and step_run.step_index < previous_count and isinstance(step, ConeSearchStep):
++                recorded = previous_run.steps[step_run.step_index].endpoint_plans
++                additions = endpoint_plans[len(recorded):]
++                # New optional positional evidence cannot alter a completed cone's
++                # physical prefix. Replay can derive only from its captured records.
++                if recorded and additions and endpoint_plans[:len(recorded)] == recorded and all(
++                    not plan.required and plan.candidate_input_from_plan is not None for plan in additions
++                ):
++                    endpoint_plans = recorded
+         earlier.append(StepRun(
+             step_index=step_run.step_index, state=StepRunState.PLANNED,
+             endpoint_plans=endpoint_plans,
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index f84fe21..3c1b893 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -39,7 +39,8 @@ from alertissimo.data_layer.runtime.classification_headline import (
+ )
+ from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
+ from alertissimo.orchestration.ir.predicates import (
+-    Predicate, SemanticReference, BooleanPredicate, and_predicates, iter_semantic_references, predicate_requires_reference,
++    Predicate, SemanticReference, BooleanPredicate, and_predicates, cone_separation_reference,
++    iter_semantic_references, predicate_requires_reference,
+ )
+ 
+ from .ir.models import (
+@@ -711,6 +712,12 @@ def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = Fal
+         for source in result.source_results:
+             if source.status != "supported":
+                 continue
++            if isinstance(step, ConeSearchStep):
++                missing.difference_update(
++                    ref.qualified_record_type + "." + ref.field_path
++                    for ref in iter_semantic_references(predicate)
++                    if cone_separation_reference(ref) and ref.channel in (None, source.source.broker)
++                )
+             variants = required_material_variants(
+                 source, graph, discovery_only=discovery_only and isinstance(step, SearchStep),
+             )
+diff --git a/docs/diversity/crossmatch.md b/docs/diversity/crossmatch.md
+index b30f0a9..9bd1b2b 100644
+--- a/docs/diversity/crossmatch.md
++++ b/docs/diversity/crossmatch.md
+@@ -446,7 +446,7 @@ Fink/ZTF reports a failed SIMBAD lookup as "Fail" followed by an HTTP status, su
+ 
+ ### Other gaps
+ 
+-- **Fink ZTF objects have no object-level position,** so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.
++- **Fink ZTF cone results use the representative alert position** for `summary@alertissimo:fink.separation.total`. Cross-survey matching requires an object-level position, so Fink/ZTF remains deferred as a counterpart source.
+ - **Lasair's Rubin crossmatches over a set** were fixed after the 12 December capture and are not in it.
+ 
+ > **For astronomers**
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index 31c763c..cb1419a 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -54,6 +54,7 @@
+ <ul>
+ <li><a href="#product-and-deployment">Product and deployment</a></li>
+ <li><a href="#canonical-execution">Canonical execution</a><ul>
++<li><a href="#distance-from-the-cone-centre">Distance from the cone centre</a></li>
+ <li><a href="#declarations-are-complementary">Declarations are complementary</a></li>
+ </ul>
+ </li>
+@@ -110,6 +111,33 @@ legacy single-key views remain readable. <code>orchestration.results.apply_resul
+ is a pure presentation helper used by UI and JSON export. Execution preserves
+ its scientific result order. An <code>order by</code> clause never selects candidates or
+ refills latest slots.</p>
++<h3 id="distance-from-the-cone-centre">Distance from the cone centre<a class="headerlink" href="#distance-from-the-cone-centre" title="Link to this section">#</a></h3>
++<p>An <code>inside</code> search derives <code>summary@alertissimo:&lt;broker&gt;.separation.total</code>
++in arcseconds from that broker's normalized summary position to the ICRS cone
++centre. The record includes <code>separation.reference</code> and <code>separation.method</code>.
++Its <code>--derived_from--&gt;</code> edge identifies the broker summary that supplied the
++position. Missing or conflicting positions leave the distance unavailable.</p>
++<p>The calculation uses the Vincenty great-circle formula,
++<code>atan2(hypot(cos δ₂ sin Δα, cos δ₁ sin δ₂ − sin δ₁ cos δ₂ cos Δα),
++sin δ₁ sin δ₂ + cos δ₁ cos δ₂ cos Δα)</code>, converted to arcseconds.
++This form preserves precision for small angles and remains stable near
++the poles and antipodes.</p>
++<p>ALeRCE supplies its mean object coordinates, ANTARES its locus coordinates,
++and Fink the coordinates of the representative alert row returned by the
++cone, marked as a representative detection in position provenance. Lasair
++supplies mean ZTF object coordinates or Rubin diaObject
++coordinates through a compact summary query for the cone IDs.
++Fink's <code>v:separation_degree</code> and Lasair's upstream separation stay in the
++physical receipts. Replay computes the derived distance from the captured
++summary positions and cone coordinates.</p>
++<p>The distance helps identify a target among neighbours and compare it with
++a host position or a transient localization. Differences between brokers
++can be smaller than an arcsecond because they use different positions for
++the same object. Compare each separation with the position and localization
++uncertainties when assessing an association. Use the field in <code>where</code>,
++<code>filter</code>, or <code>order by</code>. For example, <code>order by
++summary@alertissimo:lasair.separation.total</code> selects Lasair's distance
++for display order.</p>
+ <p>DSL version 41 stores an explicit <code>where native</code> or <code>where topic</code> as an
+ opaque candidate source on the search step. A native query's text or the saved
+ topic name is preserved verbatim. Other <code>where</code> terms become a local filter
+diff --git a/docs/html/crossmatch-diversity.html b/docs/html/crossmatch-diversity.html
+index 8aa2870..3366f0d 100644
+--- a/docs/html/crossmatch-diversity.html
++++ b/docs/html/crossmatch-diversity.html
+@@ -1181,7 +1181,7 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
+ <p>Fink/ZTF reports a failed SIMBAD lookup as "Fail" followed by an HTTP status, such as "Fail 400". Today that text is kept as the catalogue class; it should be unknown, as Fink/Rubin's plain <code>Fail</code> already is.</p>
+ <h3 id="other-gaps">Other gaps<a class="headerlink" href="#other-gaps" title="Link to this section">#</a></h3>
+ <ul>
+-<li><strong>Fink ZTF objects have no object-level position,</strong> so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.</li>
++<li><strong>Fink ZTF cone results use the representative alert position</strong> for <code>summary@alertissimo:fink.separation.total</code>. Cross-survey matching requires an object-level position, so Fink/ZTF remains deferred as a counterpart source.</li>
+ <li><strong>Lasair's Rubin crossmatches over a set</strong> were fixed after the 12 December capture and are not in it.</li>
+ </ul>
+ <details class="callout for-astronomers"><summary>For astronomers</summary><p>
+diff --git a/tests/test_dsl_cone_separation.py b/tests/test_dsl_cone_separation.py
+new file mode 100644
+index 0000000..d5f9bd6
+--- /dev/null
++++ b/tests/test_dsl_cone_separation.py
+@@ -0,0 +1,178 @@
++"""Cone distances are local, broker-specific, and available during selection."""
++
++import pytest
++
++from alertissimo import api
++from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.data_layer.transforms.astropy import angular_separation_arcsec
++from alertissimo.orchestration.matching.match import _summary_positions
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++
++
++FIRST, SECOND = "ZTF20aaaaaaa", "ZTF20bbbbbbb"
++CENTRE = 10.0
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++class BrokerRows:
++    def __init__(self, positions):
++        self.positions = positions
++        self.calls = []
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        self.calls.append((broker, origin, endpoint, dict(params)))
++        rows = self.positions[broker, origin]
++        payload = [self.row(broker, origin, endpoint, oid, ra, dec, epoch) for oid, ra, dec, epoch in rows]
++        if broker == "alerce" and origin == "ztf":
++            payload = {"items": payload}
++        if broker == "lasair" and origin == "lsst" and endpoint == "cone":
++            payload = {"objects": payload, "count": len(payload)}
++        return ExecutionResult(payload, InternalExecutionProvenance(
++            InternalExecutionId(f"cone-test:{len(self.calls)}"), broker, origin, endpoint,
++            params=dict(params), status="success",
++        ))
++
++    @staticmethod
++    def row(broker, origin, endpoint, oid, ra, dec, epoch):
++        if broker == "alerce":
++            assert endpoint == "query_objects"
++            return {"oid": oid, "meanra": ra, "meandec": dec, "lastmjd": epoch}
++        if broker == "antares":
++            assert endpoint == "cone_search"
++            identity = ({"ztf_object_id": oid} if origin == "ztf"
++                        else {"survey": {"lsst": {"dia_object_id": [int(oid)]}}})
++            return {"locus_id": f"ANT{oid}", "ra": ra, "dec": dec, "properties": identity}
++        if broker == "fink":
++            assert endpoint == "conesearch"
++            if origin == "ztf":
++                return {"i:objectId": oid, "i:ra": ra, "i:dec": dec, "i:jd": epoch + 2400000.5,
++                        "v:separation_degree": 42.0}
++            return {"r:diaObjectId": int(oid), "r:ra": ra, "r:dec": dec,
++                    "r:lastDiaSourceMjdTai": epoch, "v:separation_degree": 42.0}
++        assert broker == "lasair"
++        if endpoint == "cone":
++            return {"object": oid, "separation": 42.0}
++        assert endpoint == "query"
++        if origin == "ztf":
++            return {"objectId": oid, "ramean": ra, "decmean": dec, "jdmax": epoch + 2400000.5}
++        return {"diaObjectId": int(oid), "ra": ra, "decl": dec, "lastDiaSourceMjdTai": epoch}
++
++
++def source(origin, brokers):
++    return f"objects from {origin} via {brokers}\ninside ({CENTRE}, 0, 30arcsec)"
++
++
++def separations(portfolio):
++    return {record.semantic_type.partition(":")[2]: record for record in portfolio.records
++            if record.semantic_type.startswith("summary@alertissimo:")}
++
++
++@pytest.mark.parametrize("origin,oid", [("ztf", FIRST), ("lsst", "123")])
++@pytest.mark.parametrize("broker", ["alerce", "antares", "fink", "lasair"])
++def test_all_cone_routes_use_their_own_summary_position(graph, origin, oid, broker):
++    rows = {(broker, origin): [(oid, CENTRE + 0.13 / 3600, 0.0, 61200.0)]}
++    executor = BrokerRows(rows)
++    result = api.execute_dsl(source(origin, broker), graph=graph, executor=executor, continue_from=None)
++
++    [portfolio] = result.portfolios
++    [record] = separations(portfolio).values()
++    assert record.semantic_type == f"summary@alertissimo:{broker}"
++    assert record.get("separation.total") == pytest.approx(0.13, abs=1e-10)
++    assert record.get("separation.reference") == "ICRS (RA 10.0 deg, Dec 0.0 deg)"
++    assert broker in record.get("separation.method")
++    [edge] = [edge for edge in portfolio.edges if edge.subject == record.internal_record_id]
++    [parent] = [item for item in portfolio.records if item.internal_record_id == edge.target]
++    assert edge.edge_type == "--derived_from-->"
++    assert parent.semantic_type == f"summary@{origin}:{broker}" and parent.internal_source is not None
++    assert parent.get("position.ra") == rows[broker, origin][0][1]
++
++    count = len(executor.calls)
++    replay = normalize_workflow_execution(result.staged.execution)
++    assert separations(replay.steps[0].portfolios[0])[broker].fields == record.fields
++    assert len(executor.calls) == count
++    if broker == "fink":
++        assert parent.get("provenance.position_basis") == "representative_detection"
++        assert _summary_positions(portfolio) == ()
++        assert result.staged.execution.steps[0].executions[0].payload[0]["v:separation_degree"] == 42.0
++    if broker == "lasair":
++        raw = result.staged.execution.steps[0].executions[0].payload
++        assert (raw["objects"] if origin == "lsst" else raw)[0]["separation"] == 42.0
++
++
++def test_multi_broker_where_filter_order_and_continuation(graph):
++    executor = BrokerRows({
++        ("alerce", "ztf"): [(FIRST, CENTRE + 0.1 / 3600, 0.0, 61200.0),
++                            (SECOND, CENTRE + 1.5 / 3600, 0.0, 61201.0)],
++        ("lasair", "ztf"): [(FIRST, CENTRE + 0.8 / 3600, 0.0, 61200.0),
++                            (SECOND, CENTRE + 0.2 / 3600, 0.0, 61201.0)],
++    })
++    program = source("ztf", "alerce,lasair")
++    sorting = "\norder by summary@alertissimo:lasair.separation.total"
++    result = api.execute_dsl(program + sorting, graph=graph, executor=executor, continue_from=None)
++    ordered = api.apply_result_view(result.portfolios, result.view)
++    assert [summary_object_identity(item) for item in ordered] == [("ztf", SECOND), ("ztf", FIRST)]
++    near = separations(ordered[0])
++    assert near["lasair"].get("separation.total") == pytest.approx(0.2)
++    assert near["alerce"].get("separation.total") == pytest.approx(1.5)
++
++    calls = tuple(executor.calls)
++    filtered = api.execute_dsl("filter summary@alertissimo:alerce.separation.total < 0.5", graph=graph,
++                               executor=executor, continue_from=result)
++    assert [summary_object_identity(item) for item in filtered.portfolios] == [("ztf", FIRST)]
++    assert tuple(executor.calls) == calls
++
++    where = api.execute_dsl(program + "\nwhere summary@alertissimo:lasair.separation.total < 0.5",
++                            graph=graph, executor=executor, continue_from=None)
++    assert [step.op for step in where.workflow.steps] == ["cone_search", "filter"]
++    assert [summary_object_identity(item) for item in where.portfolios] == [("ztf", SECOND)]
++    assert len(executor.calls) == 2 * len(calls)
++
++
++def test_missing_and_conflicting_positions_leave_the_distance_unknown(graph):
++    executor = BrokerRows({
++        ("alerce", "ztf"): [(FIRST, CENTRE, None, 61200.0), (SECOND, CENTRE, 0.0, 61200.0),
++                            (SECOND, CENTRE + 0.1 / 3600, 0.0, 61201.0)],
++    })
++    result = api.execute_dsl(source("ztf", "alerce"), graph=graph, executor=executor, continue_from=None)
++    assert len(result.portfolios) == 2
++    assert all(not separations(portfolio) for portfolio in result.portfolios)
++
++
++def test_great_circle_is_stable_for_tiny_wraparound_and_antipodal_separations():
++    close_ra = 18.0 + 1e-10
++    assert angular_separation_arcsec((18.0, 0), (close_ra, 0)) == pytest.approx((close_ra - 18.0) * 3600)
++    assert angular_separation_arcsec((359.99999, 0), (0, 0)) == pytest.approx(0.036)
++    assert angular_separation_arcsec((61, 90), (241, -90)) == pytest.approx(648000)
++
++
++def test_continuation_with_a_cone_captured_before_the_summary_query(graph):
++    executor = BrokerRows({("lasair", "lsst"): [("123", CENTRE, 0.0, 61200.0)]})
++    program = source("lsst", "lasair")
++    validation = api.validate_dsl(program, graph=graph, continue_from=None)
++    run = validation.plan
++    old_step = run.steps[0].model_copy(update={"endpoint_plans": run.steps[0].endpoint_plans[:1]})
++    old_run = run.model_copy(update={"steps": (old_step,)})
++    prior = api._execute_compilation(program, validation.surface, validation.compilation, graph,
++                                      None, executor, run=old_run)
++    assert len(prior.portfolios) == 1 and not separations(prior.portfolios[0])
++    continued = api.execute_dsl("order by summary@alertissimo:lasair.separation.total", graph=graph,
++                                executor=executor, continue_from=prior)
++    assert continued.portfolios == prior.portfolios
++    assert [call[2] for call in executor.calls] == ["cone"]
++
++
++def test_cone_where_runs_before_latest(graph):
++    executor = BrokerRows({("alerce", "ztf"): [
++        (FIRST, CENTRE + 1.5 / 3600, 0.0, 61201.0),
++        (SECOND, CENTRE + 0.1 / 3600, 0.0, 61200.0),
++    ]})
++    program = source("ztf", "alerce") + "\nwhere summary@alertissimo:alerce.separation.total < 0.5\nlatest 1"
++    result = api.execute_dsl(program, graph=graph, executor=executor, continue_from=None)
++    assert [summary_object_identity(item) for item in result.portfolios] == [("ztf", SECOND)]
++    assert result.workflow.steps[0].selection.after_step == 1
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index d35fbaf..e4e96a7 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -190,6 +190,9 @@ def test_counterpart_pairs_plan_without_provider_calls_or_name_the_position_gap(
+     root = validation.plan.steps[1].endpoint_plans[0]
+     assert root.broker == broker and root.origin != origin
+     assert root.candidate_input_from.step_index == 0
++    if broker == "fink":
++        assert any(plan.endpoint == "objects" and plan.required
++                   for plan in validation.plan.steps[1].endpoint_plans)
+     estimate = validation.plan.expected_calls[f"{root.origin}/{broker}"]["evidence_calls_worst_case"]
+     assert estimate == (None if broker in {"fink", "lasair"} else 2)
+ 
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index b9d114c..2fce46c 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -104,12 +104,21 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+         brokers_found = {"fink", "alerce"} if oid == SHARED else (
+             {"fink"} if oid == FINK_ONLY else {"alerce"})
+         assert found_by(result, portfolio) == {(origin, broker) for broker in brokers_found}
+-        summaries = [r for r in portfolio.records if r.semantic_type.startswith("summary@")]
+-        assert {r.semantic_type for r in summaries} == {
+-            f"summary@{origin}:{broker}" for broker in brokers_found}
++        summaries = {record.semantic_type: record for record in portfolio.records
++                     if record.semantic_type.startswith("summary@")}
++        native_types = {f"summary@{origin}:{broker}" for broker in brokers_found}
++        distance_types = {f"summary@alertissimo:{broker}" for broker in brokers_found}
++        assert set(summaries) == native_types | distance_types
++        for broker in brokers_found:
++            native = summaries[f"summary@{origin}:{broker}"]
++            distance = summaries[f"summary@alertissimo:{broker}"]
++            assert distance.get("separation.total") == pytest.approx(0.0)
++            [edge] = [edge for edge in portfolio.edges if edge.subject == distance.internal_record_id]
++            assert edge.edge_type == "--derived_from-->"
++            assert edge.target == native.internal_record_id
+         # Conflicting values remain independent assertions, never one fused row.
+         if oid == SHARED:
+-            assert {r.semantic_type: r.get("detection_count") for r in summaries} == {
++            assert {kind: summaries[kind].get("detection_count") for kind in native_types} == {
+                 f"summary@{origin}:fink": 3,
+                 # LSST search rows do not map n_det; only query_object does.
+                 f"summary@{origin}:alerce": 9 if origin == "ztf" else None,
+diff --git a/tests/test_orchestration_cone_recipes.py b/tests/test_orchestration_cone_recipes.py
+index 9770eb3..240532a 100644
+--- a/tests/test_orchestration_cone_recipes.py
++++ b/tests/test_orchestration_cone_recipes.py
+@@ -59,9 +59,13 @@ def test_active_scalar_cones_keep_their_coordinates_and_endpoint(broker, origin,
+     call = bind_endpoint(step, plans[0], EndpointRegistry())
+     assert call.params == {"ra": 120, "dec": -6, "radius": 30,
+                            **({"n": 10000} if (broker, origin) == ("fink", "ztf") else {})}
+-    assert [plan.endpoint for plan in plans] == (
+-        ["cone", "query"] if (broker, origin) == ("lasair", "ztf") else [endpoint]
+-    )
++    if broker == "lasair":
++        _, summary = plans
++        assert summary.endpoint == "query"
++        assert not summary.required
++        assert summary.candidate_input_from_plan.plan_index == 0
++    else:
++        assert len(plans) == 1
+ 
+ 
+ @pytest.mark.parametrize("origin", ["lsst", "ztf"])
+diff --git a/tests/test_orchestration_confirm_downstream.py b/tests/test_orchestration_confirm_downstream.py
+index 91f4157..5cf2fb2 100644
+--- a/tests/test_orchestration_confirm_downstream.py
++++ b/tests/test_orchestration_confirm_downstream.py
+@@ -129,7 +129,7 @@ def _summary_ids(step_view):
+         str(record.fields["identity.object_id"])
+         for portfolio in step_view.portfolios
+         for record in portfolio.records
+-        if record.semantic_type.startswith("summary@")
++        if record.semantic_type.startswith("summary@ztf:")
+     }
+ 
+ 
+@@ -147,6 +147,13 @@ def test_confirm_quorum_survivor_is_bound_to_downstream_get():
+     assert _summary_ids(finalized.steps[2]) == {TARGET}
+     assert len(finalized.steps[1].executions) == 2
+ 
++    distance_type = "summary@alertissimo:alerce"
++    [discovered] = finalized.steps[0].portfolios
++    [distance] = [record for record in discovered.records if record.semantic_type == distance_type]
++    for step in finalized.steps[1:]:
++        [survivor] = step.portfolios
++        assert [record for record in survivor.records if record.semantic_type == distance_type] == [distance]
++
+ 
+ def test_below_quorum_makes_downstream_get_vacuous():
+     _workflow, executor, staged, finalized = _run(lasair_attests=False)
+diff --git a/tests/test_orchestration_match_downstream_candidates.py b/tests/test_orchestration_match_downstream_candidates.py
+index d6952c4..cb8f09b 100644
+--- a/tests/test_orchestration_match_downstream_candidates.py
++++ b/tests/test_orchestration_match_downstream_candidates.py
+@@ -97,7 +97,7 @@ def _summary_ids(step_view):
+         str(record.fields["identity.object_id"])
+         for portfolio in step_view.portfolios
+         for record in portfolio.records
+-        if record.semantic_type.startswith("summary@")
++        if record.semantic_type == "summary@ztf:alerce"
+     }
+ 
+ 
+@@ -156,13 +156,13 @@ def test_downstream_get_binds_only_match_survivors_and_inherits_match_material()
+     downstream_view = finalized.steps[2]
+     assert _summary_ids(downstream_view) == {"ZTF20matcha", "ZTF20matchb"}
+     assert len(downstream_view.portfolios) == 2
+-    assert all(len(portfolio.edges) == 1 for portfolio in downstream_view.portfolios)
+-    assert {
+-        portfolio.edges[0].internal_edge_id
+-        for portfolio in downstream_view.portfolios
+-    } == {
+-        finalized.steps[1].portfolios[0].edges[0].internal_edge_id
+-    }
++    expected_edges = {portfolio.internal_portfolio_id: portfolio.edges
++                      for portfolio in finalized.steps[1].portfolios}
++    for portfolio in downstream_view.portfolios:
++        assert sorted(edge.edge_type for edge in portfolio.edges) == [
++            "--derived_from-->", "--spatially_near--",
++        ]
++        assert portfolio.edges == expected_edges[portfolio.internal_portfolio_id]
+     # Step-2 physical ownership remains its one Fink execution, not the inherited
+     # ALeRCE Search execution or the local Match occurrence.
+     assert len(downstream_view.executions) == 1
+diff --git a/tests/test_orchestration_match_pipeline.py b/tests/test_orchestration_match_pipeline.py
+index 4a31766..7eb11ad 100644
+--- a/tests/test_orchestration_match_pipeline.py
++++ b/tests/test_orchestration_match_pipeline.py
+@@ -111,6 +111,17 @@ class _SingleSurveyMatchExecutor:
+         )
+ 
+ 
++def _symmetric_match_edges(left, right):
++    for portfolio in (left, right):
++        assert sorted(edge.edge_type for edge in portfolio.edges) == [
++            "--derived_from-->", "--spatially_near--",
++        ]
++    [left_edge] = [edge for edge in left.edges if edge.edge_type == "--spatially_near--"]
++    [right_edge] = [edge for edge in right.edges if edge.edge_type == "--spatially_near--"]
++    assert left_edge.internal_edge_id == right_edge.internal_edge_id
++    return left_edge, right_edge
++
++
+ def test_literal_multisurvey_dsl_executes_search_then_local_cross_survey_match():
+     graph = build_capability_graph()
+     workflow = compile_surface_to_ir(
+@@ -168,14 +179,15 @@ def test_literal_multisurvey_dsl_executes_search_then_local_cross_survey_match()
+         )
+         for portfolio in search_view.portfolios
+         for record in portfolio.records
+-        if record.semantic_type.startswith("summary@")
++        if record.semantic_type in {"summary@lsst:alerce", "summary@ztf:alerce"}
+     }
+     assert positions == {
+         "170000000000000001": (10.0, 20.0),
+         "ZTF20match": (10.0001, 20.0),
+         "ZTF20unmatched": (10.0008, 20.0),
+     }
+-    assert all(not portfolio.edges for portfolio in search_view.portfolios)
++    assert all([edge.edge_type for edge in portfolio.edges] == ["--derived_from-->"]
++               for portfolio in search_view.portfolios)
+ 
+     finalized = finalize_local_semantics(staged.normalized)
+     assert finalized.run.steps[1].state is StepRunState.SUCCEEDED
+@@ -184,7 +196,7 @@ def test_literal_multisurvey_dsl_executes_search_then_local_cross_survey_match()
+     # Historical Search output is untouched; the Match occurrence owns the
+     # relationally filtered, adjacency-annotated semantic view.
+     assert len(finalized.steps[0].portfolios) == 3
+-    assert all(not portfolio.edges for portfolio in finalized.steps[0].portfolios)
++    assert finalized.steps[0].portfolios == search_view.portfolios
+     match_view = finalized.steps[1]
+     assert match_view.step_index == 1
+     assert len(match_view.portfolios) == 2
+@@ -192,14 +204,12 @@ def test_literal_multisurvey_dsl_executes_search_then_local_cross_survey_match()
+         str(record.fields["identity.object_id"])
+         for portfolio in match_view.portfolios
+         for record in portfolio.records
+-        if record.semantic_type.startswith("summary@")
++        if record.semantic_type in {"summary@lsst:alerce", "summary@ztf:alerce"}
+     }
+     assert matched_object_ids == {"170000000000000001", "ZTF20match"}
+     left, right = match_view.portfolios
+-    assert len(left.edges) == len(right.edges) == 1
+-    assert left.edges[0].internal_edge_id == right.edges[0].internal_edge_id
+-    assert left.edges[0].edge_type == right.edges[0].edge_type == "--spatially_near--"
+-    assert left.edges[0].fields["angular_separation"] < 1.0
++    left_edge, _ = _symmetric_match_edges(left, right)
++    assert left_edge.fields["angular_separation"] < 1.0
+     assert {
+         execution.origin
+         for portfolio in match_view.portfolios
+@@ -249,22 +259,21 @@ def test_literal_single_survey_dsl_can_match_distinct_object_ids_locally():
+ 
+     search_view = staged.normalized.steps[0]
+     assert len(search_view.portfolios) == 2
+-    assert all(not portfolio.edges for portfolio in search_view.portfolios)
++    assert all([edge.edge_type for edge in portfolio.edges] == ["--derived_from-->"]
++               for portfolio in search_view.portfolios)
+ 
+     finalized = finalize_local_semantics(staged.normalized)
+     assert finalized.run.steps[1].state is StepRunState.SUCCEEDED
+     assert finalized.run.steps[1].execution_ids == ()
+-    assert all(not portfolio.edges for portfolio in finalized.steps[0].portfolios)
++    assert finalized.steps[0].portfolios == search_view.portfolios
+ 
+     match_view = finalized.steps[1]
+     assert len(match_view.portfolios) == 2
+     left, right = match_view.portfolios
+-    assert len(left.edges) == len(right.edges) == 1
+-    assert left.edges[0].internal_edge_id == right.edges[0].internal_edge_id
+-    assert left.edges[0].edge_type == right.edges[0].edge_type == "--spatially_near--"
+-    assert left.edges[0].target == right.internal_portfolio_id
+-    assert right.edges[0].target == left.internal_portfolio_id
+-    assert left.edges[0].fields["angular_separation"] < 1.0
++    left_edge, right_edge = _symmetric_match_edges(left, right)
++    assert left_edge.target == right.internal_portfolio_id
++    assert right_edge.target == left.internal_portfolio_id
++    assert left_edge.fields["angular_separation"] < 1.0
+     assert {
+         execution.origin
+         for portfolio in match_view.portfolios
+@@ -285,5 +294,4 @@ def test_public_runnable_local_match_executes_with_the_expected_symmetric_relati
+         ("lsst", "170000000000000001"), ("ztf", "ZTF20match")}
+     assert len(executor.calls) == 2
+     left, right = result.portfolios
+-    assert left.edges[0].internal_edge_id == right.edges[0].internal_edge_id
+-    assert left.edges[0].edge_type == "--spatially_near--"
++    _symmetric_match_edges(left, right)
