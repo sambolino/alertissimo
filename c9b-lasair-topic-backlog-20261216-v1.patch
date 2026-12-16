@@ -1,0 +1,847 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index dc6d0fe..ee7817d 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -76,16 +76,21 @@ servers are declared per survey. Local deployments can override them with
+ `LASAIR_ZTF_KAFKA_BOOTSTRAP_SERVERS` or `LASAIR_LSST_KAFKA_BOOTSTRAP_SERVERS`.
+ Object lookups use the ordinary Lasair API token for the survey.
+ 
+-A fresh program starts at the earliest retained offset. A batch reads the
+-messages available at its Kafka partition snapshot. Live mode processes one
+-message at a time. Both use a consumer group derived from the compiled program
+-and its resolved checkpoint path. Topic messages trigger ordinary lookups and
+-stay in `MonitorBatch.topic_receipt`. Only the lookups supply scientific
+-records and local predicates. The JSON export carries topic receipt metadata,
+-and citations include the Kafka route. Objects already reported by the program
+-are deduplicated. Kafka offsets are acknowledged after delivery and local
+-checkpointing. An object that has yet to appear in Lasair's lookup responses
+-fails the batch with the offsets available for retry.
++A new batch monitor starts at the Kafka timestamp for its first window,
++and a new live monitor starts at the current end. Earlier messages are
++excluded. Existing groups resume their committed offsets. A batch reads
++its partition snapshot up to the default 3,000-message ceiling and reports any
++backlog for the next batch. Live mode groups queued messages up to Lasair's
++100-ID summary query size. Both use a consumer group derived from the
++compiled program and its resolved checkpoint path.
++
++Topic messages stay in `MonitorBatch.topic_receipt`. A grouped Lasair
++query supplies the scientific summaries. The monitor retries missing
++summaries twice more, then records a skip in the receipt and email digest.
++A new trigger for a skipped object can look it up again. The JSON export
++includes topic receipt metadata, and citations include the Kafka route.
++The monitor deduplicates reported objects and acknowledges processed
++offsets after delivery and local checkpointing.
+ 
+ One-off runs and nonempty monitor batches accept `export as json`,
+ `jsonl`, `csv`, `ecsv`, or `watchlist-csv`. Supply `to "path"` to
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index c7303c4..651e0b5 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -423,20 +423,22 @@ def execute_dsl(
+         return execution
+ 
+ 
+-def _plan_compilation(compilation, graph, executor, previous):
++def _plan_compilation(compilation, graph, executor, previous, *, topic_lookup=False):
+     execution_policy = getattr(executor, "policy", None)
+     return plan_workflow(compilation.workflow, graph,
+                          **({"previous_run": previous.run} if previous is not None else {}),
+-                         **({"policy": execution_policy} if execution_policy is not None else {}))
++                         **({"policy": execution_policy} if execution_policy is not None else {}),
++                         **({"topic_lookup": True} if topic_lookup else {}))
+ 
+ 
+ def _execute_compilation(source, surface, compilation, graph, registry, executor, *,
+-                         previous=None, reference_time=None, validate_semantic_model=True, run=None):
++                         previous=None, reference_time=None, validate_semantic_model=True, run=None,
++                         topic_lookup=False):
+     """Execute one compiled occurrence, including optional continuation replay."""
+     from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+ 
+     if run is None:
+-        run = _plan_compilation(compilation, graph, executor, previous)
++        run = _plan_compilation(compilation, graph, executor, previous, topic_lookup=topic_lookup)
+     registry = registry if registry is not None else EndpointRegistry()
+     executor = executor if executor is not None else RegistryEndpointExecutor(registry=registry)
+     # Selection claims must come from the same graph used for planning.
+@@ -447,6 +449,8 @@ def _execute_compilation(source, surface, compilation, graph, registry, executor
+         options["graph"] = graph
+     if reference_time is not None:
+         options["reference_time"] = reference_time
++    if topic_lookup:
++        options["_topic_lookup_attempts"] = 3
+     if previous is None:
+         staged = execute_staged_workflow_run(run, registry, executor, **options)
+     else:
+@@ -645,7 +649,7 @@ def _email_delivery(actions, *, dry_run, directory):
+         if bool(user) != bool(password):
+             raise ValueError("provide both ALERTISSIMO_SMTP_USER and ALERTISSIMO_SMTP_PASSWORD for authentication")
+ 
+-    def send(results, portfolios, *, name, end, start=None, topic_receipt=None):
++    def send(results, portfolios, *, name, end, start=None, topic_receipt=None, warnings=()):
+         program = " ".join((name or "DSL program").split())
+         message = EmailMessage(policy=SMTP)
+         message["Subject"] = f"Alertissimo: {program}"
+@@ -654,7 +658,7 @@ def _email_delivery(actions, *, dry_run, directory):
+         message["Date"] = format_datetime(end)
+         message["Message-ID"] = make_msgid()
+         message.set_content(format_email_digest(results, portfolios, name=program, end=end, start=start,
+-                                                topic_receipt=topic_receipt))
++                                                topic_receipt=topic_receipt, warnings=warnings))
+         if dry_run:
+             filename = f"alertissimo-{end:%Y%m%dT%H%M%S}-{uuid4().hex}.eml"
+             _write_local_file(directory / filename, message.as_bytes())
+@@ -921,6 +925,12 @@ def monitor_dsl(
+     exports = (_export_destinations((action for action in actions if isinstance(action, ExportStep)),
+                                     reserved=(path, path.with_name(path.name + ".lock")), monitor=True)
+                if deliver is None else {})
++    topic_limit = policy.client_iterator_result_ceiling
++    if live:
++        owner = initial.sources[0]
++        lookup = registry.resolve(owner.broker, owner.origin, "query")
++        topic_limit = min(topic_limit, lookup.params["conditions"]["binding"]["max_items"])
++
+     def topic_consumer():
+         owner = initial.sources[0]
+         spec = registry.resolve(owner.broker, owner.origin, "topic")
+@@ -939,16 +949,18 @@ def monitor_dsl(
+                 if remaining > 0:
+                     sleep(remaining)
+                     continue
++            start = last or end
++            if last is None and not live:
++                start -= monitor.interval
+             with (topic_consumer() if topic and not live else nullcontext(live_stream)) as stream:
+-                receipt = stream.read(limit=policy.client_iterator_result_ceiling) if topic else None
++                receipt = stream.read(limit=topic_limit, start_time=start) if topic else None
+                 if live:
+                     if not receipt.payload:
+                         continue
+                     end = _monitor_now()
+-                start = last or end
+-                if last is None and not live:
+-                    start -= monitor.interval
+-                results, warnings = [], []
++                results = []
++                topic_warnings = list(receipt.execution_provenance.params["warnings"]) if topic else []
++                warnings = []
+                 next_reported, next_watched = reported.copy(), watched.copy()
+                 next_watch_reported = watch_reported.copy()
+                 for program, delay in zip(programs, delays, strict=True):
+@@ -957,24 +969,34 @@ def monitor_dsl(
+                     if workflow is None:
+                         continue
+                     compilation = program.model_copy(update={"workflow": workflow})
+-                    result = _execute_compilation(source, surface, compilation, graph, registry, executor, reference_time=end)
++                    result = _execute_compilation(source, surface, compilation, graph, registry, executor,
++                                                  reference_time=end, topic_lookup=topic)
+                     if topic:
+-                        _verify_topic_lookups(result)
++                        topic_warnings.extend(warning for warning in result.run.steps[0].warnings
++                                              if warning.startswith("topic_lookup_unavailable:"))
+                     result, notices = _select_monitor_results(
+                         result, start, end, next_reported, next_watched, next_watch_reported, policy, topic=topic,
+                     )
+                     results.append(result)
+                     warnings.extend(notices)
+-                batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings), topic_receipt=receipt)
++                if topic and topic_warnings:
++                    provenance = receipt.execution_provenance
++                    receipt = replace(receipt, execution_provenance=replace(
++                        provenance, params={**provenance.params, "warnings": tuple(topic_warnings)},
++                    ))
++                batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings + topic_warnings),
++                                     topic_receipt=receipt)
+                 portfolios = batch.portfolios
+-                if portfolios:
+-                    if deliver is not None:
++                skipped = any(warning.startswith("topic_lookup_unavailable:") for warning in topic_warnings)
++                if deliver is not None:
++                    if portfolios or skipped:
+                         deliver(batch)
+-                    else:
+-                        if exports:
+-                            _write_exports(exports, batch.results, portfolios, batch=batch)
+-                        if send_digest:
+-                            send_digest(batch.results, portfolios, name=name, start=start, end=end, topic_receipt=receipt)
++                else:
++                    if exports and portfolios:
++                        _write_exports(exports, batch.results, portfolios, batch=batch)
++                    if send_digest and (portfolios or skipped):
++                        send_digest(batch.results, portfolios, name=name, start=start, end=end, topic_receipt=receipt,
++                                    warnings=tuple(topic_warnings))
+                 _write_monitor_state(path, fingerprint, end, next_reported, next_watched, next_watch_reported)
+                 if stream is not None:
+                     stream.acknowledge()
+@@ -992,16 +1014,6 @@ def _topic_lookup_workflow(workflow, receipt, reported):
+     return workflow.model_copy(update={"steps": [root, *workflow.steps[1:]]})
+ 
+ 
+-def _verify_topic_lookups(result):
+-    root = result.workflow.steps[0]
+-    origin = root.sources[0].origin
+-    material = {summary_object_identity(portfolio) for portfolio in result.result.steps[0].portfolios}
+-    missing = [oid for oid in root.target.ids if (origin, oid) not in material]
+-    if missing:
+-        raise ValueError(f"Lasair/{origin} topic lookup returned no object for {len(missing)} IDs, "
+-                         f"including {missing[:5]!r}; retry after Lasair publishes the object summaries.")
+-
+-
+ def cite_run(run: DSLExecutionResult | WorkflowExecutionResult | MonitorBatch, *,
+             format: Literal["text", "bibtex", "json"] = "text") -> str:
+     """Render credits for the answered calls in a completed run, without network access."""
+@@ -1029,6 +1041,7 @@ __all__ = [
+ def _main(argv=None):
+     """Run a DSL file and optionally save email notifications for review."""
+     import argparse
++    import sys
+ 
+     parser = argparse.ArgumentParser(description=_main.__doc__)
+     parser.add_argument("program", type=Path, help="DSL program file")
+@@ -1044,6 +1057,8 @@ def _main(argv=None):
+         with closing(monitor_dsl(source, state_path=args.state, **options)) as batches:
+             for batch in batches:
+                 print(f"{batch.end.isoformat()}  {len(batch.portfolios)} objects", flush=True)
++                for warning in batch.warnings:
++                    print(warning, file=sys.stderr, flush=True)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/alertissimo/data_layer/execution/transports.py b/alertissimo/data_layer/execution/transports.py
+index 39d762e..46c2cd6 100644
+--- a/alertissimo/data_layer/execution/transports.py
++++ b/alertissimo/data_layer/execution/transports.py
+@@ -92,7 +92,7 @@ class LasairTopicConsumer:
+             "bootstrap.servers": os.environ.get(f"LASAIR_{self.spec.origin.upper()}_KAFKA_BOOTSTRAP_SERVERS",
+                                                  self.spec.url),
+             "group.id": self.group,
+-            "auto.offset.reset": "earliest",
++            "auto.offset.reset": "error",
+             "enable.auto.commit": False,
+             "enable.auto.offset.store": False,
+             "allow.auto.create.topics": False,
+@@ -100,7 +100,7 @@ class LasairTopicConsumer:
+         })
+         try:
+             if self.live:
+-                self.consumer.subscribe([self.topic])
++                self.consumer.subscribe([self.topic], on_assign=self._start_live)
+         except BaseException:
+             self.consumer.close()
+             raise
+@@ -117,7 +117,35 @@ class LasairTopicConsumer:
+     def _unknown_topic(self, error):
+         return error.code() in (self.kafka.KafkaError.UNKNOWN_TOPIC_OR_PART, self.kafka.KafkaError._UNKNOWN_TOPIC)
+ 
+-    def _batch_boundaries(self):
++    def _commit(self, offsets):
++        if offsets:
++            positions = [self._partition(partition, offset) for partition, offset in sorted(offsets.items())]
++            for item in self.consumer.commit(offsets=positions, asynchronous=False):
++                if item.error is not None:
++                    raise self.kafka.KafkaException(item.error)
++
++    def _start_live(self, consumer, partitions):
++        committed = consumer.committed(partitions, timeout=self.timeout)
++        assigned, initial = [], {}
++        for item in committed:
++            if item.error is not None:
++                raise self.kafka.KafkaException(item.error)
++            offset = item.offset
++            if offset < 0:
++                _, offset = self._watermarks(item)
++                initial[item.partition] = offset
++            assigned.append(self._partition(item.partition, offset))
++        consumer.assign(assigned)
++        # Pin the starting position even when delivery of the first message fails.
++        self._commit(initial)
++
++    def _watermarks(self, partition):
++        bounds = self.consumer.get_watermark_offsets(partition, timeout=self.timeout)
++        if bounds is None:
++            raise TimeoutError(f"Lasair topic {self.topic!r} did not return partition boundaries")
++        return bounds
++
++    def _batch_boundaries(self, start_time):
+         metadata = self.consumer.list_topics(self.topic, timeout=self.timeout)
+         topic = metadata.topics.get(self.topic)
+         if topic is None or (topic.error is not None and self._unknown_topic(topic.error)):
+@@ -127,15 +155,24 @@ class LasairTopicConsumer:
+             raise self.kafka.KafkaException(topic.error)
+         partitions = [self._partition(partition) for partition in sorted(topic.partitions)]
+         committed = self.consumer.committed(partitions, timeout=self.timeout)
+-        assign, stop = [], {}
++        watermarks = {part.partition: self._watermarks(part) for part in partitions}
++        requested = []
+         for item in committed:
+             if item.error is not None:
+                 raise self.kafka.KafkaException(item.error)
+-            bounds = self.consumer.get_watermark_offsets(item, timeout=self.timeout)
+-            if bounds is None:
+-                raise TimeoutError(f"Lasair topic {self.topic!r} did not return partition boundaries")
+-            low, high = bounds
+-            start = low if item.offset < 0 else item.offset
++            if item.offset < 0:
++                requested.append(self._partition(item.partition, int(start_time.timestamp() * 1000)))
++        initial = {}
++        if requested:
++            for item in self.consumer.offsets_for_times(requested, timeout=self.timeout):
++                if item.error is not None:
++                    raise self.kafka.KafkaException(item.error)
++                low, high = watermarks[item.partition]
++                initial[item.partition] = high if item.offset < 0 else min(max(item.offset, low), high)
++        assign, stop = [], {}
++        for item in committed:
++            low, high = watermarks[item.partition]
++            start = initial.get(item.partition, item.offset)
+             if not low <= start <= high:
+                 raise ValueError(f"Lasair topic {self.topic!r} partition {item.partition} no longer contains "
+                                  f"committed offset {start}; available offsets are {low} through {high}")
+@@ -144,17 +181,20 @@ class LasairTopicConsumer:
+                 assign.append(self._partition(item.partition, start))
+         if assign:
+             self.consumer.assign(assign)
++        # A restart must reuse this window's lower offset even before any delivery.
++        self._commit(initial)
+         return stop
+ 
+-    def read(self, *, limit):
+-        """Return a bounded Kafka receipt. Live reads at most one message."""
++    def read(self, *, limit, start_time=None):
++        """Read a batch snapshot prefix or a group of already queued live messages."""
+         started = datetime.now(timezone.utc)
+         self.offsets = {}
+         payload = []
+         raw_size = 0
+-        stop = self._batch_boundaries() if not self.live else {}
+-        while self.live or stop:
+-            record = self.consumer.poll(timeout=1 if self.live else self.timeout)
++        stop = self._batch_boundaries(start_time) if not self.live else {}
++        while len(payload) < limit and (self.live or stop):
++            timeout = (0 if payload else 1) if self.live else self.timeout
++            record = self.consumer.poll(timeout=timeout)
+             if record is None:
+                 if self.live:
+                     break
+@@ -175,9 +215,6 @@ class LasairTopicConsumer:
+                 continue
+             if error is not None:
+                 continue
+-            if len(payload) >= limit:
+-                raise ExecutionPolicyLimitError(f"Lasair topic {self.topic!r} batch exceeds {limit} messages; "
+-                                                "narrow your search")
+             raw = record.value()
+             try:
+                 item = json.loads(raw)
+@@ -188,24 +225,22 @@ class LasairTopicConsumer:
+             raw_size += len(raw)
+             payload.append(item)
+             self.offsets[partition] = offset + 1
+-            if self.live:
+-                break
+-            if offset + 1 == stop[partition]:
++            if not self.live and offset + 1 == stop[partition]:
+                 stop.pop(partition)
+                 self.consumer.pause([self._partition(partition)])
++        warnings = ()
++        if stop and len(payload) == limit:
++            warnings = (f"Lasair topic {self.topic!r} reached {limit} messages; remaining offsets will be read next batch.",)
+         return ExecutionResult(tuple(payload), InternalExecutionProvenance(
+             new_internal_execution_id(), self.spec.broker, self.spec.origin, self.spec.endpoint,
+-            params={"topic": self.topic, "group_id": self.group, "next_offsets": dict(self.offsets)},
++            params={"topic": self.topic, "group_id": self.group, "next_offsets": dict(self.offsets),
++                    "warnings": warnings},
+             status="success", transport="kafka", response_content_type="application/json", raw_size_bytes=raw_size,
+             started_at=started.isoformat(), finished_at=datetime.now(timezone.utc).isoformat(),
+         ))
+ 
+     def acknowledge(self):
+-        if self.offsets:
+-            offsets = [self._partition(partition, offset) for partition, offset in sorted(self.offsets.items())]
+-            for item in self.consumer.commit(offsets=offsets, asynchronous=False):
+-                if item.error is not None:
+-                    raise self.kafka.KafkaException(item.error)
++        self._commit(self.offsets)
+ 
+ 
+ def lasair_topic_object_ids(receipt):
+diff --git a/alertissimo/data_layer/runtime/serialization.py b/alertissimo/data_layer/runtime/serialization.py
+index d1edb86..27d2b0c 100644
+--- a/alertissimo/data_layer/runtime/serialization.py
++++ b/alertissimo/data_layer/runtime/serialization.py
+@@ -365,7 +365,7 @@ def delivery_receipts(results, topic_receipt=None):
+             yield from (entry.execution_provenance for entry in step.executions)
+ 
+ 
+-def format_email_digest(results, portfolios, *, name, end, start=None, topic_receipt=None):
++def format_email_digest(results, portfolios, *, name, end, start=None, topic_receipt=None, warnings=()):
+     """Render the final semantic view, capped at the first 25 objects."""
+     included = portfolios[:_EMAIL_MAX_OBJECTS]
+     columns, rows = _export_table(results, included)
+@@ -386,6 +386,8 @@ def format_email_digest(results, portfolios, *, name, end, start=None, topic_rec
+         lines.append("")
+     if remaining := len(portfolios) - len(included):
+         lines.extend((f"{remaining} additional objects omitted.", ""))
++    if warnings:
++        lines.extend(("Warnings", *warnings, ""))
+     lines.extend(("Citations", format_run_citations(delivery_receipts(results, topic_receipt), format="text")))
+     return "\n".join(lines)
+ 
+diff --git a/alertissimo/data_layer/transforms/sql.py b/alertissimo/data_layer/transforms/sql.py
+index afccccc..c8864de 100644
+--- a/alertissimo/data_layer/transforms/sql.py
++++ b/alertissimo/data_layer/transforms/sql.py
+@@ -24,6 +24,11 @@ _LASAIR_NATIVE_COLUMNS = {
+ }
+ 
+ 
++def lasair_summary_columns(origin: str) -> str:
++    """Fixed Lasair object-summary projection for opaque discovery."""
++    return _LASAIR_NATIVE_COLUMNS[origin]
++
++
+ def lasair_native_params(text: str, origin: str) -> dict:
+     """Pass SQL qualifiers to Lasair as written, with objects for the fixed projection."""
+     tokens = _NATIVE_TOKENS.findall(text)
+@@ -36,7 +41,7 @@ def lasair_native_params(text: str, origin: str) -> dict:
+     for left, dot, right in zip(tokens, tokens[1:], tokens[2:]):
+         if dot == "." and _SQL_IDENTIFIER.fullmatch(left.strip("`")) and _SQL_IDENTIFIER.fullmatch(right.strip("`")):
+             tables[left] = None
+-    return {"selected": _LASAIR_NATIVE_COLUMNS[origin], "tables": ",".join(tables),
++    return {"selected": lasair_summary_columns(origin), "tables": ",".join(tables),
+             "conditions": text, "limit": 1000, "offset": 0}
+ 
+ 
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index de852d5..25a6fe1 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -314,6 +314,30 @@ def _candidate_source_indices(run: WorkflowRun) -> frozenset[int]:
+     return frozenset(indices)
+ 
+ 
++
++def _topic_lookup_calls(step, step_run, plan_index, registry, bound, executions, cache, warnings, *,
++                           attempts, reference_time, validate_semantic_model):
++    """Retry only missing summaries before downstream Steps see the population."""
++    plan = step_run.endpoint_plans[plan_index]
++    target = step.target
++    for attempt in range(1, attempts + 1):
++        yield from bound
++        view = _candidate_view_from_plan_executions(
++            step_run, plan_index, tuple(executions), normalized_execution_cache=cache,
++            validate_semantic_model=validate_semantic_model, diagnostics=warnings,
++        )
++        found = set(_candidate_ids_by_origin_from_view(view).get(plan.origin, ()))
++        missing = [oid for oid in target.ids if oid not in found]
++        if not missing:
++            return
++        if attempt == attempts:
++            warnings.append(f"topic_lookup_unavailable: Lasair/{plan.origin} skipped {len(missing)} objects "
++                            f"after {attempts} lookup attempts; IDs include {missing[:5]!r}.")
++            return
++        remaining = step.model_copy(update={"target": target.model_copy(update={"ids": missing})})
++        bound = bind_endpoint_calls(remaining, plan, registry, reference_time=reference_time)
++
++
+ def execute_staged_workflow_run(
+     run: WorkflowRun,
+     registry: EndpointRegistry,
+@@ -329,6 +353,7 @@ def execute_staged_workflow_run(
+     _evidence_budget=None,
+     _preserved_execution=None,
+     _identity_order=False,
++    _topic_lookup_attempts=0,
+ ) -> StagedWorkflowResult:
+     """Bind and execute a planned workflow as runtime values become available.
+ 
+@@ -810,11 +835,16 @@ def execute_staged_workflow_run(
+                 ) from error
+             if _identity_order and step_index == 0:
+                 bound = tuple(_ordered_root_call(call, graph, newest=False) for call in bound)
+-            calls.extend(bound)
+-            call_plan_indexes.extend([plan_index] * len(bound))
+-
+             plan_executions: list[ExecutionResult] = []
++            if _topic_lookup_attempts and step_index == 0:
++                bound = _topic_lookup_calls(
++                    step, original_step_run, plan_index, registry, bound, plan_executions,
++                    normalized_execution_cache, warnings, attempts=_topic_lookup_attempts,
++                    reference_time=step_reference, validate_semantic_model=validate_semantic_model,
++                )
+             for call in bound:
++                calls.append(call)
++                call_plan_indexes.append(plan_index)
+                 try:
+                     reuse_reference = plan.execution_reuse_from
+                     if (plan.discovery_evidence_from and step_index >= len(_prior_steps)
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 6906048..51dbd0b 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -13,6 +13,7 @@ import re
+ from collections.abc import Mapping
+ 
+ from alertissimo.data_layer.execution.policy import ExecutionPolicy, load_execution_policy
++from alertissimo.data_layer.transforms.sql import lasair_summary_columns
+ 
+ from alertissimo.data_layer.runtime.recipes import (
+     CallValueSource, ConstantValueSource, EncoderValueSource, RecipeCall, RecipeCapability,
+@@ -1228,9 +1229,24 @@ def _check_delivery_execution(
+         raise BatchRunnerRequiredError(f"monitor {monitor_mode} requires monitor_dsl with a local state path")
+ 
+ 
++
++def _topic_lookup_plan(step: Step) -> tuple[EndpointPlan, ...]:
++    if not isinstance(step, LookupStep) or step.target.kind != "object" or len(step.sources) != 1:
++        return ()
++    source = step.sources[0]
++    if source.broker != "lasair" or source.origin not in {"ztf", "lsst"}:
++        return ()
++    return (EndpointPlan(
++        broker=source.broker, origin=source.origin, endpoint="query", semantic_type="summary",
++        parameter_sources={"conditions": ("target", "ids")},
++        request_params={"selected": lasair_summary_columns(source.origin), "tables": "objects",
++                        "limit": 1000, "offset": 0},
++    ),)
++
++
+ def plan_workflow(
+     workflow: WorkflowIR, graph: CapabilityGraph, *, policy: ExecutionPolicy | None = None,
+-    previous_run: WorkflowRun | None = None,
++    previous_run: WorkflowRun | None = None, topic_lookup: bool = False,
+ ) -> WorkflowRun:
+     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
+ 
+@@ -1260,7 +1276,11 @@ def plan_workflow(
+             # and its physical-prefix checks remain unchanged for other Steps.
+             endpoint_plans = previous_run.steps[step_run.step_index].endpoint_plans
+         else:
+-            endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
++            grouped = _topic_lookup_plan(step) if not earlier and (topic_lookup or previous_count) else ()
++            if grouped and (topic_lookup or previous_run.steps[0].endpoint_plans == grouped):
++                endpoint_plans = grouped
++            else:
++                endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
+         earlier.append(StepRun(
+             step_index=step_run.step_index, state=StepRunState.PLANNED,
+             endpoint_plans=endpoint_plans,
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index 8da409c..89d685f 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -149,16 +149,20 @@ Install the optional consumer with <code>pip install '.[kafka]'</code>. The publ
+ servers are declared per survey. Local deployments can override them with
+ <code>LASAIR_ZTF_KAFKA_BOOTSTRAP_SERVERS</code> or <code>LASAIR_LSST_KAFKA_BOOTSTRAP_SERVERS</code>.
+ Object lookups use the ordinary Lasair API token for the survey.</p>
+-<p>A fresh program starts at the earliest retained offset. A batch reads the
+-messages available at its Kafka partition snapshot. Live mode processes one
+-message at a time. Both use a consumer group derived from the compiled program
+-and its resolved checkpoint path. Topic messages trigger ordinary lookups and
+-stay in <code>MonitorBatch.topic_receipt</code>. Only the lookups supply scientific
+-records and local predicates. The JSON export carries topic receipt metadata,
+-and citations include the Kafka route. Objects already reported by the program
+-are deduplicated. Kafka offsets are acknowledged after delivery and local
+-checkpointing. An object that has yet to appear in Lasair's lookup responses
+-fails the batch with the offsets available for retry.</p>
++<p>A new batch monitor starts at the Kafka timestamp for its first window,
++and a new live monitor starts at the current end. Earlier messages are
++excluded. Existing groups resume their committed offsets. A batch reads
++its partition snapshot up to the default 3,000-message ceiling and reports any
++backlog for the next batch. Live mode groups queued messages up to Lasair's
++100-ID summary query size. Both use a consumer group derived from the
++compiled program and its resolved checkpoint path.</p>
++<p>Topic messages stay in <code>MonitorBatch.topic_receipt</code>. A grouped Lasair
++query supplies the scientific summaries. The monitor retries missing
++summaries twice more, then records a skip in the receipt and email digest.
++A new trigger for a skipped object can look it up again. The JSON export
++includes topic receipt metadata, and citations include the Kafka route.
++The monitor deduplicates reported objects and acknowledges processed
++offsets after delivery and local checkpointing.</p>
+ <p>One-off runs and nonempty monitor batches accept <code>export as json</code>,
+ <code>jsonl</code>, <code>csv</code>, <code>ecsv</code>, or <code>watchlist-csv</code>. Supply <code>to "path"</code> to
+ choose a local file. The defaults are <code>alertissimo.json</code>, <code>alertissimo.jsonl</code>,
+diff --git a/tests/test_dsl_lasair_topics.py b/tests/test_dsl_lasair_topics.py
+index cea4849..59f406c 100644
+--- a/tests/test_dsl_lasair_topics.py
++++ b/tests/test_dsl_lasair_topics.py
+@@ -4,6 +4,7 @@ from contextlib import closing
+ from dataclasses import dataclass, replace
+ from datetime import datetime, timedelta, timezone
+ import json
++import re
+ import sys
+ from types import SimpleNamespace
+ 
+@@ -11,7 +12,7 @@ import pytest
+ 
+ from alertissimo import api
+ from alertissimo.data_layer.execution import ExecutionResult
+-from alertissimo.data_layer.execution.policy import ExecutionPolicyLimitError, load_execution_policy
++from alertissimo.data_layer.execution.policy import load_execution_policy
+ from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+ from alertissimo.orchestration.normalization.models import summary_object_identity
+@@ -50,13 +51,16 @@ class Message:
+ class Kafka:
+     def __init__(self):
+         self.data = {0: [], 1: []}
++        self.timestamps = {0: [], 1: []}
+         self.offsets = {}
+         self.consumers = []
+         self.commits = []
+         self.after_watermark = None
++        self.after_subscription = None
+ 
+-    def append(self, payload, *, partition=0):
++    def append(self, payload, *, partition=0, recorded_at=NOW - timedelta(minutes=5)):
+         self.data[partition].append(payload)
++        self.timestamps[partition].append(int(recorded_at.timestamp() * 1000))
+ 
+     def consumer(self, options):
+         instance = Consumer(self, options)
+@@ -69,10 +73,11 @@ class Consumer:
+         self.kafka, self.options = kafka, options
+         self.cursors = {}
+         self.closed = False
++        self.on_assign = None
+ 
+-    def subscribe(self, topics):
++    def subscribe(self, topics, *, on_assign):
+         assert topics == [TOPIC]
+-        self.assign(self.committed([TopicPartition(TOPIC, partition) for partition in self.kafka.data]))
++        self.on_assign = on_assign
+ 
+     def list_topics(self, topic, *, timeout):
+         assert topic == TOPIC
+@@ -88,6 +93,11 @@ class Consumer:
+             callback()
+         return 0, high
+ 
++    def offsets_for_times(self, partitions, *, timeout):
++        return [TopicPartition(TOPIC, p.partition, next(
++            (index for index, stamp in enumerate(self.kafka.timestamps[p.partition]) if stamp >= p.offset), -1,
++        )) for p in partitions]
++
+     def assign(self, partitions):
+         self.cursors = {p.partition: max(0, p.offset) for p in partitions}
+ 
+@@ -96,6 +106,12 @@ class Consumer:
+             self.cursors.pop(p.partition)
+ 
+     def poll(self, *, timeout):
++        if self.on_assign is not None:
++            callback, self.on_assign = self.on_assign, None
++            callback(self, [TopicPartition(TOPIC, partition) for partition in self.kafka.data])
++            if self.kafka.after_subscription is not None:
++                events, self.kafka.after_subscription = self.kafka.after_subscription, None
++                events()
+         for partition, offset in self.cursors.items():
+             rows = self.kafka.data[partition]
+             if offset < len(rows):
+@@ -121,20 +137,17 @@ class Broker:
+     def execute(self, broker, origin, endpoint, params=None):
+         self.calls.append((broker, origin, endpoint, params))
+         assert broker == "lasair" and self.survey == origin
+-        assert endpoint in {"object", "objects"}
+-        ids = [str(params["objectId"])] if endpoint == "object" else params["objectIds"].split(",")
+-        rows = []
++        assert endpoint == "query"
++        ids = re.findall(r'"([^"]+)"', params["conditions"])
++        payload = []
+         for oid in ids:
+             if oid not in self.positions:
+                 continue
+             ra = self.positions[oid]
+             if origin == "ztf":
+-                coords = {"ramean": ra, "decmean": 2.0}
+-                rows.append({"objectId": oid, "objectData": coords})
++                payload.append({"objectId": oid, "ramean": ra, "decmean": 2.0})
+             else:
+-                coords = {"ra": ra, "decl": 2.0}
+-                rows.append({"diaObjectId": int(oid), "diaObject": coords})
+-        payload = (rows[0] if rows else {}) if endpoint == "object" else rows
++                payload.append({"diaObjectId": int(oid), "ra": ra, "decl": 2.0})
+         return ExecutionResult(payload, InternalExecutionProvenance(
+             InternalExecutionId(f"lookup:{len(self.calls)}"), broker, origin, endpoint, params=params, status="success",
+         ))
+@@ -187,6 +200,7 @@ def test_topic_batch_freezes_offsets_and_uses_lookups_for_local_predicates(
+ ):
+     monkeypatch.delenv(f"LASAIR_{origin.upper()}_KAFKA_BOOTSTRAP_SERVERS", raising=False)
+     state, export = tmp_path / "state.json", tmp_path / "batch.json"
++    kafka.append(message(origin, ids[2]), recorded_at=NOW - timedelta(days=1))
+     kafka.append(message(origin, ids[0]))
+     kafka.append(message(origin, ids[1]), partition=1)
+     kafka.append(message(origin, ids[0]), partition=1)
+@@ -199,7 +213,7 @@ def test_topic_batch_freezes_offsets_and_uses_lookups_for_local_predicates(
+         assert [summary_object_identity(p) for p in first.portfolios] == [(origin, ids[0])]
+         assert len(first.topic_receipt.payload) == 3
+         assert first.topic_receipt.payload[0] == message(origin, ids[0])
+-        assert kafka.commits == [{0: 1, 1: 2}]
++        assert kafka.commits == [{0: 1, 1: 0}, {0: 2, 1: 2}]
+         assert state.is_file() and kafka.consumers[0].closed
+         cited = json.loads(api.cite_run(first, format="json"))
+         assert {"broker": "lasair", "origin": origin, "endpoint": "topic"} in cited["answered_routes"]
+@@ -207,29 +221,37 @@ def test_topic_batch_freezes_offsets_and_uses_lookups_for_local_predicates(
+         assert document["batch"]["topic_receipt"]["params"]["topic"] == TOPIC
+         assert "raw_stream_field" not in export.read_text()
+         assert document["citations"] == cited
++        continued = api.execute_dsl("filter summary.position.ra > 10", continue_from=first.results[0],
++                                    graph=graph, executor=executor)
++        assert [summary_object_identity(p) for p in continued.portfolios] == [(origin, ids[0])]
++        assert len(executor.calls) == 1
+         kafka.append(message(origin, ids[0]))
+         second = next(batches)
+ 
+     assert [summary_object_identity(p) for p in second.portfolios] == [(origin, ids[2])]
+-    expected_calls = ["objects", "object"] if origin == "ztf" else ["object"] * 3
+-    assert [call[2] for call in executor.calls] == expected_calls
++    assert [call[2] for call in executor.calls] == ["query", "query"]
+     assert [session.options["bootstrap.servers"] for session in kafka.consumers] == [bootstrap, bootstrap]
+     assert all(not session.options["enable.auto.commit"] for session in kafka.consumers)
+     assert len({session.options["group.id"] for session in kafka.consumers}) == 1
+ 
+ 
+ @pytest.mark.parametrize("origin,ids", [("ztf", ZTF), ("lsst", RUBIN)])
+-def test_live_topic_acknowledges_one_event_and_replays_failed_delivery(origin, ids, graph, kafka, clock, tmp_path):
++def test_live_topic_groups_waiting_events_and_replays_failed_delivery(origin, ids, graph, kafka, clock, tmp_path):
+     state = tmp_path / "state.json"
+     source = program(origin, "live")
+-    executor = Broker(origin, {ids[0]: 25, ids[1]: 30})
+-    kafka.append(message(origin, ids[0]))
+-    kafka.append(message(origin, ids[0]))
+-    kafka.append(message(origin, ids[1]))
++    executor = Broker(origin, {ids[0]: 25, ids[1]: 30, ids[2]: 35})
++    kafka.append(message(origin, ids[2]))
++
++    def publish_waiting():
++        kafka.append(message(origin, ids[0]))
++        kafka.append(message(origin, ids[0]))
++        kafka.append(message(origin, ids[1]))
++
++    kafka.after_subscription = publish_waiting
+ 
+     def fail(batch):
+-        assert len(batch.topic_receipt.payload) == 1
+-        assert not state.exists() and not kafka.commits
++        assert len(batch.topic_receipt.payload) == 3
++        assert not state.exists() and kafka.commits == [{0: 1, 1: 0}]
+         raise RuntimeError("interrupted delivery")
+ 
+     with pytest.raises(RuntimeError, match="interrupted delivery"):
+@@ -239,15 +261,16 @@ def test_live_topic_acknowledges_one_event_and_replays_failed_delivery(origin, i
+     deliveries = []
+     with closing(api.monitor_dsl(source, state_path=state, graph=graph, executor=executor,
+                                  deliver=deliveries.append)) as batches:
+-        first, duplicate, second = next(batches), next(batches), next(batches)
+-    assert [summary_object_identity(p) for p in first.portfolios + second.portfolios] == [
+-        (origin, ids[0]), (origin, ids[1]),
+-    ]
++        first = next(batches)
++        kafka.append(message(origin, ids[1]))
++        duplicate = next(batches)
++    assert [summary_object_identity(p) for p in first.portfolios] == [(origin, oid) for oid in ids[:2]]
+     assert not duplicate.portfolios and len(duplicate.topic_receipt.payload) == 1
+-    assert len(deliveries) == 2
+-    assert kafka.commits == [{0: 1}, {0: 2}, {0: 3}]
++    assert len(deliveries) == 1
++    assert kafka.commits == [{0: 1, 1: 0}, {0: 4}, {0: 5}]
+     assert len({session.options["group.id"] for session in kafka.consumers}) == 1
+-    assert len(executor.calls) == 3 and all(session.closed for session in kafka.consumers)
++    assert len(executor.calls) == 2 and all(session.closed for session in kafka.consumers)
++    assert all(ids[2] not in call[3]["conditions"] for call in executor.calls)
+ 
+ 
+ def test_topic_missing_id_does_not_advance_offsets(graph, kafka, clock, tmp_path):
+@@ -256,28 +279,78 @@ def test_topic_missing_id_does_not_advance_offsets(graph, kafka, clock, tmp_path
+     executor = Broker("ztf", {})
+     with pytest.raises(ValueError, match=r"include objects\.objectId"):
+         next(api.monitor_dsl(program("ztf", "batch 15min"), state_path=state, graph=graph, executor=executor))
+-    assert not kafka.commits and not executor.calls and not state.exists()
++    assert kafka.commits == [{0: 0, 1: 0}] and not executor.calls and not state.exists()
++
+ 
++def test_topic_lookup_retries_only_missing_ids_and_records_a_warning(graph, kafka, clock, tmp_path, monkeypatch):
++    from email import policy
++    from email.parser import BytesParser
+ 
+-def test_topic_lookup_missing_material_remains_uncommitted(graph, kafka, clock, tmp_path):
+     state = tmp_path / "state.json"
+     kafka.append(message("ztf", ZTF[0]))
+-    with pytest.raises(ValueError, match="retry after Lasair publishes"):
+-        next(api.monitor_dsl(program("ztf", "batch 15min"), state_path=state, graph=graph,
+-                             executor=Broker("ztf", {})))
+-    assert not kafka.commits and not state.exists()
++    kafka.append(message("ztf", ZTF[1]))
++    executor = Broker("ztf", {ZTF[0]: 20})
++    source = program("ztf", "batch 15min") + "\nnotify email to me"
++    monkeypatch.setenv("ALERTISSIMO_SMTP_SENDER", "alerts@example.org")
++    monkeypatch.setenv("ALERTISSIMO_EMAIL_TO", "me@example.org")
++    with closing(api.monitor_dsl(source, state_path=state, graph=graph, executor=executor,
++                                 dry_run=True, email_directory=tmp_path)) as batches:
++        batch = next(batches)
++        executor.positions[ZTF[1]] = 25
++        kafka.append(message("ztf", ZTF[1]), recorded_at=NOW)
++        recovered = next(batches)
++    assert [summary_object_identity(p) for p in batch.portfolios] == [("ztf", ZTF[0])]
++    assert [summary_object_identity(p) for p in recovered.portfolios] == [("ztf", ZTF[1])]
++    assert len(executor.calls) == 4
++    assert all(ZTF[0] not in call[3]["conditions"] for call in executor.calls[1:])
++    warning, = batch.topic_receipt.execution_provenance.params["warnings"]
++    assert warning in batch.warnings and warning in batch.results[0].run.steps[0].warnings
++    assert "skipped 1 objects after 3 lookup attempts" in warning
++    digests = [BytesParser(policy=policy.default).parsebytes(path.read_bytes()).get_body().get_content()
++               for path in tmp_path.glob("*.eml")]
++    assert len(digests) == 2 and any(ZTF[1] in body and "lookup attempts" in body for body in digests)
++    assert kafka.commits[-2:] == [{0: 2}, {0: 3}] and state.exists()
++
++
++
++def test_topic_skip_digest_is_written_even_when_every_lookup_is_missing(graph, kafka, clock, tmp_path, monkeypatch):
++    from email import policy
++    from email.parser import BytesParser
++
++    state = tmp_path / "state.json"
++    kafka.append(message("lsst", RUBIN[0]))
++    executor = Broker("lsst", {})
++    monkeypatch.setenv("ALERTISSIMO_SMTP_SENDER", "alerts@example.org")
++    monkeypatch.setenv("ALERTISSIMO_EMAIL_TO", "me@example.org")
++    source = program("lsst", "batch 15min") + "\nnotify email to me"
++    with closing(api.monitor_dsl(source, state_path=state, graph=graph, executor=executor,
++                                 dry_run=True, email_directory=tmp_path)) as batches:
++        batch = next(batches)
++        assert not batch.portfolios and len(executor.calls) == 3
++    [path] = tmp_path.glob("*.eml")
++    body = BytesParser(policy=policy.default).parsebytes(path.read_bytes()).get_body().get_content()
++    assert "Objects: 0" in body and RUBIN[0] in body and "lookup attempts" in body
++    assert kafka.offsets[0] == 1
++
+ 
+ 
+-def test_topic_batch_rejects_over_budget_backlog_before_lookup(graph, kafka, clock, tmp_path):
++def test_topic_batch_commits_its_bounded_prefix_and_drains_next_batch(graph, kafka, clock, tmp_path):
+     state = tmp_path / "state.json"
+     kafka.append(message("ztf", ZTF[0]))
+     kafka.append(message("ztf", ZTF[1]))
+-    executor = Broker("ztf", {})
++    executor = Broker("ztf", {ZTF[0]: 20, ZTF[1]: 25})
+     executor.policy = replace(load_execution_policy(), default_auto_page_size=1, max_auto_pages=1)
+-    with pytest.raises(ExecutionPolicyLimitError, match="narrow your search"):
+-        next(api.monitor_dsl(program("ztf", "batch 15min"), state_path=state, graph=graph,
+-                             executor=executor))
+-    assert not kafka.commits and not executor.calls and not state.exists()
++    with closing(api.monitor_dsl(program("ztf", "batch 15min"), state_path=state,
++                                 graph=graph, executor=executor)) as batches:
++        first = next(batches)
++        assert kafka.offsets[0] == 1
++        second = next(batches)
++    assert [summary_object_identity(p) for p in first.portfolios + second.portfolios] == [
++        ("ztf", ZTF[0]), ("ztf", ZTF[1]),
++    ]
++    assert "remaining offsets will be read next batch" in first.warnings[0]
++    assert first.warnings == first.topic_receipt.execution_provenance.params["warnings"]
++    assert not second.warnings and kafka.offsets[0] == 2
+ 
+ 
+ def test_topic_requires_one_survey_and_a_valid_kafka_name(graph):
