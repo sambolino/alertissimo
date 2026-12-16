@@ -13,6 +13,7 @@ import re
 from collections.abc import Mapping
 
 from alertissimo.data_layer.execution.policy import ExecutionPolicy, load_execution_policy
+from alertissimo.data_layer.transforms.sql import lasair_summary_columns
 
 from alertissimo.data_layer.runtime.recipes import (
     CallValueSource, ConstantValueSource, EncoderValueSource, RecipeCall, RecipeCapability,
@@ -1228,9 +1229,24 @@ def _check_delivery_execution(
         raise BatchRunnerRequiredError(f"monitor {monitor_mode} requires monitor_dsl with a local state path")
 
 
+
+def _topic_lookup_plan(step: Step) -> tuple[EndpointPlan, ...]:
+    if not isinstance(step, LookupStep) or step.target.kind != "object" or len(step.sources) != 1:
+        return ()
+    source = step.sources[0]
+    if source.broker != "lasair" or source.origin not in {"ztf", "lsst"}:
+        return ()
+    return (EndpointPlan(
+        broker=source.broker, origin=source.origin, endpoint="query", semantic_type="summary",
+        parameter_sources={"conditions": ("target", "ids")},
+        request_params={"selected": lasair_summary_columns(source.origin), "tables": "objects",
+                        "limit": 1000, "offset": 0},
+    ),)
+
+
 def plan_workflow(
     workflow: WorkflowIR, graph: CapabilityGraph, *, policy: ExecutionPolicy | None = None,
-    previous_run: WorkflowRun | None = None,
+    previous_run: WorkflowRun | None = None, topic_lookup: bool = False,
 ) -> WorkflowRun:
     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
 
@@ -1260,7 +1276,11 @@ def plan_workflow(
             # and its physical-prefix checks remain unchanged for other Steps.
             endpoint_plans = previous_run.steps[step_run.step_index].endpoint_plans
         else:
-            endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
+            grouped = _topic_lookup_plan(step) if not earlier and (topic_lookup or previous_count) else ()
+            if grouped and (topic_lookup or previous_run.steps[0].endpoint_plans == grouped):
+                endpoint_plans = grouped
+            else:
+                endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
         earlier.append(StepRun(
             step_index=step_run.step_index, state=StepRunState.PLANNED,
             endpoint_plans=endpoint_plans,

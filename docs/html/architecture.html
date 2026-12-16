@@ -149,16 +149,20 @@ Install the optional consumer with <code>pip install '.[kafka]'</code>. The publ
 servers are declared per survey. Local deployments can override them with
 <code>LASAIR_ZTF_KAFKA_BOOTSTRAP_SERVERS</code> or <code>LASAIR_LSST_KAFKA_BOOTSTRAP_SERVERS</code>.
 Object lookups use the ordinary Lasair API token for the survey.</p>
-<p>A fresh program starts at the earliest retained offset. A batch reads the
-messages available at its Kafka partition snapshot. Live mode processes one
-message at a time. Both use a consumer group derived from the compiled program
-and its resolved checkpoint path. Topic messages trigger ordinary lookups and
-stay in <code>MonitorBatch.topic_receipt</code>. Only the lookups supply scientific
-records and local predicates. The JSON export carries topic receipt metadata,
-and citations include the Kafka route. Objects already reported by the program
-are deduplicated. Kafka offsets are acknowledged after delivery and local
-checkpointing. An object that has yet to appear in Lasair's lookup responses
-fails the batch with the offsets available for retry.</p>
+<p>A new batch monitor starts at the Kafka timestamp for its first window,
+and a new live monitor starts at the current end. Earlier messages are
+excluded. Existing groups resume their committed offsets. A batch reads
+its partition snapshot up to the default 3,000-message ceiling and reports any
+backlog for the next batch. Live mode groups queued messages up to Lasair's
+100-ID summary query size. Both use a consumer group derived from the
+compiled program and its resolved checkpoint path.</p>
+<p>Topic messages stay in <code>MonitorBatch.topic_receipt</code>. A grouped Lasair
+query supplies the scientific summaries. The monitor retries missing
+summaries twice more, then records a skip in the receipt and email digest.
+A new trigger for a skipped object can look it up again. The JSON export
+includes topic receipt metadata, and citations include the Kafka route.
+The monitor deduplicates reported objects and acknowledges processed
+offsets after delivery and local checkpointing.</p>
 <p>One-off runs and nonempty monitor batches accept <code>export as json</code>,
 <code>jsonl</code>, <code>csv</code>, <code>ecsv</code>, or <code>watchlist-csv</code>. Supply <code>to "path"</code> to
 choose a local file. The defaults are <code>alertissimo.json</code>, <code>alertissimo.jsonl</code>,

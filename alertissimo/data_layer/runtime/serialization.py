@@ -365,7 +365,7 @@ def delivery_receipts(results, topic_receipt=None):
             yield from (entry.execution_provenance for entry in step.executions)
 
 
-def format_email_digest(results, portfolios, *, name, end, start=None, topic_receipt=None):
+def format_email_digest(results, portfolios, *, name, end, start=None, topic_receipt=None, warnings=()):
     """Render the final semantic view, capped at the first 25 objects."""
     included = portfolios[:_EMAIL_MAX_OBJECTS]
     columns, rows = _export_table(results, included)
@@ -386,6 +386,8 @@ def format_email_digest(results, portfolios, *, name, end, start=None, topic_rec
         lines.append("")
     if remaining := len(portfolios) - len(included):
         lines.extend((f"{remaining} additional objects omitted.", ""))
+    if warnings:
+        lines.extend(("Warnings", *warnings, ""))
     lines.extend(("Citations", format_run_citations(delivery_receipts(results, topic_receipt), format="text")))
     return "\n".join(lines)
 

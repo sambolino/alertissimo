@@ -92,7 +92,7 @@ class LasairTopicConsumer:
             "bootstrap.servers": os.environ.get(f"LASAIR_{self.spec.origin.upper()}_KAFKA_BOOTSTRAP_SERVERS",
                                                  self.spec.url),
             "group.id": self.group,
-            "auto.offset.reset": "earliest",
+            "auto.offset.reset": "error",
             "enable.auto.commit": False,
             "enable.auto.offset.store": False,
             "allow.auto.create.topics": False,
@@ -100,7 +100,7 @@ class LasairTopicConsumer:
         })
         try:
             if self.live:
-                self.consumer.subscribe([self.topic])
+                self.consumer.subscribe([self.topic], on_assign=self._start_live)
         except BaseException:
             self.consumer.close()
             raise
@@ -117,7 +117,35 @@ class LasairTopicConsumer:
     def _unknown_topic(self, error):
         return error.code() in (self.kafka.KafkaError.UNKNOWN_TOPIC_OR_PART, self.kafka.KafkaError._UNKNOWN_TOPIC)
 
-    def _batch_boundaries(self):
+    def _commit(self, offsets):
+        if offsets:
+            positions = [self._partition(partition, offset) for partition, offset in sorted(offsets.items())]
+            for item in self.consumer.commit(offsets=positions, asynchronous=False):
+                if item.error is not None:
+                    raise self.kafka.KafkaException(item.error)
+
+    def _start_live(self, consumer, partitions):
+        committed = consumer.committed(partitions, timeout=self.timeout)
+        assigned, initial = [], {}
+        for item in committed:
+            if item.error is not None:
+                raise self.kafka.KafkaException(item.error)
+            offset = item.offset
+            if offset < 0:
+                _, offset = self._watermarks(item)
+                initial[item.partition] = offset
+            assigned.append(self._partition(item.partition, offset))
+        consumer.assign(assigned)
+        # Pin the starting position even when delivery of the first message fails.
+        self._commit(initial)
+
+    def _watermarks(self, partition):
+        bounds = self.consumer.get_watermark_offsets(partition, timeout=self.timeout)
+        if bounds is None:
+            raise TimeoutError(f"Lasair topic {self.topic!r} did not return partition boundaries")
+        return bounds
+
+    def _batch_boundaries(self, start_time):
         metadata = self.consumer.list_topics(self.topic, timeout=self.timeout)
         topic = metadata.topics.get(self.topic)
         if topic is None or (topic.error is not None and self._unknown_topic(topic.error)):
@@ -127,15 +155,24 @@ class LasairTopicConsumer:
             raise self.kafka.KafkaException(topic.error)
         partitions = [self._partition(partition) for partition in sorted(topic.partitions)]
         committed = self.consumer.committed(partitions, timeout=self.timeout)
-        assign, stop = [], {}
+        watermarks = {part.partition: self._watermarks(part) for part in partitions}
+        requested = []
         for item in committed:
             if item.error is not None:
                 raise self.kafka.KafkaException(item.error)
-            bounds = self.consumer.get_watermark_offsets(item, timeout=self.timeout)
-            if bounds is None:
-                raise TimeoutError(f"Lasair topic {self.topic!r} did not return partition boundaries")
-            low, high = bounds
-            start = low if item.offset < 0 else item.offset
+            if item.offset < 0:
+                requested.append(self._partition(item.partition, int(start_time.timestamp() * 1000)))
+        initial = {}
+        if requested:
+            for item in self.consumer.offsets_for_times(requested, timeout=self.timeout):
+                if item.error is not None:
+                    raise self.kafka.KafkaException(item.error)
+                low, high = watermarks[item.partition]
+                initial[item.partition] = high if item.offset < 0 else min(max(item.offset, low), high)
+        assign, stop = [], {}
+        for item in committed:
+            low, high = watermarks[item.partition]
+            start = initial.get(item.partition, item.offset)
             if not low <= start <= high:
                 raise ValueError(f"Lasair topic {self.topic!r} partition {item.partition} no longer contains "
                                  f"committed offset {start}; available offsets are {low} through {high}")
@@ -144,17 +181,20 @@ class LasairTopicConsumer:
                 assign.append(self._partition(item.partition, start))
         if assign:
             self.consumer.assign(assign)
+        # A restart must reuse this window's lower offset even before any delivery.
+        self._commit(initial)
         return stop
 
-    def read(self, *, limit):
-        """Return a bounded Kafka receipt. Live reads at most one message."""
+    def read(self, *, limit, start_time=None):
+        """Read a batch snapshot prefix or a group of already queued live messages."""
         started = datetime.now(timezone.utc)
         self.offsets = {}
         payload = []
         raw_size = 0
-        stop = self._batch_boundaries() if not self.live else {}
-        while self.live or stop:
-            record = self.consumer.poll(timeout=1 if self.live else self.timeout)
+        stop = self._batch_boundaries(start_time) if not self.live else {}
+        while len(payload) < limit and (self.live or stop):
+            timeout = (0 if payload else 1) if self.live else self.timeout
+            record = self.consumer.poll(timeout=timeout)
             if record is None:
                 if self.live:
                     break
@@ -175,9 +215,6 @@ class LasairTopicConsumer:
                 continue
             if error is not None:
                 continue
-            if len(payload) >= limit:
-                raise ExecutionPolicyLimitError(f"Lasair topic {self.topic!r} batch exceeds {limit} messages; "
-                                                "narrow your search")
             raw = record.value()
             try:
                 item = json.loads(raw)
@@ -188,24 +225,22 @@ class LasairTopicConsumer:
             raw_size += len(raw)
             payload.append(item)
             self.offsets[partition] = offset + 1
-            if self.live:
-                break
-            if offset + 1 == stop[partition]:
+            if not self.live and offset + 1 == stop[partition]:
                 stop.pop(partition)
                 self.consumer.pause([self._partition(partition)])
+        warnings = ()
+        if stop and len(payload) == limit:
+            warnings = (f"Lasair topic {self.topic!r} reached {limit} messages; remaining offsets will be read next batch.",)
         return ExecutionResult(tuple(payload), InternalExecutionProvenance(
             new_internal_execution_id(), self.spec.broker, self.spec.origin, self.spec.endpoint,
-            params={"topic": self.topic, "group_id": self.group, "next_offsets": dict(self.offsets)},
+            params={"topic": self.topic, "group_id": self.group, "next_offsets": dict(self.offsets),
+                    "warnings": warnings},
             status="success", transport="kafka", response_content_type="application/json", raw_size_bytes=raw_size,
             started_at=started.isoformat(), finished_at=datetime.now(timezone.utc).isoformat(),
         ))
 
     def acknowledge(self):
-        if self.offsets:
-            offsets = [self._partition(partition, offset) for partition, offset in sorted(self.offsets.items())]
-            for item in self.consumer.commit(offsets=offsets, asynchronous=False):
-                if item.error is not None:
-                    raise self.kafka.KafkaException(item.error)
+        self._commit(self.offsets)
 
 
 def lasair_topic_object_ids(receipt):
