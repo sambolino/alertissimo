@@ -165,8 +165,7 @@ ALeRCE recomputes features with new software releases and may return several ver
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with summary.feature via alerce
-filter summary@ztf:alerce.feature.Timespan > 900
+where summary@ztf:alerce.feature.Timespan > 900
 ```
 
 Keeps SN 2023ixf, whose features span 993 days of ZTF data. Drops SN 2026gzf (64 days), AT 2026pab (35) and AT 2026ekf (13). 3C 273 is **unknown**: with only four ZTF detections, ALeRCE has computed no features for it, and a missing feature is never taken as a small one.
