@@ -1,0 +1,573 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 46e5647..a866f19 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -49,7 +49,8 @@ the ordinary planner and executor. Pass a local `state_path` and iterate over
+ the `MonitorBatch` results. Each successful batch checkpoints its start time
+ and reported survey/object pairs. The first batch starts with one interval.
+ Structured searches extend the lower bound by the declared cadence or the
+-measured lag, with a one-hour policy default when both are unavailable.
++longest measured first-appearance delay plus one probe interval, whichever
++is larger. With neither source, the policy default is one hour.
+ A search spanning several broker/survey pairs uses their largest lookback
+ to keep a shared candidate population. Relative authored windows get the same
+ overlap. Absolute authored windows keep their original bounds.
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index 92121d9..201333a 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -32,7 +32,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
+     build_capability_graph,
+ )
+ from alertissimo.data_layer.runtime.serialization import export_path, portfolio_to_dict, render_export
+-from alertissimo.data_layer.transforms.temporal import mjd_to_utc, resolve_time_context, time_bound, utc_instant
++from alertissimo.data_layer.transforms.temporal import first_appearance_lags, mjd_to_utc, resolve_time_context, time_bound, utc_instant
+ from alertissimo.dsl import (
+     DSLParseError,
+     SurfaceCapabilityReport,
+@@ -621,15 +621,15 @@ def _measured_monitor_delays(availability_path):
+     for origin, run in runs.items():
+         if origin not in {"ztf", "lsst"}:
+             continue
++        interval = run["interval_seconds"]
+         for route, series in run["routes"].items():
+             broker, survey, _ = route.split("/", 2)
+             if survey != origin:
+                 continue
+-            for sample in series["samples"]:
+-                lag = sample.get("lag_seconds")
+-                if sample.get("status") == "ok" and type(lag) in (int, float) and math.isfinite(lag) and lag >= 0:
+-                    key = (broker, origin)
+-                    delays[key] = max(delays.get(key, 0), math.ceil(lag))
++            lags = first_appearance_lags(series["samples"])
++            if lags:
++                key = (broker, origin)
++                delays[key] = max(delays.get(key, 0), math.ceil(max(lags) + interval))
+     return delays
+ 
+ 
+diff --git a/alertissimo/data_layer/transforms/temporal.py b/alertissimo/data_layer/transforms/temporal.py
+index b4e67a2..87e45ae 100644
+--- a/alertissimo/data_layer/transforms/temporal.py
++++ b/alertissimo/data_layer/transforms/temporal.py
+@@ -95,6 +95,34 @@ def utc_instant(value: datetime) -> datetime:
+     return value.astimezone(timezone.utc)
+ 
+ 
++
++def first_appearance_lags(samples):
++    """Measure lag when a route's newest observed detection advances."""
++    frontier = None
++    had_empty_sample = False
++    delays = []
++    for sample in samples:
++        if sample.get("status") == "empty":
++            had_empty_sample = True
++        if sample.get("status") != "ok":
++            continue
++        epoch = sample.get("newest_detection_utc")
++        if not isinstance(epoch, str):
++            continue
++        try:
++            detected = utc_instant(datetime.fromisoformat(epoch))
++        except ValueError:
++            continue
++        if frontier is not None and detected <= frontier:
++            continue
++        lag = sample.get("lag_seconds")
++        if ((frontier is not None or had_empty_sample) and type(lag) in (int, float)
++            and math.isfinite(lag) and lag >= 0):
++            delays.append(lag)
++        frontier = detected
++    return delays
++
++
+ def validate_time_context(context: Mapping) -> None:
+     """Check representability without reading a clock or resolving relative intent."""
+     if not isinstance(context, Mapping):
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index 167a20a..d5282c9 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -124,7 +124,8 @@ the ordinary planner and executor. Pass a local <code>state_path</code> and iter
+ the <code>MonitorBatch</code> results. Each successful batch checkpoints its start time
+ and reported survey/object pairs. The first batch starts with one interval.
+ Structured searches extend the lower bound by the declared cadence or the
+-measured lag, with a one-hour policy default when both are unavailable.
++longest measured first-appearance delay plus one probe interval, whichever
++is larger. With neither source, the policy default is one hour.
+ A search spanning several broker/survey pairs uses their largest lookback
+ to keep a shared candidate population. Relative authored windows get the same
+ overlap. Absolute authored windows keep their original bounds.
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index ede1588..f47cc6f 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -626,8 +626,8 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ </tbody>
+ </table>
+ </div><h2 id="measured-data-availability">Measured data availability<a class="headerlink" href="#measured-data-availability" title="Link to this section">#</a></h2>
+-<p>Lag is measured from request time to the newest detection time in the sampled response. Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.</p>
+-<p>The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object returned by Lasair for the selected survey.</p>
++<p>First-appearance delay is measured from a detection time to the first sample in which it advances the route's newest detection. The first timed sample establishes a baseline unless the route was previously empty. Typical is the median. Cone and named selections describe their sampled populations.</p>
++<p>When RA and Dec are omitted, the probe fixes the cone centre at the first sample where Lasair's newest object has a detection less than one hour old and a valid position.</p>
+ <p>No observing-window probes have been published.</p>
+     </article>
+     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/limits.md"><code>docs/limits.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+diff --git a/docs/limits.md b/docs/limits.md
+index 783f60c..bd4022a 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -112,8 +112,8 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ 
+ ## Measured data availability
+ 
+-Lag is measured from request time to the newest detection time in the sampled response. Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.
++First-appearance delay is measured from a detection time to the first sample in which it advances the route's newest detection. The first timed sample establishes a baseline unless the route was previously empty. Typical is the median. Cone and named selections describe their sampled populations.
+ 
+-The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object returned by Lasair for the selected survey.
++When RA and Dec are omitted, the probe fixes the cone centre at the first sample where Lasair's newest object has a detection less than one hour old and a valid position.
+ 
+ No observing-window probes have been published.
+diff --git a/scripts/probe_data_availability.py b/scripts/probe_data_availability.py
+index 86102f3..7b7ae12 100644
+--- a/scripts/probe_data_availability.py
++++ b/scripts/probe_data_availability.py
+@@ -25,7 +25,11 @@ from scripts.provider_limits import STATE, availability_runs
+ PROBE_INTERVAL_SECONDS = 15 * 60
+ PROBE_SAMPLES = 24
+ MJD_EPOCH = datetime(1858, 11, 17, tzinfo=timezone.utc)
+-CONE_SUMMARY_MAX = 25
++CONE_SUMMARY_BATCH_SIZE = 100
++# 20 summary calls plus the cone, global query and optional centre query
++# per sample fit Lasair's standard 100 calls/hour.
++CONE_SUMMARY_MAX = 20 * CONE_SUMMARY_BATCH_SIZE
++CENTRE_MAX_AGE = timedelta(hours=1)
+ LASAIR_OBJECT_FIELDS = {
+     "ztf": ("objectId", "jdmax", "ramean", "decmean"),
+     "lsst": ("diaObjectId", "lastDiaSourceMjdTai", "ra", "decl"),
+@@ -38,6 +42,7 @@ class Route:
+     survey: str
+     route: str
+     sample: str
++    uses_field: bool = False
+ 
+     @property
+     def key(self):
+@@ -47,15 +52,15 @@ class Route:
+ def discovery_routes(survey):
+     return (
+         Route("alerce", survey, "query_objects", "First 20 object rows ordered by last detection"),
+-        Route("fink", survey, "conesearch", "Observed field, declared per-pixel scan cap"),
++        Route("fink", survey, "conesearch", "Observed field, declared per-pixel scan cap", uses_field=True),
+         *(Route("fink", survey, route, sample) for route, sample in (
+             (("latests", "20 SN candidate alert rows"), ("anomaly", "20 anomaly alert rows"))
+             if survey == "ztf" else (("tags", "20 most_likely_sn alert rows"),)
+         )),
+         Route("lasair", survey, "query", "20 objects ordered by last detection"),
+-        Route("lasair", survey, "cone", "Observed field, summary lookup for up to 25 returned objects"),
+-        Route("antares", survey, "search", "Observed field, survey-scoped search, single-survey locus epochs"),
+-        Route("antares", survey, "cone_search", "Observed field, single-survey locus epochs"),
++        Route("lasair", survey, "cone", f"Observed field, summary lookup of all cone IDs (up to {CONE_SUMMARY_MAX})", uses_field=True),
++        Route("antares", survey, "search", "Observed field, survey-scoped search, single-survey locus epochs", uses_field=True),
++        Route("antares", survey, "cone_search", "Observed field, single-survey locus epochs", uses_field=True),
+     )
+ 
+ 
+@@ -67,36 +72,40 @@ def _rows(payload, wrapper):
+     return payload
+ 
+ 
++class ConeSummaryLimitError(ValueError):
++    """A Lasair cone exceeds the probe's query budget."""
++
++
+ def _lasair_epochs(route, field, requested, read):
+     ztf = route.survey == "ztf"
+     id_field, column, _, _ = LASAIR_OBJECT_FIELDS[route.survey]
+     query = Route("lasair", route.survey, "query", route.sample)
+-    if route.route == "cone":
+-        rows = _rows(read(route, {**field, "requestType": "all"}), "objects")
+-        if not rows:
+-            return []
+-        keys = ("object",) if ztf else ("diaObjectId", "object")
+-        ids = tuple(dict.fromkeys(str(row[key]) for row in rows for key in keys if row.get(key) is not None))
+-        if not ids:
+-            return [None] * len(rows)
+-        conditions = string_membership_condition(
+-            ids[:CONE_SUMMARY_MAX], column=f"objects.{id_field}",
+-            value_pattern=r"^ZTF\d{2}[a-z]{7}$" if ztf else r"^\d+$",
+-        )
+-        limit = CONE_SUMMARY_MAX
+-    else:
++    params = {"selected": f"{id_field},{column}", "tables": "objects", "offset": 0}
++    if route.route != "cone":
+         start = requested - timedelta(days=2)
+         after = (start - MJD_EPOCH).total_seconds() / 86400 + 2400000.5 if ztf else time_bound(
+             time_context={"start": start, "end": requested}, bound="start", encoding="mjd", time_scale="tai",
+         )
+         conditions = f"{column} >= {after} ORDER BY {column} DESC, {id_field}"
+-        limit = 20
+-    rows = _rows(read(query, {"selected": f"{id_field},{column}", "tables": "objects",
+-                              "conditions": conditions, "offset": 0, "limit": limit}), "items")
+-    if route.route == "cone":
+-        returned = {str(row[id_field]): row.get(column) for row in rows}
+-        return [returned.get(oid) for oid in ids[:CONE_SUMMARY_MAX]]
+-    return [row.get(column) for row in rows]
++        rows = _rows(read(query, {**params, "conditions": conditions, "limit": 20}), "items")
++        return [row.get(column) for row in rows]
++
++    rows = _rows(read(route, {**field, "requestType": "all"}), "objects")
++    keys = ("object",) if ztf else ("diaObjectId", "object")
++    ids = tuple(dict.fromkeys(str(row[key]) for row in rows for key in keys if row.get(key) is not None))
++    if len(ids) > CONE_SUMMARY_MAX:
++        raise ConeSummaryLimitError
++    if not ids:
++        return [None] * len(rows)
++    value_pattern = r"^ZTF\d{2}[a-z]{7}$" if ztf else r"^\d+$"
++    epochs = []
++    for start in range(0, len(ids), CONE_SUMMARY_BATCH_SIZE):
++        batch = ids[start:start + CONE_SUMMARY_BATCH_SIZE]
++        conditions = string_membership_condition(batch, column=f"objects.{id_field}", value_pattern=value_pattern)
++        results = _rows(read(query, {**params, "conditions": conditions, "limit": len(batch)}), "items")
++        returned = {str(row[id_field]): row.get(column) for row in results}
++        epochs.extend(returned.get(oid) for oid in batch)
++    return epochs
+ 
+ 
+ def _valid_coordinates(ra, dec):
+@@ -104,9 +113,9 @@ def _valid_coordinates(ra, dec):
+             and 0 <= ra < 360 and -90 <= dec <= 90)
+ 
+ 
+-def _lasair_center(survey, read):
++def _lasair_center(survey, read, now):
+     id_field, epoch, ra_field, dec_field = LASAIR_OBJECT_FIELDS[survey]
+-    route = Route("lasair", survey, "query", "Newest object at probe startup")
++    route = Route("lasair", survey, "query", "Newest object for the cone centre")
+     params = {
+         "selected": f"{id_field},{epoch},{ra_field},{dec_field}",
+         "tables": "objects",
+@@ -114,18 +123,21 @@ def _lasair_center(survey, read):
+         "offset": 0,
+         "limit": 1,
+     }
+-    context = f"Cannot choose a cone centre from Lasair/{survey}"
+-    action = "provide both --ra and --dec"
+     try:
+         rows = _rows(read(route, params), "items")
+-    except Exception as error:
+-        raise ValueError(f"{context} ({_limit_failure(error)}); {action}") from None
+-    if not rows:
+-        raise ValueError(f"{context} (no objects returned); {action}")
+-    row = rows[0]
+-    if not isinstance(row, dict) or not _valid_coordinates(row.get(ra_field), row.get(dec_field)):
+-        raise ValueError(f"{context} (the newest object has no valid position); {action}")
+-    return {"ra": row[ra_field], "dec": row[dec_field]}
++        if rows:
++            row = rows[0]
++            value = row.get(epoch)
++            subtract = 2400000.5 if survey == "ztf" else 0
++            detected = _detection_utc(value - subtract, survey)
++            if timedelta(0) <= now - detected < CENTRE_MAX_AGE and _valid_coordinates(
++                row.get(ra_field), row.get(dec_field),
++            ):
++                return {"ra": row[ra_field], "dec": row[dec_field]}
++    except Exception:
++        # The global query records provider failures while other routes keep sampling.
++        return None
++    return None
+ 
+ 
+ def _antares_epochs(route, field, read):
+@@ -178,17 +190,23 @@ def _epochs(route, field, requested, read):
+     return [row.get(column) for row in rows], 2400000.5 if ztf else 0
+ 
+ 
++def _detection_utc(mjd, survey):
++    scale = "tai" if survey == "lsst" else "utc"
++    return MJD_EPOCH + timedelta(days=mjd_to_utc(mjd, scale))
++
++
+ def observe(route, field, read, now):
+     requested = now()
+     sample = {"requested_at_utc": requested.isoformat()}
++    if route.uses_field and field.get("ra") is None:
++        return {**sample, "status": "waiting_for_cone"}
+     try:
+         epochs, subtract = _epochs(route, field, requested, read)
+         valid = [value - subtract for value in epochs
+                  if type(value) in (int, float) and math.isfinite(value) and value > subtract]
+         if not valid:
+             return {**sample, "status": "no_observation_time" if epochs else "empty", "rows": len(epochs)}
+-        scale = "tai" if route.survey == "lsst" else "utc"
+-        detected = MJD_EPOCH + timedelta(days=mjd_to_utc(max(valid), scale))
++        detected = _detection_utc(max(valid), route.survey)
+         return {
+             **sample, "status": "ok", "rows": len(epochs), "rows_with_time": len(valid),
+             "newest_detection_utc": detected.isoformat(),
+@@ -202,8 +220,6 @@ def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc
+             sample_count=PROBE_SAMPLES):
+     routes = discovery_routes(survey)
+     started_at = now().isoformat()
+-    if field.get("ra") is None and field.get("dec") is None:
+-        field = {**field, **_lasair_center(survey, read)}
+     series = {route.key: {"selection": route.sample, "samples": []} for route in routes}
+     with ThreadPoolExecutor(max_workers=len(routes)) as pool:
+         first_tick = timer()
+@@ -211,6 +227,8 @@ def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc
+             delay = first_tick + index * PROBE_INTERVAL_SECONDS - timer()
+             if delay > 0:
+                 wait(delay)
++            if field.get("ra") is None and (centre := _lasair_center(survey, read, now())) is not None:
++                field = {**field, **centre}
+             futures = [pool.submit(observe, route, field, read, now) for route in routes]
+             for route, future in zip(routes, futures):
+                 series[route.key]["samples"].append(future.result())
+@@ -221,7 +239,7 @@ def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc
+ def main(argv=None):
+     parser = argparse.ArgumentParser(
+         description=__doc__,
+-        epilog="Omit both --ra and --dec to use the newest Lasair object's position.",
++        epilog="Omit both --ra and --dec to wait for a Lasair object observed less than one hour ago.",
+     )
+     parser.add_argument("--survey", choices=("ztf", "lsst"))
+     parser.add_argument("--night", type=date.fromisoformat, help="Local calendar date at the start of observations")
+diff --git a/scripts/provider_limits.py b/scripts/provider_limits.py
+index c3a79c5..beead7e 100644
+--- a/scripts/provider_limits.py
++++ b/scripts/provider_limits.py
+@@ -6,10 +6,16 @@ import argparse
+ from dataclasses import dataclass
+ import json
+ from pathlib import Path
++from statistics import median
++import sys
+ 
+ import yaml
+ 
+ ROOT = Path(__file__).resolve().parents[1]
++if __package__ in (None, ""):
++    sys.path.insert(0, str(ROOT))
++
++from alertissimo.data_layer.transforms.temporal import first_appearance_lags
+ PROVIDERS = ROOT / "alertissimo/data_layer/providers"
+ POLICY = ROOT / "alertissimo/data_layer/execution/policy.yaml"
+ STATE = ROOT / "docs/limits-audit.json"
+@@ -129,34 +135,38 @@ def availability_runs(*states):
+ def _availability_lines(runs):
+     lines = [
+         "## Measured data availability", "",
+-        "Lag is measured from request time to the newest detection time in the sampled response. "
+-        "Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.", "",
+-        "The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object "
+-        "returned by Lasair for the selected survey.", "",
++        "First-appearance delay is measured from a detection time to the first sample in which it advances the route's "
++        "newest detection. The first timed sample establishes a baseline unless the route was previously empty. "
++        "Typical is the median. Cone and named selections describe their sampled populations.", "",
++        "When RA and Dec are omitted, the probe fixes the cone centre at the first sample where Lasair's newest "
++        "object has a detection less than one hour old and a valid position.", "",
+     ]
+     if not runs:
+         return lines + ["No observing-window probes have been published.", ""]
+     for survey, run in sorted(runs.items()):
+         cone = run["cone"]
++        field = (f"Sampled cone at ({cone['ra']}°, {cone['dec']}°), {cone['radius']} arcsec."
++                 if cone.get("ra") is not None else "No fresh Lasair detection supplied a cone centre.")
+         lines += [
+             f"### {survey.upper()} observing night of {run['night']}", "",
+             f"Started {run['started_at_utc']}. Cadence {run['interval_seconds'] // 60} minutes. "
+-            f"Sampled cone at ({cone['ra']}°, {cone['dec']}°), {cone['radius']} arcsec.", "",
+-            "| Discovery route | Sample | Timed responses | Newest detection in last timed response (UTC) | Lag range (minutes) | Other responses |",
++            f"{field}", "",
++            "| Discovery route | Sample | Timed responses | Newest detection in last timed response (UTC) | First-appearance delay (minutes) | Other responses |",
+             "|---|---|---|---|---|---|",
+         ]
+         for route, evidence in sorted(run["routes"].items()):
+             samples = evidence["samples"]
+             timed = [point for point in samples if point["status"] == "ok"]
+-            lags = [point["lag_seconds"] / 60 for point in timed]
+-            lag_range = f"{min(lags):.1f} to {max(lags):.1f}" if lags else "—"
++            lags = first_appearance_lags(samples)
++            delays = (f"{median(lags) / 60:.1f} typical, {max(lags) / 60:.1f} longest"
++                      if lags else "no new detection during the run")
+             newest = timed[-1]["newest_detection_utc"] if timed else "—"
+             other = ", ".join(
+                 f"{count} {status.replace('_', ' ')}"
+-                for status in ("empty", "no_observation_time", "unavailable")
++                for status in ("empty", "no_observation_time", "unavailable", "waiting_for_cone")
+                 if (count := sum(point["status"] == status for point in samples))
+             ) or "—"
+-            lines.append(f"| `{route}` | {evidence['selection']} | {len(timed)}/{len(samples)} | {newest} | {lag_range} | {other} |")
++            lines.append(f"| `{route}` | {evidence['selection']} | {len(timed)}/{len(samples)} | {newest} | {delays} | {other} |")
+         lines.append("")
+     return lines
+ 
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index eb69c6f..e05c8aa 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -801,56 +801,68 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
+     ("ztf", "objectId", "jdmax", "ramean", "decmean"),
+     ("lsst", "diaObjectId", "lastDiaSourceMjdTai", "ra", "decl"),
+ ])
+-def test_availability_probe_resolves_the_newest_lasair_object_once(survey, identity, epoch, ra, dec):
++def test_availability_probe_waits_until_the_newest_lasair_object_is_fresh(survey, identity, epoch, ra, dec):
+     from scripts import probe_data_availability as probe
++    from alertissimo.data_layer.transforms.temporal import time_bound
+ 
++    started = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
++    elapsed = 0
+     calls = []
+     centre = {"ra": 0.0, "dec": -37.2, "radius": 300}
+ 
++    def now():
++        return started + timedelta(seconds=elapsed)
++
++    def wait(seconds):
++        nonlocal elapsed
++        elapsed += seconds
++
+     def read(route, params):
+         calls.append((route.key, params))
+         if params.get("limit") == 1:
+-            return {"items": [{ra: centre["ra"], dec: centre["dec"]}]}
++            age = timedelta(minutes=5 if elapsed else 60)
++            value = time_bound(time_context={"start": now() - age}, bound="start",
++                               encoding="mjd", time_scale="utc" if survey == "ztf" else "tai")
++            return {"items": [{ra: centre["ra"], dec: centre["dec"],
++                               epoch: value + (2400000.5 if survey == "ztf" else 0)}]}
+         return []
+ 
+     field = {"ra": None, "dec": None, "radius": 300}
+     run = probe.collect(survey, date(2026, 12, 14), field, read,
+-                        timer=lambda: 0, wait=lambda _: None, sample_count=2)[survey]
++                        now=now, timer=lambda: elapsed, wait=wait, sample_count=3)[survey]
+ 
+     assert calls[0] == (f"lasair/{survey}/query", {
+         "selected": f"{identity},{epoch},{ra},{dec}", "tables": "objects",
+         "conditions": f"{epoch} IS NOT NULL ORDER BY {epoch} DESC, {identity} DESC", "offset": 0, "limit": 1,
+     })
+-    assert sum(params.get("limit") == 1 for _, params in calls) == 1
++    assert sum(params.get("limit") == 1 for _, params in calls) == 2
+     for key, extra in (
+         (f"lasair/{survey}/cone", {"requestType": "all"}),
+         (f"fink/{survey}/conesearch", {"n": 10000 if survey == "ztf" else 100,
+                                      "columns": "i:jd" if survey == "ztf" else "r:midpointMjdTai"}),
+     ):
+         assert [params for route, params in calls if route == key] == [{**centre, **extra}] * 2
++        assert run["routes"][key]["samples"][0]["status"] == "waiting_for_cone"
+     assert run["cone"] == centre
+     assert field == {"ra": None, "dec": None, "radius": 300}
+ 
+ 
+-@pytest.mark.parametrize("rows,reason", [
+-    ([], "no objects returned"),
+-    ([{"ramean": None, "decmean": 12}, {"ramean": 30, "decmean": 2}], "newest object has no valid position"),
+-    ([{"ramean": 14, "decmean": 92}], "newest object has no valid position"),
+-    (TimeoutError("secret upstream detail"), "Timeout"),
+-])
+-def test_availability_probe_stops_before_sampling_if_the_startup_position_fails(rows, reason):
++def test_availability_probe_keeps_global_routes_when_no_centre_is_available():
+     from scripts import probe_data_availability as probe
+ 
+     def read(route, params):
+-        assert route.key == "lasair/ztf/query" and params["limit"] == 1
+-        if isinstance(rows, Exception):
+-            raise rows
+-        return rows
++        assert not route.uses_field
++        if route.broker == "lasair":
++            raise TimeoutError("secret upstream detail")
++        return []
+ 
+-    with pytest.raises(ValueError, match=reason) as error:
+-        probe.collect("ztf", date(2026, 12, 14), {"radius": 300}, read)
+-    assert "provide both --ra and --dec" in str(error.value)
+-    assert "secret upstream detail" not in str(error.value)
++    run = probe.collect("ztf", date(2026, 12, 14), {"ra": None, "dec": None, "radius": 300}, read,
++                        sample_count=1)["ztf"]
++    assert run["cone"]["ra"] is None
++    assert run["routes"]["lasair/ztf/query"]["samples"][0]["failure"] == "Timeout"
++    assert run["routes"]["lasair/ztf/cone"]["samples"][0]["status"] == "waiting_for_cone"
++    assert run["routes"]["alerce/ztf/query_objects"]["samples"][0]["status"] == "empty"
++    assert "secret upstream detail" not in json.dumps(run)
+ 
+ 
+ @pytest.mark.parametrize("coordinate", ["--ra=0", "--dec=-30"])
+@@ -915,6 +927,31 @@ def test_lasair_cone_probe_gets_times_for_only_the_objects_returned_by_the_cone(
+     assert (sample["rows"], sample["rows_with_time"]) == (2, 1)
+ 
+ 
++def test_rubin_lasair_cone_checks_the_last_batch_of_returned_objects():
++    from scripts import probe_data_availability as probe
++    from alertissimo.data_layer.transforms.temporal import time_bound
++
++    now = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
++    recent = time_bound(time_context={"start": now - timedelta(minutes=5)}, bound="start",
++                        encoding="mjd", time_scale="tai")
++    route = next(spec for spec in probe.discovery_routes("lsst") if spec.key == "lasair/lsst/cone")
++    limits = []
++
++    def read(spec, params):
++        if spec.route == "cone":
++            return {"objects": [{"object": index} for index in range(1, 126)]}
++        limits.append(params["limit"])
++        expected = range(1, 101) if len(limits) == 1 else range(101, 126)
++        assert params["conditions"].split(" IN ")[1] == "(" + ",".join(f'"{i}"' for i in expected) + ")"
++        return [{"diaObjectId": index, "lastDiaSourceMjdTai": recent if index == 125 else recent - 1}
++                for index in expected]
++
++    sample = probe.observe(route, {"ra": 1, "dec": 2, "radius": 300}, read, lambda: now)
++    assert limits == [100, 25]
++    assert sample["rows_with_time"] == 125
++    assert sample["lag_seconds"] == pytest.approx(300, abs=0.002)
++
++
+ def test_availability_publication_keeps_the_other_survey_and_newer_draft_state(monkeypatch, tmp_path):
+     from scripts import probe_data_availability as probe
+ 
+diff --git a/tests/test_build_docs.py b/tests/test_build_docs.py
+index d7f9d1a..b7190f1 100644
+--- a/tests/test_build_docs.py
++++ b/tests/test_build_docs.py
+@@ -200,4 +200,12 @@ def test_provider_limits_render_observed_availability_with_failures_visible():
+     }
+     page = render({"data_availability": {"ztf": run}})
+     assert "ZTF observing night of 2026-12-14" in page
+-    assert "`fink/ztf/latests` | SN candidate | 1/2 | 2026-12-15T03:57:57+00:00 | 2.0 to 2.0 | 1 unavailable" in page
++    assert "`fink/ztf/latests` | SN candidate | 1/2 | 2026-12-15T03:57:57+00:00 | no new detection during the run | 1 unavailable" in page
++
++    samples = run["routes"]["fink/ztf/latests"]["samples"]
++    samples.extend([
++        {"status": "ok", "lag_seconds": 9999, "newest_detection_utc": samples[0]["newest_detection_utc"]},
++        {"status": "ok", "lag_seconds": 180, "newest_detection_utc": "2026-12-15T04:12:00+00:00"},
++        {"status": "ok", "lag_seconds": 420, "newest_detection_utc": "2026-12-15T04:23:00+00:00"},
++    ])
++    assert "5.0 typical, 7.0 longest" in render({"data_availability": {"ztf": run}})
+diff --git a/tests/test_dsl_monitor_batch.py b/tests/test_dsl_monitor_batch.py
+index 3a9a659..dae41b1 100644
+--- a/tests/test_dsl_monitor_batch.py
++++ b/tests/test_dsl_monitor_batch.py
+@@ -73,10 +73,18 @@ def test_structured_poll_checks_detections_and_resumes_from_the_committed_window
+     availability = tmp_path / "availability.json"
+     lag = timedelta(minutes=40)
+     delayed = NOW - timedelta(minutes=30)
+-    availability.write_text(json.dumps({"ztf": {"routes": {"alerce/ztf/query_objects": {"samples": [
+-        {"status": "ok", "lag_seconds": lag.total_seconds()},
++    evidence = [
++        {"status": "ok", "newest_detection_utc": "2026-12-12T00:00:00+00:00", "lag_seconds": 172800},
++        {"status": "ok", "newest_detection_utc": "2026-12-12T00:00:00+00:00", "lag_seconds": 173700},
+         {"status": "unavailable"},
+-    ]}}}}))
++        {"status": "ok", "newest_detection_utc": "2026-12-15T00:00:00+00:00", "lag_seconds": 1500},
++        {"status": "ok", "newest_detection_utc": "2026-12-14T00:00:00+00:00", "lag_seconds": 90000},
++    ]
++    availability.write_text(json.dumps({"ztf": {"interval_seconds": 900, "routes": {
++        "alerce/ztf/query_objects": {"samples": evidence},
++        "alerce/ztf/cone": {"samples": evidence[:3]},
++    }}}))
++    assert api._measured_monitor_delays(availability) == {("alerce", "ztf"): lag.total_seconds()}
+ 
+     def read(endpoint, params):
+         if endpoint == "query_objects":
