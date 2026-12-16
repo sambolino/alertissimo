@@ -423,20 +423,22 @@ def execute_dsl(
         return execution
 
 
-def _plan_compilation(compilation, graph, executor, previous):
+def _plan_compilation(compilation, graph, executor, previous, *, topic_lookup=False):
     execution_policy = getattr(executor, "policy", None)
     return plan_workflow(compilation.workflow, graph,
                          **({"previous_run": previous.run} if previous is not None else {}),
-                         **({"policy": execution_policy} if execution_policy is not None else {}))
+                         **({"policy": execution_policy} if execution_policy is not None else {}),
+                         **({"topic_lookup": True} if topic_lookup else {}))
 
 
 def _execute_compilation(source, surface, compilation, graph, registry, executor, *,
-                         previous=None, reference_time=None, validate_semantic_model=True, run=None):
+                         previous=None, reference_time=None, validate_semantic_model=True, run=None,
+                         topic_lookup=False):
     """Execute one compiled occurrence, including optional continuation replay."""
     from alertissimo.orchestration.ir.predicates import contains_collection_predicate
 
     if run is None:
-        run = _plan_compilation(compilation, graph, executor, previous)
+        run = _plan_compilation(compilation, graph, executor, previous, topic_lookup=topic_lookup)
     registry = registry if registry is not None else EndpointRegistry()
     executor = executor if executor is not None else RegistryEndpointExecutor(registry=registry)
     # Selection claims must come from the same graph used for planning.
@@ -447,6 +449,8 @@ def _execute_compilation(source, surface, compilation, graph, registry, executor
         options["graph"] = graph
     if reference_time is not None:
         options["reference_time"] = reference_time
+    if topic_lookup:
+        options["_topic_lookup_attempts"] = 3
     if previous is None:
         staged = execute_staged_workflow_run(run, registry, executor, **options)
     else:
@@ -645,7 +649,7 @@ def _email_delivery(actions, *, dry_run, directory):
         if bool(user) != bool(password):
             raise ValueError("provide both ALERTISSIMO_SMTP_USER and ALERTISSIMO_SMTP_PASSWORD for authentication")
 
-    def send(results, portfolios, *, name, end, start=None, topic_receipt=None):
+    def send(results, portfolios, *, name, end, start=None, topic_receipt=None, warnings=()):
         program = " ".join((name or "DSL program").split())
         message = EmailMessage(policy=SMTP)
         message["Subject"] = f"Alertissimo: {program}"
@@ -654,7 +658,7 @@ def _email_delivery(actions, *, dry_run, directory):
         message["Date"] = format_datetime(end)
         message["Message-ID"] = make_msgid()
         message.set_content(format_email_digest(results, portfolios, name=program, end=end, start=start,
-                                                topic_receipt=topic_receipt))
+                                                topic_receipt=topic_receipt, warnings=warnings))
         if dry_run:
             filename = f"alertissimo-{end:%Y%m%dT%H%M%S}-{uuid4().hex}.eml"
             _write_local_file(directory / filename, message.as_bytes())
@@ -921,6 +925,12 @@ def monitor_dsl(
     exports = (_export_destinations((action for action in actions if isinstance(action, ExportStep)),
                                     reserved=(path, path.with_name(path.name + ".lock")), monitor=True)
                if deliver is None else {})
+    topic_limit = policy.client_iterator_result_ceiling
+    if live:
+        owner = initial.sources[0]
+        lookup = registry.resolve(owner.broker, owner.origin, "query")
+        topic_limit = min(topic_limit, lookup.params["conditions"]["binding"]["max_items"])
+
     def topic_consumer():
         owner = initial.sources[0]
         spec = registry.resolve(owner.broker, owner.origin, "topic")
@@ -939,16 +949,18 @@ def monitor_dsl(
                 if remaining > 0:
                     sleep(remaining)
                     continue
+            start = last or end
+            if last is None and not live:
+                start -= monitor.interval
             with (topic_consumer() if topic and not live else nullcontext(live_stream)) as stream:
-                receipt = stream.read(limit=policy.client_iterator_result_ceiling) if topic else None
+                receipt = stream.read(limit=topic_limit, start_time=start) if topic else None
                 if live:
                     if not receipt.payload:
                         continue
                     end = _monitor_now()
-                start = last or end
-                if last is None and not live:
-                    start -= monitor.interval
-                results, warnings = [], []
+                results = []
+                topic_warnings = list(receipt.execution_provenance.params["warnings"]) if topic else []
+                warnings = []
                 next_reported, next_watched = reported.copy(), watched.copy()
                 next_watch_reported = watch_reported.copy()
                 for program, delay in zip(programs, delays, strict=True):
@@ -957,24 +969,34 @@ def monitor_dsl(
                     if workflow is None:
                         continue
                     compilation = program.model_copy(update={"workflow": workflow})
-                    result = _execute_compilation(source, surface, compilation, graph, registry, executor, reference_time=end)
+                    result = _execute_compilation(source, surface, compilation, graph, registry, executor,
+                                                  reference_time=end, topic_lookup=topic)
                     if topic:
-                        _verify_topic_lookups(result)
+                        topic_warnings.extend(warning for warning in result.run.steps[0].warnings
+                                              if warning.startswith("topic_lookup_unavailable:"))
                     result, notices = _select_monitor_results(
                         result, start, end, next_reported, next_watched, next_watch_reported, policy, topic=topic,
                     )
                     results.append(result)
                     warnings.extend(notices)
-                batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings), topic_receipt=receipt)
+                if topic and topic_warnings:
+                    provenance = receipt.execution_provenance
+                    receipt = replace(receipt, execution_provenance=replace(
+                        provenance, params={**provenance.params, "warnings": tuple(topic_warnings)},
+                    ))
+                batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings + topic_warnings),
+                                     topic_receipt=receipt)
                 portfolios = batch.portfolios
-                if portfolios:
-                    if deliver is not None:
+                skipped = any(warning.startswith("topic_lookup_unavailable:") for warning in topic_warnings)
+                if deliver is not None:
+                    if portfolios or skipped:
                         deliver(batch)
-                    else:
-                        if exports:
-                            _write_exports(exports, batch.results, portfolios, batch=batch)
-                        if send_digest:
-                            send_digest(batch.results, portfolios, name=name, start=start, end=end, topic_receipt=receipt)
+                else:
+                    if exports and portfolios:
+                        _write_exports(exports, batch.results, portfolios, batch=batch)
+                    if send_digest and (portfolios or skipped):
+                        send_digest(batch.results, portfolios, name=name, start=start, end=end, topic_receipt=receipt,
+                                    warnings=tuple(topic_warnings))
                 _write_monitor_state(path, fingerprint, end, next_reported, next_watched, next_watch_reported)
                 if stream is not None:
                     stream.acknowledge()
@@ -990,16 +1012,6 @@ def _topic_lookup_workflow(workflow, receipt, reported):
         return None
     root = LookupStep(sources=initial.sources, target=TargetSelector(kind="object", ids=ids))
     return workflow.model_copy(update={"steps": [root, *workflow.steps[1:]]})
-
-
-def _verify_topic_lookups(result):
-    root = result.workflow.steps[0]
-    origin = root.sources[0].origin
-    material = {summary_object_identity(portfolio) for portfolio in result.result.steps[0].portfolios}
-    missing = [oid for oid in root.target.ids if (origin, oid) not in material]
-    if missing:
-        raise ValueError(f"Lasair/{origin} topic lookup returned no object for {len(missing)} IDs, "
-                         f"including {missing[:5]!r}; retry after Lasair publishes the object summaries.")
 
 
 def cite_run(run: DSLExecutionResult | WorkflowExecutionResult | MonitorBatch, *,
@@ -1029,6 +1041,7 @@ __all__ = [
 def _main(argv=None):
     """Run a DSL file and optionally save email notifications for review."""
     import argparse
+    import sys
 
     parser = argparse.ArgumentParser(description=_main.__doc__)
     parser.add_argument("program", type=Path, help="DSL program file")
@@ -1044,6 +1057,8 @@ def _main(argv=None):
         with closing(monitor_dsl(source, state_path=args.state, **options)) as batches:
             for batch in batches:
                 print(f"{batch.end.isoformat()}  {len(batch.portfolios)} objects", flush=True)
+                for warning in batch.warnings:
+                    print(warning, file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":

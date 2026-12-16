@@ -24,6 +24,11 @@ _LASAIR_NATIVE_COLUMNS = {
 }
 
 
+def lasair_summary_columns(origin: str) -> str:
+    """Fixed Lasair object-summary projection for opaque discovery."""
+    return _LASAIR_NATIVE_COLUMNS[origin]
+
+
 def lasair_native_params(text: str, origin: str) -> dict:
     """Pass SQL qualifiers to Lasair as written, with objects for the fixed projection."""
     tokens = _NATIVE_TOKENS.findall(text)
@@ -36,7 +41,7 @@ def lasair_native_params(text: str, origin: str) -> dict:
     for left, dot, right in zip(tokens, tokens[1:], tokens[2:]):
         if dot == "." and _SQL_IDENTIFIER.fullmatch(left.strip("`")) and _SQL_IDENTIFIER.fullmatch(right.strip("`")):
             tables[left] = None
-    return {"selected": _LASAIR_NATIVE_COLUMNS[origin], "tables": ",".join(tables),
+    return {"selected": lasair_summary_columns(origin), "tables": ",".join(tables),
             "conditions": text, "limit": 1000, "offset": 0}
 
 

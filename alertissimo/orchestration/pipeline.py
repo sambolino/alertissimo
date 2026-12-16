@@ -314,6 +314,30 @@ def _candidate_source_indices(run: WorkflowRun) -> frozenset[int]:
     return frozenset(indices)
 
 
+
+def _topic_lookup_calls(step, step_run, plan_index, registry, bound, executions, cache, warnings, *,
+                           attempts, reference_time, validate_semantic_model):
+    """Retry only missing summaries before downstream Steps see the population."""
+    plan = step_run.endpoint_plans[plan_index]
+    target = step.target
+    for attempt in range(1, attempts + 1):
+        yield from bound
+        view = _candidate_view_from_plan_executions(
+            step_run, plan_index, tuple(executions), normalized_execution_cache=cache,
+            validate_semantic_model=validate_semantic_model, diagnostics=warnings,
+        )
+        found = set(_candidate_ids_by_origin_from_view(view).get(plan.origin, ()))
+        missing = [oid for oid in target.ids if oid not in found]
+        if not missing:
+            return
+        if attempt == attempts:
+            warnings.append(f"topic_lookup_unavailable: Lasair/{plan.origin} skipped {len(missing)} objects "
+                            f"after {attempts} lookup attempts; IDs include {missing[:5]!r}.")
+            return
+        remaining = step.model_copy(update={"target": target.model_copy(update={"ids": missing})})
+        bound = bind_endpoint_calls(remaining, plan, registry, reference_time=reference_time)
+
+
 def execute_staged_workflow_run(
     run: WorkflowRun,
     registry: EndpointRegistry,
@@ -329,6 +353,7 @@ def execute_staged_workflow_run(
     _evidence_budget=None,
     _preserved_execution=None,
     _identity_order=False,
+    _topic_lookup_attempts=0,
 ) -> StagedWorkflowResult:
     """Bind and execute a planned workflow as runtime values become available.
 
@@ -810,11 +835,16 @@ def execute_staged_workflow_run(
                 ) from error
             if _identity_order and step_index == 0:
                 bound = tuple(_ordered_root_call(call, graph, newest=False) for call in bound)
-            calls.extend(bound)
-            call_plan_indexes.extend([plan_index] * len(bound))
-
             plan_executions: list[ExecutionResult] = []
+            if _topic_lookup_attempts and step_index == 0:
+                bound = _topic_lookup_calls(
+                    step, original_step_run, plan_index, registry, bound, plan_executions,
+                    normalized_execution_cache, warnings, attempts=_topic_lookup_attempts,
+                    reference_time=step_reference, validate_semantic_model=validate_semantic_model,
+                )
             for call in bound:
+                calls.append(call)
+                call_plan_indexes.append(plan_index)
                 try:
                     reuse_reference = plan.execution_reuse_from
                     if (plan.discovery_evidence_from and step_index >= len(_prior_steps)
