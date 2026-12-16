@@ -1,0 +1,12 @@
+diff --git a/.github/workflows/ui.yml b/.github/workflows/ui.yml
+index 244f1b2..bea48c4 100644
+--- a/.github/workflows/ui.yml
++++ b/.github/workflows/ui.yml
+@@ -58,6 +58,7 @@ jobs:
+           pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+           'streamlit==1.47.0' 'streamlit-aggrid==1.2.1.post2'
+           'pandas==2.2.3' 'altair==5.5.0' 'numpy>=2.0.0,<2.1.0' 'pyarrow>=7.0,<25'
++          'astropy>=6.1.4'
+       - name: Run offline UI and continuation contracts
+         if: steps.scope.outputs.run_backend == 'true'
+         run: |
