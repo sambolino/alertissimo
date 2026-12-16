@@ -17,7 +17,7 @@ _NATIVE_TOKENS = re.compile(
     r"""|--|/\*|[A-Za-z_][A-Za-z0-9_]*|\S""",
     re.DOTALL,
 )
-_LASAIR_NATIVE_TABLES = frozenset({"objects", "objects_ext", "sherlock_classifications", "crossmatch_tns"})
+_LASAIR_NATIVE_TABLES = frozenset({"objects", "sherlock_classifications", "crossmatch_tns"})
 _LASAIR_NATIVE_COLUMNS = {
     "ztf": "objects.objectId,objects.ramean,objects.decmean,objects.jdmax,objects.jdmin,objects.ncand",
     "lsst": ("objects.diaObjectId,objects.ra,objects.decl,objects.firstDiaSourceMjdTai,"
@@ -39,7 +39,7 @@ def lasair_native_params(text: str, origin: str) -> dict:
             qualifier = left.strip("`").lower()
             if qualifier not in _LASAIR_NATIVE_TABLES:
                 raise ValueError(f"Lasair cannot infer a native table join for {qualifier!r}")
-            if qualifier not in {"objects", "objects_ext"}:
+            if qualifier != "objects":
                 joins.add(qualifier)
     return {"selected": _LASAIR_NATIVE_COLUMNS[origin], "tables": ",".join(("objects", *sorted(joins))),
             "conditions": text, "limit": 1000, "offset": 0}

@@ -203,6 +203,7 @@ def test_native_antares_rejects_at_3000_before_survey_filtering(graph, monkeypat
     ("lasair", "objects.ncand > 3 LIMIT 10", "Alertissimo sets"),
     ("lasair", "objects.ncand > 3 -- comment", "without comments"),
     ("lasair", "watchlist_hits.name = 'x'", "cannot infer"),
+    ("lasair", "objects_ext.ra > 3", "cannot infer"),
 ])
 def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, text, message):
     source = f"objects from ztf via {broker}\nwhere native {json.dumps(text)}"

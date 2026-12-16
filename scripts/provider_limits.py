@@ -189,7 +189,9 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
         "A policy stop means the search stopped before completeness was established.",
         "",
         f"**Monitoring policy.** Minimum batch interval {policy['monitor_min_batch_seconds']} seconds. "
-        f"Maximum {policy['monitor_max_watched_objects']} watched objects per program.",
+        f"Maximum {policy['monitor_max_watched_objects']} watched objects per program. "
+        f"Default polling overlap {policy['monitor_default_delay_seconds']} seconds "
+        "when a broker and survey lack a declared cadence or measured lag.",
         "",
         "The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. "
         "The audit reports differences for review and leaves the declarations for a normal PR.",

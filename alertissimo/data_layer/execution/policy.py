@@ -41,6 +41,7 @@ class ExecutionPolicy:
     evidence_latest_walk_max_calls: int | None = None
     monitor_min_batch_seconds: int | None = None
     monitor_max_watched_objects: int | None = None
+    monitor_default_delay_seconds: int | None = None
 
     @property
     def client_iterator_result_ceiling(self) -> int:
@@ -53,13 +54,21 @@ class ExecutionPolicy:
         names = (
             "evidence_soft_calls", "evidence_max_calls", "evidence_latest_walk_max_calls",
             "monitor_min_batch_seconds", "monitor_max_watched_objects",
+            "monitor_default_delay_seconds",
         )
         defaults = load_execution_policy() if any(getattr(self, name) is None for name in names) else None
         for name in names:
             value = getattr(self, name)
             if value is None:
                 value = getattr(defaults, name)
-            object.__setattr__(self, name, _budget_int(value, name=name))
+            check = _delay_seconds if name == "monitor_default_delay_seconds" else _budget_int
+            object.__setattr__(self, name, check(value, name=name))
+
+
+def _delay_seconds(value, *, name):
+    if type(value) is not int or value < 0:
+        raise ExecutionPolicyError(f"{name} must be a non-negative integer")
+    return value
 
 
 def _positive_int(value: Any, *, name: str) -> int:
@@ -126,6 +135,10 @@ def load_execution_policy(path: str | Path | None = None) -> ExecutionPolicy:
         monitor_max_watched_objects=_budget_int(
             root.get("monitor_max_watched_objects", monitoring_defaults["monitor_max_watched_objects"]),
             name="monitor_max_watched_objects",
+        ),
+        monitor_default_delay_seconds=_delay_seconds(
+            root.get("monitor_default_delay_seconds", monitoring_defaults["monitor_default_delay_seconds"]),
+            name="monitor_default_delay_seconds",
         ),
     )
 

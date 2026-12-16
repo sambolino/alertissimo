@@ -5,6 +5,7 @@ capture or a claim about the deployed Java client's version.
 """
 
 from copy import deepcopy
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -13,6 +14,7 @@ import shutil
 import pytest
 import yaml
 
+from alertissimo import api
 from alertissimo.api import execute_dsl, validate_dsl
 from alertissimo.data_layer.execution import RegistryEndpointExecutor, TransportResult
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
@@ -93,6 +95,25 @@ def execute(source, graph, transport, **kwargs):
 
 def identities(portfolios):
     return {summary_object_identity(portfolio)[1] for portfolio in portfolios}
+
+
+def test_batch_covers_the_declared_fink_ztf_daily_delay(graph, monkeypatch, tmp_path):
+    transport = ReplayTransport(rows=[])
+    current = NOW
+
+    def wait(seconds):
+        nonlocal current
+        current += timedelta(seconds=seconds)
+
+    monkeypatch.setattr(api, "_monitor_now", lambda: current)
+    monkeypatch.setattr(api, "sleep", wait)
+    executor = RegistryEndpointExecutor(transports={"rest": transport})
+    source = program("15min", "monitor batch 15min")
+    with closing(api.monitor_dsl(source, state_path=tmp_path / "fink.json", graph=graph, executor=executor)) as runner:
+        assert not next(runner).portfolios
+        transport.rows.append(alert(IDS[0], 59019.25, 1))
+        assert identities(next(runner).portfolios) == {IDS[0]}
+        assert not next(runner).portfolios
 
 
 @pytest.mark.parametrize("window", ["10d", "[2020-06-10T02:00:00+02:00, 2020-06-20T02:00:00+02:00]"])
