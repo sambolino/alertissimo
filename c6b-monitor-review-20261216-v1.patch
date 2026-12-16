@@ -1,0 +1,604 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 0ec2410..e07bdde 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -46,13 +46,19 @@ keeps the original text alongside the issued parameters, and citations name
+ the answered route. `alertissimo.api.monitor_dsl` runs a batch monitor through
+ the ordinary planner and executor. Pass a local `state_path` and iterate over
+ the `MonitorBatch` results. Each successful batch checkpoints its start time
+-and reported survey/object pairs. The first batch looks back one interval.
+-Structured searches intersect that polling window with any authored window.
++and reported survey/object pairs. The first batch starts with one interval.
++Structured searches extend the lower bound by the declared cadence or the
++measured lag, with a one-hour policy default when both are unavailable.
++A search spanning several broker/survey pairs uses their largest lookback
++to keep a shared candidate population. Relative authored windows get the same
++overlap. Absolute authored windows keep their original bounds.
+ Explicit object lists and watch fragments refresh their IDs. The first poll
+ uses the lookback window. Later polls compare each broker's latest detection
+ with the last one recorded for that object, including detections delivered
+-after their observation window. A watch fragment takes its IDs and brokers from
+-the previous result's final Portfolios.
++after their observation window. A discovery reports each object once. A watch
++reports an object again when its newest reported detection time advances. A
++watch fragment takes its IDs and brokers from the previous result's final
++Portfolios.
+ 
+ Native monitors repeat the original request and warn from 90 percent of the
+ physical ceiling. Each batch retains the original provider receipts and exposes
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index 98ab333..bd5f59d 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -11,7 +11,7 @@ from collections import defaultdict
+ from collections.abc import Callable, Iterator
+ from contextlib import contextmanager
+ from dataclasses import dataclass, replace
+-from datetime import datetime, timezone
++from datetime import datetime, timedelta, timezone
+ from enum import Enum
+ from hashlib import sha256
+ import json
+@@ -468,7 +468,7 @@ def _read_monitor_state(path, fingerprint):
+     try:
+         raw = path.read_text(encoding="utf-8")
+     except FileNotFoundError:
+-        return None, set(), {}
++        return None, set(), {}, {}
+     try:
+         state = json.loads(raw)
+         if not isinstance(state, dict) or type(state.get("version")) is not int or state["version"] != 1:
+@@ -490,14 +490,33 @@ def _read_monitor_state(path, fingerprint):
+             for row in epochs
+         ):
+             raise ValueError("invalid watched detection times")
+-        return last, {tuple(row) for row in rows}, {tuple(row[:3]): row[3] for row in epochs}
++        reported = {tuple(row) for row in rows}
++        watched = {tuple(row[:3]): row[3] for row in epochs}
++        watch_reports = state.get("watch_reported_epochs")
++        if watch_reports is None:
++            # Older checkpoints used the discovery set for watches as well.
++            watch_reported = {}
++            for identity, epoch in watched.items():
++                if identity[:2] in reported:
++                    watch_reported[identity[:2]] = max(epoch, watch_reported.get(identity[:2], 0))
++        else:
++            if not isinstance(watch_reports, list) or any(
++                not isinstance(row, list) or len(row) != 3
++                or any(not isinstance(key, str) or not key for key in row[:2])
++                or type(row[2]) not in (int, float) or not math.isfinite(row[2]) or row[2] <= 0
++                for row in watch_reports
++            ):
++                raise ValueError("invalid reported watch detections")
++            watch_reported = {tuple(row[:2]): row[2] for row in watch_reports}
++        return last, reported, watched, watch_reported
+     except (ValueError, TypeError, KeyError) as error:
+         raise ValueError(f"invalid monitor state at {path}: {error}") from error
+ 
+ 
+-def _write_monitor_state(path, fingerprint, end, reported, watched):
++def _write_monitor_state(path, fingerprint, end, reported, watched, watch_reported):
+     state = {"version": 1, "program": fingerprint, "last_run_utc": end.isoformat(), "reported": sorted(reported),
+-             "watch_epochs": [(*key, epoch) for key, epoch in sorted(watched.items())]}
++             "watch_epochs": [(*key, epoch) for key, epoch in sorted(watched.items())],
++             "watch_reported_epochs": [(*key, epoch) for key, epoch in sorted(watch_reported.items())]}
+     stream = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
+     temporary = Path(stream.name)
+     try:
+@@ -535,15 +554,67 @@ def _watch_surfaces(fragment, result):
+     ) for (origin, brokers), ids in sorted(groups.items()))
+ 
+ 
+-def _monitor_window(workflow, start, end):
++_DECLARED_AVAILABILITY_DELAY = {
++    "Database updated daily after the observing night": 86400,
++    "Database updated in real time": 0,
++}
++
++
++def _measured_monitor_delays(availability_path):
++    path = (Path(availability_path) if availability_path is not None
++            else Path(__file__).resolve().parents[1] / "docs" / "limits-audit.json")
++    if availability_path is None and not path.is_file():
++        return {}
++    state = json.loads(path.read_text(encoding="utf-8"))
++    if not isinstance(state, dict):
++        raise ValueError(f"expected a data-availability report at {path}")
++    runs = state.get("data_availability", state)
++    delays = {}
++    for origin, run in runs.items():
++        if origin not in {"ztf", "lsst"}:
++            continue
++        for route, series in run["routes"].items():
++            broker, survey, _ = route.split("/", 2)
++            if survey != origin:
++                continue
++            for sample in series["samples"]:
++                lag = sample.get("lag_seconds")
++                if sample.get("status") == "ok" and type(lag) in (int, float) and math.isfinite(lag) and lag >= 0:
++                    key = (broker, origin)
++                    delays[key] = max(delays.get(key, 0), math.ceil(lag))
++    return delays
++
++
++def _monitor_delay(workflow, graph, measured, policy):
++    initial = workflow.steps[0]
++    if not isinstance(initial, SearchStep) or initial.provider_selection is not None:
++        return timedelta(0)
++    declared = {}
++    pairs = set()
++    for source in initial.sources:
++        for endpoint in graph.query_endpoints(broker=source.broker, origin=source.origin):
++            key = (endpoint.broker, endpoint.origin)
++            pairs.add(key)
++            if endpoint.data_availability in _DECLARED_AVAILABILITY_DELAY:
++                delay = _DECLARED_AVAILABILITY_DELAY[endpoint.data_availability]
++                declared[key] = max(declared.get(key, 0), delay)
++    evidence = {key: max(declared.get(key, 0), measured.get(key, 0)) for key in declared.keys() | measured.keys()}
++    seconds = max((evidence.get(key, policy.monitor_default_delay_seconds) for key in pairs),
++                  default=policy.monitor_default_delay_seconds)
++    return timedelta(seconds=seconds)
++
++
++def _monitor_window(workflow, start, end, delay):
+     search = workflow.steps[0]
+     if not isinstance(search, SearchStep) or search.provider_selection is not None:
+         return workflow
++    start -= delay
+     context = search.time_context
+     mode = context.mode if context is not None else "detection"
+     if context is not None:
+         authored = resolve_time_context(context.model_dump(), end)
+-        start, end = max(start, authored["start"]), min(end, authored["end"])
++        authored_start = authored["start"] - delay if context.window is not None else authored["start"]
++        start, end = max(start, authored_start), min(end, authored["end"])
+         if start > end:
+             return None
+     bounded = search.model_copy(update={"time_context": TimeContext(mode=mode, start_time=start, end_time=end)})
+@@ -584,35 +655,40 @@ def _updated_watches(result, watch_ids, start, end, watched):
+                 if epoch <= upper:
+                     key = (*identity, broker)
+                     current[key] = max(epoch, current.get(key, 0))
+-    advanced = {key[:2] for key, epoch in current.items() if epoch > watched.get(key, lower)}
++    advanced = {}
+     for key, epoch in current.items():
++        if epoch > watched.get(key, lower):
++            advanced[key[:2]] = max(advanced.get(key[:2], 0), epoch)
+         watched[key] = max(epoch, watched.get(key, 0))
+     return advanced, {key[:2] for key in current}
+ 
+ 
+-def _select_monitor_results(result, start, end, reported, watched, policy):
++def _select_monitor_results(result, start, end, reported, watched, watch_reported, policy):
+     retained = []
+     warnings = []
+     unknown = 0
+     root = result.workflow.steps[0]
+     watch_ids = {(source.origin, str(oid)) for source in root.sources for oid in root.target.ids} if isinstance(
+         root, LookupStep) else set()
+-    advanced, observed = _updated_watches(result, watch_ids, start, end, watched) if watch_ids else (set(), set())
++    advanced, observed = _updated_watches(result, watch_ids, start, end, watched) if watch_ids else ({}, set())
+     for portfolio in result.portfolios:
+         identity = summary_object_identity(portfolio)
+         if identity is None:
+             unknown += 1
+             continue
+-        if identity in reported:
+-            continue
+         if watch_ids:
+             if identity not in watch_ids:
+                 continue
+             if identity not in observed:
+                 unknown += 1
+-            if identity not in advanced:
++            epoch = advanced.get(identity)
++            if epoch is None or epoch <= watch_reported.get(identity, 0):
+                 continue
+-        reported.add(identity)
++            watch_reported[identity] = epoch
++        elif identity in reported:
++            continue
++        else:
++            reported.add(identity)
+         retained.append(portfolio)
+     if unknown:
+         warnings.append(f"Skipped {unknown} candidates without sufficient object identity or detection time.")
+@@ -644,12 +720,14 @@ def monitor_dsl(
+     registry: EndpointRegistry | None = None,
+     executor: EndpointExecutor | None = None,
+     deliver: Callable[[MonitorBatch], None] | None = None,
++    availability_path: str | Path | None = None,
+ ) -> Iterator[MonitorBatch]:
+     """Yield committed batches from a repeating DSL program and a local checkpoint.
+ 
+     A fragment uses the final objects of an explicit prior execution as a fixed
+     watch list. Each poll acquires fresh material. A delivery handler runs before
+     checkpointing and receives only new results plus the declared action steps.
++    Pass an availability probe or audit JSON to supply measured ingestion lags.
+     Close the iterator to release the checkpoint lock.
+     """
+     graph = graph if graph is not None else build_capability_graph()
+@@ -680,9 +758,13 @@ def monitor_dsl(
+             step for step in program.workflow.steps if not isinstance(step, (MonitorStep, ExportStep, NotifyStep))
+         ]}),
+     }) for program in programs)
++    measured = _measured_monitor_delays(availability_path) if (
++        availability_path is not None or any(isinstance(root, SearchStep) and root.provider_selection is None
++                                             for root in roots)) else {}
++    delays = tuple(_monitor_delay(program.workflow, graph, measured, policy) for program in programs)
+     path = Path(state_path).expanduser().resolve()
+     with _monitor_lock(path):
+-        last, reported, watched = _read_monitor_state(path, fingerprint)
++        last, reported, watched, watch_reported = _read_monitor_state(path, fingerprint)
+         while True:
+             end = _monitor_now()
+             if last is not None:
+@@ -695,20 +777,23 @@ def monitor_dsl(
+             start = last if last is not None else end - monitor.interval
+             results, warnings = [], []
+             next_reported, next_watched = reported.copy(), watched.copy()
+-            for program in programs:
+-                workflow = _monitor_window(program.workflow, start, end)
++            next_watch_reported = watch_reported.copy()
++            for program, delay in zip(programs, delays, strict=True):
++                workflow = _monitor_window(program.workflow, start, end, delay)
+                 if workflow is None:
+                     continue
+                 compilation = program.model_copy(update={"workflow": workflow})
+                 result = _execute_compilation(source, surface, compilation, graph, registry, executor, reference_time=end)
+-                result, notices = _select_monitor_results(result, start, end, next_reported, next_watched, policy)
++                result, notices = _select_monitor_results(
++                    result, start, end, next_reported, next_watched, next_watch_reported, policy,
++                )
+                 results.append(result)
+                 warnings.extend(notices)
+             batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings))
+             if deliver is not None and batch.portfolios:
+                 deliver(batch)
+-            _write_monitor_state(path, fingerprint, end, next_reported, next_watched)
+-            last, reported, watched = end, next_reported, next_watched
++            _write_monitor_state(path, fingerprint, end, next_reported, next_watched, next_watch_reported)
++            last, reported, watched, watch_reported = end, next_reported, next_watched, next_watch_reported
+             yield batch
+ 
+ 
+diff --git a/alertissimo/data_layer/execution/policy.py b/alertissimo/data_layer/execution/policy.py
+index e4747b4..a69f1d1 100644
+--- a/alertissimo/data_layer/execution/policy.py
++++ b/alertissimo/data_layer/execution/policy.py
+@@ -41,6 +41,7 @@ class ExecutionPolicy:
+     evidence_latest_walk_max_calls: int | None = None
+     monitor_min_batch_seconds: int | None = None
+     monitor_max_watched_objects: int | None = None
++    monitor_default_delay_seconds: int | None = None
+ 
+     @property
+     def client_iterator_result_ceiling(self) -> int:
+@@ -53,13 +54,21 @@ class ExecutionPolicy:
+         names = (
+             "evidence_soft_calls", "evidence_max_calls", "evidence_latest_walk_max_calls",
+             "monitor_min_batch_seconds", "monitor_max_watched_objects",
++            "monitor_default_delay_seconds",
+         )
+         defaults = load_execution_policy() if any(getattr(self, name) is None for name in names) else None
+         for name in names:
+             value = getattr(self, name)
+             if value is None:
+                 value = getattr(defaults, name)
+-            object.__setattr__(self, name, _budget_int(value, name=name))
++            check = _delay_seconds if name == "monitor_default_delay_seconds" else _budget_int
++            object.__setattr__(self, name, check(value, name=name))
++
++
++def _delay_seconds(value, *, name):
++    if type(value) is not int or value < 0:
++        raise ExecutionPolicyError(f"{name} must be a non-negative integer")
++    return value
+ 
+ 
+ def _positive_int(value: Any, *, name: str) -> int:
+@@ -127,6 +136,10 @@ def load_execution_policy(path: str | Path | None = None) -> ExecutionPolicy:
+             root.get("monitor_max_watched_objects", monitoring_defaults["monitor_max_watched_objects"]),
+             name="monitor_max_watched_objects",
+         ),
++        monitor_default_delay_seconds=_delay_seconds(
++            root.get("monitor_default_delay_seconds", monitoring_defaults["monitor_default_delay_seconds"]),
++            name="monitor_default_delay_seconds",
++        ),
+     )
+ 
+ 
+diff --git a/alertissimo/data_layer/execution/policy.yaml b/alertissimo/data_layer/execution/policy.yaml
+index fc864fb..5a94e9f 100644
+--- a/alertissimo/data_layer/execution/policy.yaml
++++ b/alertissimo/data_layer/execution/policy.yaml
+@@ -27,3 +27,5 @@ evidence_latest_walk_max_calls: 1000
+ # Defaults for monitor batch and for a program watching a fixed population.
+ monitor_min_batch_seconds: 900
+ monitor_max_watched_objects: 100
++# Polling overlap when no declared cadence or successful audit sample is available.
++monitor_default_delay_seconds: 3600
+diff --git a/alertissimo/data_layer/runtime/capability_graph.py b/alertissimo/data_layer/runtime/capability_graph.py
+index 2592b6c..d204729 100644
+--- a/alertissimo/data_layer/runtime/capability_graph.py
++++ b/alertissimo/data_layer/runtime/capability_graph.py
+@@ -47,6 +47,7 @@ class EndpointCapability:
+     output_format_params: tuple[str, ...] = ()
+     # Required caller inputs after parameter and transport defaults are applied.
+     required_params: tuple[str, ...] = ()
++    data_availability: str | None = None
+ 
+ 
+ @dataclass(frozen=True)
+@@ -512,6 +513,7 @@ def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGrap
+                     if isinstance(declaration, dict) and declaration.get("required")
+                     and declaration.get("default") is None and name not in fixed_params
+                 )),
++                data_availability=spec.get("data_availability"),
+             ))
+ 
+         payload_defs = _dict(mappings_doc.get("payloads"), f"{mapping_path}: payloads")
+diff --git a/alertissimo/data_layer/transforms/sql.py b/alertissimo/data_layer/transforms/sql.py
+index 88631ce..000aa0f 100644
+--- a/alertissimo/data_layer/transforms/sql.py
++++ b/alertissimo/data_layer/transforms/sql.py
+@@ -17,7 +17,7 @@ _NATIVE_TOKENS = re.compile(
+     r"""|--|/\*|[A-Za-z_][A-Za-z0-9_]*|\S""",
+     re.DOTALL,
+ )
+-_LASAIR_NATIVE_TABLES = frozenset({"objects", "objects_ext", "sherlock_classifications", "crossmatch_tns"})
++_LASAIR_NATIVE_TABLES = frozenset({"objects", "sherlock_classifications", "crossmatch_tns"})
+ _LASAIR_NATIVE_COLUMNS = {
+     "ztf": "objects.objectId,objects.ramean,objects.decmean,objects.jdmax,objects.jdmin,objects.ncand",
+     "lsst": ("objects.diaObjectId,objects.ra,objects.decl,objects.firstDiaSourceMjdTai,"
+@@ -39,7 +39,7 @@ def lasair_native_params(text: str, origin: str) -> dict:
+             qualifier = left.strip("`").lower()
+             if qualifier not in _LASAIR_NATIVE_TABLES:
+                 raise ValueError(f"Lasair cannot infer a native table join for {qualifier!r}")
+-            if qualifier not in {"objects", "objects_ext"}:
++            if qualifier != "objects":
+                 joins.add(qualifier)
+     return {"selected": _LASAIR_NATIVE_COLUMNS[origin], "tables": ",".join(("objects", *sorted(joins))),
+             "conditions": text, "limit": 1000, "offset": 0}
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index b078cc8..9c2dba0 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -121,13 +121,19 @@ keeps the original text alongside the issued parameters, and citations name
+ the answered route. <code>alertissimo.api.monitor_dsl</code> runs a batch monitor through
+ the ordinary planner and executor. Pass a local <code>state_path</code> and iterate over
+ the <code>MonitorBatch</code> results. Each successful batch checkpoints its start time
+-and reported survey/object pairs. The first batch looks back one interval.
+-Structured searches intersect that polling window with any authored window.
++and reported survey/object pairs. The first batch starts with one interval.
++Structured searches extend the lower bound by the declared cadence or the
++measured lag, with a one-hour policy default when both are unavailable.
++A search spanning several broker/survey pairs uses their largest lookback
++to keep a shared candidate population. Relative authored windows get the same
++overlap. Absolute authored windows keep their original bounds.
+ Explicit object lists and watch fragments refresh their IDs. The first poll
+ uses the lookback window. Later polls compare each broker's latest detection
+ with the last one recorded for that object, including detections delivered
+-after their observation window. A watch fragment takes its IDs and brokers from
+-the previous result's final Portfolios.</p>
++after their observation window. A discovery reports each object once. A watch
++reports an object again when its newest reported detection time advances. A
++watch fragment takes its IDs and brokers from the previous result's final
++Portfolios.</p>
+ <p>Native monitors repeat the original request and warn from 90 percent of the
+ physical ceiling. Each batch retains the original provider receipts and exposes
+ new objects in its result view. If supplied, the delivery handler receives
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index 4bb4acc..ede1588 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -77,7 +77,7 @@
+ <li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. ANTARES <code>search</code> also has a fixed upper ceiling of 3000 loci. Narrow your search if the ceiling is reached.</li>
+ </ul>
+ <p><strong>Run-wide evidence budgets.</strong> Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.</p>
+-<p><strong>Monitoring policy.</strong> Minimum batch interval 900 seconds. Maximum 100 watched objects per program.</p>
++<p><strong>Monitoring policy.</strong> Minimum batch interval 900 seconds. Maximum 100 watched objects per program. Default polling overlap 3600 seconds when a broker and survey lack a declared cadence or measured lag.</p>
+ <p>The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
+ Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.</p>
+ <h2 id="alerce-lsst">alerce / LSST<a class="headerlink" href="#alerce-lsst" title="Link to this section">#</a></h2>
+diff --git a/docs/limits.md b/docs/limits.md
+index bd72ad8..783f60c 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -10,7 +10,7 @@ One row is one item returned by a provider. ALeRCE and Lasair object queries ret
+ 
+ **Run-wide evidence budgets.** Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.
+ 
+-**Monitoring policy.** Minimum batch interval 900 seconds. Maximum 100 watched objects per program.
++**Monitoring policy.** Minimum batch interval 900 seconds. Maximum 100 watched objects per program. Default polling overlap 3600 seconds when a broker and survey lack a declared cadence or measured lag.
+ 
+ The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
+ Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.
+diff --git a/scripts/provider_limits.py b/scripts/provider_limits.py
+index ec1d07c..c3a79c5 100644
+--- a/scripts/provider_limits.py
++++ b/scripts/provider_limits.py
+@@ -189,7 +189,9 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+         "A policy stop means the search stopped before completeness was established.",
+         "",
+         f"**Monitoring policy.** Minimum batch interval {policy['monitor_min_batch_seconds']} seconds. "
+-        f"Maximum {policy['monitor_max_watched_objects']} watched objects per program.",
++        f"Maximum {policy['monitor_max_watched_objects']} watched objects per program. "
++        f"Default polling overlap {policy['monitor_default_delay_seconds']} seconds "
++        "when a broker and survey lack a declared cadence or measured lag.",
+         "",
+         "The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. "
+         "The audit reports differences for review and leaves the declarations for a normal PR.",
+diff --git a/tests/test_dsl_delivery.py b/tests/test_dsl_delivery.py
+index 659a81d..ad45d6f 100644
+--- a/tests/test_dsl_delivery.py
++++ b/tests/test_dsl_delivery.py
+@@ -203,6 +203,7 @@ def test_native_antares_rejects_at_3000_before_survey_filtering(graph, monkeypat
+     ("lasair", "objects.ncand > 3 LIMIT 10", "Alertissimo sets"),
+     ("lasair", "objects.ncand > 3 -- comment", "without comments"),
+     ("lasair", "watchlist_hits.name = 'x'", "cannot infer"),
++    ("lasair", "objects_ext.ra > 3", "cannot infer"),
+ ])
+ def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, text, message):
+     source = f"objects from ztf via {broker}\nwhere native {json.dumps(text)}"
+diff --git a/tests/test_dsl_monitor_batch.py b/tests/test_dsl_monitor_batch.py
+index 856d9f2..ffa8ea6 100644
+--- a/tests/test_dsl_monitor_batch.py
++++ b/tests/test_dsl_monitor_batch.py
+@@ -70,34 +70,43 @@ class Broker:
+ 
+ def test_structured_poll_checks_detections_and_resumes_from_the_committed_window(graph, clock, tmp_path):
+     path = tmp_path / "batch.json"
++    availability = tmp_path / "availability.json"
++    lag = timedelta(minutes=40)
++    delayed = NOW - timedelta(minutes=30)
++    availability.write_text(json.dumps({"ztf": {"routes": {"alerce/ztf/query_objects": {"samples": [
++        {"status": "ok", "lag_seconds": lag.total_seconds()},
++        {"status": "unavailable"},
++    ]}}}}))
+ 
+     def read(endpoint, params):
+         if endpoint == "query_objects":
+-            return {"items": [
+-                {"oid": FIRST, "meanra": 10, "meandec": 2, "lastmjd": mjd(clock.now - timedelta(minutes=3))},
+-                {"oid": SECOND, "meanra": 10, "meandec": 2, "lastmjd": mjd(NOW + timedelta(minutes=12))},
+-            ]}
++            rows = [{"oid": FIRST, "meanra": 10, "meandec": 2, "lastmjd": mjd(clock.now - timedelta(minutes=3))}]
++            if clock.now > NOW:
++                rows.append({"oid": SECOND, "meanra": 10, "meandec": 2, "lastmjd": mjd(delayed)})
++            return {"items": rows}
+         assert endpoint == "query_lightcurve"
+         oid = params["oid"]
+-        observed = clock.now - timedelta(minutes=3) if oid == FIRST else NOW + timedelta(minutes=12)
++        observed = clock.now - timedelta(minutes=3) if oid == FIRST else delayed
+         return {"detections": [{"oid": oid, "candid": 1, "mjd": mjd(observed), "fid": 1, "magpsf": 20,
+                                 "sigmapsf": 0.1}], "non_detections": []}
+ 
+     executor = Broker(read)
+     source = "objects from ztf via alerce\nmonitor batch 15min"
+-    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor)) as runner:
++    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor,
++                                 availability_path=availability)) as runner:
+         initial = next(runner)
+         assert ids(initial) == [("ztf", FIRST)]
+         assert (initial.start, initial.end) == (NOW - INTERVAL, NOW)
+-        assert len(initial.results[0].staged.execution.steps[0].executions) == 3
+-    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor)) as runner:
++        assert len(initial.results[0].staged.execution.steps[0].executions) == 2
++    with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor,
++                                 availability_path=availability)) as runner:
+         resumed = next(runner)
+         assert ids(resumed) == [("ztf", SECOND)]
+         assert (resumed.start, resumed.end) == (NOW, NOW + INTERVAL)
+         assert ids(next(runner)) == []
+ 
+     time_filters = [params["lastmjd"][0] for _, _, endpoint, params in executor.calls if endpoint == "query_objects"]
+-    assert time_filters == pytest.approx([mjd(NOW - INTERVAL), mjd(NOW), mjd(NOW + INTERVAL)])
++    assert time_filters == pytest.approx([mjd(NOW - INTERVAL - lag), mjd(NOW - lag), mjd(NOW + INTERVAL - lag)])
+     assert clock.delays == [900, 900]
+     state = json.loads(path.read_text())
+     assert state["last_run_utc"] == (NOW + 2 * INTERVAL).isoformat()
+@@ -111,7 +120,8 @@ def test_structured_authored_window_intersects_the_batch_window(graph, clock, tm
+         batch = next(runner)
+     actual = batch.results[0].workflow.steps[0].time_context
+     assert actual.mode == "last"
+-    assert actual.start_time == NOW - timedelta(minutes=5) and actual.end_time == NOW
++    overlap = timedelta(seconds=executor.policy.monitor_default_delay_seconds)
++    assert actual.start_time == NOW - timedelta(minutes=5) - overlap and actual.end_time == NOW
+     assert executor.calls[0][-1]["lastmjd"] == pytest.approx([mjd(actual.start_time), mjd(actual.end_time)])
+ 
+ 
+@@ -128,14 +138,20 @@ def test_watch_polls_fixed_ids_and_requires_a_fresh_detection(graph, clock, tmp_
+ 
+     with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor, continue_from=prior)) as runner:
+         assert not next(runner).portfolios
++    # A C6 checkpoint stored watch identities in the discovery deduplication set.
++    legacy = json.loads(path.read_text())
++    legacy.pop("watch_reported_epochs")
++    legacy["reported"] = [["ztf", FIRST]]
++    path.write_text(json.dumps(legacy))
+     # The broker delivered a newer detection from before the last polling window.
+     payload["lastmjd"] = mjd(cut + timedelta(minutes=1))
+     with closing(api.monitor_dsl(source, state_path=path, graph=graph, executor=executor, continue_from=prior)) as runner:
+         assert ids(next(runner)) == [("ztf", FIRST)]
+         payload["lastmjd"] = mjd(NOW + timedelta(minutes=20))
++        assert ids(next(runner)) == [("ztf", FIRST)]
+         assert not next(runner).portfolios
+ 
+-    assert [params["oid"] for _, _, _, params in executor.calls] == [FIRST] * (4 if from_fragment else 3)
++    assert [params["oid"] for _, _, _, params in executor.calls] == [FIRST] * (5 if from_fragment else 4)
+     if prior:
+         assert prior.to_dict() == before
+ 
+diff --git a/tests/test_execution_policy.py b/tests/test_execution_policy.py
+index 4369cb0..2f2b64d 100644
+--- a/tests/test_execution_policy.py
++++ b/tests/test_execution_policy.py
+@@ -58,6 +58,7 @@ def test_default_execution_policy_is_loaded_from_yaml():
+     assert policy.max_auto_pages == 3
+     assert policy.monitor_min_batch_seconds == 900
+     assert policy.monitor_max_watched_objects == 100
++    assert policy.monitor_default_delay_seconds == 3600
+     assert policy.source_path.name == "policy.yaml"
+ 
+ 
+@@ -66,11 +67,13 @@ def test_monitor_policy_loads_custom_limits_and_defaults_older_files(tmp_path):
+     policy = yaml.safe_load(defaults.source_path.read_text())
+     path = tmp_path / "policy.yaml"
+     policy.pop("monitor_min_batch_seconds")
++    policy.pop("monitor_default_delay_seconds")
+     policy["monitor_max_watched_objects"] = 25
+     path.write_text(yaml.safe_dump(policy))
+     local = load_execution_policy(path)
+     assert local.monitor_min_batch_seconds == defaults.monitor_min_batch_seconds
+     assert local.monitor_max_watched_objects == 25
++    assert local.monitor_default_delay_seconds == defaults.monitor_default_delay_seconds
+     policy["monitor_min_batch_seconds"] = 0
+     path.write_text(yaml.safe_dump(policy))
+     with pytest.raises(ExecutionPolicyError, match="monitor_min_batch_seconds"):
+diff --git a/tests/test_orchestration_fink_time.py b/tests/test_orchestration_fink_time.py
+index 1625839..9566916 100644
+--- a/tests/test_orchestration_fink_time.py
++++ b/tests/test_orchestration_fink_time.py
+@@ -5,6 +5,7 @@ capture or a claim about the deployed Java client's version.
+ """
+ 
+ from copy import deepcopy
++from contextlib import closing
+ from datetime import datetime, timedelta, timezone
+ import json
+ from pathlib import Path
+@@ -13,6 +14,7 @@ import shutil
+ import pytest
+ import yaml
+ 
++from alertissimo import api
+ from alertissimo.api import execute_dsl, validate_dsl
+ from alertissimo.data_layer.execution import RegistryEndpointExecutor, TransportResult
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+@@ -95,6 +97,25 @@ def identities(portfolios):
+     return {summary_object_identity(portfolio)[1] for portfolio in portfolios}
+ 
+ 
++def test_batch_covers_the_declared_fink_ztf_daily_delay(graph, monkeypatch, tmp_path):
++    transport = ReplayTransport(rows=[])
++    current = NOW
++
++    def wait(seconds):
++        nonlocal current
++        current += timedelta(seconds=seconds)
++
++    monkeypatch.setattr(api, "_monitor_now", lambda: current)
++    monkeypatch.setattr(api, "sleep", wait)
++    executor = RegistryEndpointExecutor(transports={"rest": transport})
++    source = program("15min", "monitor batch 15min")
++    with closing(api.monitor_dsl(source, state_path=tmp_path / "fink.json", graph=graph, executor=executor)) as runner:
++        assert not next(runner).portfolios
++        transport.rows.append(alert(IDS[0], 59019.25, 1))
++        assert identities(next(runner).portfolios) == {IDS[0]}
++        assert not next(runner).portfolios
++
++
+ @pytest.mark.parametrize("window", ["10d", "[2020-06-10T02:00:00+02:00, 2020-06-20T02:00:00+02:00]"])
+ def test_closed_scientific_edges_survive_native_prefix_scanning(graph, window):
+     transport = ReplayTransport()
