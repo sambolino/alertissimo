@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
 import os
 import re
 from time import perf_counter
@@ -228,18 +229,30 @@ class RegistryEndpointExecutor:
                 else transport.execute(spec, params)
             )
         except Exception as error:
-            for name, contract in spec.params.items():
-                ceiling = (contract or {}).get("auto_page_size_max")
-                if ceiling is None or name not in params:
-                    continue
-                status, detail = http_error_detail(error)
-                if (status is not None and 400 <= status < 500 and status != 429
-                        and re.search(rf"\b{re.escape(name)}\b", detail)):
-                    route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
-                    raise ProviderLimitMismatchError(
-                        f"provider_limit_mismatch: {route} returned HTTP {status} for "
-                        f"{name}={params[name]} (declared maximum {ceiling})."
-                    ) from error
+            limits = {
+                name: ceiling for name, contract in spec.params.items()
+                if name in params and (ceiling := (contract or {}).get("auto_page_size_max")) is not None
+            }
+            lasair_query = spec.broker == "lasair" and spec.endpoint == "query"
+            if not limits and not lasair_query:
+                raise
+            status, detail = http_error_detail(error)
+            if lasair_query and status == 400:
+                try:
+                    payload = json.loads(detail)
+                except json.JSONDecodeError:
+                    payload = None
+                if isinstance(payload, dict) and isinstance(payload.get("error"), str):
+                    # Lasair can echo the SQL, including LIMIT, in its query error.
+                    raise ValueError(f"Lasair rejected the query (HTTP 400): {payload['error']}") from error
+            if status is not None and 400 <= status < 500 and status != 429:
+                for name, ceiling in limits.items():
+                    if re.search(rf"\b{re.escape(name)}\b", detail):
+                        route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
+                        raise ProviderLimitMismatchError(
+                            f"provider_limit_mismatch: {route} returned HTTP {status} for "
+                            f"{name}={params[name]} (declared maximum {ceiling})."
+                        ) from error
             raise
         if not isinstance(result, TransportResult):
             raise TypeError("endpoint transports must return TransportResult")

@@ -39,7 +39,8 @@ opaque candidate source on the search step. A native query's text or the saved
 topic name is preserved verbatim. Other `where` terms become a local filter
 over the returned candidates. One-off native discovery uses Lasair's query
 or the ANTARES search iterator for the requested survey. Lasair receives the
-original conditions, with Alertissimo controlling the tables, projection and
+original conditions and each table prefix as written. Lasair validates the
+table names and reports query errors. Alertissimo sets the projection and
 row limit. ANTARES receives the decoded query and counts all delivered loci
 before keeping those with an identity in the requested survey. The receipt
 keeps the original text alongside the issued parameters, and citations name
