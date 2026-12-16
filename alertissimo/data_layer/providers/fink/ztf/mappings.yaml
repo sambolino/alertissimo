@@ -287,6 +287,12 @@ mappings:
   - sso#i:jdstarthist
   - latests#i:jdstarthist
   - anomaly#i:jdstarthist
+  summary@ztf:fink.provenance.position_basis:
+  - conesearch#i:ra
+  summary@ztf:fink.position.ra:
+  - conesearch#i:ra
+  summary@ztf:fink.position.dec:
+  - conesearch#i:dec
   summary@ztf:fink.time.last_mjd:
   - objects#i:jdendhist
   - sso#i:jdendhist
@@ -935,6 +941,8 @@ mappings:
   - objects#i:fink_broker_version
   - anomaly#i:fink_broker_version
 transforms:
+  summary@ztf:fink.provenance.position_basis:
+    conesearch#i:ra: {type: value_map, map: {}, default: representative_detection}
   classification@anomaly_detection:fink.assessment.anomaly.flag:
     anomaly#i:objectId:
       type: value_map

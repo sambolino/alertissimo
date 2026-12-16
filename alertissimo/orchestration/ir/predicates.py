@@ -82,6 +82,12 @@ class PredicateLiteral(PredicateModel):
         return value
 
 
+def cone_separation_reference(reference: SemanticReference) -> bool:
+    """Identify the local scalar fields produced by cone discovery."""
+    return (reference.semantic_type == "summary" and reference.producer in (None, "alertissimo")
+            and reference.field_path in {"separation.total", "separation.reference", "separation.method"})
+
+
 class ElementReference(PredicateModel):
     """A path relative to the innermost count condition's element."""
 

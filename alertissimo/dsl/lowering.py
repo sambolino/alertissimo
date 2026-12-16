@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph
 from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, headline_reference
 from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
+from alertissimo.orchestration.ir.predicates import cone_separation_reference
 from alertissimo.orchestration.ir import (
     BooleanPredicate,
     ClassifyStep,
@@ -367,8 +368,11 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
             or validate_step_capabilities(candidate, graph).status == "supported"):
             return None
     references = tuple(iter_semantic_references(predicate))
+    cone_condition = any(isinstance(clause, InsideClause) for clause in initial) and any(
+        cone_separation_reference(ref) for ref in references
+    )
     classification_only = all(ref.semantic_type in {"summary", "classification"} for ref in references)
-    if classification_only and not (
+    if classification_only and not cone_condition and not (
         any(_summary_feature_reference(ref) for ref in references)
         and all(ref.semantic_type == "summary" for ref in references)
     ):
@@ -385,8 +389,8 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
         # requested field is already supplied there. Enrichment then receives
         # only survivors. Collections still need their explicit local stage;
         # headline derivability alone does not prove the policy's recipe material.
-        if (not contains_collection_predicate(predicate)
-            and not any(classification_derived_reference(ref) for ref in iter_semantic_references(predicate))):
+        if (not cone_condition and not contains_collection_predicate(predicate)
+            and not any(classification_derived_reference(ref) for ref in references)):
             try:
                 candidate, _ = _candidate_operation(surface, record_types=record_types)
             except SurfaceLoweringError:
@@ -464,6 +468,13 @@ def _append_pair_initial_evidence(steps, predicate, graph, surface, record_types
             discovery = [step.model_copy(update={"sources": [pair]}) for step in steps
                          if isinstance(step, (SearchStep, LookupStep))]
             absent.difference_update(summaries - set(initial_material_gaps(predicate, discovery, graph)))
+            cone_fields = {ref.qualified_record_type + "." + ref.field_path for ref in iter_semantic_references(predicate)
+                           if cone_separation_reference(ref)}
+            cones = [step for step in steps if isinstance(step, ConeSearchStep)]
+            # A broker-qualified cone distance can be unknown on objects discovered
+            # only by another broker. Evaluate that absence in the local condition.
+            if cone_fields and cones:
+                absent.difference_update(cone_fields - set(initial_material_gaps(predicate, cones, graph)))
         return tuple(sorted(absent))
     missing = set(material_gaps())
     references = tuple(iter_semantic_references(predicate))
@@ -1334,8 +1345,11 @@ def _lower_surface_intent(
         record_types=record_types,
     )
     evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types, graph=graph) if graph is not None else None
+    local_cone_condition = (isinstance(candidate_step, ConeSearchStep) and candidate_step.predicate is not None
+                            and any(cone_separation_reference(ref)
+                                    for ref in iter_semantic_references(candidate_step.predicate)))
     legacy_material_predicate = (
-        candidate_step.predicate if surface.provider_selection is not None
+        candidate_step.predicate if surface.provider_selection is not None or (local_cone_condition and evidence_predicate is None)
         else _initial_material_predicate(surface, candidate_step)
     )
     material_predicate = evidence_predicate or legacy_material_predicate

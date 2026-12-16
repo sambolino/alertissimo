@@ -16,6 +16,7 @@ from typing import Protocol
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
 from alertissimo.data_layer.execution.executor import EndpointPaginationError, ExecutionPolicyLimitError
 from alertissimo.data_layer.execution.policy import load_execution_policy
+from alertissimo.orchestration.derivation.derive import apply_cone_separation
 from alertissimo.orchestration.runtime.runner import _is_evidence_plan, _execute_evidence_call
 from alertissimo.data_layer.transforms.temporal import utc_instant
 from alertissimo.data_layer.representations import Portfolio
@@ -1007,7 +1008,7 @@ def execute_staged_workflow_run(
                 succeeded = succeeded.model_copy(update={"warnings": tuple(warnings)})
                 updated_run = _updated_run(updated_run, succeeded)
             view = apply_classification_selection(step, view)
-            view = apply_time_selection(step, succeeded, view)
+            view = apply_cone_separation(step, apply_time_selection(step, succeeded, view))
             view = apply_search_selection(step, view, succeeded)
             if isinstance(step, ConfirmStep):
                 source_reference = succeeded.material_input_from
@@ -1368,7 +1369,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                 # A native window can be an overbroad response. Recheck its
                 # membership before acquiring evidence or counting a survivor;
                 # the preserved probe view will not be selected again later.
-                own = apply_time_selection(search, root_owner, own)
+                own = apply_cone_separation(search, apply_time_selection(search, root_owner, own))
                 view = StepPortfolioResult(step_index=0, executions=own.executions,
                     materialized_portfolios=tuple(p for p in own.portfolios if summary_object_identity(p) == identity))
                 mini = execute_staged_workflow_run(prefix_run, registry, counted, graph=graph,

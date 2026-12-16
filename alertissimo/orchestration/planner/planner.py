@@ -27,6 +27,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     canonical_semantic_noun,
 )
 from alertissimo.orchestration.ir.models import (
+    ConeSearchStep,
     ConfirmStep,
     DELIVERY_LANGUAGE_VERSION,
     DeriveStep,
@@ -1010,7 +1011,11 @@ def _counterpart_plans(step, graph):
             plan.broker, plan.origin, plan.endpoint)
             if field.semantic_record_type == f"summary@{plan.origin}:{plan.broker}"
             and (columns is None or field.raw_field in columns)}
-        return {"position.ra", "position.dec"} <= fields
+        # A position basis marks coordinates taken from a representative detection.
+        return (
+            {"position.ra", "position.dec"} <= fields
+            and "provenance.position_basis" not in fields
+        )
 
     try:
         plans = list(plan_step(_counterpart_cone(step), graph))
@@ -1281,6 +1286,15 @@ def plan_workflow(
                 endpoint_plans = grouped
             else:
                 endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
+            if previous_run is not None and step_run.step_index < previous_count and isinstance(step, ConeSearchStep):
+                recorded = previous_run.steps[step_run.step_index].endpoint_plans
+                additions = endpoint_plans[len(recorded):]
+                # New optional positional evidence cannot alter a completed cone's
+                # physical prefix. Replay can derive only from its captured records.
+                if recorded and additions and endpoint_plans[:len(recorded)] == recorded and all(
+                    not plan.required and plan.candidate_input_from_plan is not None for plan in additions
+                ):
+                    endpoint_plans = recorded
         earlier.append(StepRun(
             step_index=step_run.step_index, state=StepRunState.PLANNED,
             endpoint_plans=endpoint_plans,

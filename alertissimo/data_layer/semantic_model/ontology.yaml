@@ -1912,7 +1912,8 @@ levels:
 
 <summary>:
   level: L0
-  description: "Object-level aggregate summaries"
+  description: "Object-level aggregate summaries. Cone discovery can add a summary@alertissimo:<broker> with the great-circle separation in arcseconds from that broker's summary position to the ICRS cone centre. Its derived_from edge identifies the position used. The separation describes geometry and can be interpreted with the originating position's uncertainty."
+  $ref: <separation>
   $ref: <time>(L0)
   $ref: <identity>(L0)
   $ref: <position>(L0)

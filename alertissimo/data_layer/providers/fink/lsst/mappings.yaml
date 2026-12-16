@@ -78,10 +78,14 @@ mappings:
   summary@lsst:fink.time.last_mjd:
   - objects#r:lastDiaSourceMjdTai
   - conesearch#r:lastDiaSourceMjdTai
+  summary@lsst:fink.provenance.position_basis:
+  - conesearch#r:ra
   summary@lsst:fink.position.ra:
   - objects#r:ra
+  - conesearch#r:ra
   summary@lsst:fink.position.dec:
   - objects#r:dec
+  - conesearch#r:dec
   summary@lsst:fink.position.ra.error:
   - objects#r:raErr
   summary@lsst:fink.position.dec.error:
@@ -1070,6 +1074,8 @@ mappings:
   - sources#r:templateMjdMax
   - conesearch#r:templateMjdMax
 transforms:
+  summary@lsst:fink.provenance.position_basis:
+    conesearch#r:ra: {type: value_map, map: {}, default: representative_detection}
   data_product@lsst:fink.payload:
     cutouts_array#b:cutoutScience: {object_key: science}
     cutouts_array#b:cutoutTemplate: {object_key: template}

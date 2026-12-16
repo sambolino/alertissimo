@@ -69,7 +69,8 @@ def _finite_coordinate(value: Any, *, name: str) -> float:
 def _summary_positions(portfolio: Portfolio) -> tuple[tuple[float, float], ...]:
     positions: list[tuple[float, float]] = []
     for record in portfolio.records:
-        if record.semantic_type.split("@", 1)[0] != "summary":
+        if (record.semantic_type.split("@", 1)[0] != "summary"
+                or record.get("provenance.position_basis") == "representative_detection"):
             continue
         ra_value = record.get("position.ra")
         dec_value = record.get("position.dec")

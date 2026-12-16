@@ -1234,6 +1234,8 @@ def normalize_workflow_execution(
     never stored back as the base normalization.
     """
 
+    from alertissimo.orchestration.derivation.derive import apply_cone_separation
+
     _validate_workflow_alignment(result, allow_partial_evidence=_allow_partial_evidence)
     # Graph-backed evidence helpers also need the registry for raw payload and
     # identity declarations, including scalar headline replay without components.
@@ -1319,8 +1321,9 @@ def normalize_workflow_execution(
             })
         if isinstance(step, SearchStep):
             own = apply_walk_cutoff(step_run, own)
+        selected = apply_cone_separation(step, apply_time_selection(step, step_run, own))
         view = apply_classification_selection(step, _materialize_enrichment_view(
-            step_run, apply_search_selection(step, apply_time_selection(step, step_run, own), step_run), normalized_steps,
+            step_run, apply_search_selection(step, selected, step_run), normalized_steps,
             physical_executions=active_step_execution(step_run, step_result)[1].executions,
         ))
         if isinstance(step, GetStep) and step.evidence_for is not None:

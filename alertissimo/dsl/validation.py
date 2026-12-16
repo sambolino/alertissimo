@@ -24,6 +24,7 @@ from .fragment import fragment_surface_context
 from .surface import (
     ExportClause,
     FilterClause,
+    InsideClause,
     LatestClause,
     LookupCandidateSet,
     MonitorClause,
@@ -318,13 +319,22 @@ def extract_semantic_record_references(
 def resolve_order_reference(expression, surface, semantic_paths, *, base_workflow=None):
     """Resolve one scalar in the final material scope; never choose a broker."""
     from alertissimo.orchestration.results import ResultOrderSpec
-    from alertissimo.orchestration.ir import GetStep, SearchStep, LookupStep
+    from alertissimo.orchestration.ir import ConeSearchStep, GetStep, SearchStep, LookupStep
+    from alertissimo.orchestration.ir.predicates import cone_separation_reference
 
     key = ResultOrderSpec(expression=expression)
     reference = key.reference
     material = set()
+    cone_field = cone_separation_reference(reference)
+    if cone_field:
+        if any(isinstance(clause, InsideClause) for clause in surface.clauses):
+            material.update(("alertissimo", broker, origin) for origin in surface.candidates.origins
+                            for broker in surface.candidates.effective_brokers)
+        for step in base_workflow.steps if base_workflow is not None else ():
+            if isinstance(step, ConeSearchStep):
+                material.update(("alertissimo", source.broker, source.origin) for source in step.sources)
     for origin in surface.candidates.origins:
-        if reference.semantic_type == "summary":
+        if reference.semantic_type == "summary" and not cone_field:
             material.update((origin, broker, origin)
                             for broker in surface.candidates.effective_brokers or (None,))
     for clause in surface.clauses:
@@ -346,7 +356,7 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
     for step in base_workflow.steps if base_workflow is not None else ():
         noun = ("summary" if isinstance(step, (SearchStep, LookupStep))
                 else step.op.removeprefix("get_") if isinstance(step, GetStep) else None)
-        if noun != reference.semantic_type:
+        if noun != reference.semantic_type or cone_field:
             continue
         for source in step.sources:
             for origin in ((source.origin,) if source.origin else surface.candidates.origins):
