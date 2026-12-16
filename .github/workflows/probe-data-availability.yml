@@ -13,13 +13,13 @@ on:
         type: string
         required: true
       ra:
-        description: Observed field right ascension in degrees
+        description: Cone right ascension in degrees (leave both coordinates blank to use Lasair)
         type: string
-        required: true
+        required: false
       dec:
-        description: Observed field declination in degrees
+        description: Cone declination in degrees (leave both coordinates blank to use Lasair)
         type: string
-        required: true
+        required: false
       radius:
         description: Cone radius in arcseconds
         type: string
@@ -57,10 +57,13 @@ jobs:
           PROBE_RA: ${{ inputs.ra }}
           PROBE_DEC: ${{ inputs.dec }}
           PROBE_RADIUS: ${{ inputs.radius }}
-        run: >-
-          PYTHONPATH=. python scripts/probe_data_availability.py
-          --survey "$PROBE_SURVEY" --night "$PROBE_NIGHT"
-          --ra="$PROBE_RA" --dec="$PROBE_DEC" --radius="$PROBE_RADIUS"
+        run: |
+          coordinates=()
+          if [[ -n "$PROBE_RA" ]]; then coordinates+=(--ra="$PROBE_RA"); fi
+          if [[ -n "$PROBE_DEC" ]]; then coordinates+=(--dec="$PROBE_DEC"); fi
+          PYTHONPATH=. python scripts/probe_data_availability.py \
+            --survey "$PROBE_SURVEY" --night "$PROBE_NIGHT" \
+            --radius="$PROBE_RADIUS" "${coordinates[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: provider-data-availability

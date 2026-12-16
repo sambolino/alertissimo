@@ -114,4 +114,6 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 
 Lag is measured from request time to the newest detection time in the sampled response. Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.
 
+The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object returned by Lasair for the selected survey.
+
 No observing-window probes have been published.

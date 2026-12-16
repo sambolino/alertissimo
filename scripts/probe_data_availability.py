@@ -26,6 +26,10 @@ PROBE_INTERVAL_SECONDS = 15 * 60
 PROBE_SAMPLES = 24
 MJD_EPOCH = datetime(1858, 11, 17, tzinfo=timezone.utc)
 CONE_SUMMARY_MAX = 25
+LASAIR_OBJECT_FIELDS = {
+    "ztf": ("objectId", "jdmax", "ramean", "decmean"),
+    "lsst": ("diaObjectId", "lastDiaSourceMjdTai", "ra", "decl"),
+}
 
 
 @dataclass(frozen=True)
@@ -65,8 +69,7 @@ def _rows(payload, wrapper):
 
 def _lasair_epochs(route, field, requested, read):
     ztf = route.survey == "ztf"
-    column = "jdmax" if ztf else "lastDiaSourceMjdTai"
-    id_field = "objectId" if ztf else "diaObjectId"
+    id_field, column, _, _ = LASAIR_OBJECT_FIELDS[route.survey]
     query = Route("lasair", route.survey, "query", route.sample)
     if route.route == "cone":
         rows = _rows(read(route, {**field, "requestType": "all"}), "objects")
@@ -94,6 +97,35 @@ def _lasair_epochs(route, field, requested, read):
         returned = {str(row[id_field]): row.get(column) for row in rows}
         return [returned.get(oid) for oid in ids[:CONE_SUMMARY_MAX]]
     return [row.get(column) for row in rows]
+
+
+def _valid_coordinates(ra, dec):
+    return (type(ra) in (int, float) and type(dec) in (int, float)
+            and 0 <= ra < 360 and -90 <= dec <= 90)
+
+
+def _lasair_center(survey, read):
+    id_field, epoch, ra_field, dec_field = LASAIR_OBJECT_FIELDS[survey]
+    route = Route("lasair", survey, "query", "Newest object at probe startup")
+    params = {
+        "selected": f"{id_field},{epoch},{ra_field},{dec_field}",
+        "tables": "objects",
+        "conditions": f"{epoch} IS NOT NULL ORDER BY {epoch} DESC, {id_field} DESC",
+        "offset": 0,
+        "limit": 1,
+    }
+    context = f"Cannot choose a cone centre from Lasair/{survey}"
+    action = "provide both --ra and --dec"
+    try:
+        rows = _rows(read(route, params), "items")
+    except Exception as error:
+        raise ValueError(f"{context} ({_limit_failure(error)}); {action}") from None
+    if not rows:
+        raise ValueError(f"{context} (no objects returned); {action}")
+    row = rows[0]
+    if not isinstance(row, dict) or not _valid_coordinates(row.get(ra_field), row.get(dec_field)):
+        raise ValueError(f"{context} (the newest object has no valid position); {action}")
+    return {"ra": row[ra_field], "dec": row[dec_field]}
 
 
 def _antares_epochs(route, field, read):
@@ -170,6 +202,8 @@ def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc
             sample_count=PROBE_SAMPLES):
     routes = discovery_routes(survey)
     started_at = now().isoformat()
+    if field.get("ra") is None and field.get("dec") is None:
+        field = {**field, **_lasair_center(survey, read)}
     series = {route.key: {"selection": route.sample, "samples": []} for route in routes}
     with ThreadPoolExecutor(max_workers=len(routes)) as pool:
         first_tick = timer()
@@ -185,11 +219,15 @@ def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Omit both --ra and --dec to use the newest Lasair object's position.",
+    )
     parser.add_argument("--survey", choices=("ztf", "lsst"))
     parser.add_argument("--night", type=date.fromisoformat, help="Local calendar date at the start of observations")
-    for axis in ("ra", "dec", "radius"):
-        parser.add_argument(f"--{axis}", type=float)
+    parser.add_argument("--ra", type=float, help="Cone right ascension in degrees, supplied with --dec")
+    parser.add_argument("--dec", type=float, help="Cone declination in degrees, supplied with --ra")
+    parser.add_argument("--radius", type=float, help="Cone radius in arcseconds")
     parser.add_argument("--output", type=Path, default=Path("availability.json"))
     parser.add_argument("--publish", type=Path, metavar="PROBE_RESULT")
     args = parser.parse_args(argv)
@@ -206,9 +244,10 @@ def main(argv=None):
         return
 
     field = {"ra": args.ra, "dec": args.dec, "radius": args.radius}
-    if (args.survey is None or args.night is None or any(value is None or not math.isfinite(value) for value in field.values())
-            or not (0 <= args.ra < 360 and -90 <= args.dec <= 90 and 0 < args.radius <= 1000)):
-        parser.error("provide a survey, observing night, RA in [0,360), Dec in [-90,90], and radius in (0,1000] arcsec")
+    if args.survey is None or args.night is None or args.radius is None or not 0 < args.radius <= 1000:
+        parser.error("provide a survey, observing night, and radius in (0,1000] arcsec")
+    if (args.ra is not None or args.dec is not None) and not _valid_coordinates(args.ra, args.dec):
+        parser.error("provide both --ra in [0,360) and --dec in [-90,90], or omit both for Lasair")
     socket.setdefaulttimeout(20)
     # These SDKs initialize overlapping Astropy modules. Load them before the
     # workers to avoid an import deadlock on the first simultaneous requests.
@@ -220,7 +259,10 @@ def main(argv=None):
     def read(route, params):
         return _limit_probe(route, params, registry, transports)
 
-    result = collect(args.survey, args.night, field, read)
+    try:
+        result = collect(args.survey, args.night, field, read)
+    except ValueError as error:
+        parser.exit(1, f"{parser.prog}: {error}\n")
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
 
 
