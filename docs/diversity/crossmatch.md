@@ -446,7 +446,7 @@ Fink/ZTF reports a failed SIMBAD lookup as "Fail" followed by an HTTP status, su
 
 ### Other gaps
 
-- **Fink ZTF objects have no object-level position,** so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.
+- **Fink ZTF cone results use the representative alert position** for `summary@alertissimo:fink.separation.total`. Cross-survey matching requires an object-level position, so Fink/ZTF remains deferred as a counterpart source.
 - **Lasair's Rubin crossmatches over a set** were fixed after the 12 December capture and are not in it.
 
 > **For astronomers**

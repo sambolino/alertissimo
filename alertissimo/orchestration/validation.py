@@ -39,7 +39,8 @@ from alertissimo.data_layer.runtime.classification_headline import (
 )
 from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
 from alertissimo.orchestration.ir.predicates import (
-    Predicate, SemanticReference, BooleanPredicate, and_predicates, iter_semantic_references, predicate_requires_reference,
+    Predicate, SemanticReference, BooleanPredicate, and_predicates, cone_separation_reference,
+    iter_semantic_references, predicate_requires_reference,
 )
 
 from .ir.models import (
@@ -711,6 +712,12 @@ def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = Fal
         for source in result.source_results:
             if source.status != "supported":
                 continue
+            if isinstance(step, ConeSearchStep):
+                missing.difference_update(
+                    ref.qualified_record_type + "." + ref.field_path
+                    for ref in iter_semantic_references(predicate)
+                    if cone_separation_reference(ref) and ref.channel in (None, source.source.broker)
+                )
             variants = required_material_variants(
                 source, graph, discovery_only=discovery_only and isinstance(step, SearchStep),
             )

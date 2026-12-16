@@ -190,6 +190,9 @@ def test_counterpart_pairs_plan_without_provider_calls_or_name_the_position_gap(
     root = validation.plan.steps[1].endpoint_plans[0]
     assert root.broker == broker and root.origin != origin
     assert root.candidate_input_from.step_index == 0
+    if broker == "fink":
+        assert any(plan.endpoint == "objects" and plan.required
+                   for plan in validation.plan.steps[1].endpoint_plans)
     estimate = validation.plan.expected_calls[f"{root.origin}/{broker}"]["evidence_calls_worst_case"]
     assert estimate == (None if broker in {"fink", "lasair"} else 2)
 

@@ -34,6 +34,21 @@ recipes:
           from: step.dec
         radius:
           from: step.radius
+    - endpoint: query
+      required: false
+      params:
+        selected:
+          value: objects.diaObjectId,objects.ra,objects.decl
+        tables:
+          value: objects
+        conditions:
+          from:
+            call: 0
+            path: summary.identity.object_id
+        limit:
+          value: 100
+        offset:
+          value: 0
   - latest_selection:
       call: 1
       complete: true

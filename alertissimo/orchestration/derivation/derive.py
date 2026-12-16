@@ -22,12 +22,14 @@ from alertissimo.data_layer.semantic_model import validate_portfolio_against_sem
 from alertissimo.orchestration.ir import (
     ColorColorStep,
     ColorMagnitudeStep,
+    ConeSearchStep,
     DeriveStep,
     LightcurveStep,
 )
 from alertissimo.orchestration.normalization.models import (
     StepPortfolioResult,
     WorkflowPortfolioResult,
+    summary_object_identity,
 )
 from alertissimo.orchestration.runtime import StepRunState
 
@@ -373,6 +375,62 @@ def _derive_photometry(portfolio, step):
                        records=tuple(records), edges=tuple(edges))
     validate_portfolio_against_semantic_model(result)
     return result
+
+
+def _cone_separation_portfolio(portfolio, centre):
+    from alertissimo.data_layer.transforms.astropy import angular_separation_arcsec
+
+    identity = summary_object_identity(portfolio)
+    if identity is None:
+        return portfolio
+    origin, oid = identity
+    positions = {}
+    prefix = f"summary@{origin}:"
+    for record in portfolio.records:
+        if not record.semantic_type.startswith(prefix) or str(record.get("identity.object_id")) != oid:
+            continue
+        ra = _finite_float(record.get("position.ra"))
+        dec = _finite_float(record.get("position.dec"))
+        if ra is not None and dec is not None and 0 <= ra < 360 and -90 <= dec <= 90:
+            broker = record.semantic_type.removeprefix(prefix)
+            positions.setdefault(broker, {}).setdefault((ra, dec), []).append(record.internal_record_id)
+    records, edges = list(portfolio.records), list(portfolio.edges)
+    existing = {record.internal_record_id for record in records}
+    reference = f"ICRS (RA {centre[0]} deg, Dec {centre[1]} deg)"
+    for broker, choices in positions.items():
+        if len(choices) != 1:
+            continue
+        position, parents = next(iter(choices.items()))
+        targets = sorted(parents, key=lambda item: item.value)
+        material = "\0".join((reference, *(target.value for target in targets)))
+        digest = sha256(material.encode()).hexdigest()[:24]
+        record_id = InternalRecordId(f"record:cone_separation:{digest}")
+        if record_id in existing:
+            continue
+        method = f"great-circle distance from the {broker} summary position"
+        records.append(SemanticRecord(record_id, f"summary@alertissimo:{broker}", {
+            "separation.total": angular_separation_arcsec(centre, position),
+            "separation.reference": reference,
+            "separation.method": method,
+        }))
+        edges.extend(SemanticEdge(InternalEdgeId(f"edge:cone_separation:{digest}:{index}"),
+                                  "--derived_from-->", record_id, target, {"method": method})
+                     for index, target in enumerate(targets))
+    if len(records) == len(portfolio.records):
+        return portfolio
+    return Portfolio(portfolio.internal_portfolio_id, executions=portfolio.executions,
+                     records=tuple(records), edges=tuple(edges))
+
+
+def apply_cone_separation(step, view):
+    """Add the cone's derived material before downstream predicates and ranking."""
+    if not isinstance(step, ConeSearchStep):
+        return view
+    centre = step.ra, step.dec
+    return StepPortfolioResult(
+        step_index=view.step_index, executions=view.executions,
+        materialized_portfolios=tuple(_cone_separation_portfolio(portfolio, centre) for portfolio in view.portfolios),
+    )
 
 
 def derive_portfolio(

@@ -34,6 +34,38 @@ is a pure presentation helper used by UI and JSON export. Execution preserves
 its scientific result order. An `order by` clause never selects candidates or
 refills latest slots.
 
+### Distance from the cone centre
+
+An `inside` search derives `summary@alertissimo:<broker>.separation.total`
+in arcseconds from that broker's normalized summary position to the ICRS cone
+centre. The record includes `separation.reference` and `separation.method`.
+Its `--derived_from-->` edge identifies the broker summary that supplied the
+position. Missing or conflicting positions leave the distance unavailable.
+
+The calculation uses the Vincenty great-circle formula,
+`atan2(hypot(cos δ₂ sin Δα, cos δ₁ sin δ₂ − sin δ₁ cos δ₂ cos Δα),
+sin δ₁ sin δ₂ + cos δ₁ cos δ₂ cos Δα)`, converted to arcseconds.
+This form preserves precision for small angles and remains stable near
+the poles and antipodes.
+
+ALeRCE supplies its mean object coordinates, ANTARES its locus coordinates,
+and Fink the coordinates of the representative alert row returned by the
+cone, marked as a representative detection in position provenance. Lasair
+supplies mean ZTF object coordinates or Rubin diaObject
+coordinates through a compact summary query for the cone IDs.
+Fink's `v:separation_degree` and Lasair's upstream separation stay in the
+physical receipts. Replay computes the derived distance from the captured
+summary positions and cone coordinates.
+
+The distance helps identify a target among neighbours and compare it with
+a host position or a transient localization. Differences between brokers
+can be smaller than an arcsecond because they use different positions for
+the same object. Compare each separation with the position and localization
+uncertainties when assessing an association. Use the field in `where`,
+`filter`, or `order by`. For example, `order by
+summary@alertissimo:lasair.separation.total` selects Lasair's distance
+for display order.
+
 DSL version 41 stores an explicit `where native` or `where topic` as an
 opaque candidate source on the search step. A native query's text or the saved
 topic name is preserved verbatim. Other `where` terms become a local filter

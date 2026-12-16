@@ -104,12 +104,21 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
         brokers_found = {"fink", "alerce"} if oid == SHARED else (
             {"fink"} if oid == FINK_ONLY else {"alerce"})
         assert found_by(result, portfolio) == {(origin, broker) for broker in brokers_found}
-        summaries = [r for r in portfolio.records if r.semantic_type.startswith("summary@")]
-        assert {r.semantic_type for r in summaries} == {
-            f"summary@{origin}:{broker}" for broker in brokers_found}
+        summaries = {record.semantic_type: record for record in portfolio.records
+                     if record.semantic_type.startswith("summary@")}
+        native_types = {f"summary@{origin}:{broker}" for broker in brokers_found}
+        distance_types = {f"summary@alertissimo:{broker}" for broker in brokers_found}
+        assert set(summaries) == native_types | distance_types
+        for broker in brokers_found:
+            native = summaries[f"summary@{origin}:{broker}"]
+            distance = summaries[f"summary@alertissimo:{broker}"]
+            assert distance.get("separation.total") == pytest.approx(0.0)
+            [edge] = [edge for edge in portfolio.edges if edge.subject == distance.internal_record_id]
+            assert edge.edge_type == "--derived_from-->"
+            assert edge.target == native.internal_record_id
         # Conflicting values remain independent assertions, never one fused row.
         if oid == SHARED:
-            assert {r.semantic_type: r.get("detection_count") for r in summaries} == {
+            assert {kind: summaries[kind].get("detection_count") for kind in native_types} == {
                 f"summary@{origin}:fink": 3,
                 # LSST search rows do not map n_det; only query_object does.
                 f"summary@{origin}:alerce": 9 if origin == "ztf" else None,

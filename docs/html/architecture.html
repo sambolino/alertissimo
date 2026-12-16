@@ -54,6 +54,7 @@
 <ul>
 <li><a href="#product-and-deployment">Product and deployment</a></li>
 <li><a href="#canonical-execution">Canonical execution</a><ul>
+<li><a href="#distance-from-the-cone-centre">Distance from the cone centre</a></li>
 <li><a href="#declarations-are-complementary">Declarations are complementary</a></li>
 </ul>
 </li>
@@ -110,6 +111,33 @@ legacy single-key views remain readable. <code>orchestration.results.apply_resul
 is a pure presentation helper used by UI and JSON export. Execution preserves
 its scientific result order. An <code>order by</code> clause never selects candidates or
 refills latest slots.</p>
+<h3 id="distance-from-the-cone-centre">Distance from the cone centre<a class="headerlink" href="#distance-from-the-cone-centre" title="Link to this section">#</a></h3>
+<p>An <code>inside</code> search derives <code>summary@alertissimo:&lt;broker&gt;.separation.total</code>
+in arcseconds from that broker's normalized summary position to the ICRS cone
+centre. The record includes <code>separation.reference</code> and <code>separation.method</code>.
+Its <code>--derived_from--&gt;</code> edge identifies the broker summary that supplied the
+position. Missing or conflicting positions leave the distance unavailable.</p>
+<p>The calculation uses the Vincenty great-circle formula,
+<code>atan2(hypot(cos δ₂ sin Δα, cos δ₁ sin δ₂ − sin δ₁ cos δ₂ cos Δα),
+sin δ₁ sin δ₂ + cos δ₁ cos δ₂ cos Δα)</code>, converted to arcseconds.
+This form preserves precision for small angles and remains stable near
+the poles and antipodes.</p>
+<p>ALeRCE supplies its mean object coordinates, ANTARES its locus coordinates,
+and Fink the coordinates of the representative alert row returned by the
+cone, marked as a representative detection in position provenance. Lasair
+supplies mean ZTF object coordinates or Rubin diaObject
+coordinates through a compact summary query for the cone IDs.
+Fink's <code>v:separation_degree</code> and Lasair's upstream separation stay in the
+physical receipts. Replay computes the derived distance from the captured
+summary positions and cone coordinates.</p>
+<p>The distance helps identify a target among neighbours and compare it with
+a host position or a transient localization. Differences between brokers
+can be smaller than an arcsecond because they use different positions for
+the same object. Compare each separation with the position and localization
+uncertainties when assessing an association. Use the field in <code>where</code>,
+<code>filter</code>, or <code>order by</code>. For example, <code>order by
+summary@alertissimo:lasair.separation.total</code> selects Lasair's distance
+for display order.</p>
 <p>DSL version 41 stores an explicit <code>where native</code> or <code>where topic</code> as an
 opaque candidate source on the search step. A native query's text or the saved
 topic name is preserved verbatim. Other <code>where</code> terms become a local filter

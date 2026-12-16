@@ -59,9 +59,13 @@ def test_active_scalar_cones_keep_their_coordinates_and_endpoint(broker, origin,
     call = bind_endpoint(step, plans[0], EndpointRegistry())
     assert call.params == {"ra": 120, "dec": -6, "radius": 30,
                            **({"n": 10000} if (broker, origin) == ("fink", "ztf") else {})}
-    assert [plan.endpoint for plan in plans] == (
-        ["cone", "query"] if (broker, origin) == ("lasair", "ztf") else [endpoint]
-    )
+    if broker == "lasair":
+        _, summary = plans
+        assert summary.endpoint == "query"
+        assert not summary.required
+        assert summary.candidate_input_from_plan.plan_index == 0
+    else:
+        assert len(plans) == 1
 
 
 @pytest.mark.parametrize("origin", ["lsst", "ztf"])
