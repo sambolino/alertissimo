@@ -12,9 +12,14 @@ start: expression
 ?not_expr: NOT not_expr                        -> not_expr
          | atom
 ?atom: "(" expression ")"                      -> grouped
+     | provider_selection
      | exists_expr
      | comparison
      | quantifier
+
+// Accepted only by the initial WHERE parser, outside the ontology expression.
+provider_selection: PROVIDER_SELECTION ESCAPED_STRING
+PROVIDER_SELECTION.3: /(?:native|topic)(?=\s+")/i
 
 exists_expr: EXISTS reference                   -> exists_prefix
            | reference EXISTS                   -> exists_suffix
@@ -63,6 +68,7 @@ REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" PRODUCER_NAME (":" /[A-Za-z][A-Za-z0-
 STRING: /"(?:\\.|[^"\\])*"/ | /'(?:\\.|[^'\\])*'/
 
 %import common.SIGNED_NUMBER
+%import common.ESCAPED_STRING
 %import common.WS
 %ignore WS
 %ignore /#[^\r\n]*/

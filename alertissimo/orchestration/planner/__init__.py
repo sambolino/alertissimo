@@ -2,6 +2,7 @@
 
 from alertissimo.orchestration.runtime import EndpointPlan, PredicateRealization, WorkflowRun
 from .planner import (
+    PendingExecutionError,
     PlanningAmbiguityError,
     PlanningDeferredError,
     PlanningError,
@@ -16,6 +17,7 @@ __all__ = [
     "EndpointPlan",
     "PredicateRealization",
     "WorkflowRun",
+    "PendingExecutionError",
     "PlanningAmbiguityError",
     "PlanningDeferredError",
     "PlanningError",

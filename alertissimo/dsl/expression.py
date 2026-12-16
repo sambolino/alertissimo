@@ -6,9 +6,10 @@ from ast import literal_eval
 from functools import lru_cache
 from importlib.resources import files
 from typing import Annotated, Literal, TypeAlias
+import json
 import math
 
-from lark import Lark, Token, Transformer, UnexpectedInput
+from lark import Lark, Token, Transformer, Tree, UnexpectedInput
 from lark.exceptions import VisitError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -296,20 +297,25 @@ class _ExpressionTransformer(Transformer):
 _TRANSFORMER = _ExpressionTransformer()
 
 
-def parse_expression(text: str) -> Expression:
-    """Parse one predicate expression without resolving ontology semantics."""
-
+def _parse_tree(text: str) -> Tree:
     value = text.strip()
     if not value:
         raise ExpressionParseError("expression cannot be empty")
     try:
-        result = _TRANSFORMER.transform(_expression_parser().parse(value))
+        return _expression_parser().parse(value)
     except UnexpectedInput as exc:
         raise ExpressionParseError(
             "invalid expression syntax",
             line=getattr(exc, "line", None),
             column=getattr(exc, "column", None),
         ) from exc
+
+
+def _parse_predicate_tree(tree: Tree) -> Expression:
+    if next(tree.find_data("provider_selection"), None) is not None:
+        raise ExpressionParseError("native and topic are only allowed in the initial where")
+    try:
+        result = _TRANSFORMER.transform(tree)
     except VisitError as exc:
         raise ExpressionParseError(str(exc.orig_exc)) from exc
     except (ValueError, SyntaxError) as exc:
@@ -321,6 +327,49 @@ def parse_expression(text: str) -> Expression:
     ):
         raise ExpressionParseError("parser did not produce a predicate expression")
     return result
+
+
+def parse_expression(text: str) -> Expression:
+    """Parse one predicate expression without resolving ontology semantics."""
+    return _parse_predicate_tree(_parse_tree(text))
+
+
+def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
+    """Extract at most one provider selection and keep the local predicate text."""
+    text = text.strip()
+    tree = _parse_tree(text)
+    selections = list(tree.find_data("provider_selection"))
+    if not selections:
+        _parse_predicate_tree(tree)
+        return text, None
+    if len(selections) != 1:
+        raise ExpressionParseError("where allows at most one native or topic term")
+
+    def ungroup(node):
+        while node.data in {"start", "grouped", "or_expr", "and_expr"} and len(node.children) == 1:
+            node = node.children[0]
+        return node
+
+    root = ungroup(tree)
+    terms = [node for node in root.children if isinstance(node, Tree)] if root.data == "and_expr" else [root]
+    selection, = selections
+    if not any(ungroup(term) is selection for term in terms):
+        raise ExpressionParseError("native or topic must be a top-level and term in where",
+                                   line=selection.meta.line, column=selection.meta.column)
+    kind, quoted = selection.children
+    try:
+        payload = json.loads(str(quoted))
+    except ValueError as exc:
+        raise ExpressionParseError("native or topic requires a valid double-quoted string",
+                                   line=quoted.line, column=quoted.column) from exc
+    if not payload.strip():
+        raise ExpressionParseError("native or topic requires non-empty text",
+                                   line=quoted.line, column=quoted.column)
+    local_terms = [term for term in terms if ungroup(term) is not selection]
+    for term in local_terms:
+        _parse_predicate_tree(term)
+    residual = " and ".join(text[term.meta.start_pos:term.meta.end_pos] for term in local_terms)
+    return residual or None, (str(kind).lower(), payload)
 
 
 def iter_references(expression: ExpressionModel, _collection: ReferenceExpression | None = None):

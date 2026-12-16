@@ -22,12 +22,18 @@ from .expression import (
 )
 from .fragment import fragment_surface_context
 from .surface import (
+    ExportClause,
     FilterClause,
+    LatestClause,
+    LookupCandidateSet,
+    MonitorClause,
+    NotifyClause,
     OrderByClause,
     RequirementClause,
     SurfaceScript,
     SurfaceFragment,
     WhereClause,
+    WithinClause,
 )
 
 
@@ -568,6 +574,63 @@ def _validate_expression_paths(
     return issues
 
 
+EXPORT_FORMATS = ("json", "jsonl", "csv", "ecsv", "watchlist-csv")
+
+
+def _delivery_issues(surface: SurfaceScript):
+    """Validate authored source and delivery relationships before capability checks."""
+    from email.headerregistry import Address
+    from email.errors import HeaderParseError
+    from alertissimo.orchestration.ir.models import Source
+    from alertissimo.orchestration.validation import provider_selection_issue
+
+    def issue(code, message, index=None):
+        return SurfaceValidationIssue(severity=ValidationSeverity.ERROR, code=code,
+                                      message=message, clause_index=index)
+
+    selection = surface.provider_selection
+    if selection is not None:
+        if isinstance(surface.candidates, LookupCandidateSet):
+            yield issue("provider_selection_requires_discovery", "where native and where topic require objects from")
+        else:
+            sources = tuple(Source(origin=origin, broker=broker) for origin in surface.candidates.origins
+                            for broker in surface.candidates.effective_brokers or (None,))
+            reason = provider_selection_issue(selection.kind, sources)
+            if reason:
+                yield issue("unsupported_provider_selection", reason)
+
+    monitors = [(index, clause) for index, clause in enumerate(surface.clauses)
+                if isinstance(clause, MonitorClause)]
+    if monitors:
+        index, monitor = monitors[0]
+        if len(monitors) > 1:
+            yield issue("duplicate_monitor", "a program can have only one monitor clause", monitors[1][0])
+        if monitor.mode == "live" and (selection is None or selection.kind != "topic"):
+            yield issue("live_requires_topic", "monitor live requires where topic", index)
+        if isinstance(surface.candidates, LookupCandidateSet) and surface.candidates.target_kind != "object":
+            yield issue("monitor_requires_objects", "monitor batch watches objects; supply object IDs", index)
+        for position, clause in enumerate(surface.clauses):
+            if isinstance(clause, LatestClause):
+                yield issue("monitor_incompatible_latest", "latest cannot be used with monitor", position)
+            if isinstance(clause, WithinClause) and clause.mode in {"first", "last"} and clause.duration is None:
+                yield issue("monitor_incompatible_window",
+                            "absolute first within and last within windows cannot be used with monitor", position)
+
+    for index, clause in enumerate(surface.clauses):
+        if isinstance(clause, ExportClause):
+            if clause.format not in EXPORT_FORMATS:
+                yield issue("unknown_export_format", f"export format must be one of {', '.join(EXPORT_FORMATS)}", index)
+            if clause.path is not None and (not clause.path.strip() or "\0" in clause.path):
+                yield issue("invalid_export_path", "export to requires a non-empty file path", index)
+        elif isinstance(clause, NotifyClause) and clause.email is not None:
+            try:
+                address = Address(addr_spec=clause.email)
+            except (ValueError, IndexError, HeaderParseError):
+                address = None
+            if address is None or not address.username or not address.domain:
+                yield issue("invalid_notification_recipient", 'notify email requires me or a quoted email address', index)
+
+
 def validate_surface_semantics(
     surface: SurfaceScript,
     *,
@@ -585,7 +648,7 @@ def validate_surface_semantics(
     """
 
     model = semantic_paths or _semantic_path_model()
-    issues: list[SurfaceValidationIssue] = []
+    issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
 
     from alertissimo.orchestration.ir import GetLightcurveStep, LightcurveStep
     native_material = set()

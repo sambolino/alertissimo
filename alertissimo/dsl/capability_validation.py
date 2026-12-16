@@ -33,6 +33,7 @@ from .surface import (
     ConfirmClause,
     FilterClause,
     LatestClause,
+    MonitorClause,
     MatchClause,
     RankedByClause,
     RANKED_BY_BETA_MESSAGE,
@@ -252,12 +253,19 @@ def _candidate_checks(
     """Validate the same candidate operation that compilation will emit."""
     # Import lazily: lowering calls this validator before building the workflow.
     # These helpers only construct IR; they never resolve or execute providers.
-    from .lowering import SurfaceLoweringError, _candidate_operation, _candidate_sources, _initial_material_predicate
+    from .lowering import SurfaceLoweringError, _candidate_operation, _candidate_sources, _initial_material_predicate, _lower_delivery
+    from alertissimo.orchestration.ir.models import SearchStep, TimeContext
 
     try:
         step, _ = _candidate_operation(surface, record_types=record_types)
-        if _initial_material_predicate(surface, step) is not None:
+        if surface.provider_selection is None and _initial_material_predicate(surface, step) is not None:
             step = step.model_copy(update={"predicate": None})
+        if (isinstance(step, SearchStep) and step.provider_selection is None and step.time_context is None
+            and any(isinstance(clause, MonitorClause) and clause.mode == "batch" for clause in surface.clauses)):
+            monitor = _lower_delivery(surface)[0]
+            # Check whether the route can accept a relative window. The runner
+            # will anchor each batch to its actual previous run.
+            step = step.model_copy(update={"time_context": TimeContext(window=monitor.interval, relative_to="now")})
     except SurfaceLoweringError as error:
         return tuple(
             SurfaceCapabilityCheck(
@@ -908,6 +916,8 @@ def _validate_surface_capabilities(
 
     for index, clause in enumerate(surface.clauses):
         if isinstance(clause, LatestClause):
+            if surface.provider_selection is not None:
+                continue  # Admission of the provider selection already covers discovery.
             # Reuse the exact candidate lowering, including predicate scope.
             # This helper performs no capability validation or provider calls.
             from .lowering import SurfaceLoweringError, _candidate_search, _initial_material_predicate
