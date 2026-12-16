@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+from io import StringIO
 import json
+from pathlib import Path
 import re
 from collections.abc import Iterable, Mapping
 from hashlib import sha256
@@ -102,6 +105,221 @@ def portfolio_to_dict(portfolio: Portfolio) -> dict[str, Any]:
 def portfolio_to_json(portfolio: Portfolio, *, indent: int = 2) -> str:
     """Serialize a portfolio as deterministic JSON."""
     return json.dumps(portfolio_to_dict(portfolio), indent=indent, ensure_ascii=False)
+
+
+def _export_json(results, portfolios, batch):
+    documents = []
+    for result in results:
+        document = result.to_dict()
+        receipts = (execution.execution_provenance for step in result.staged.execution.steps
+                    for execution in step.executions)
+        document["citations"] = json.loads(format_run_citations(receipts, format="json"))
+        documents.append(document)
+    document = documents[0] if len(documents) == 1 else {"runs": documents}
+    if batch is not None:
+        document["batch"] = {"start_utc": batch.start.isoformat(), "end_utc": batch.end.isoformat(),
+                             "warnings": batch.warnings}
+    return json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+
+
+def _export_jsonl(results, portfolios, batch):
+    return "".join(json.dumps(portfolio_to_dict(portfolio), ensure_ascii=False, allow_nan=False) + "\n"
+                   for portfolio in portfolios)
+
+
+def _export_identity(portfolio):
+    from alertissimo.orchestration.normalization.models import summary_object_identity
+
+    identity = summary_object_identity(portfolio)
+    if identity is None:
+        raise ValueError("table export requires one survey and object ID per portfolio")
+    return identity
+
+
+def _export_positions(portfolio, identity):
+    origin, oid = identity
+    positions = set()
+    for record in portfolio.records:
+        if (not record.semantic_type.startswith(f"summary@{origin}:")
+            or str(record.get("identity.object_id")) != oid):
+            continue
+        ra, dec = record.get("position.ra"), record.get("position.dec")
+        if type(ra) in (int, float) and type(dec) in (int, float) and 0 <= ra < 360 and -90 <= dec <= 90:
+            positions.add((ra, dec))
+    return sorted(positions)
+
+
+def _export_path_values(fields, path):
+    """Project a dotted field through record fields and delivered array elements."""
+    if not path:
+        yield True
+        return
+    if path in fields:
+        yield fields[path]
+        return
+    parts = path.split(".")
+    for key, value in fields.items():
+        prefix = key.split(".")
+        if len(prefix) > len(parts) or any(
+            part != actual and not part.startswith("{") for part, actual in zip(parts, prefix)
+        ):
+            continue
+        tail = ".".join(parts[len(prefix):])
+        if not tail:
+            yield value
+        elif isinstance(value, Mapping):
+            yield from _export_path_values(value, tail)
+        elif isinstance(value, (tuple, list)):
+            for element in value:
+                if isinstance(element, Mapping):
+                    yield from _export_path_values(element, tail)
+
+
+def _export_references(results):
+    from alertissimo.orchestration.ir import ConfirmStep, FilterStep, SearchStep, iter_semantic_references
+
+    references = set()
+    for result in results:
+        for step in result.workflow.steps:
+            if isinstance(step, (SearchStep, FilterStep, ConfirmStep)) and step.predicate is not None:
+                references.update(iter_semantic_references(step.predicate))
+        references.update(key.reference for key in result.view.order_by or ())
+    return sorted(references, key=lambda ref: (ref.qualified_record_type, ref.field_path))
+
+
+_BASE_COLUMNS = ("survey", "object_id", "ra", "dec")
+
+
+def _export_column(record_type, reference):
+    return f"{record_type}.{reference.field_path}" if reference.field_path else record_type
+
+
+def _export_fields(portfolio, references):
+    from alertissimo.orchestration.normalization.predicate import _record_matches
+
+    for record in portfolio.records:
+        qualifier = record.semantic_type
+        if ":" not in qualifier and record.internal_source is not None:
+            execution = portfolio.execution(record.internal_source.internal_execution_id)
+            if execution is not None:
+                qualifier = f"{qualifier}:{execution.broker}"
+        for reference in references:
+            if _record_matches(record, reference, portfolio):
+                yield _export_column(qualifier, reference), record, reference.field_path
+
+
+def _export_table(results, portfolios):
+    references = _export_references(results)
+    columns = {_export_column(ref.qualified_record_type, ref)
+               for ref in references if ref.producer and ref.channel}
+    # Earlier views establish fields even when the final filter removes all rows.
+    for result in results:
+        for step in result.result.steps:
+            for portfolio in step.portfolios:
+                columns.update(name for name, _, _ in _export_fields(portfolio, references))
+
+    rows = []
+    for portfolio in portfolios:
+        identity = _export_identity(portfolio)
+        positions = _export_positions(portfolio, identity)
+        ra, dec = None, None
+        if len(positions) == 1:
+            ra, dec = positions[0]
+        elif positions:
+            ra, dec = map(list, zip(*positions))
+        row = dict(zip(_BASE_COLUMNS, (*identity, ra, dec), strict=True))
+        collected = {}
+        for name, record, path in _export_fields(portfolio, references):
+            values = collected.setdefault(name, {})
+            for value in _export_path_values(record.fields, path):
+                if value is not None:
+                    plain = _plain(value)
+                    values[json.dumps(plain, sort_keys=True, allow_nan=False)] = plain
+        for name, unique in collected.items():
+            values = list(unique.values())
+            row[name] = values[0] if len(values) == 1 else values or None
+        rows.append(row)
+    return (*_BASE_COLUMNS, *sorted(columns)), rows
+
+
+def _table_cell(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False) if isinstance(value, (dict, list)) else value
+
+
+def _export_csv(results, portfolios, batch):
+    columns, rows = _export_table(results, portfolios)
+    output = StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(columns)
+    writer.writerows([_table_cell(row.get(name)) for name in columns] for row in rows)
+    return output.getvalue()
+
+
+def _export_ecsv(results, portfolios, batch):
+    from astropy import units as u
+    from astropy.table import MaskedColumn, Table
+    from alertissimo.orchestration.ir.predicates import _collection_paths
+
+    columns, rows = _export_table(results, portfolios)
+    ontology = _collection_paths()
+    table = Table()
+    declared_units = {}
+    for name in columns:
+        unit = "deg" if name in {"ra", "dec"} else ontology.field_unit(name)
+        values = [_table_cell(row.get(name)) for row in rows]
+        valid = [value for value in values if value is not None]
+        if valid and all(type(value) is bool for value in valid):
+            fill = False
+        elif valid and all(type(value) in (int, float) for value in valid):
+            fill = 0
+        else:
+            fill = ""
+            values = [str(value) if value is not None else None for value in values]
+        table.add_column(MaskedColumn([fill if value is None else value for value in values], name=name,
+                                      mask=[value is None for value in values]))
+        if unit is not None:
+            table[name].unit = u.Unit(unit, parse_strict="silent")
+            declared_units[name] = unit
+    if declared_units:
+        table.meta["ontology_units"] = declared_units
+    output = StringIO()
+    table.write(output, format="ascii.ecsv")
+    return output.getvalue()
+
+
+def _export_watchlist(results, portfolios, batch):
+    output = StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\n")
+    seen_ids = set()
+    for portfolio in portfolios:
+        identity = _export_identity(portfolio)
+        positions = _export_positions(portfolio, identity)
+        oid = identity[1]
+        if len(positions) != 1:
+            raise ValueError(f"watchlist CSV requires one unambiguous sky position for {identity[0]}/{oid}")
+        if oid in seen_ids or any(char in oid for char in ",|\r\n"):
+            raise ValueError(f"watchlist CSV requires a unique source ID without delimiters for {identity[0]}/{oid}")
+        seen_ids.add(oid)
+        writer.writerow((*positions[0], oid, 2))
+    return output.getvalue()
+
+
+EXPORT_FORMATS = {
+    "json": ("alertissimo.json", _export_json),
+    "jsonl": ("alertissimo.jsonl", _export_jsonl),
+    "csv": ("alertissimo.csv", _export_csv),
+    "ecsv": ("alertissimo.ecsv", _export_ecsv),
+    "watchlist-csv": ("alertissimo-watchlist.csv", _export_watchlist),
+}
+
+
+def export_path(action) -> Path:
+    """Resolve an explicit or format-default export destination."""
+    return Path(action.destination or EXPORT_FORMATS[action.format][0]).expanduser().resolve()
+
+
+def render_export(format, results, portfolios, *, batch=None):
+    return EXPORT_FORMATS[format][1](results, portfolios, batch)
 
 
 CITATIONS_PATH = SEMANTIC_MODEL_ROOT / "citations.yaml"

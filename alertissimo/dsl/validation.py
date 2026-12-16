@@ -574,13 +574,11 @@ def _validate_expression_paths(
     return issues
 
 
-EXPORT_FORMATS = ("json", "jsonl", "csv", "ecsv", "watchlist-csv")
-
-
 def _delivery_issues(surface: SurfaceScript):
     """Validate authored source and delivery relationships before capability checks."""
     from email.headerregistry import Address
     from email.errors import HeaderParseError
+    from alertissimo.data_layer.runtime.serialization import EXPORT_FORMATS
     from alertissimo.orchestration.ir.models import Source
     from alertissimo.orchestration.validation import provider_selection_issue
 
