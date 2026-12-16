@@ -28,7 +28,8 @@ CONTEST_EVERY_VERSION = 32
 SUMMARY_RETRIEVAL_VERSION = 37
 WITH_AND_COUNT_VERSION = 38
 FIXED_BAND_VALIDATION_VERSION = 40
-CURRENT_DSL_VERSION = FIXED_BAND_VALIDATION_VERSION
+DELIVERY_LANGUAGE_VERSION = 41
+CURRENT_DSL_VERSION = DELIVERY_LANGUAGE_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -168,6 +169,20 @@ class SearchSelection(IRModel):
         return self
 
 
+class ProviderSelection(IRModel):
+    """An opaque candidate source using text supplied to one broker."""
+
+    kind: Literal["native", "topic"]
+    text: str = Field(min_length=1)
+
+    @field_validator("text")
+    @classmethod
+    def require_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("provider selection requires non-empty text")
+        return value
+
+
 class SearchStep(Step):
     """Conceptual base for provider/capability discovery of SemanticRecords.
 
@@ -175,13 +190,22 @@ class SearchStep(Step):
     what must be true, not where it is evaluated. A planner may realize some or all
     of it as endpoint input constraints and keep the remainder for post-normalization
     pruning. ``criteria`` remains for non-predicate search semantics that are not yet
-    modeled by dedicated fields.
+    modeled by dedicated fields. A provider selection supplies the initial
+    candidates verbatim. Its local predicates belong to a subsequent filter.
     """
 
     semantic_type: NonEmptyStr
     predicate: Predicate | None = None
     criteria: dict[str, Any] = Field(default_factory=dict)
     selection: SearchSelection | None = None
+    provider_selection: ProviderSelection | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_search(self, handler):
+        data = handler(self)
+        if self.provider_selection is None:
+            data.pop("provider_selection", None)
+        return data
 
 
 class SemanticSearchStep(SearchStep):
@@ -558,6 +582,22 @@ class MonitorStep(Step):
     stream: NonEmptyStr | None = None
     criteria: dict[str, Any] = Field(default_factory=dict)
     time_context: TimeContext | None = None
+    mode: Literal["live", "batch"] | None = None
+    interval: Annotated[timedelta, Field(gt=timedelta(0))] | None = None
+
+    @model_validator(mode="after")
+    def check_interval(self) -> MonitorStep:
+        if (self.mode == "batch") != (self.interval is not None):
+            raise ValueError("only monitor batch takes a positive interval")
+        return self
+
+    @model_serializer(mode="wrap")
+    def serialize_monitor(self, handler):
+        data = handler(self)
+        for field in ("mode", "interval"):
+            if getattr(self, field) is None:
+                data.pop(field, None)
+        return data
 
 
 class ActionStep(Step):
@@ -575,20 +615,20 @@ class FollowupRequestStep(ActionStep):
 
 
 class NotifyStep(ActionStep):
-    """Send a generic notification; channel-specific aliases belong to a later DSL."""
+    """Send a notification using the result digest when no message is supplied."""
 
     op: Literal["notify"] = "notify"
     channel: NonEmptyStr
     recipient: NonEmptyStr | None = None
-    message: NonEmptyStr
+    message: NonEmptyStr | None = None
     params: dict[str, Any] = Field(default_factory=dict)
 
 
 class ExportStep(ActionStep):
-    """Export/save data without encoding destination-specific DSL aliases."""
+    """Export the result using the format's default destination when omitted."""
 
     op: Literal["export"] = "export"
-    destination: NonEmptyStr
+    destination: NonEmptyStr | None = None
     format: NonEmptyStr | None = None
 
 
@@ -638,7 +678,19 @@ class WorkflowIR(IRModel):
         from .predicates import contains_collection_predicate, uses_extended_count_scope, validate_collection_predicate
         origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
                                       for source in step.sources if source.origin))
-        for step in self.steps:
+        for index, step in enumerate(self.steps):
+            if self.dsl_version < DELIVERY_LANGUAGE_VERSION and (
+                isinstance(step, SearchStep) and step.provider_selection is not None
+                or isinstance(step, MonitorStep) and step.mode is not None
+                or isinstance(step, ExportStep) and step.destination is None
+                or isinstance(step, NotifyStep) and step.message is None
+            ):
+                raise ValueError("provider selections and delivery clauses require dsl_version 41")
+            if isinstance(step, SearchStep) and step.provider_selection is not None:
+                if index != 0:
+                    raise ValueError("provider selection must be the initial candidate source")
+                if step.predicate is not None:
+                    raise ValueError("predicates after a provider selection must be in a local filter")
             if isinstance(step, GetSummaryStep) and self.dsl_version < SUMMARY_RETRIEVAL_VERSION:
                 raise ValueError("summary retrieval requires version 37; recompile from its DSL text")
             if isinstance(step, GetMeasurementStep) and self.dsl_version < 3:
@@ -1188,7 +1240,7 @@ __all__ = [
     "GetClassificationStep", "GetCrossmatchStep", "GetCutoutStep",
     "GetDataProductStep", "GetForcedPhotometryStep", "GetLightcurveStep", "GetMeasurementStep", "GetSummaryStep",
     "GetSpectrumStep", "GetStep", "LightcurveStep", "LookupStep", "MatchStep",
-    "MethodAnalysisStep", "MonitorStep", "NotifyStep", "SearchSelection",
+    "MethodAnalysisStep", "MonitorStep", "NotifyStep", "ProviderSelection", "SearchSelection",
     "SearchStep", "SemanticSearchStep", "Source", "SqlQueryStep", "Step",
     "StepUnion", "TargetKind", "TargetSelector", "TimeContext",
     "UtilityScoreStep", "WorkflowIR",

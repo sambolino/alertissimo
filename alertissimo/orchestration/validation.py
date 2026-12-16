@@ -1557,6 +1557,8 @@ def _target_selector(step: Step) -> TargetSelector | None:
 def candidate_capabilities(
     step: Step, graph: CapabilityGraph
 ) -> tuple[EndpointCapability, ...]:
+    if isinstance(step, SearchStep) and step.provider_selection is not None:
+        return ()
     keyed = {
         (item.broker, item.origin, item.endpoint): item
         for source in _sources(step)
@@ -1565,12 +1567,36 @@ def candidate_capabilities(
     return tuple(keyed[key] for key in sorted(keyed))
 
 
+def provider_selection_issue(kind: str, sources: tuple[Source, ...]) -> str | None:
+    """Check the admitted broker and survey scope of an opaque source."""
+    brokers = {source.broker for source in sources}
+    if len(brokers) != 1 or None in brokers:
+        return f"where {kind} requires exactly one explicit broker"
+    eligible = {"lasair"} if kind == "topic" else {"lasair", "antares"}
+    broker = next(iter(brokers))
+    if broker not in eligible:
+        if kind == "topic":
+            return f"{broker} does not offer topics in Alertissimo; use Lasair"
+        return f"{broker} does not offer native queries in Alertissimo; use Lasair or ANTARES"
+    if any(source.origin not in {"ztf", "lsst"} for source in sources):
+        return f"where {kind} is available for ZTF and LSST"
+    return None
+
+
 def validate_step_capabilities(
     step: Step, graph: CapabilityGraph
 ) -> CapabilityValidationResult:
     """Validate one step against provider declarations without any I/O."""
     operation = getattr(step, "op", type(step).__name__)
     semantic_type = getattr(step, "semantic_type", None)
+    if isinstance(step, SearchStep) and step.provider_selection is not None:
+        kind = step.provider_selection.kind
+        issue = provider_selection_issue(kind, tuple(step.sources))
+        status = "unsupported" if issue else "deferred"
+        reason = issue or f"not runnable yet: {kind} discovery execution is pending"
+        return CapabilityValidationResult(operation, semantic_type, status, tuple(
+            SourceCapabilityResult(source, status, (), reason) for source in _sources(step)
+        ), reason)
     if isinstance(step, ConfirmStep):
         voice_error = classifier_voice_error(step.sources, graph)
         if voice_error is not None:

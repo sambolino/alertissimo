@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 40
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 41
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 40
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 41
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 40
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 41
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -849,7 +849,7 @@ def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_reject
              'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
     current = validate_dsl(query, continue_from=None)
     assert current.plan is not None
-    assert current.compilation.workflow.dsl_version == 40
+    assert current.compilation.workflow.dsl_version == 41
     old = query.replace('transient.classification.best.taxon = "snia"',
                         'classification.assessment.sherlock.class = "SN"')
     rejected = validate_dsl(old, continue_from=None)
@@ -873,7 +873,7 @@ def test_v38_rubin_forced_flux_predicates_require_recompilation(expression):
     result = validate_dsl(program, continue_from=None)
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 40
+    assert workflow.dsl_version == 41
     raw = workflow.model_dump(mode="json")
     raw["dsl_version"] = 38
     with pytest.raises(ValidationError, match="version 39; recompile"):

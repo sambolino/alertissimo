@@ -27,7 +27,9 @@ from alertissimo.data_layer.runtime.capability_graph import (
 )
 from alertissimo.orchestration.ir.models import (
     ConfirmStep,
+    DELIVERY_LANGUAGE_VERSION,
     DeriveStep,
+    ExportStep,
     FilterStep,
     GetClassificationStep,
     GetForcedPhotometryStep,
@@ -36,6 +38,8 @@ from alertissimo.orchestration.ir.models import (
     GetStep,
     LookupStep,
     MatchStep,
+    MonitorStep,
+    NotifyStep,
     SearchStep,
     Source,
     Step,
@@ -87,6 +91,10 @@ class UnsupportedStepError(PlanningError):
 
 class PlanningDeferredError(PlanningError):
     """Raised when safe planning depends on capability semantics not yet modeled."""
+
+
+class PendingExecutionError(PlanningDeferredError):
+    """An admitted workflow uses a clause whose execution is pending."""
 
 
 class PlanningNotApplicableError(PlanningError):
@@ -1169,6 +1177,34 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
     return reports, warnings
 
 
+def _check_delivery_execution(
+    workflow: WorkflowIR, policy: ExecutionPolicy | None, *, continuation: bool,
+) -> None:
+    if workflow.dsl_version < DELIVERY_LANGUAGE_VERSION:
+        return
+    reasons = []
+    for step in workflow.steps:
+        if isinstance(step, SearchStep) and step.provider_selection is not None:
+            reasons.append(f"{step.provider_selection.kind} discovery execution is pending")
+        elif isinstance(step, MonitorStep) and step.mode is not None:
+            if step.mode == "batch":
+                policy = policy or load_execution_policy()
+                minimum = policy.monitor_min_batch_seconds
+                if step.interval.total_seconds() < minimum:
+                    raise PlanningError(f"monitor batch interval must be at least {minimum} seconds")
+                initial = workflow.steps[0]
+                maximum = policy.monitor_max_watched_objects
+                if not continuation and isinstance(initial, LookupStep) and len(initial.target.ids or ()) > maximum:
+                    raise PlanningError(f"monitor supports at most {maximum} watched objects; narrow your search")
+            reasons.append(f"monitor {step.mode} execution is pending")
+        elif isinstance(step, ExportStep):
+            reasons.append(f"{step.format} export execution is pending")
+        elif isinstance(step, NotifyStep):
+            reasons.append(f"{step.channel} notification execution is pending")
+    if reasons:
+        raise PendingExecutionError("not runnable yet: " + "; ".join(dict.fromkeys(reasons)))
+
+
 def plan_workflow(
     workflow: WorkflowIR, graph: CapabilityGraph, *, policy: ExecutionPolicy | None = None,
     previous_run: WorkflowRun | None = None,
@@ -1176,10 +1212,10 @@ def plan_workflow(
     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
 
     previous_count = len(previous_run.workflow.steps) if previous_run is not None else 0
-    if previous_run is not None and (
-        workflow.steps[:previous_count] != previous_run.workflow.steps
-        or workflow.dsl_version != previous_run.workflow.dsl_version
-    ):
+    if previous_run is not None and workflow.steps[:previous_count] != previous_run.workflow.steps:
+        raise PlanningError("continuation changes the previously executed semantic workflow prefix")
+    _check_delivery_execution(workflow, policy, continuation=previous_run is not None)
+    if previous_run is not None and workflow.dsl_version != previous_run.workflow.dsl_version:
         raise PlanningError("continuation changes the previously executed semantic workflow prefix")
     voice_issues = confirmation_voice_issues(workflow, graph, start_index=previous_count)
     if voice_issues:

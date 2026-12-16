@@ -11,7 +11,9 @@ from typing import Literal
 from lark import Lark, Transformer, UnexpectedInput, v_args
 from lark.exceptions import VisitError
 
-from .expression import ExpressionParseError, parse_expression
+from alertissimo.orchestration.ir.models import ProviderSelection
+
+from .expression import ExpressionParseError, parse_expression, parse_initial_where
 
 from .surface import (
     AngularRadius,
@@ -19,11 +21,14 @@ from .surface import (
     ConfirmClause,
     DSLParseError,
     Duration,
+    ExportClause,
     FilterClause,
     InsideClause,
     LatestClause,
     LookupCandidateSet,
     MatchClause,
+    MonitorClause,
+    NotifyClause,
     OrderByClause,
     RankedByClause,
     RequirementClause,
@@ -52,6 +57,9 @@ _CLAUSE_PREFIXES = (
     "match",
     "order by ",
     "ranked by ",
+    "monitor ",
+    "export ",
+    "notify ",
 )
 
 
@@ -141,10 +149,19 @@ class _SurfaceTransformer(Transformer):
 
     @v_args(meta=True)
     def predicate_text(self, meta, _items):
+        return self._read_predicate(meta, initial=False)
+
+    @v_args(meta=True)
+    def initial_predicate_text(self, meta, _items):
+        return self._read_predicate(meta, initial=True)
+
+    def _read_predicate(self, meta, *, initial):
         raw = self.source[meta.start_pos:meta.end_pos]
         value = raw.strip()
         start = meta.start_pos + len(raw) - len(raw.lstrip())
         try:
+            if initial:
+                return parse_initial_where(value)
             parse_expression(value)
         except ExpressionParseError as error:
             prefix = self.source[:start]
@@ -175,7 +192,17 @@ class _SurfaceTransformer(Transformer):
         return items[0]
 
     def script(self, items):
-        return SurfaceScript(candidates=items[0], clauses=tuple(items[1:]))
+        clauses = []
+        provider_selection = None
+        for item in items[1:]:
+            if isinstance(item, tuple):
+                where, provider_selection = item
+                if where is not None:
+                    clauses.append(where)
+            else:
+                clauses.append(item)
+        return SurfaceScript(candidates=items[0], clauses=clauses,
+                             provider_selection=provider_selection)
 
     def fragment(self, items):
         return SurfaceFragment(clauses=tuple(items))
@@ -272,7 +299,12 @@ class _SurfaceTransformer(Transformer):
         return LatestClause(count=int(str(items[0])))
 
     def where_clause(self, items):
-        return WhereClause(condition=str(items[0]).strip())
+        condition, selection = items[0]
+        where = WhereClause(condition=condition) if condition is not None else None
+        if selection is None:
+            return where
+        kind, text = selection
+        return where, ProviderSelection(kind=kind, text=text)
 
     def filter_clause(self, items):
         return FilterClause(condition=str(items[0]).strip())
@@ -334,6 +366,22 @@ class _SurfaceTransformer(Transformer):
     def ranked_clause(self, items):
         criterion, direction = _split_direction(str(items[0]))
         return RankedByClause(criterion=criterion, direction=direction)
+
+    def monitor_live(self, _items):
+        return MonitorClause(mode="live")
+
+    def monitor_batch(self, items):
+        return MonitorClause(mode="batch", duration=items[0])
+
+    def export_clause(self, items):
+        return ExportClause(format=str(items[0]).lower().replace("_", "-"),
+                            path=json.loads(str(items[1])) if len(items) == 2 else None)
+
+    def notify_me(self, _items):
+        return NotifyClause()
+
+    def notify_address(self, items):
+        return NotifyClause(email=json.loads(str(items[0])))
 
 
 def _canonicalize_layout(script: str) -> str:
@@ -441,7 +489,8 @@ def _preflight_fragment(fragment: str) -> None:
     lines = _meaningful_lines(fragment)
     if not lines:
         raise DSLParseError("DSL continuation fragment is empty")
-    allowed = ("filter ", "with ", "confirm ", "match", "order by ", "ranked by ")
+    allowed = ("filter ", "with ", "confirm ", "match", "order by ", "ranked by ",
+               "monitor ", "export ", "notify ")
     for line_no, text in lines:
         lowered = text.lower()
         if lowered.startswith("objects "):

@@ -51,7 +51,7 @@ from alertissimo.orchestration.pipeline import (
     StagedWorkflowResult,
     execute_staged_workflow_run,
 )
-from alertissimo.orchestration.planner import PlanningError, plan_workflow
+from alertissimo.orchestration.planner import PendingExecutionError, PlanningError, plan_workflow
 from alertissimo.orchestration.results import ResultViewSpec, apply_result_view
 from alertissimo.orchestration.runtime import WorkflowRun
 from alertissimo.orchestration.runtime.runner import WorkflowExecutionResult
@@ -63,8 +63,9 @@ class DSLValidationResult:
 
     ``is_valid`` means formal syntax parsed and ontology validation succeeded.
     ``is_runnable`` means the same surface passed capability/lowering and offline
-    planning policy and produced a canonical ``SurfaceCompilation``. Reports are kept
-    separately so clients may still show supported/deferred/unsupported details.
+    planning policy. A valid program can have a canonical ``SurfaceCompilation``
+    and a pending execution diagnostic. Reports are kept separately so clients
+    may still show supported/deferred/unsupported details.
     """
 
     source: str
@@ -290,6 +291,15 @@ def validate_dsl(
             plan = plan_workflow(compilation.workflow, effective_graph,
                                  **({"previous_run": previous.run} if previous is not None else {}),
                                  **({"policy": policy} if policy is not None else {}))
+        except PendingExecutionError as error:
+            return DSLValidationResult(
+                source=source,
+                surface=surface,
+                semantic=semantic,
+                capabilities=capabilities,
+                compilation=compilation,
+                lowering_error=SurfaceLoweringError(str(error), code="not_runnable_yet"),
+            )
         except PlanningError as error:
             return DSLValidationResult(
                 source=source,

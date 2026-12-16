@@ -103,12 +103,18 @@ realizations; binding resolves declared inputs. Staged execution obtains runtime
 IDs and calls registry transports. Normalization and local semantics produce
 immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
 presentation. <code>WorkflowIR</code> owns scientific intent; <code>ResultViewSpec</code> owns display
-intent. Neither stores UI session state, raw responses or provider-native SQL.
+intent. Neither stores UI session state or raw responses.
 Version 11 normalizes multi-key result ordering to a list with explicit directions;
 legacy single-key views remain readable. <code>orchestration.results.apply_result_view</code>
 is a pure presentation helper used by UI and JSON export. Execution preserves
 its scientific result order. An <code>order by</code> clause never selects candidates or
 refills latest slots.</p>
+<p>DSL version 41 stores an explicit <code>where native</code> or <code>where topic</code> as an
+opaque candidate source on the search step. A native query's text or the saved
+topic name is preserved verbatim. Other <code>where</code> terms become a local filter
+over the returned candidates. The existing monitor, export and notify steps
+carry delivery intent for the final result. The compiler exposes their IR
+and planning reports the pending runners before making any provider calls.</p>
 <p>Beta ranking composes <code>with &lt;product&gt; using &lt;method&gt;</code> (registered local derivation
 into a separate <code>@alertissimo</code> product) and ordinary <code>order by</code> on one produced
 attribute. <code>ranked by</code> remains in grammar/code as retained, unscoped future custom

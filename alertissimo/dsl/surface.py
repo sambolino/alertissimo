@@ -10,8 +10,9 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
+from alertissimo.orchestration.ir.models import ProviderSelection
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
 from .expression import ExpressionParseError, parse_expression
@@ -330,6 +331,29 @@ class RankedByClause(SurfaceModel):
     direction: Literal["asc", "desc"] | None = None
 
 
+class MonitorClause(SurfaceModel):
+    kind: Literal["monitor"] = "monitor"
+    mode: Literal["live", "batch"]
+    duration: Duration | None = None
+
+    @model_validator(mode="after")
+    def check_duration(self) -> "MonitorClause":
+        if (self.mode == "batch") != (self.duration is not None):
+            raise ValueError("only monitor batch takes a duration")
+        return self
+
+
+class ExportClause(SurfaceModel):
+    kind: Literal["export"] = "export"
+    format: str
+    path: str | None = None
+
+
+class NotifyClause(SurfaceModel):
+    kind: Literal["notify"] = "notify"
+    email: str | None = None
+
+
 SurfaceClause = Annotated[
     InsideClause
     | WithinClause
@@ -340,7 +364,10 @@ SurfaceClause = Annotated[
     | ConfirmClause
     | MatchClause
     | OrderByClause
-    | RankedByClause,
+    | RankedByClause
+    | MonitorClause
+    | ExportClause
+    | NotifyClause,
     Field(discriminator="kind"),
 ]
 
@@ -350,6 +377,14 @@ class SurfaceScript(SurfaceModel):
 
     candidates: LookupCandidateSet | CandidateSet
     clauses: tuple[SurfaceClause, ...] = ()
+    provider_selection: ProviderSelection | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_script(self, handler):
+        data = handler(self)
+        if self.provider_selection is None:
+            data.pop("provider_selection", None)
+        return data
 
     @model_validator(mode="after")
     def validate_single_general_where_and_view_order(self) -> "SurfaceScript":

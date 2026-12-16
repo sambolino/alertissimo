@@ -33,6 +33,9 @@ fragment: _NL* continuation_clause (_NL continuation_clause)* _NL*
                     | match_clause
                     | order_clause
                     | ranked_clause
+                    | monitor_clause
+                    | export_clause
+                    | notify_clause
 
 ?candidate_statement: search_statement
                     | object_lookup_statement
@@ -61,6 +64,9 @@ candidate_via: "via"i broker_list
               | match_clause
               | order_clause
               | ranked_clause
+              | monitor_clause
+              | export_clause
+              | notify_clause
 
 inside_clause: "inside"i "(" NUMBER "," NUMBER "," ANGLE ")"
 
@@ -73,7 +79,7 @@ within_mode: "first"i -> first_within_mode
              | WINDOW_BOUND
 
 latest_clause: "latest"i INT
-where_clause: "where"i predicate_text
+where_clause: "where"i initial_predicate_text
 filter_clause: "filter"i predicate_text
 confirm_clause: "confirm"i "by"i INT ("via"i voice_list)?
 voice_list: voice ("," voice)*
@@ -87,6 +93,7 @@ scoped_where: "where"i predicate_text
 // Newlines belong to a predicate only inside an open parenthesis.
 // Quoted strings are atomic, so their parentheses and # are ordinary characters.
 predicate_text: (PREDICATE_CHUNK | predicate_group)+
+initial_predicate_text: (PREDICATE_CHUNK | predicate_group)+
 predicate_group: "(" (PREDICATE_CHUNK | predicate_group | _NL)* ")"
 PREDICATE_CHUNK: /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^#()'"\r\n])+/
 
@@ -105,6 +112,12 @@ match_on: "on"i TEXT
 
 order_clause: "order"i "by"i TEXT
 ranked_clause: "ranked"i "by"i TEXT
+
+monitor_clause: "monitor"i "live"i -> monitor_live
+              | "monitor"i "batch"i duration -> monitor_batch
+export_clause: "export"i "as"i NAME ("to"i ESCAPED_STRING)?
+notify_clause: "notify"i "email"i "to"i "me"i -> notify_me
+             | "notify"i "email"i "to"i ESCAPED_STRING -> notify_address
 
 duration: DURATION
 

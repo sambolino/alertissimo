@@ -26,6 +26,7 @@ from alertissimo.orchestration.ir import (
     ColorMagnitudeStep,
     ConeSearchStep,
     ConfirmStep,
+    ExportStep,
     FilterStep,
     GetClassificationStep,
     GetCrossmatchStep,
@@ -40,6 +41,8 @@ from alertissimo.orchestration.ir import (
     LookupStep,
     LightcurveStep,
     MatchStep,
+    MonitorStep,
+    NotifyStep,
     Predicate,
     SearchSelection,
     SearchStep,
@@ -53,7 +56,7 @@ from alertissimo.orchestration.ir import (
     iter_semantic_references,
 )
 from alertissimo.orchestration.ir.models import (
-    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, SUMMARY_RETRIEVAL_VERSION,
+    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, DELIVERY_LANGUAGE_VERSION, SUMMARY_RETRIEVAL_VERSION,
     WITH_AND_COUNT_VERSION,
 )
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
@@ -68,11 +71,14 @@ from .predicate_lowering import PredicateLoweringError, lower_expression_predica
 from .surface import (
     ConfirmClause,
     Duration,
+    ExportClause,
     FilterClause,
     InsideClause,
     LatestClause,
     LookupCandidateSet,
     MatchClause,
+    MonitorClause,
+    NotifyClause,
     OrderByClause,
     RankedByClause,
     RANKED_BY_BETA_MESSAGE,
@@ -309,6 +315,8 @@ def _summary_feature_reference(ref):
 
 def _initial_evidence_predicate(surface, *, record_types, graph=None):
     """Initial conditions requiring shared evidence, proved separately per pair."""
+    if surface.provider_selection is not None:
+        return None
     sources = _candidate_sources(surface)
     if any(source.broker is None or source.origin is None for source in sources):
         return None
@@ -726,6 +734,7 @@ def _candidate_search(
                 radius=_radius_arcsec(cone, clause_index=index),
                 time_context=time_context,
                 sources=sources,
+                provider_selection=surface.provider_selection,
             ),
             frozenset(consumed),
         )
@@ -737,6 +746,7 @@ def _candidate_search(
             selection=selection,
             time_context=time_context,
             sources=sources,
+            provider_selection=surface.provider_selection,
         ),
         frozenset(consumed),
     )
@@ -1109,6 +1119,8 @@ def _requirement_signature(
 
 
 def _intrinsic_where_records(surface, predicate, graph, record_types):
+    if surface.provider_selection is not None:
+        return ()
     from alertissimo.orchestration.validation import intrinsic_discovery_selectors
     selectors = intrinsic_discovery_selectors(predicate, graph)
     if not selectors:
@@ -1290,6 +1302,26 @@ def lower_surface(
     )
 
 
+def _lower_delivery(surface: SurfaceScript) -> list[MonitorStep | ExportStep | NotifyStep]:
+    monitor = []
+    actions = []
+    for index, clause in enumerate(surface.clauses):
+        if isinstance(clause, MonitorClause):
+            try:
+                interval = _duration(clause.duration) if clause.duration is not None else None
+                monitor.append(MonitorStep(mode=clause.mode, interval=interval))
+            except (OverflowError, ValueError) as error:
+                raise SurfaceLoweringError(
+                    "monitor batch requires a representable positive duration",
+                    code="invalid_monitor_interval", clause_index=index,
+                ) from error
+        elif isinstance(clause, ExportClause):
+            actions.append(ExportStep(format=clause.format, destination=clause.path))
+        elif isinstance(clause, NotifyClause):
+            actions.append(NotifyStep(channel="email", recipient=clause.email))
+    return monitor + actions
+
+
 def _lower_surface_intent(
     surface: SurfaceScript, *, record_types: frozenset[str], name: str | None = None,
     stop_before: tuple[str, str | None, str | None] | None = None,
@@ -1302,7 +1334,10 @@ def _lower_surface_intent(
         record_types=record_types,
     )
     evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types, graph=graph) if graph is not None else None
-    legacy_material_predicate = _initial_material_predicate(surface, candidate_step)
+    legacy_material_predicate = (
+        candidate_step.predicate if surface.provider_selection is not None
+        else _initial_material_predicate(surface, candidate_step)
+    )
     material_predicate = evidence_predicate or legacy_material_predicate
     if material_predicate is not None:
         candidate_step = (_initial_evidence_candidate(candidate_step, evidence_predicate, graph)
@@ -1339,6 +1374,8 @@ def _lower_surface_intent(
     }
 
     for index, clause in enumerate(surface.clauses):
+        if isinstance(clause, (MonitorClause, ExportClause, NotifyClause)):
+            continue  # Delivery consumes the final selected population.
         if isinstance(clause, (FilterClause, ConfirmClause, MatchClause)):
             # Preserve initial conditions after the requested material arrives,
             # before any explicit later operation consumes the candidate view.
@@ -1472,6 +1509,7 @@ def _lower_surface_intent(
             "requirement has no emitted retrieval occurrence in this workflow",
             code="missing_requirement_occurrence",
         )
+    steps.extend(_lower_delivery(surface))
     return _require_components(SurfaceCompilation(
         workflow=WorkflowIR(steps=steps, name=name),
         view=view,
@@ -1485,6 +1523,8 @@ def _deferred_check_is_lowerable(
 ) -> bool:
     # Executable local matches are supported by their shared runtime contract.
     # A deferred match must not bypass admission merely because it can lower.
+    if surface.provider_selection is not None and check.subject == "candidates":
+        return True
     if check.subject != "requirement" or check.clause_index is None:
         return False
     clause = surface.clauses[check.clause_index]
@@ -1633,6 +1673,8 @@ def _lower_fragment_intent(
     steps = list(base_workflow.steps)
     view = ResultViewSpec()
     for index, clause in enumerate(context.clauses):
+        if isinstance(clause, (MonitorClause, ExportClause, NotifyClause)):
+            continue
         if isinstance(clause, OrderByClause):
             view = ResultViewSpec(order_by=tuple(
                 ResultOrderSpec(expression=resolve_order_reference(key.expression, context, semantic_paths, base_workflow=base_workflow),
@@ -1716,6 +1758,8 @@ def _lower_fragment_intent(
             "requirement has no emitted retrieval occurrence in this continuation",
             code="missing_requirement_occurrence",
         )
+    delivery = _lower_delivery(context)
+    steps.extend(delivery)
     try:
         from alertissimo.orchestration.ir.predicates import _collection_paths, iter_quantifiers, uses_extended_count_scope
         paths = semantic_paths if hasattr(semantic_paths, "parameter_scopes") else _collection_paths()
@@ -1778,6 +1822,7 @@ def _lower_fragment_intent(
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
             dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, contest_version,
+                            DELIVERY_LANGUAGE_VERSION if delivery else 1,
                             WITH_AND_COUNT_VERSION if extended_with_or_count else 1,
                             SUMMARY_RETRIEVAL_VERSION if any(isinstance(step, GetSummaryStep) for step in new_steps) else 1,
                             11 if view.order_by else 1,

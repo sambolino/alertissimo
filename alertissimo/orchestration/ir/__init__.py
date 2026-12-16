@@ -6,7 +6,7 @@ from .models import (
     ExportStep, FilterStep, FollowupRequestStep, GetClassificationStep,
     GetCrossmatchStep, GetCutoutStep, GetDataProductStep, GetForcedPhotometryStep,
     GetLightcurveStep, GetMeasurementStep, GetSummaryStep, GetSpectrumStep, GetStep, LightcurveStep, LookupStep,
-    MatchStep, MethodAnalysisStep, MonitorStep, NotifyStep, SearchSelection,
+    MatchStep, MethodAnalysisStep, MonitorStep, NotifyStep, ProviderSelection, SearchSelection,
     SearchStep, SemanticSearchStep, Source, SqlQueryStep, Step, StepUnion,
     TargetKind, TargetSelector, TimeContext, UtilityScoreStep, WorkflowIR,
 )
@@ -34,7 +34,7 @@ __all__ = [
     "GetDataProductStep", "GetForcedPhotometryStep", "GetLightcurveStep", "GetMeasurementStep", "GetSummaryStep",
     "GetSpectrumStep", "GetStep", "LightcurveStep", "LookupStep", "MatchStep",
     "MethodAnalysisStep", "MonitorStep", "NotPredicate", "NotifyStep", "Predicate",
-    "PredicateLiteral", "PredicateModel", "SearchSelection", "SearchStep",
+    "PredicateLiteral", "PredicateModel", "ProviderSelection", "SearchSelection", "SearchStep",
     "SemanticReference", "SemanticSearchStep", "Source", "SqlQueryStep", "Step",
     "StepUnion", "TargetKind", "TargetSelector", "TimeContext",
     "UtilityScoreStep", "WorkflowIR", "and_predicates", "iter_semantic_references",
