@@ -116,4 +116,17 @@ Lag is measured from request time to the newest detection time in the sampled re
 
 The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object returned by Lasair for the selected survey.
 
-No observing-window probes have been published.
+### ZTF observing night of 2026-12-15
+
+Started 2026-12-16T02:06:35.084499+00:00. Cadence 15 minutes. Sampled cone at (170.9302882°, -7.4518973°), 300.0 arcsec.
+
+| Discovery route | Sample | Timed responses | Newest detection in last timed response (UTC) | Lag range (minutes) | Other responses |
+|---|---|---|---|---|---|
+| `alerce/ztf/query_objects` | First 20 object rows ordered by last detection | 24/24 | 2026-12-16T06:57:14.002577+00:00 | 28.7 to 746.3 | — |
+| `antares/ztf/cone_search` | Observed field, single-survey locus epochs | 24/24 | 2026-06-01T06:05:09.000979+00:00 | 284881.5 to 285226.5 | — |
+| `antares/ztf/search` | Observed field, survey-scoped search, single-survey locus epochs | 24/24 | 2026-06-01T06:05:09.000979+00:00 | 284881.5 to 285226.5 | — |
+| `fink/ztf/anomaly` | 20 anomaly alert rows | 24/24 | 2026-12-15T13:15:19.998738+00:00 | 771.3 to 1116.3 | — |
+| `fink/ztf/conesearch` | Observed field, declared per-pixel scan cap | 24/24 | 2026-06-01T06:05:09.000979+00:00 | 284881.5 to 285226.5 | — |
+| `fink/ztf/latests` | 20 SN candidate alert rows | 24/24 | 2026-12-15T13:30:52.004144+00:00 | 755.7 to 1100.7 | — |
+| `lasair/ztf/cone` | Observed field, summary lookup for up to 25 returned objects | 24/24 | 2026-12-15T13:55:16.000307+00:00 | 731.3 to 1076.3 | — |
+| `lasair/ztf/query` | 20 objects ordered by last detection | 24/24 | 2026-12-16T06:05:14.997125+00:00 | 31.0 to 761.3 | — |

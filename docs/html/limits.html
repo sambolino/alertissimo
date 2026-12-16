@@ -59,7 +59,10 @@
 <li><a href="#fink-ztf">fink / ZTF</a></li>
 <li><a href="#lasair-lsst">lasair / LSST</a></li>
 <li><a href="#lasair-ztf">lasair / ZTF</a></li>
-<li><a href="#measured-data-availability">Measured data availability</a></li>
+<li><a href="#measured-data-availability">Measured data availability</a><ul>
+<li><a href="#ztf-observing-night-of-2026-12-15">ZTF observing night of 2026-12-15</a></li>
+</ul>
+</li>
 </ul>
 </div>
 
@@ -628,7 +631,87 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 </div><h2 id="measured-data-availability">Measured data availability<a class="headerlink" href="#measured-data-availability" title="Link to this section">#</a></h2>
 <p>Lag is measured from request time to the newest detection time in the sampled response. Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.</p>
 <p>The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object returned by Lasair for the selected survey.</p>
-<p>No observing-window probes have been published.</p>
+<h3 id="ztf-observing-night-of-2026-12-15">ZTF observing night of 2026-12-15<a class="headerlink" href="#ztf-observing-night-of-2026-12-15" title="Link to this section">#</a></h3>
+<p>Started 2026-12-16T02:06:35.084499+00:00. Cadence 15 minutes. Sampled cone at (170.9302882°, -7.4518973°), 300.0 arcsec.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Discovery route</th>
+<th>Sample</th>
+<th>Timed responses</th>
+<th>Newest detection in last timed response (UTC)</th>
+<th>Lag range (minutes)</th>
+<th>Other responses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>alerce/ztf/query_objects</code></td>
+<td>First 20 object rows ordered by last detection</td>
+<td>24/24</td>
+<td>2026-12-16T06:57:14.002577+00:00</td>
+<td>28.7 to 746.3</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>antares/ztf/cone_search</code></td>
+<td>Observed field, single-survey locus epochs</td>
+<td>24/24</td>
+<td>2026-06-01T06:05:09.000979+00:00</td>
+<td>284881.5 to 285226.5</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>antares/ztf/search</code></td>
+<td>Observed field, survey-scoped search, single-survey locus epochs</td>
+<td>24/24</td>
+<td>2026-06-01T06:05:09.000979+00:00</td>
+<td>284881.5 to 285226.5</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fink/ztf/anomaly</code></td>
+<td>20 anomaly alert rows</td>
+<td>24/24</td>
+<td>2026-12-15T13:15:19.998738+00:00</td>
+<td>771.3 to 1116.3</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fink/ztf/conesearch</code></td>
+<td>Observed field, declared per-pixel scan cap</td>
+<td>24/24</td>
+<td>2026-06-01T06:05:09.000979+00:00</td>
+<td>284881.5 to 285226.5</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fink/ztf/latests</code></td>
+<td>20 SN candidate alert rows</td>
+<td>24/24</td>
+<td>2026-12-15T13:30:52.004144+00:00</td>
+<td>755.7 to 1100.7</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>lasair/ztf/cone</code></td>
+<td>Observed field, summary lookup for up to 25 returned objects</td>
+<td>24/24</td>
+<td>2026-12-15T13:55:16.000307+00:00</td>
+<td>731.3 to 1076.3</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>lasair/ztf/query</code></td>
+<td>20 objects ordered by last detection</td>
+<td>24/24</td>
+<td>2026-12-16T06:05:14.997125+00:00</td>
+<td>31.0 to 761.3</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+</div>
     </article>
     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/limits.md"><code>docs/limits.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
   </main>
