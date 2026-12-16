@@ -1,0 +1,1690 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index b6ec8db..99426a0 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -27,13 +27,20 @@ realizations; binding resolves declared inputs. Staged execution obtains runtime
+ IDs and calls registry transports. Normalization and local semantics produce
+ immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
+ presentation. `WorkflowIR` owns scientific intent; `ResultViewSpec` owns display
+-intent. Neither stores UI session state, raw responses or provider-native SQL.
++intent. Neither stores UI session state or raw responses.
+ Version 11 normalizes multi-key result ordering to a list with explicit directions;
+ legacy single-key views remain readable. `orchestration.results.apply_result_view`
+ is a pure presentation helper used by UI and JSON export. Execution preserves
+ its scientific result order. An `order by` clause never selects candidates or
+ refills latest slots.
+ 
++DSL version 41 stores an explicit `where native` or `where topic` as an
++opaque candidate source on the search step. A native query's text or the saved
++topic name is preserved verbatim. Other `where` terms become a local filter
++over the returned candidates. The existing monitor, export and notify steps
++carry delivery intent for the final result. The compiler exposes their IR
++and planning reports the pending runners before making any provider calls.
++
+ Beta ranking composes `with <product> using <method>` (registered local derivation
+ into a separate `@alertissimo` product) and ordinary `order by` on one produced
+ attribute. `ranked by` remains in grammar/code as retained, unscoped future custom
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index ed034c9..5149de1 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -51,7 +51,7 @@ from alertissimo.orchestration.pipeline import (
+     StagedWorkflowResult,
+     execute_staged_workflow_run,
+ )
+-from alertissimo.orchestration.planner import PlanningError, plan_workflow
++from alertissimo.orchestration.planner import PendingExecutionError, PlanningError, plan_workflow
+ from alertissimo.orchestration.results import ResultViewSpec, apply_result_view
+ from alertissimo.orchestration.runtime import WorkflowRun
+ from alertissimo.orchestration.runtime.runner import WorkflowExecutionResult
+@@ -63,8 +63,9 @@ class DSLValidationResult:
+ 
+     ``is_valid`` means formal syntax parsed and ontology validation succeeded.
+     ``is_runnable`` means the same surface passed capability/lowering and offline
+-    planning policy and produced a canonical ``SurfaceCompilation``. Reports are kept
+-    separately so clients may still show supported/deferred/unsupported details.
++    planning policy. A valid program can have a canonical ``SurfaceCompilation``
++    and a pending execution diagnostic. Reports are kept separately so clients
++    may still show supported/deferred/unsupported details.
+     """
+ 
+     source: str
+@@ -290,6 +291,15 @@ def validate_dsl(
+             plan = plan_workflow(compilation.workflow, effective_graph,
+                                  **({"previous_run": previous.run} if previous is not None else {}),
+                                  **({"policy": policy} if policy is not None else {}))
++        except PendingExecutionError as error:
++            return DSLValidationResult(
++                source=source,
++                surface=surface,
++                semantic=semantic,
++                capabilities=capabilities,
++                compilation=compilation,
++                lowering_error=SurfaceLoweringError(str(error), code="not_runnable_yet"),
++            )
+         except PlanningError as error:
+             return DSLValidationResult(
+                 source=source,
+diff --git a/alertissimo/dsl/__init__.py b/alertissimo/dsl/__init__.py
+index 2b818f4..9ee5cc6 100644
+--- a/alertissimo/dsl/__init__.py
++++ b/alertissimo/dsl/__init__.py
+@@ -42,11 +42,14 @@ from .surface import (
+     ConfirmClause,
+     DSLParseError,
+     Duration,
++    ExportClause,
+     FilterClause,
+     InsideClause,
+     LatestClause,
+     LookupCandidateSet,
+     MatchClause,
++    MonitorClause,
++    NotifyClause,
+     OrderByClause,
+     RankedByClause,
+     RequirementClause,
+@@ -80,13 +83,16 @@ __all__ = (
+     "Expression",
+     "ExpressionModel",
+     "ExpressionParseError",
++    "ExportClause",
+     "FilterClause",
+     "InsideClause",
+     "LatestClause",
+     "LookupCandidateSet",
+     "LiteralExpression",
+     "MatchClause",
++    "MonitorClause",
+     "NotExpression",
++    "NotifyClause",
+     "OperandExpression",
+     "OrderByClause",
+     "RankedByClause",
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index 7946c10..d5f8f7a 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -33,6 +33,7 @@ from .surface import (
+     ConfirmClause,
+     FilterClause,
+     LatestClause,
++    MonitorClause,
+     MatchClause,
+     RankedByClause,
+     RANKED_BY_BETA_MESSAGE,
+@@ -252,12 +253,19 @@ def _candidate_checks(
+     """Validate the same candidate operation that compilation will emit."""
+     # Import lazily: lowering calls this validator before building the workflow.
+     # These helpers only construct IR; they never resolve or execute providers.
+-    from .lowering import SurfaceLoweringError, _candidate_operation, _candidate_sources, _initial_material_predicate
++    from .lowering import SurfaceLoweringError, _candidate_operation, _candidate_sources, _initial_material_predicate, _lower_delivery
++    from alertissimo.orchestration.ir.models import SearchStep, TimeContext
+ 
+     try:
+         step, _ = _candidate_operation(surface, record_types=record_types)
+-        if _initial_material_predicate(surface, step) is not None:
++        if surface.provider_selection is None and _initial_material_predicate(surface, step) is not None:
+             step = step.model_copy(update={"predicate": None})
++        if (isinstance(step, SearchStep) and step.provider_selection is None and step.time_context is None
++            and any(isinstance(clause, MonitorClause) and clause.mode == "batch" for clause in surface.clauses)):
++            monitor = _lower_delivery(surface)[0]
++            # Check whether the route can accept a relative window. The runner
++            # will anchor each batch to its actual previous run.
++            step = step.model_copy(update={"time_context": TimeContext(window=monitor.interval, relative_to="now")})
+     except SurfaceLoweringError as error:
+         return tuple(
+             SurfaceCapabilityCheck(
+@@ -908,6 +916,8 @@ def _validate_surface_capabilities(
+ 
+     for index, clause in enumerate(surface.clauses):
+         if isinstance(clause, LatestClause):
++            if surface.provider_selection is not None:
++                continue  # Admission of the provider selection already covers discovery.
+             # Reuse the exact candidate lowering, including predicate scope.
+             # This helper performs no capability validation or provider calls.
+             from .lowering import SurfaceLoweringError, _candidate_search, _initial_material_predicate
+diff --git a/alertissimo/dsl/expression.lark b/alertissimo/dsl/expression.lark
+index 3915599..e7b3c27 100644
+--- a/alertissimo/dsl/expression.lark
++++ b/alertissimo/dsl/expression.lark
+@@ -12,10 +12,15 @@ start: expression
+ ?not_expr: NOT not_expr                        -> not_expr
+          | atom
+ ?atom: "(" expression ")"                      -> grouped
++     | provider_selection
+      | exists_expr
+      | comparison
+      | quantifier
+ 
++// Accepted only by the initial WHERE parser, outside the ontology expression.
++provider_selection: PROVIDER_SELECTION ESCAPED_STRING
++PROVIDER_SELECTION.3: /(?:native|topic)(?=\s+")/i
++
+ exists_expr: EXISTS reference                   -> exists_prefix
+            | reference EXISTS                   -> exists_suffix
+ 
+@@ -63,6 +68,7 @@ REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" PRODUCER_NAME (":" /[A-Za-z][A-Za-z0-
+ STRING: /"(?:\\.|[^"\\])*"/ | /'(?:\\.|[^'\\])*'/
+ 
+ %import common.SIGNED_NUMBER
++%import common.ESCAPED_STRING
+ %import common.WS
+ %ignore WS
+ %ignore /#[^\r\n]*/
+diff --git a/alertissimo/dsl/expression.py b/alertissimo/dsl/expression.py
+index bd620be..d59dbf6 100644
+--- a/alertissimo/dsl/expression.py
++++ b/alertissimo/dsl/expression.py
+@@ -6,9 +6,10 @@ from ast import literal_eval
+ from functools import lru_cache
+ from importlib.resources import files
+ from typing import Annotated, Literal, TypeAlias
++import json
+ import math
+ 
+-from lark import Lark, Token, Transformer, UnexpectedInput
++from lark import Lark, Token, Transformer, Tree, UnexpectedInput
+ from lark.exceptions import VisitError
+ from pydantic import BaseModel, ConfigDict, Field, model_validator
+ 
+@@ -296,20 +297,25 @@ class _ExpressionTransformer(Transformer):
+ _TRANSFORMER = _ExpressionTransformer()
+ 
+ 
+-def parse_expression(text: str) -> Expression:
+-    """Parse one predicate expression without resolving ontology semantics."""
+-
++def _parse_tree(text: str) -> Tree:
+     value = text.strip()
+     if not value:
+         raise ExpressionParseError("expression cannot be empty")
+     try:
+-        result = _TRANSFORMER.transform(_expression_parser().parse(value))
++        return _expression_parser().parse(value)
+     except UnexpectedInput as exc:
+         raise ExpressionParseError(
+             "invalid expression syntax",
+             line=getattr(exc, "line", None),
+             column=getattr(exc, "column", None),
+         ) from exc
++
++
++def _parse_predicate_tree(tree: Tree) -> Expression:
++    if next(tree.find_data("provider_selection"), None) is not None:
++        raise ExpressionParseError("native and topic are only allowed in the initial where")
++    try:
++        result = _TRANSFORMER.transform(tree)
+     except VisitError as exc:
+         raise ExpressionParseError(str(exc.orig_exc)) from exc
+     except (ValueError, SyntaxError) as exc:
+@@ -323,6 +329,49 @@ def parse_expression(text: str) -> Expression:
+     return result
+ 
+ 
++def parse_expression(text: str) -> Expression:
++    """Parse one predicate expression without resolving ontology semantics."""
++    return _parse_predicate_tree(_parse_tree(text))
++
++
++def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
++    """Extract at most one provider selection and keep the local predicate text."""
++    text = text.strip()
++    tree = _parse_tree(text)
++    selections = list(tree.find_data("provider_selection"))
++    if not selections:
++        _parse_predicate_tree(tree)
++        return text, None
++    if len(selections) != 1:
++        raise ExpressionParseError("where allows at most one native or topic term")
++
++    def ungroup(node):
++        while node.data in {"start", "grouped", "or_expr", "and_expr"} and len(node.children) == 1:
++            node = node.children[0]
++        return node
++
++    root = ungroup(tree)
++    terms = [node for node in root.children if isinstance(node, Tree)] if root.data == "and_expr" else [root]
++    selection, = selections
++    if not any(ungroup(term) is selection for term in terms):
++        raise ExpressionParseError("native or topic must be a top-level and term in where",
++                                   line=selection.meta.line, column=selection.meta.column)
++    kind, quoted = selection.children
++    try:
++        payload = json.loads(str(quoted))
++    except ValueError as exc:
++        raise ExpressionParseError("native or topic requires a valid double-quoted string",
++                                   line=quoted.line, column=quoted.column) from exc
++    if not payload.strip():
++        raise ExpressionParseError("native or topic requires non-empty text",
++                                   line=quoted.line, column=quoted.column)
++    local_terms = [term for term in terms if ungroup(term) is not selection]
++    for term in local_terms:
++        _parse_predicate_tree(term)
++    residual = " and ".join(text[term.meta.start_pos:term.meta.end_pos] for term in local_terms)
++    return residual or None, (str(kind).lower(), payload)
++
++
+ def iter_references(expression: ExpressionModel, _collection: ReferenceExpression | None = None):
+     """Yield material references; element leaves inherit their aggregate's root."""
+     if isinstance(expression, ReferenceExpression):
+diff --git a/alertissimo/dsl/grammar.lark b/alertissimo/dsl/grammar.lark
+index edb1120..b5b8890 100644
+--- a/alertissimo/dsl/grammar.lark
++++ b/alertissimo/dsl/grammar.lark
+@@ -33,6 +33,9 @@ fragment: _NL* continuation_clause (_NL continuation_clause)* _NL*
+                     | match_clause
+                     | order_clause
+                     | ranked_clause
++                    | monitor_clause
++                    | export_clause
++                    | notify_clause
+ 
+ ?candidate_statement: search_statement
+                     | object_lookup_statement
+@@ -61,6 +64,9 @@ candidate_via: "via"i broker_list
+               | match_clause
+               | order_clause
+               | ranked_clause
++              | monitor_clause
++              | export_clause
++              | notify_clause
+ 
+ inside_clause: "inside"i "(" NUMBER "," NUMBER "," ANGLE ")"
+ 
+@@ -73,7 +79,7 @@ within_mode: "first"i -> first_within_mode
+              | WINDOW_BOUND
+ 
+ latest_clause: "latest"i INT
+-where_clause: "where"i predicate_text
++where_clause: "where"i initial_predicate_text
+ filter_clause: "filter"i predicate_text
+ confirm_clause: "confirm"i "by"i INT ("via"i voice_list)?
+ voice_list: voice ("," voice)*
+@@ -87,6 +93,7 @@ scoped_where: "where"i predicate_text
+ // Newlines belong to a predicate only inside an open parenthesis.
+ // Quoted strings are atomic, so their parentheses and # are ordinary characters.
+ predicate_text: (PREDICATE_CHUNK | predicate_group)+
++initial_predicate_text: (PREDICATE_CHUNK | predicate_group)+
+ predicate_group: "(" (PREDICATE_CHUNK | predicate_group | _NL)* ")"
+ PREDICATE_CHUNK: /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^#()'"\r\n])+/
+ 
+@@ -106,6 +113,12 @@ match_on: "on"i TEXT
+ order_clause: "order"i "by"i TEXT
+ ranked_clause: "ranked"i "by"i TEXT
+ 
++monitor_clause: "monitor"i "live"i -> monitor_live
++              | "monitor"i "batch"i duration -> monitor_batch
++export_clause: "export"i "as"i NAME ("to"i ESCAPED_STRING)?
++notify_clause: "notify"i "email"i "to"i "me"i -> notify_me
++             | "notify"i "email"i "to"i ESCAPED_STRING -> notify_address
++
+ duration: DURATION
+ 
+ // End the product at a qualifier even when its argument is malformed or absent.
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 29d80ac..07be4c3 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -26,6 +26,7 @@ from alertissimo.orchestration.ir import (
+     ColorMagnitudeStep,
+     ConeSearchStep,
+     ConfirmStep,
++    ExportStep,
+     FilterStep,
+     GetClassificationStep,
+     GetCrossmatchStep,
+@@ -40,6 +41,8 @@ from alertissimo.orchestration.ir import (
+     LookupStep,
+     LightcurveStep,
+     MatchStep,
++    MonitorStep,
++    NotifyStep,
+     Predicate,
+     SearchSelection,
+     SearchStep,
+@@ -53,7 +56,7 @@ from alertissimo.orchestration.ir import (
+     iter_semantic_references,
+ )
+ from alertissimo.orchestration.ir.models import (
+-    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, SUMMARY_RETRIEVAL_VERSION,
++    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, DELIVERY_LANGUAGE_VERSION, SUMMARY_RETRIEVAL_VERSION,
+     WITH_AND_COUNT_VERSION,
+ )
+ from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
+@@ -68,11 +71,14 @@ from .predicate_lowering import PredicateLoweringError, lower_expression_predica
+ from .surface import (
+     ConfirmClause,
+     Duration,
++    ExportClause,
+     FilterClause,
+     InsideClause,
+     LatestClause,
+     LookupCandidateSet,
+     MatchClause,
++    MonitorClause,
++    NotifyClause,
+     OrderByClause,
+     RankedByClause,
+     RANKED_BY_BETA_MESSAGE,
+@@ -309,6 +315,8 @@ def _summary_feature_reference(ref):
+ 
+ def _initial_evidence_predicate(surface, *, record_types, graph=None):
+     """Initial conditions requiring shared evidence, proved separately per pair."""
++    if surface.provider_selection is not None:
++        return None
+     sources = _candidate_sources(surface)
+     if any(source.broker is None or source.origin is None for source in sources):
+         return None
+@@ -726,6 +734,7 @@ def _candidate_search(
+                 radius=_radius_arcsec(cone, clause_index=index),
+                 time_context=time_context,
+                 sources=sources,
++                provider_selection=surface.provider_selection,
+             ),
+             frozenset(consumed),
+         )
+@@ -737,6 +746,7 @@ def _candidate_search(
+             selection=selection,
+             time_context=time_context,
+             sources=sources,
++            provider_selection=surface.provider_selection,
+         ),
+         frozenset(consumed),
+     )
+@@ -1109,6 +1119,8 @@ def _requirement_signature(
+ 
+ 
+ def _intrinsic_where_records(surface, predicate, graph, record_types):
++    if surface.provider_selection is not None:
++        return ()
+     from alertissimo.orchestration.validation import intrinsic_discovery_selectors
+     selectors = intrinsic_discovery_selectors(predicate, graph)
+     if not selectors:
+@@ -1290,6 +1302,26 @@ def lower_surface(
+     )
+ 
+ 
++def _lower_delivery(surface: SurfaceScript) -> list[MonitorStep | ExportStep | NotifyStep]:
++    monitor = []
++    actions = []
++    for index, clause in enumerate(surface.clauses):
++        if isinstance(clause, MonitorClause):
++            try:
++                interval = _duration(clause.duration) if clause.duration is not None else None
++                monitor.append(MonitorStep(mode=clause.mode, interval=interval))
++            except (OverflowError, ValueError) as error:
++                raise SurfaceLoweringError(
++                    "monitor batch requires a representable positive duration",
++                    code="invalid_monitor_interval", clause_index=index,
++                ) from error
++        elif isinstance(clause, ExportClause):
++            actions.append(ExportStep(format=clause.format, destination=clause.path))
++        elif isinstance(clause, NotifyClause):
++            actions.append(NotifyStep(channel="email", recipient=clause.email))
++    return monitor + actions
++
++
+ def _lower_surface_intent(
+     surface: SurfaceScript, *, record_types: frozenset[str], name: str | None = None,
+     stop_before: tuple[str, str | None, str | None] | None = None,
+@@ -1302,7 +1334,10 @@ def _lower_surface_intent(
+         record_types=record_types,
+     )
+     evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types, graph=graph) if graph is not None else None
+-    legacy_material_predicate = _initial_material_predicate(surface, candidate_step)
++    legacy_material_predicate = (
++        candidate_step.predicate if surface.provider_selection is not None
++        else _initial_material_predicate(surface, candidate_step)
++    )
+     material_predicate = evidence_predicate or legacy_material_predicate
+     if material_predicate is not None:
+         candidate_step = (_initial_evidence_candidate(candidate_step, evidence_predicate, graph)
+@@ -1339,6 +1374,8 @@ def _lower_surface_intent(
+     }
+ 
+     for index, clause in enumerate(surface.clauses):
++        if isinstance(clause, (MonitorClause, ExportClause, NotifyClause)):
++            continue  # Delivery consumes the final selected population.
+         if isinstance(clause, (FilterClause, ConfirmClause, MatchClause)):
+             # Preserve initial conditions after the requested material arrives,
+             # before any explicit later operation consumes the candidate view.
+@@ -1472,6 +1509,7 @@ def _lower_surface_intent(
+             "requirement has no emitted retrieval occurrence in this workflow",
+             code="missing_requirement_occurrence",
+         )
++    steps.extend(_lower_delivery(surface))
+     return _require_components(SurfaceCompilation(
+         workflow=WorkflowIR(steps=steps, name=name),
+         view=view,
+@@ -1485,6 +1523,8 @@ def _deferred_check_is_lowerable(
+ ) -> bool:
+     # Executable local matches are supported by their shared runtime contract.
+     # A deferred match must not bypass admission merely because it can lower.
++    if surface.provider_selection is not None and check.subject == "candidates":
++        return True
+     if check.subject != "requirement" or check.clause_index is None:
+         return False
+     clause = surface.clauses[check.clause_index]
+@@ -1633,6 +1673,8 @@ def _lower_fragment_intent(
+     steps = list(base_workflow.steps)
+     view = ResultViewSpec()
+     for index, clause in enumerate(context.clauses):
++        if isinstance(clause, (MonitorClause, ExportClause, NotifyClause)):
++            continue
+         if isinstance(clause, OrderByClause):
+             view = ResultViewSpec(order_by=tuple(
+                 ResultOrderSpec(expression=resolve_order_reference(key.expression, context, semantic_paths, base_workflow=base_workflow),
+@@ -1716,6 +1758,8 @@ def _lower_fragment_intent(
+             "requirement has no emitted retrieval occurrence in this continuation",
+             code="missing_requirement_occurrence",
+         )
++    delivery = _lower_delivery(context)
++    steps.extend(delivery)
+     try:
+         from alertissimo.orchestration.ir.predicates import _collection_paths, iter_quantifiers, uses_extended_count_scope
+         paths = semantic_paths if hasattr(semantic_paths, "parameter_scopes") else _collection_paths()
+@@ -1778,6 +1822,7 @@ def _lower_fragment_intent(
+             name=name if name is not None else base_workflow.name,
+             description=base_workflow.description,
+             dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, contest_version,
++                            DELIVERY_LANGUAGE_VERSION if delivery else 1,
+                             WITH_AND_COUNT_VERSION if extended_with_or_count else 1,
+                             SUMMARY_RETRIEVAL_VERSION if any(isinstance(step, GetSummaryStep) for step in new_steps) else 1,
+                             11 if view.order_by else 1,
+diff --git a/alertissimo/dsl/parser.py b/alertissimo/dsl/parser.py
+index 8648f92..8adb6bd 100644
+--- a/alertissimo/dsl/parser.py
++++ b/alertissimo/dsl/parser.py
+@@ -11,7 +11,9 @@ from typing import Literal
+ from lark import Lark, Transformer, UnexpectedInput, v_args
+ from lark.exceptions import VisitError
+ 
+-from .expression import ExpressionParseError, parse_expression
++from alertissimo.orchestration.ir.models import ProviderSelection
++
++from .expression import ExpressionParseError, parse_expression, parse_initial_where
+ 
+ from .surface import (
+     AngularRadius,
+@@ -19,11 +21,14 @@ from .surface import (
+     ConfirmClause,
+     DSLParseError,
+     Duration,
++    ExportClause,
+     FilterClause,
+     InsideClause,
+     LatestClause,
+     LookupCandidateSet,
+     MatchClause,
++    MonitorClause,
++    NotifyClause,
+     OrderByClause,
+     RankedByClause,
+     RequirementClause,
+@@ -52,6 +57,9 @@ _CLAUSE_PREFIXES = (
+     "match",
+     "order by ",
+     "ranked by ",
++    "monitor ",
++    "export ",
++    "notify ",
+ )
+ 
+ 
+@@ -141,10 +149,19 @@ class _SurfaceTransformer(Transformer):
+ 
+     @v_args(meta=True)
+     def predicate_text(self, meta, _items):
++        return self._read_predicate(meta, initial=False)
++
++    @v_args(meta=True)
++    def initial_predicate_text(self, meta, _items):
++        return self._read_predicate(meta, initial=True)
++
++    def _read_predicate(self, meta, *, initial):
+         raw = self.source[meta.start_pos:meta.end_pos]
+         value = raw.strip()
+         start = meta.start_pos + len(raw) - len(raw.lstrip())
+         try:
++            if initial:
++                return parse_initial_where(value)
+             parse_expression(value)
+         except ExpressionParseError as error:
+             prefix = self.source[:start]
+@@ -175,7 +192,17 @@ class _SurfaceTransformer(Transformer):
+         return items[0]
+ 
+     def script(self, items):
+-        return SurfaceScript(candidates=items[0], clauses=tuple(items[1:]))
++        clauses = []
++        provider_selection = None
++        for item in items[1:]:
++            if isinstance(item, tuple):
++                where, provider_selection = item
++                if where is not None:
++                    clauses.append(where)
++            else:
++                clauses.append(item)
++        return SurfaceScript(candidates=items[0], clauses=clauses,
++                             provider_selection=provider_selection)
+ 
+     def fragment(self, items):
+         return SurfaceFragment(clauses=tuple(items))
+@@ -272,7 +299,12 @@ class _SurfaceTransformer(Transformer):
+         return LatestClause(count=int(str(items[0])))
+ 
+     def where_clause(self, items):
+-        return WhereClause(condition=str(items[0]).strip())
++        condition, selection = items[0]
++        where = WhereClause(condition=condition) if condition is not None else None
++        if selection is None:
++            return where
++        kind, text = selection
++        return where, ProviderSelection(kind=kind, text=text)
+ 
+     def filter_clause(self, items):
+         return FilterClause(condition=str(items[0]).strip())
+@@ -335,6 +367,22 @@ class _SurfaceTransformer(Transformer):
+         criterion, direction = _split_direction(str(items[0]))
+         return RankedByClause(criterion=criterion, direction=direction)
+ 
++    def monitor_live(self, _items):
++        return MonitorClause(mode="live")
++
++    def monitor_batch(self, items):
++        return MonitorClause(mode="batch", duration=items[0])
++
++    def export_clause(self, items):
++        return ExportClause(format=str(items[0]).lower().replace("_", "-"),
++                            path=json.loads(str(items[1])) if len(items) == 2 else None)
++
++    def notify_me(self, _items):
++        return NotifyClause()
++
++    def notify_address(self, items):
++        return NotifyClause(email=json.loads(str(items[0])))
++
+ 
+ def _canonicalize_layout(script: str) -> str:
+     """Whitespace is cosmetic in Lark; retain it for original source coordinates."""
+@@ -441,7 +489,8 @@ def _preflight_fragment(fragment: str) -> None:
+     lines = _meaningful_lines(fragment)
+     if not lines:
+         raise DSLParseError("DSL continuation fragment is empty")
+-    allowed = ("filter ", "with ", "confirm ", "match", "order by ", "ranked by ")
++    allowed = ("filter ", "with ", "confirm ", "match", "order by ", "ranked by ",
++               "monitor ", "export ", "notify ")
+     for line_no, text in lines:
+         lowered = text.lower()
+         if lowered.startswith("objects "):
+diff --git a/alertissimo/dsl/surface.py b/alertissimo/dsl/surface.py
+index 7a4c129..916d572 100644
+--- a/alertissimo/dsl/surface.py
++++ b/alertissimo/dsl/surface.py
+@@ -10,8 +10,9 @@ from __future__ import annotations
+ 
+ from typing import Annotated, Literal
+ 
+-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
++from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
+ 
++from alertissimo.orchestration.ir.models import ProviderSelection
+ from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
+ 
+ from .expression import ExpressionParseError, parse_expression
+@@ -330,6 +331,29 @@ class RankedByClause(SurfaceModel):
+     direction: Literal["asc", "desc"] | None = None
+ 
+ 
++class MonitorClause(SurfaceModel):
++    kind: Literal["monitor"] = "monitor"
++    mode: Literal["live", "batch"]
++    duration: Duration | None = None
++
++    @model_validator(mode="after")
++    def check_duration(self) -> "MonitorClause":
++        if (self.mode == "batch") != (self.duration is not None):
++            raise ValueError("only monitor batch takes a duration")
++        return self
++
++
++class ExportClause(SurfaceModel):
++    kind: Literal["export"] = "export"
++    format: str
++    path: str | None = None
++
++
++class NotifyClause(SurfaceModel):
++    kind: Literal["notify"] = "notify"
++    email: str | None = None
++
++
+ SurfaceClause = Annotated[
+     InsideClause
+     | WithinClause
+@@ -340,7 +364,10 @@ SurfaceClause = Annotated[
+     | ConfirmClause
+     | MatchClause
+     | OrderByClause
+-    | RankedByClause,
++    | RankedByClause
++    | MonitorClause
++    | ExportClause
++    | NotifyClause,
+     Field(discriminator="kind"),
+ ]
+ 
+@@ -350,6 +377,14 @@ class SurfaceScript(SurfaceModel):
+ 
+     candidates: LookupCandidateSet | CandidateSet
+     clauses: tuple[SurfaceClause, ...] = ()
++    provider_selection: ProviderSelection | None = None
++
++    @model_serializer(mode="wrap")
++    def serialize_script(self, handler):
++        data = handler(self)
++        if self.provider_selection is None:
++            data.pop("provider_selection", None)
++        return data
+ 
+     @model_validator(mode="after")
+     def validate_single_general_where_and_view_order(self) -> "SurfaceScript":
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index 93838f9..82c0924 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -22,12 +22,18 @@ from .expression import (
+ )
+ from .fragment import fragment_surface_context
+ from .surface import (
++    ExportClause,
+     FilterClause,
++    LatestClause,
++    LookupCandidateSet,
++    MonitorClause,
++    NotifyClause,
+     OrderByClause,
+     RequirementClause,
+     SurfaceScript,
+     SurfaceFragment,
+     WhereClause,
++    WithinClause,
+ )
+ 
+ 
+@@ -568,6 +574,63 @@ def _validate_expression_paths(
+     return issues
+ 
+ 
++EXPORT_FORMATS = ("json", "jsonl", "csv", "ecsv", "watchlist-csv")
++
++
++def _delivery_issues(surface: SurfaceScript):
++    """Validate authored source and delivery relationships before capability checks."""
++    from email.headerregistry import Address
++    from email.errors import HeaderParseError
++    from alertissimo.orchestration.ir.models import Source
++    from alertissimo.orchestration.validation import provider_selection_issue
++
++    def issue(code, message, index=None):
++        return SurfaceValidationIssue(severity=ValidationSeverity.ERROR, code=code,
++                                      message=message, clause_index=index)
++
++    selection = surface.provider_selection
++    if selection is not None:
++        if isinstance(surface.candidates, LookupCandidateSet):
++            yield issue("provider_selection_requires_discovery", "where native and where topic require objects from")
++        else:
++            sources = tuple(Source(origin=origin, broker=broker) for origin in surface.candidates.origins
++                            for broker in surface.candidates.effective_brokers or (None,))
++            reason = provider_selection_issue(selection.kind, sources)
++            if reason:
++                yield issue("unsupported_provider_selection", reason)
++
++    monitors = [(index, clause) for index, clause in enumerate(surface.clauses)
++                if isinstance(clause, MonitorClause)]
++    if monitors:
++        index, monitor = monitors[0]
++        if len(monitors) > 1:
++            yield issue("duplicate_monitor", "a program can have only one monitor clause", monitors[1][0])
++        if monitor.mode == "live" and (selection is None or selection.kind != "topic"):
++            yield issue("live_requires_topic", "monitor live requires where topic", index)
++        if isinstance(surface.candidates, LookupCandidateSet) and surface.candidates.target_kind != "object":
++            yield issue("monitor_requires_objects", "monitor batch watches objects; supply object IDs", index)
++        for position, clause in enumerate(surface.clauses):
++            if isinstance(clause, LatestClause):
++                yield issue("monitor_incompatible_latest", "latest cannot be used with monitor", position)
++            if isinstance(clause, WithinClause) and clause.mode in {"first", "last"} and clause.duration is None:
++                yield issue("monitor_incompatible_window",
++                            "absolute first within and last within windows cannot be used with monitor", position)
++
++    for index, clause in enumerate(surface.clauses):
++        if isinstance(clause, ExportClause):
++            if clause.format not in EXPORT_FORMATS:
++                yield issue("unknown_export_format", f"export format must be one of {', '.join(EXPORT_FORMATS)}", index)
++            if clause.path is not None and (not clause.path.strip() or "\0" in clause.path):
++                yield issue("invalid_export_path", "export to requires a non-empty file path", index)
++        elif isinstance(clause, NotifyClause) and clause.email is not None:
++            try:
++                address = Address(addr_spec=clause.email)
++            except (ValueError, IndexError, HeaderParseError):
++                address = None
++            if address is None or not address.username or not address.domain:
++                yield issue("invalid_notification_recipient", 'notify email requires me or a quoted email address', index)
++
++
+ def validate_surface_semantics(
+     surface: SurfaceScript,
+     *,
+@@ -585,7 +648,7 @@ def validate_surface_semantics(
+     """
+ 
+     model = semantic_paths or _semantic_path_model()
+-    issues: list[SurfaceValidationIssue] = []
++    issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
+ 
+     from alertissimo.orchestration.ir import GetLightcurveStep, LightcurveStep
+     native_material = set()
+diff --git a/alertissimo/orchestration/ir/__init__.py b/alertissimo/orchestration/ir/__init__.py
+index b4ba61c..c6faf1b 100644
+--- a/alertissimo/orchestration/ir/__init__.py
++++ b/alertissimo/orchestration/ir/__init__.py
+@@ -6,7 +6,7 @@ from .models import (
+     ExportStep, FilterStep, FollowupRequestStep, GetClassificationStep,
+     GetCrossmatchStep, GetCutoutStep, GetDataProductStep, GetForcedPhotometryStep,
+     GetLightcurveStep, GetMeasurementStep, GetSummaryStep, GetSpectrumStep, GetStep, LightcurveStep, LookupStep,
+-    MatchStep, MethodAnalysisStep, MonitorStep, NotifyStep, SearchSelection,
++    MatchStep, MethodAnalysisStep, MonitorStep, NotifyStep, ProviderSelection, SearchSelection,
+     SearchStep, SemanticSearchStep, Source, SqlQueryStep, Step, StepUnion,
+     TargetKind, TargetSelector, TimeContext, UtilityScoreStep, WorkflowIR,
+ )
+@@ -34,7 +34,7 @@ __all__ = [
+     "GetDataProductStep", "GetForcedPhotometryStep", "GetLightcurveStep", "GetMeasurementStep", "GetSummaryStep",
+     "GetSpectrumStep", "GetStep", "LightcurveStep", "LookupStep", "MatchStep",
+     "MethodAnalysisStep", "MonitorStep", "NotPredicate", "NotifyStep", "Predicate",
+-    "PredicateLiteral", "PredicateModel", "SearchSelection", "SearchStep",
++    "PredicateLiteral", "PredicateModel", "ProviderSelection", "SearchSelection", "SearchStep",
+     "SemanticReference", "SemanticSearchStep", "Source", "SqlQueryStep", "Step",
+     "StepUnion", "TargetKind", "TargetSelector", "TimeContext",
+     "UtilityScoreStep", "WorkflowIR", "and_predicates", "iter_semantic_references",
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 91bf256..d6b9062 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -28,7 +28,8 @@ CONTEST_EVERY_VERSION = 32
+ SUMMARY_RETRIEVAL_VERSION = 37
+ WITH_AND_COUNT_VERSION = 38
+ FIXED_BAND_VALIDATION_VERSION = 40
+-CURRENT_DSL_VERSION = FIXED_BAND_VALIDATION_VERSION
++DELIVERY_LANGUAGE_VERSION = 41
++CURRENT_DSL_VERSION = DELIVERY_LANGUAGE_VERSION
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -168,6 +169,20 @@ class SearchSelection(IRModel):
+         return self
+ 
+ 
++class ProviderSelection(IRModel):
++    """An opaque candidate source using text supplied to one broker."""
++
++    kind: Literal["native", "topic"]
++    text: str = Field(min_length=1)
++
++    @field_validator("text")
++    @classmethod
++    def require_text(cls, value: str) -> str:
++        if not value.strip():
++            raise ValueError("provider selection requires non-empty text")
++        return value
++
++
+ class SearchStep(Step):
+     """Conceptual base for provider/capability discovery of SemanticRecords.
+ 
+@@ -175,13 +190,22 @@ class SearchStep(Step):
+     what must be true, not where it is evaluated. A planner may realize some or all
+     of it as endpoint input constraints and keep the remainder for post-normalization
+     pruning. ``criteria`` remains for non-predicate search semantics that are not yet
+-    modeled by dedicated fields.
++    modeled by dedicated fields. A provider selection supplies the initial
++    candidates verbatim. Its local predicates belong to a subsequent filter.
+     """
+ 
+     semantic_type: NonEmptyStr
+     predicate: Predicate | None = None
+     criteria: dict[str, Any] = Field(default_factory=dict)
+     selection: SearchSelection | None = None
++    provider_selection: ProviderSelection | None = None
++
++    @model_serializer(mode="wrap")
++    def serialize_search(self, handler):
++        data = handler(self)
++        if self.provider_selection is None:
++            data.pop("provider_selection", None)
++        return data
+ 
+ 
+ class SemanticSearchStep(SearchStep):
+@@ -558,6 +582,22 @@ class MonitorStep(Step):
+     stream: NonEmptyStr | None = None
+     criteria: dict[str, Any] = Field(default_factory=dict)
+     time_context: TimeContext | None = None
++    mode: Literal["live", "batch"] | None = None
++    interval: Annotated[timedelta, Field(gt=timedelta(0))] | None = None
++
++    @model_validator(mode="after")
++    def check_interval(self) -> MonitorStep:
++        if (self.mode == "batch") != (self.interval is not None):
++            raise ValueError("only monitor batch takes a positive interval")
++        return self
++
++    @model_serializer(mode="wrap")
++    def serialize_monitor(self, handler):
++        data = handler(self)
++        for field in ("mode", "interval"):
++            if getattr(self, field) is None:
++                data.pop(field, None)
++        return data
+ 
+ 
+ class ActionStep(Step):
+@@ -575,20 +615,20 @@ class FollowupRequestStep(ActionStep):
+ 
+ 
+ class NotifyStep(ActionStep):
+-    """Send a generic notification; channel-specific aliases belong to a later DSL."""
++    """Send a notification using the result digest when no message is supplied."""
+ 
+     op: Literal["notify"] = "notify"
+     channel: NonEmptyStr
+     recipient: NonEmptyStr | None = None
+-    message: NonEmptyStr
++    message: NonEmptyStr | None = None
+     params: dict[str, Any] = Field(default_factory=dict)
+ 
+ 
+ class ExportStep(ActionStep):
+-    """Export/save data without encoding destination-specific DSL aliases."""
++    """Export the result using the format's default destination when omitted."""
+ 
+     op: Literal["export"] = "export"
+-    destination: NonEmptyStr
++    destination: NonEmptyStr | None = None
+     format: NonEmptyStr | None = None
+ 
+ 
+@@ -638,7 +678,19 @@ class WorkflowIR(IRModel):
+         from .predicates import contains_collection_predicate, uses_extended_count_scope, validate_collection_predicate
+         origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
+                                       for source in step.sources if source.origin))
+-        for step in self.steps:
++        for index, step in enumerate(self.steps):
++            if self.dsl_version < DELIVERY_LANGUAGE_VERSION and (
++                isinstance(step, SearchStep) and step.provider_selection is not None
++                or isinstance(step, MonitorStep) and step.mode is not None
++                or isinstance(step, ExportStep) and step.destination is None
++                or isinstance(step, NotifyStep) and step.message is None
++            ):
++                raise ValueError("provider selections and delivery clauses require dsl_version 41")
++            if isinstance(step, SearchStep) and step.provider_selection is not None:
++                if index != 0:
++                    raise ValueError("provider selection must be the initial candidate source")
++                if step.predicate is not None:
++                    raise ValueError("predicates after a provider selection must be in a local filter")
+             if isinstance(step, GetSummaryStep) and self.dsl_version < SUMMARY_RETRIEVAL_VERSION:
+                 raise ValueError("summary retrieval requires version 37; recompile from its DSL text")
+             if isinstance(step, GetMeasurementStep) and self.dsl_version < 3:
+@@ -1188,7 +1240,7 @@ __all__ = [
+     "GetClassificationStep", "GetCrossmatchStep", "GetCutoutStep",
+     "GetDataProductStep", "GetForcedPhotometryStep", "GetLightcurveStep", "GetMeasurementStep", "GetSummaryStep",
+     "GetSpectrumStep", "GetStep", "LightcurveStep", "LookupStep", "MatchStep",
+-    "MethodAnalysisStep", "MonitorStep", "NotifyStep", "SearchSelection",
++    "MethodAnalysisStep", "MonitorStep", "NotifyStep", "ProviderSelection", "SearchSelection",
+     "SearchStep", "SemanticSearchStep", "Source", "SqlQueryStep", "Step",
+     "StepUnion", "TargetKind", "TargetSelector", "TimeContext",
+     "UtilityScoreStep", "WorkflowIR",
+diff --git a/alertissimo/orchestration/planner/__init__.py b/alertissimo/orchestration/planner/__init__.py
+index 1084993..e2f046b 100644
+--- a/alertissimo/orchestration/planner/__init__.py
++++ b/alertissimo/orchestration/planner/__init__.py
+@@ -2,6 +2,7 @@
+ 
+ from alertissimo.orchestration.runtime import EndpointPlan, PredicateRealization, WorkflowRun
+ from .planner import (
++    PendingExecutionError,
+     PlanningAmbiguityError,
+     PlanningDeferredError,
+     PlanningError,
+@@ -16,6 +17,7 @@ __all__ = [
+     "EndpointPlan",
+     "PredicateRealization",
+     "WorkflowRun",
++    "PendingExecutionError",
+     "PlanningAmbiguityError",
+     "PlanningDeferredError",
+     "PlanningError",
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index d6397f6..e790f19 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -27,7 +27,9 @@ from alertissimo.data_layer.runtime.capability_graph import (
+ )
+ from alertissimo.orchestration.ir.models import (
+     ConfirmStep,
++    DELIVERY_LANGUAGE_VERSION,
+     DeriveStep,
++    ExportStep,
+     FilterStep,
+     GetClassificationStep,
+     GetForcedPhotometryStep,
+@@ -36,6 +38,8 @@ from alertissimo.orchestration.ir.models import (
+     GetStep,
+     LookupStep,
+     MatchStep,
++    MonitorStep,
++    NotifyStep,
+     SearchStep,
+     Source,
+     Step,
+@@ -89,6 +93,10 @@ class PlanningDeferredError(PlanningError):
+     """Raised when safe planning depends on capability semantics not yet modeled."""
+ 
+ 
++class PendingExecutionError(PlanningDeferredError):
++    """An admitted workflow uses a clause whose execution is pending."""
++
++
+ class PlanningNotApplicableError(PlanningError):
+     """Raised for a local/orchestration step that needs no provider endpoint."""
+ 
+@@ -1169,6 +1177,34 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
+     return reports, warnings
+ 
+ 
++def _check_delivery_execution(
++    workflow: WorkflowIR, policy: ExecutionPolicy | None, *, continuation: bool,
++) -> None:
++    if workflow.dsl_version < DELIVERY_LANGUAGE_VERSION:
++        return
++    reasons = []
++    for step in workflow.steps:
++        if isinstance(step, SearchStep) and step.provider_selection is not None:
++            reasons.append(f"{step.provider_selection.kind} discovery execution is pending")
++        elif isinstance(step, MonitorStep) and step.mode is not None:
++            if step.mode == "batch":
++                policy = policy or load_execution_policy()
++                minimum = policy.monitor_min_batch_seconds
++                if step.interval.total_seconds() < minimum:
++                    raise PlanningError(f"monitor batch interval must be at least {minimum} seconds")
++                initial = workflow.steps[0]
++                maximum = policy.monitor_max_watched_objects
++                if not continuation and isinstance(initial, LookupStep) and len(initial.target.ids or ()) > maximum:
++                    raise PlanningError(f"monitor supports at most {maximum} watched objects; narrow your search")
++            reasons.append(f"monitor {step.mode} execution is pending")
++        elif isinstance(step, ExportStep):
++            reasons.append(f"{step.format} export execution is pending")
++        elif isinstance(step, NotifyStep):
++            reasons.append(f"{step.channel} notification execution is pending")
++    if reasons:
++        raise PendingExecutionError("not runnable yet: " + "; ".join(dict.fromkeys(reasons)))
++
++
+ def plan_workflow(
+     workflow: WorkflowIR, graph: CapabilityGraph, *, policy: ExecutionPolicy | None = None,
+     previous_run: WorkflowRun | None = None,
+@@ -1176,10 +1212,10 @@ def plan_workflow(
+     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
+ 
+     previous_count = len(previous_run.workflow.steps) if previous_run is not None else 0
+-    if previous_run is not None and (
+-        workflow.steps[:previous_count] != previous_run.workflow.steps
+-        or workflow.dsl_version != previous_run.workflow.dsl_version
+-    ):
++    if previous_run is not None and workflow.steps[:previous_count] != previous_run.workflow.steps:
++        raise PlanningError("continuation changes the previously executed semantic workflow prefix")
++    _check_delivery_execution(workflow, policy, continuation=previous_run is not None)
++    if previous_run is not None and workflow.dsl_version != previous_run.workflow.dsl_version:
+         raise PlanningError("continuation changes the previously executed semantic workflow prefix")
+     voice_issues = confirmation_voice_issues(workflow, graph, start_index=previous_count)
+     if voice_issues:
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index 58e1f8b..1a65c28 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -1557,6 +1557,8 @@ def _target_selector(step: Step) -> TargetSelector | None:
+ def candidate_capabilities(
+     step: Step, graph: CapabilityGraph
+ ) -> tuple[EndpointCapability, ...]:
++    if isinstance(step, SearchStep) and step.provider_selection is not None:
++        return ()
+     keyed = {
+         (item.broker, item.origin, item.endpoint): item
+         for source in _sources(step)
+@@ -1565,12 +1567,36 @@ def candidate_capabilities(
+     return tuple(keyed[key] for key in sorted(keyed))
+ 
+ 
++def provider_selection_issue(kind: str, sources: tuple[Source, ...]) -> str | None:
++    """Check the admitted broker and survey scope of an opaque source."""
++    brokers = {source.broker for source in sources}
++    if len(brokers) != 1 or None in brokers:
++        return f"where {kind} requires exactly one explicit broker"
++    eligible = {"lasair"} if kind == "topic" else {"lasair", "antares"}
++    broker = next(iter(brokers))
++    if broker not in eligible:
++        if kind == "topic":
++            return f"{broker} does not offer topics in Alertissimo; use Lasair"
++        return f"{broker} does not offer native queries in Alertissimo; use Lasair or ANTARES"
++    if any(source.origin not in {"ztf", "lsst"} for source in sources):
++        return f"where {kind} is available for ZTF and LSST"
++    return None
++
++
+ def validate_step_capabilities(
+     step: Step, graph: CapabilityGraph
+ ) -> CapabilityValidationResult:
+     """Validate one step against provider declarations without any I/O."""
+     operation = getattr(step, "op", type(step).__name__)
+     semantic_type = getattr(step, "semantic_type", None)
++    if isinstance(step, SearchStep) and step.provider_selection is not None:
++        kind = step.provider_selection.kind
++        issue = provider_selection_issue(kind, tuple(step.sources))
++        status = "unsupported" if issue else "deferred"
++        reason = issue or f"not runnable yet: {kind} discovery execution is pending"
++        return CapabilityValidationResult(operation, semantic_type, status, tuple(
++            SourceCapabilityResult(source, status, (), reason) for source in _sources(step)
++        ), reason)
+     if isinstance(step, ConfirmStep):
+         voice_error = classifier_voice_error(step.sources, graph)
+         if voice_error is not None:
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index 05b2a87..704c7c1 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -103,12 +103,18 @@ realizations; binding resolves declared inputs. Staged execution obtains runtime
+ IDs and calls registry transports. Normalization and local semantics produce
+ immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
+ presentation. <code>WorkflowIR</code> owns scientific intent; <code>ResultViewSpec</code> owns display
+-intent. Neither stores UI session state, raw responses or provider-native SQL.
++intent. Neither stores UI session state or raw responses.
+ Version 11 normalizes multi-key result ordering to a list with explicit directions;
+ legacy single-key views remain readable. <code>orchestration.results.apply_result_view</code>
+ is a pure presentation helper used by UI and JSON export. Execution preserves
+ its scientific result order. An <code>order by</code> clause never selects candidates or
+ refills latest slots.</p>
++<p>DSL version 41 stores an explicit <code>where native</code> or <code>where topic</code> as an
++opaque candidate source on the search step. A native query's text or the saved
++topic name is preserved verbatim. Other <code>where</code> terms become a local filter
++over the returned candidates. The existing monitor, export and notify steps
++carry delivery intent for the final result. The compiler exposes their IR
++and planning reports the pending runners before making any provider calls.</p>
+ <p>Beta ranking composes <code>with &lt;product&gt; using &lt;method&gt;</code> (registered local derivation
+ into a separate <code>@alertissimo</code> product) and ordinary <code>order by</code> on one produced
+ attribute. <code>ranked by</code> remains in grammar/code as retained, unscoped future custom
+diff --git a/tests/test_antares_locus_summary.py b/tests/test_antares_locus_summary.py
+index b5013d6..e6f25a8 100644
+--- a/tests/test_antares_locus_summary.py
++++ b/tests/test_antares_locus_summary.py
+@@ -261,7 +261,7 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
+     snapshot = first.to_dict()
+     child = execute_dsl(f"filter {NEW} > 0.1", executor=executor, continue_from=first)
+     assert len(child.portfolios) == 1
+-    assert child.workflow.dsl_version == 40
++    assert child.workflow.dsl_version == 41
+     assert calls == [("antares", "lsst", "cone_search")]
+     assert first.to_dict() == snapshot
+     assert not validate_dsl(f"filter {OLD} > 0.1", continue_from=first).is_valid
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 0ee0a18..2f2d8d1 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -970,7 +970,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 40 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 41 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1155,7 +1155,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 40 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 41 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index b5219db..7016dcc 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -276,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 40
++    assert validation.compilation.workflow.dsl_version == 41
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 40 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 41 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -436,7 +436,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 40
++    assert WorkflowIR(steps=steps).dsl_version == 41
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_features.py b/tests/test_dsl_alerce_features.py
+index 13c1f31..e4b293a 100644
+--- a/tests/test_dsl_alerce_features.py
++++ b/tests/test_dsl_alerce_features.py
+@@ -86,7 +86,7 @@ def test_feature_retrieval_uses_exact_version_and_replays_original_receipts(
+         "with summary.color.g-r.feature via alerce",
+         executor=executor, continue_from=None,
+     )
+-    assert result.workflow.dsl_version == 40
++    assert result.workflow.dsl_version == 41
+     assert executor.calls == [
+         (origin, "query_object", {"oid": oid}),
+         (origin, "query_features", {"oid": oid, **({"version": "27.9.0"} if origin == "lsst" else {})}),
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 65b7c5c..5c83ded 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 40
++    assert current.workflow.dsl_version == 41
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index b9d1180..7e74cc7 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 40
++    assert result.compilation.workflow.dsl_version == 41
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index d0e3e89..fd2c7b6 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 40
++    assert workflow.dsl_version == 41
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 40
++    assert workflow.dsl_version == 41
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index c411c37..d35fbaf 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 40
++    assert result.workflow.dsl_version == 41
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index 9fa86d0..786b808 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -831,7 +831,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
+                              graph=graph, continue_from=None)
+     assert execution.is_runnable
+     raw = execution.compilation.workflow.model_dump(mode="json")
+-    assert raw["dsl_version"] == 40
++    assert raw["dsl_version"] == 41
+     raw["dsl_version"] = 35
+     raw["steps"][-1]["catalog"] = old
+     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):
+diff --git a/tests/test_dsl_delivery.py b/tests/test_dsl_delivery.py
+new file mode 100644
+index 0000000..d3b2ea9
+--- /dev/null
++++ b/tests/test_dsl_delivery.py
+@@ -0,0 +1,175 @@
++"""DSL v41 provider selections and delivery are compile-only."""
++
++from dataclasses import replace
++from datetime import timedelta
++import json
++
++import pytest
++from pydantic import ValidationError
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution.policy import load_execution_policy
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.planner import PendingExecutionError
++from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++@pytest.mark.parametrize("origin", ("ztf", "lsst"))
++@pytest.mark.parametrize("broker,kind,text", [
++    ("lasair", "native", " objects.ncand > 4 AND objects.objectId != '# keep (and)' "),
++    ("antares", "native", '{"query":{"term":{"tags":"a#b"}}}\n'),
++    ("lasair", "topic", "SavedFilter-ExactCase"),
++])
++def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, broker, kind, text):
++    source = (
++        f"objects from {origin} via {broker}\n"
++        f"where (summary.position.ra > 5 or summary.position.dec < -10) and {kind} {json.dumps(text)} "
++        "and summary.position.ra < 180\nlatest 2"
++    )
++    result = validate_dsl(source, graph=graph, continue_from=None)
++    assert result.is_valid
++    assert not result.is_runnable
++    assert result.plan is None
++    assert f"not runnable yet: {kind} discovery" in str(result.lowering_error)
++    workflow = result.compilation.workflow
++    discovery, local = workflow.steps
++    assert workflow.dsl_version == 41
++    assert discovery.provider_selection.model_dump() == {"kind": kind, "text": text}
++    assert (discovery.sources[0].broker, discovery.sources[0].origin) == (broker, origin)
++    assert discovery.predicate is None
++    assert discovery.selection.after_step == 1
++    assert local.op == "filter"
++    assert local.predicate.operator == "and"
++    assert local.predicate.operands[0].operator == "or"
++    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
++
++    with pytest.raises(ValidationError, match="require dsl_version 41"):
++        WorkflowIR.model_validate({**workflow.model_dump(), "dsl_version": 40})
++    raw = workflow.model_dump()
++    raw["steps"][0]["predicate"] = raw["steps"][1]["predicate"]
++    with pytest.raises(ValidationError, match="must be in a local filter"):
++        WorkflowIR.model_validate(raw)
++
++
++def test_ordinary_version_40_search_loads_without_delivery_fields(graph):
++    result = validate_dsl("objects from ztf via alerce", graph=graph, continue_from=None)
++    assert result.is_runnable
++    raw = {**result.compilation.workflow.model_dump(), "dsl_version": 40}
++    assert "provider_selection" not in raw["steps"][0]
++    assert WorkflowIR.model_validate(raw).model_dump() == raw
++
++
++@pytest.mark.parametrize("clauses,message", [
++    ('where native "x" or summary.position.ra > 5', "top-level and"),
++    ('where not (topic "x")', "top-level and"),
++    ('where native "x" and topic "y"', "at most one"),
++    ('where summary.position.ra > 1 and (native "x" and summary.position.ra < 5)', "top-level and"),
++    ('where native "  "', "non-empty"),
++    ('filter native "x"', "only allowed in the initial where"),
++    ('with summary where topic "x"', "only allowed in the initial where"),
++])
++def test_provider_source_scope_is_formally_enforced(clauses, message):
++    result = validate_dsl(f"objects from ztf via lasair\n{clauses}", continue_from=None)
++    assert not result.is_valid
++    assert message in str(result.parse_error)
++
++
++@pytest.mark.parametrize("source,code", [
++    ('objects ZTF20aaaaaaa from ztf via lasair\nwhere native "x"', "provider_selection_requires_discovery"),
++    ('objects from ztf\nwhere native "x"', "unsupported_provider_selection"),
++    ('objects from ztf via lasair,antares\nwhere native "x"', "unsupported_provider_selection"),
++    ('objects from ztf via fink\nwhere native "x"', "unsupported_provider_selection"),
++    ('objects from ztf via antares\nwhere topic "x"\nmonitor live', "unsupported_provider_selection"),
++    ('objects from ztf via lasair\nmonitor live', "live_requires_topic"),
++    ('alerts 123 from ztf via lasair\nmonitor batch 15min', "monitor_requires_objects"),
++    ('objects from ztf via alerce\nlatest 2\nmonitor batch 15min', "monitor_incompatible_latest"),
++    ('objects from ztf via alerce\nfirst within 58000, 59000\nmonitor batch 15min', "monitor_incompatible_window"),
++    ('objects from ztf via alerce\nmonitor batch 15min\nmonitor batch 1h', "duplicate_monitor"),
++    ('objects from ztf via alerce\nexport as fits', "unknown_export_format"),
++    ('objects from ztf via alerce\nexport as csv to " "', "invalid_export_path"),
++    ('objects from ztf via alerce\nnotify email to "not-an-address"', "invalid_notification_recipient"),
++])
++def test_delivery_validation_rejects_incompatible_intent(graph, source, code):
++    result = validate_dsl(source, graph=graph, continue_from=None)
++    assert not result.is_valid
++    assert result.semantic.errors[0].code == code
++
++
++def test_topic_delivery_targets_final_result_and_refuses_to_execute(graph, tmp_path):
++    output = tmp_path / "my watchlist # 1.csv"
++    source = (
++        'objects from lsst via lasair\n'
++        'notify email to me\n'
++        f'export as watchlist-csv to {json.dumps(str(output))}\n'
++        'monitor live\n'
++        'where topic "My Topic"\n'
++        'with lightcurve\n'
++        'filter summary.position.dec < -10'
++    )
++    result = validate_dsl(source, graph=graph, continue_from=None)
++    assert result.is_valid and not result.is_runnable
++    assert result.lowering_error.code == "not_runnable_yet"
++    for reason in ("topic discovery", "monitor live", "watchlist-csv export", "email notification"):
++        assert reason in str(result.lowering_error)
++    search, lightcurve, local, monitor, notification, export = result.compilation.workflow.steps
++    assert search.provider_selection.text == "My Topic"
++    assert [lightcurve.op, local.op] == ["get_lightcurve", "filter"]
++    assert monitor.mode == "live" and monitor.interval is None
++    assert notification.channel == "email" and notification.recipient is None
++    assert export.destination == str(output) and export.format == "watchlist-csv"
++    executor = FixtureEndpointExecutor({})
++    with pytest.raises(PendingExecutionError, match="not runnable yet"):
++        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert not executor.calls and not output.exists()
++
++
++@pytest.mark.parametrize("name", ("json", "jsonl", "csv", "ecsv", "watchlist-csv"))
++def test_one_off_export_without_destination(graph, name):
++    result = validate_dsl(f"objects from ztf via alerce\nexport as {name}", graph=graph, continue_from=None)
++    assert result.is_valid and not result.is_runnable
++    export = result.compilation.workflow.steps[-1]
++    assert (export.format, export.destination) == (name, None)
++
++
++def test_monitor_batch_uses_configured_limits_and_defers_window_materialization(graph):
++    policy = replace(load_execution_policy(), monitor_min_batch_seconds=1800, monitor_max_watched_objects=1)
++    cases = [
++        ("objects from ztf via lasair\nmonitor batch 15min", "at least 1800 seconds"),
++        ("objects A,B from ztf via lasair\nmonitor batch 30min", "at most 1 watched objects"),
++    ]
++    for source, message in cases:
++        result = validate_dsl(source, graph=graph, policy=policy, continue_from=None)
++        assert result.is_valid and not result.is_runnable
++        assert result.lowering_error.code == "planning_error"
++        assert message in str(result.lowering_error)
++    source = 'objects from ztf via lasair\nmonitor batch 30min\nnotify email to "a@example.org"'
++    result = validate_dsl(source, graph=graph, policy=policy, continue_from=None)
++    assert result.lowering_error.code == "not_runnable_yet"
++    search, monitor, notify = result.compilation.workflow.steps
++    assert search.time_context is None
++    assert monitor.mode == "batch" and monitor.interval == timedelta(minutes=30)
++    assert notify.recipient == "a@example.org"
++
++
++def test_batch_fragment_preserves_executed_prefix(graph):
++    object_id = "ZTF20acpwljl"
++    executor = FixtureEndpointExecutor({
++        fixture_key("fink", "ztf", "objects", objectId=object_id): "fink_objects_ztf20acpwljl_quality.json",
++    })
++    prior = execute_dsl(f"object {object_id} from ztf via fink", graph=graph,
++                        continue_from=None, executor=executor)
++    before = prior.to_dict()
++    calls = executor.calls[:]
++    result = validate_dsl("monitor batch 1h", graph=graph, continue_from=prior)
++    assert result.is_valid and not result.is_runnable
++    assert result.compilation.workflow.steps[:-1] == prior.workflow.steps
++    assert result.compilation.workflow.steps[-1].interval == timedelta(hours=1)
++    with pytest.raises(PendingExecutionError, match="monitor batch"):
++        execute_dsl("monitor batch 1h", graph=graph, executor=executor, continue_from=prior)
++    assert executor.calls == calls and prior.to_dict() == before
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index be19c4f..0b8c50b 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 40
++    assert result.workflow.dsl_version == 41
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+index 53a62f2..d92b6e9 100644
+--- a/tests/test_dsl_fink_classifier_remodel.py
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -271,7 +271,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
+     executor = Executor()
+     result = execute_dsl(source, executor=executor, continue_from=None)
+     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
+-    assert result.workflow.dsl_version == 40
++    assert result.workflow.dsl_version == 41
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
+     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 7294eca..153df8a 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 40 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 41 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 1608652..c99db53 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 40
++    assert workflow.dsl_version == 41
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 6dacb03..d5488b5 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 40
++    assert result.workflow.dsl_version == 41
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 66448b6..6faeb8b 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 40
++    assert workflow.dsl_version == 41
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 58182b9..59fdda9 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 40
++    assert result.workflow.dsl_version == 41
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index ec03e29..b9d114c 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 40
++    assert workflow.dsl_version == 41
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 40
++    assert extended.dsl_version == 41
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 40
++    assert result.workflow.dsl_version == 41
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index ca65ce6..19d1de1 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -474,7 +474,7 @@ def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch()
+         "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
+     )
+     result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
+-    assert result.workflow.dsl_version == 40
++    assert result.workflow.dsl_version == 41
+     assert len(result.portfolios) == 1
+ 
+ 
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 8f0caa9..3f381d5 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 40
++    assert result.compilation.workflow.dsl_version == 41
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_fink_time.py b/tests/test_orchestration_fink_time.py
+index 7ca27e3..1625839 100644
+--- a/tests/test_orchestration_fink_time.py
++++ b/tests/test_orchestration_fink_time.py
+@@ -317,7 +317,7 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
+     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
+     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
+     result = execute(anomaly_program(), graph, transport)
+-    assert result.workflow.dsl_version == 40
++    assert result.workflow.dsl_version == 41
+     assert [step.op for step in result.workflow.steps] == ["semantic_search"]
+     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
+     assert len(transport.calls) == 1
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index b5dedd5..d8761ea 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 40
++    assert workflow.dsl_version == 41
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_lasair_classification.py b/tests/test_orchestration_lasair_classification.py
+index ac73de3..cc1f315 100644
+--- a/tests/test_orchestration_lasair_classification.py
++++ b/tests/test_orchestration_lasair_classification.py
+@@ -123,7 +123,7 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
+     executor = Executor("lsst")
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == ["object"]
+-    assert result.workflow.dsl_version == 40
++    assert result.workflow.dsl_version == 41
+     with pytest.raises(ValidationError, match="version 30; recompile"):
+         WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
+     legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 0ab6555..b84ead8 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 40
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 41
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 40
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 41
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 40
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 41
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -849,7 +849,7 @@ def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_reject
+              'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
+     current = validate_dsl(query, continue_from=None)
+     assert current.plan is not None
+-    assert current.compilation.workflow.dsl_version == 40
++    assert current.compilation.workflow.dsl_version == 41
+     old = query.replace('transient.classification.best.taxon = "snia"',
+                         'classification.assessment.sherlock.class = "SN"')
+     rejected = validate_dsl(old, continue_from=None)
+@@ -873,7 +873,7 @@ def test_v38_rubin_forced_flux_predicates_require_recompilation(expression):
+     result = validate_dsl(program, continue_from=None)
+     assert result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 40
++    assert workflow.dsl_version == 41
+     raw = workflow.model_dump(mode="json")
+     raw["dsl_version"] = 38
+     with pytest.raises(ValidationError, match="version 39; recompile"):
