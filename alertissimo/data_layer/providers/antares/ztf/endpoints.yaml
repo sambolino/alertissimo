@@ -1,6 +1,30 @@
 broker: antares
 origin: ztf
 endpoints:
+  latest_thumbnail_links:
+    citations: [none]
+    path: alertissimo.data_layer.execution.antares.latest_thumbnail_links
+    method: python
+    description: Retrieve verified cutout links for the latest detection of one ZTF object.
+    transport:
+      kind: python
+      fixed_params:
+        survey: ztf
+        thumbnail_url: https://api.antares.noirlab.edu/v2/alerts/{alert_id}/thumbnails
+        archive_urls:
+          - https://storage.googleapis.com/antares-production-ztf-stamps/
+    params:
+      object_id:
+        type: string
+        required: true
+        bind: target_id
+        description: Survey object identifier for the source history and its latest cutouts.
+    output:
+      type: object
+      item: cutout_links
+    server_filters: [object_id]
+    post_filter: false
+
   get_by_ztf_object_id:
     citations: [none]
     path: alertissimo.data_layer.execution.antares.get_by_ztf_object_id

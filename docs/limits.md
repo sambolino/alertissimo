@@ -77,6 +77,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
+| `latest_image_links` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
 | `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
 | `cone` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
 | `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
@@ -90,6 +91,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
+| `latest_image_links` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
 | `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
 | `object` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
 | `objects` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |

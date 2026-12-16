@@ -2,6 +2,10 @@ broker: lasair
 origin: lsst
 description: Authoritative semantic mappings for fields returned by the Lasair LSST REST API.
 payloads:
+  latest_image_links:
+    endpoint: latest_image_links
+    path: products[]
+    object_partition: {mode: single}
   object:
     endpoint: object
     path: .
@@ -57,6 +61,22 @@ payloads:
     object_partition:
       mode: single
 mappings:
+  data_product@lsst:lasair.identity.object_id:
+  - latest_image_links#object_id
+  data_product@lsst:lasair.identity.source_id:
+  - latest_image_links#source_id
+  data_product@lsst:lasair.time.mjd:
+  - latest_image_links#mjd
+  data_product@lsst:lasair.type:
+  - latest_image_links#type
+  data_product@lsst:lasair.role:
+  - latest_image_links#role
+  data_product@lsst:lasair.format:
+  - latest_image_links#format
+  data_product@lsst:lasair.mime_type:
+  - latest_image_links#mime_type
+  data_product@lsst:lasair.uri:
+  - latest_image_links#uri
   classification@tns:lasair.best.class:
   - object#lasairData.TNS.type
   # The native annotation adapter admits only r0b_lvra rows with a numeric score.

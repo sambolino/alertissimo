@@ -647,7 +647,16 @@ routes select the latest detection by observation time, breaking ties with the
 higher native source ID. The combined receipt retains the source lookup and
 stamp material. The product identifies the selected source and carries science,
 template and difference arrays. An unavailable or incomplete latest triplet
-fails the required call. Lasair and ANTARES link products remain pending.
+fails the required call.
+
+ANTARES and Lasair admit object-level cutout links on both surveys, using the
+same latest-detection rule. ANTARES retrieves PNG thumbnails by native alert ID.
+Lasair retrieves FITS links from ZTF candidates or from Rubin's source-ID keyed
+image list. Each verified link produces one `data_product` with the selected
+source ID, observation time, image role, and URI. The archive check reads a
+bounded image prefix. The raw execution receipt includes verification outcomes
+for each role. A failed link leaves any verified sibling links available. A
+latest source with no verified links fails the required call.
 
 **Target/work:** investigate verified native stamps/image links/thumbnails and
 ownership after higher-priority work. Reuse existing data-product structures/enums.

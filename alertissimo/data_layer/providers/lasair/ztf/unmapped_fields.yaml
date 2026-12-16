@@ -498,3 +498,9 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
       the transient hypothesis method.
+- latest_image_links#object_response:
+    reason: bookkeeping
+    note: Native object response and per-source image links retained for ownership and replay.
+- latest_image_links#link_checks:
+    reason: bookkeeping
+    note: Advertised URIs and response checks, including missing, ambiguous and unusable links.

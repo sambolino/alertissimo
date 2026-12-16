@@ -48,6 +48,18 @@ predicate_bindings:
       parameter: query
       elasticsearch: {field: dec, identity_field: properties.ztf_object_id}
 recipes:
+  get_cutout:
+    - target_kind: object
+      calls:
+        - endpoint: latest_thumbnail_links
+          params:
+            object_id: {from: step.target.ids}
+  get_data_product:
+    - target_kind: object
+      calls:
+        - endpoint: latest_thumbnail_links
+          params:
+            object_id: {from: step.target.ids}
   get_classification:
     - calls:
         - endpoint: get_by_ztf_object_id

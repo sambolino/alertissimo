@@ -29,7 +29,11 @@ def graph():
     ("fink", "lsst", "data_product", "supported"),
     ("alerce", "ztf", "data_product", "supported"),
     ("alerce", "lsst", "data_product", "supported"),
-    ("lasair", "lsst", "data_product", "unsupported"),
+    ("lasair", "ztf", "data_product", "supported"),
+    ("lasair", "lsst", "data_product", "supported"),
+    ("antares", "ztf", "data_product", "supported"),
+    ("antares", "lsst", "data_product", "supported"),
+    ("lasair", "lsst", "spectrum", "unsupported"),
 ])
 def test_retrieval_report_matches_canonical_ir(graph, broker, origin, product, status):
     surface = parse_surface_script(

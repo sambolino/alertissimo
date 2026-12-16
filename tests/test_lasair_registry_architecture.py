@@ -7,7 +7,7 @@ REGISTRY = Path("alertissimo/data_layer/providers/lasair")
 ENDPOINT_KEYS = {
     "path", "method", "description", "headers", "params", "output",
     "operation_types", "server_filters", "post_filter", "projection", "citations",
-    "enabled", "note", "notes",
+    "enabled", "note", "notes", "transport",
     "rate_limit", "rate_limit_source", "oldest_data_served", "oldest_data_served_source",
 }
 FORBIDDEN_ENDPOINT_KEYS = {
@@ -30,14 +30,14 @@ def load(origin: str, filename: str) -> dict:
         return yaml.safe_load(stream)
 
 
-def test_endpoint_contracts_are_physical_rest_operations() -> None:
+def test_endpoint_contracts_are_physical_operations() -> None:
     expected = {
         "lsst": {
-            "object", "cone", "query", "sherlock_object", "sherlock_position",
+            "object", "cone", "query", "sherlock_object", "sherlock_position", "latest_image_links",
         },
         "ztf": {
             "object", "objects", "lightcurves", "cone", "query",
-            "sherlock_object", "sherlock_objects", "sherlock_position",
+            "sherlock_object", "sherlock_objects", "sherlock_position", "latest_image_links",
         },
     }
     expected_baseurl = {
@@ -57,8 +57,13 @@ def test_endpoint_contracts_are_physical_rest_operations() -> None:
         for name, endpoint in endpoints.items():
             assert set(endpoint) <= ENDPOINT_KEYS
             assert not set(endpoint) & FORBIDDEN_ENDPOINT_KEYS
-            assert endpoint["method"] == "POST"
-            assert endpoint["path"].startswith("/api/")
+            if name == "latest_image_links":
+                assert endpoint["method"] == "python"
+                assert endpoint["path"] == "alertissimo.data_layer.execution.transports.lasair_latest_image_links"
+                assert endpoint["transport"]["fixed_params"]["survey"] == origin
+            else:
+                assert endpoint["method"] == "POST"
+                assert endpoint["path"].startswith("/api/")
             assert endpoint["description"].strip()
             assert endpoint["output"]["type"]
             assert all("@" not in operation for operation in endpoint.get("operation_types", []))

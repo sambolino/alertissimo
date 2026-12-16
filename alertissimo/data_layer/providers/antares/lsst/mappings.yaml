@@ -1,6 +1,10 @@
 broker: antares
 origin: lsst
 payloads:
+  latest_thumbnail_links:
+    endpoint: latest_thumbnail_links
+    path: products[]
+    object_partition: {mode: single}
   locus:
     endpoint: get_by_lsst_dia_object_id
     path: .
@@ -84,6 +88,22 @@ payloads:
     object_partition:
       mode: single
 mappings:
+  data_product@lsst:antares.identity.object_id:
+  - latest_thumbnail_links#object_id
+  data_product@lsst:antares.identity.source_id:
+  - latest_thumbnail_links#source_id
+  data_product@lsst:antares.time.mjd:
+  - latest_thumbnail_links#mjd
+  data_product@lsst:antares.type:
+  - latest_thumbnail_links#type
+  data_product@lsst:antares.role:
+  - latest_thumbnail_links#role
+  data_product@lsst:antares.format:
+  - latest_thumbnail_links#format
+  data_product@lsst:antares.mime_type:
+  - latest_thumbnail_links#mime_type
+  data_product@lsst:antares.uri:
+  - latest_thumbnail_links#uri
   # Locus snapshot summaries. The route and survey attribution are part of each record.
   # description: properties.num_alerts. Alert count in this locus snapshot, including non-detections. https://antares.noirlab.edu/properties
   summary@lsst:antares.alert_count:
