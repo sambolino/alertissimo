@@ -801,56 +801,68 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
     ("ztf", "objectId", "jdmax", "ramean", "decmean"),
     ("lsst", "diaObjectId", "lastDiaSourceMjdTai", "ra", "decl"),
 ])
-def test_availability_probe_resolves_the_newest_lasair_object_once(survey, identity, epoch, ra, dec):
+def test_availability_probe_waits_until_the_newest_lasair_object_is_fresh(survey, identity, epoch, ra, dec):
     from scripts import probe_data_availability as probe
+    from alertissimo.data_layer.transforms.temporal import time_bound
 
+    started = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
+    elapsed = 0
     calls = []
     centre = {"ra": 0.0, "dec": -37.2, "radius": 300}
+
+    def now():
+        return started + timedelta(seconds=elapsed)
+
+    def wait(seconds):
+        nonlocal elapsed
+        elapsed += seconds
 
     def read(route, params):
         calls.append((route.key, params))
         if params.get("limit") == 1:
-            return {"items": [{ra: centre["ra"], dec: centre["dec"]}]}
+            age = timedelta(minutes=5 if elapsed else 60)
+            value = time_bound(time_context={"start": now() - age}, bound="start",
+                               encoding="mjd", time_scale="utc" if survey == "ztf" else "tai")
+            return {"items": [{ra: centre["ra"], dec: centre["dec"],
+                               epoch: value + (2400000.5 if survey == "ztf" else 0)}]}
         return []
 
     field = {"ra": None, "dec": None, "radius": 300}
     run = probe.collect(survey, date(2026, 12, 14), field, read,
-                        timer=lambda: 0, wait=lambda _: None, sample_count=2)[survey]
+                        now=now, timer=lambda: elapsed, wait=wait, sample_count=3)[survey]
 
     assert calls[0] == (f"lasair/{survey}/query", {
         "selected": f"{identity},{epoch},{ra},{dec}", "tables": "objects",
         "conditions": f"{epoch} IS NOT NULL ORDER BY {epoch} DESC, {identity} DESC", "offset": 0, "limit": 1,
     })
-    assert sum(params.get("limit") == 1 for _, params in calls) == 1
+    assert sum(params.get("limit") == 1 for _, params in calls) == 2
     for key, extra in (
         (f"lasair/{survey}/cone", {"requestType": "all"}),
         (f"fink/{survey}/conesearch", {"n": 10000 if survey == "ztf" else 100,
                                      "columns": "i:jd" if survey == "ztf" else "r:midpointMjdTai"}),
     ):
         assert [params for route, params in calls if route == key] == [{**centre, **extra}] * 2
+        assert run["routes"][key]["samples"][0]["status"] == "waiting_for_cone"
     assert run["cone"] == centre
     assert field == {"ra": None, "dec": None, "radius": 300}
 
 
-@pytest.mark.parametrize("rows,reason", [
-    ([], "no objects returned"),
-    ([{"ramean": None, "decmean": 12}, {"ramean": 30, "decmean": 2}], "newest object has no valid position"),
-    ([{"ramean": 14, "decmean": 92}], "newest object has no valid position"),
-    (TimeoutError("secret upstream detail"), "Timeout"),
-])
-def test_availability_probe_stops_before_sampling_if_the_startup_position_fails(rows, reason):
+def test_availability_probe_keeps_global_routes_when_no_centre_is_available():
     from scripts import probe_data_availability as probe
 
     def read(route, params):
-        assert route.key == "lasair/ztf/query" and params["limit"] == 1
-        if isinstance(rows, Exception):
-            raise rows
-        return rows
+        assert not route.uses_field
+        if route.broker == "lasair":
+            raise TimeoutError("secret upstream detail")
+        return []
 
-    with pytest.raises(ValueError, match=reason) as error:
-        probe.collect("ztf", date(2026, 12, 14), {"radius": 300}, read)
-    assert "provide both --ra and --dec" in str(error.value)
-    assert "secret upstream detail" not in str(error.value)
+    run = probe.collect("ztf", date(2026, 12, 14), {"ra": None, "dec": None, "radius": 300}, read,
+                        sample_count=1)["ztf"]
+    assert run["cone"]["ra"] is None
+    assert run["routes"]["lasair/ztf/query"]["samples"][0]["failure"] == "Timeout"
+    assert run["routes"]["lasair/ztf/cone"]["samples"][0]["status"] == "waiting_for_cone"
+    assert run["routes"]["alerce/ztf/query_objects"]["samples"][0]["status"] == "empty"
+    assert "secret upstream detail" not in json.dumps(run)
 
 
 @pytest.mark.parametrize("coordinate", ["--ra=0", "--dec=-30"])
@@ -913,6 +925,31 @@ def test_lasair_cone_probe_gets_times_for_only_the_objects_returned_by_the_cone(
     assert calls == ["cone", "query"]
     assert sample["lag_seconds"] == pytest.approx(86400)
     assert (sample["rows"], sample["rows_with_time"]) == (2, 1)
+
+
+def test_rubin_lasair_cone_checks_the_last_batch_of_returned_objects():
+    from scripts import probe_data_availability as probe
+    from alertissimo.data_layer.transforms.temporal import time_bound
+
+    now = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
+    recent = time_bound(time_context={"start": now - timedelta(minutes=5)}, bound="start",
+                        encoding="mjd", time_scale="tai")
+    route = next(spec for spec in probe.discovery_routes("lsst") if spec.key == "lasair/lsst/cone")
+    limits = []
+
+    def read(spec, params):
+        if spec.route == "cone":
+            return {"objects": [{"object": index} for index in range(1, 126)]}
+        limits.append(params["limit"])
+        expected = range(1, 101) if len(limits) == 1 else range(101, 126)
+        assert params["conditions"].split(" IN ")[1] == "(" + ",".join(f'"{i}"' for i in expected) + ")"
+        return [{"diaObjectId": index, "lastDiaSourceMjdTai": recent if index == 125 else recent - 1}
+                for index in expected]
+
+    sample = probe.observe(route, {"ra": 1, "dec": 2, "radius": 300}, read, lambda: now)
+    assert limits == [100, 25]
+    assert sample["rows_with_time"] == 125
+    assert sample["lag_seconds"] == pytest.approx(300, abs=0.002)
 
 
 def test_availability_publication_keeps_the_other_survey_and_newer_draft_state(monkeypatch, tmp_path):

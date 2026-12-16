@@ -25,7 +25,11 @@ from scripts.provider_limits import STATE, availability_runs
 PROBE_INTERVAL_SECONDS = 15 * 60
 PROBE_SAMPLES = 24
 MJD_EPOCH = datetime(1858, 11, 17, tzinfo=timezone.utc)
-CONE_SUMMARY_MAX = 25
+CONE_SUMMARY_BATCH_SIZE = 100
+# 20 summary calls plus the cone, global query and optional centre query
+# per sample fit Lasair's standard 100 calls/hour.
+CONE_SUMMARY_MAX = 20 * CONE_SUMMARY_BATCH_SIZE
+CENTRE_MAX_AGE = timedelta(hours=1)
 LASAIR_OBJECT_FIELDS = {
     "ztf": ("objectId", "jdmax", "ramean", "decmean"),
     "lsst": ("diaObjectId", "lastDiaSourceMjdTai", "ra", "decl"),
@@ -38,6 +42,7 @@ class Route:
     survey: str
     route: str
     sample: str
+    uses_field: bool = False
 
     @property
     def key(self):
@@ -47,15 +52,15 @@ class Route:
 def discovery_routes(survey):
     return (
         Route("alerce", survey, "query_objects", "First 20 object rows ordered by last detection"),
-        Route("fink", survey, "conesearch", "Observed field, declared per-pixel scan cap"),
+        Route("fink", survey, "conesearch", "Observed field, declared per-pixel scan cap", uses_field=True),
         *(Route("fink", survey, route, sample) for route, sample in (
             (("latests", "20 SN candidate alert rows"), ("anomaly", "20 anomaly alert rows"))
             if survey == "ztf" else (("tags", "20 most_likely_sn alert rows"),)
         )),
         Route("lasair", survey, "query", "20 objects ordered by last detection"),
-        Route("lasair", survey, "cone", "Observed field, summary lookup for up to 25 returned objects"),
-        Route("antares", survey, "search", "Observed field, survey-scoped search, single-survey locus epochs"),
-        Route("antares", survey, "cone_search", "Observed field, single-survey locus epochs"),
+        Route("lasair", survey, "cone", f"Observed field, summary lookup of all cone IDs (up to {CONE_SUMMARY_MAX})", uses_field=True),
+        Route("antares", survey, "search", "Observed field, survey-scoped search, single-survey locus epochs", uses_field=True),
+        Route("antares", survey, "cone_search", "Observed field, single-survey locus epochs", uses_field=True),
     )
 
 
@@ -67,36 +72,40 @@ def _rows(payload, wrapper):
     return payload
 
 
+class ConeSummaryLimitError(ValueError):
+    """A Lasair cone exceeds the probe's query budget."""
+
+
 def _lasair_epochs(route, field, requested, read):
     ztf = route.survey == "ztf"
     id_field, column, _, _ = LASAIR_OBJECT_FIELDS[route.survey]
     query = Route("lasair", route.survey, "query", route.sample)
-    if route.route == "cone":
-        rows = _rows(read(route, {**field, "requestType": "all"}), "objects")
-        if not rows:
-            return []
-        keys = ("object",) if ztf else ("diaObjectId", "object")
-        ids = tuple(dict.fromkeys(str(row[key]) for row in rows for key in keys if row.get(key) is not None))
-        if not ids:
-            return [None] * len(rows)
-        conditions = string_membership_condition(
-            ids[:CONE_SUMMARY_MAX], column=f"objects.{id_field}",
-            value_pattern=r"^ZTF\d{2}[a-z]{7}$" if ztf else r"^\d+$",
-        )
-        limit = CONE_SUMMARY_MAX
-    else:
+    params = {"selected": f"{id_field},{column}", "tables": "objects", "offset": 0}
+    if route.route != "cone":
         start = requested - timedelta(days=2)
         after = (start - MJD_EPOCH).total_seconds() / 86400 + 2400000.5 if ztf else time_bound(
             time_context={"start": start, "end": requested}, bound="start", encoding="mjd", time_scale="tai",
         )
         conditions = f"{column} >= {after} ORDER BY {column} DESC, {id_field}"
-        limit = 20
-    rows = _rows(read(query, {"selected": f"{id_field},{column}", "tables": "objects",
-                              "conditions": conditions, "offset": 0, "limit": limit}), "items")
-    if route.route == "cone":
-        returned = {str(row[id_field]): row.get(column) for row in rows}
-        return [returned.get(oid) for oid in ids[:CONE_SUMMARY_MAX]]
-    return [row.get(column) for row in rows]
+        rows = _rows(read(query, {**params, "conditions": conditions, "limit": 20}), "items")
+        return [row.get(column) for row in rows]
+
+    rows = _rows(read(route, {**field, "requestType": "all"}), "objects")
+    keys = ("object",) if ztf else ("diaObjectId", "object")
+    ids = tuple(dict.fromkeys(str(row[key]) for row in rows for key in keys if row.get(key) is not None))
+    if len(ids) > CONE_SUMMARY_MAX:
+        raise ConeSummaryLimitError
+    if not ids:
+        return [None] * len(rows)
+    value_pattern = r"^ZTF\d{2}[a-z]{7}$" if ztf else r"^\d+$"
+    epochs = []
+    for start in range(0, len(ids), CONE_SUMMARY_BATCH_SIZE):
+        batch = ids[start:start + CONE_SUMMARY_BATCH_SIZE]
+        conditions = string_membership_condition(batch, column=f"objects.{id_field}", value_pattern=value_pattern)
+        results = _rows(read(query, {**params, "conditions": conditions, "limit": len(batch)}), "items")
+        returned = {str(row[id_field]): row.get(column) for row in results}
+        epochs.extend(returned.get(oid) for oid in batch)
+    return epochs
 
 
 def _valid_coordinates(ra, dec):
@@ -104,9 +113,9 @@ def _valid_coordinates(ra, dec):
             and 0 <= ra < 360 and -90 <= dec <= 90)
 
 
-def _lasair_center(survey, read):
+def _lasair_center(survey, read, now):
     id_field, epoch, ra_field, dec_field = LASAIR_OBJECT_FIELDS[survey]
-    route = Route("lasair", survey, "query", "Newest object at probe startup")
+    route = Route("lasair", survey, "query", "Newest object for the cone centre")
     params = {
         "selected": f"{id_field},{epoch},{ra_field},{dec_field}",
         "tables": "objects",
@@ -114,18 +123,21 @@ def _lasair_center(survey, read):
         "offset": 0,
         "limit": 1,
     }
-    context = f"Cannot choose a cone centre from Lasair/{survey}"
-    action = "provide both --ra and --dec"
     try:
         rows = _rows(read(route, params), "items")
-    except Exception as error:
-        raise ValueError(f"{context} ({_limit_failure(error)}); {action}") from None
-    if not rows:
-        raise ValueError(f"{context} (no objects returned); {action}")
-    row = rows[0]
-    if not isinstance(row, dict) or not _valid_coordinates(row.get(ra_field), row.get(dec_field)):
-        raise ValueError(f"{context} (the newest object has no valid position); {action}")
-    return {"ra": row[ra_field], "dec": row[dec_field]}
+        if rows:
+            row = rows[0]
+            value = row.get(epoch)
+            subtract = 2400000.5 if survey == "ztf" else 0
+            detected = _detection_utc(value - subtract, survey)
+            if timedelta(0) <= now - detected < CENTRE_MAX_AGE and _valid_coordinates(
+                row.get(ra_field), row.get(dec_field),
+            ):
+                return {"ra": row[ra_field], "dec": row[dec_field]}
+    except Exception:
+        # The global query records provider failures while other routes keep sampling.
+        return None
+    return None
 
 
 def _antares_epochs(route, field, read):
@@ -178,17 +190,23 @@ def _epochs(route, field, requested, read):
     return [row.get(column) for row in rows], 2400000.5 if ztf else 0
 
 
+def _detection_utc(mjd, survey):
+    scale = "tai" if survey == "lsst" else "utc"
+    return MJD_EPOCH + timedelta(days=mjd_to_utc(mjd, scale))
+
+
 def observe(route, field, read, now):
     requested = now()
     sample = {"requested_at_utc": requested.isoformat()}
+    if route.uses_field and field.get("ra") is None:
+        return {**sample, "status": "waiting_for_cone"}
     try:
         epochs, subtract = _epochs(route, field, requested, read)
         valid = [value - subtract for value in epochs
                  if type(value) in (int, float) and math.isfinite(value) and value > subtract]
         if not valid:
             return {**sample, "status": "no_observation_time" if epochs else "empty", "rows": len(epochs)}
-        scale = "tai" if route.survey == "lsst" else "utc"
-        detected = MJD_EPOCH + timedelta(days=mjd_to_utc(max(valid), scale))
+        detected = _detection_utc(max(valid), route.survey)
         return {
             **sample, "status": "ok", "rows": len(epochs), "rows_with_time": len(valid),
             "newest_detection_utc": detected.isoformat(),
@@ -202,8 +220,6 @@ def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc
             sample_count=PROBE_SAMPLES):
     routes = discovery_routes(survey)
     started_at = now().isoformat()
-    if field.get("ra") is None and field.get("dec") is None:
-        field = {**field, **_lasair_center(survey, read)}
     series = {route.key: {"selection": route.sample, "samples": []} for route in routes}
     with ThreadPoolExecutor(max_workers=len(routes)) as pool:
         first_tick = timer()
@@ -211,6 +227,8 @@ def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc
             delay = first_tick + index * PROBE_INTERVAL_SECONDS - timer()
             if delay > 0:
                 wait(delay)
+            if field.get("ra") is None and (centre := _lasair_center(survey, read, now())) is not None:
+                field = {**field, **centre}
             futures = [pool.submit(observe, route, field, read, now) for route in routes]
             for route, future in zip(routes, futures):
                 series[route.key]["samples"].append(future.result())
@@ -221,7 +239,7 @@ def collect(survey, night, field, read, *, now=lambda: datetime.now(timezone.utc
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="Omit both --ra and --dec to use the newest Lasair object's position.",
+        epilog="Omit both --ra and --dec to wait for a Lasair object observed less than one hour ago.",
     )
     parser.add_argument("--survey", choices=("ztf", "lsst"))
     parser.add_argument("--night", type=date.fromisoformat, help="Local calendar date at the start of observations")

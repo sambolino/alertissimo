@@ -626,8 +626,8 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 </tbody>
 </table>
 </div><h2 id="measured-data-availability">Measured data availability<a class="headerlink" href="#measured-data-availability" title="Link to this section">#</a></h2>
-<p>Lag is measured from request time to the newest detection time in the sampled response. Cone results and named selections describe the sampled population. The measurements are not survey-wide guarantees.</p>
-<p>The probe fixes its cone centre at startup. If RA and Dec are omitted, it uses the position of the newest object returned by Lasair for the selected survey.</p>
+<p>First-appearance delay is measured from a detection time to the first sample in which it advances the route's newest detection. The first timed sample establishes a baseline unless the route was previously empty. Typical is the median. Cone and named selections describe their sampled populations.</p>
+<p>When RA and Dec are omitted, the probe fixes the cone centre at the first sample where Lasair's newest object has a detection less than one hour old and a valid position.</p>
 <p>No observing-window probes have been published.</p>
     </article>
     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/limits.md"><code>docs/limits.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>

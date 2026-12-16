@@ -32,7 +32,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     build_capability_graph,
 )
 from alertissimo.data_layer.runtime.serialization import export_path, portfolio_to_dict, render_export
-from alertissimo.data_layer.transforms.temporal import mjd_to_utc, resolve_time_context, time_bound, utc_instant
+from alertissimo.data_layer.transforms.temporal import first_appearance_lags, mjd_to_utc, resolve_time_context, time_bound, utc_instant
 from alertissimo.dsl import (
     DSLParseError,
     SurfaceCapabilityReport,
@@ -621,15 +621,15 @@ def _measured_monitor_delays(availability_path):
     for origin, run in runs.items():
         if origin not in {"ztf", "lsst"}:
             continue
+        interval = run["interval_seconds"]
         for route, series in run["routes"].items():
             broker, survey, _ = route.split("/", 2)
             if survey != origin:
                 continue
-            for sample in series["samples"]:
-                lag = sample.get("lag_seconds")
-                if sample.get("status") == "ok" and type(lag) in (int, float) and math.isfinite(lag) and lag >= 0:
-                    key = (broker, origin)
-                    delays[key] = max(delays.get(key, 0), math.ceil(lag))
+            lags = first_appearance_lags(series["samples"])
+            if lags:
+                key = (broker, origin)
+                delays[key] = max(delays.get(key, 0), math.ceil(max(lags) + interval))
     return delays
 
 

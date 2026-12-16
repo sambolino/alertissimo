@@ -49,7 +49,8 @@ the ordinary planner and executor. Pass a local `state_path` and iterate over
 the `MonitorBatch` results. Each successful batch checkpoints its start time
 and reported survey/object pairs. The first batch starts with one interval.
 Structured searches extend the lower bound by the declared cadence or the
-measured lag, with a one-hour policy default when both are unavailable.
+longest measured first-appearance delay plus one probe interval, whichever
+is larger. With neither source, the policy default is one hour.
 A search spanning several broker/survey pairs uses their largest lookback
 to keep a shared candidate population. Relative authored windows get the same
 overlap. Absolute authored windows keep their original bounds.

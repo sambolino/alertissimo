@@ -200,4 +200,12 @@ def test_provider_limits_render_observed_availability_with_failures_visible():
     }
     page = render({"data_availability": {"ztf": run}})
     assert "ZTF observing night of 2026-12-14" in page
-    assert "`fink/ztf/latests` | SN candidate | 1/2 | 2026-12-15T03:57:57+00:00 | 2.0 to 2.0 | 1 unavailable" in page
+    assert "`fink/ztf/latests` | SN candidate | 1/2 | 2026-12-15T03:57:57+00:00 | no new detection during the run | 1 unavailable" in page
+
+    samples = run["routes"]["fink/ztf/latests"]["samples"]
+    samples.extend([
+        {"status": "ok", "lag_seconds": 9999, "newest_detection_utc": samples[0]["newest_detection_utc"]},
+        {"status": "ok", "lag_seconds": 180, "newest_detection_utc": "2026-12-15T04:12:00+00:00"},
+        {"status": "ok", "lag_seconds": 420, "newest_detection_utc": "2026-12-15T04:23:00+00:00"},
+    ])
+    assert "5.0 typical, 7.0 longest" in render({"data_availability": {"ztf": run}})
