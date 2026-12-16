@@ -1,0 +1,758 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 99426a0..1336d6b 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -37,9 +37,14 @@ refills latest slots.
+ DSL version 41 stores an explicit `where native` or `where topic` as an
+ opaque candidate source on the search step. A native query's text or the saved
+ topic name is preserved verbatim. Other `where` terms become a local filter
+-over the returned candidates. The existing monitor, export and notify steps
+-carry delivery intent for the final result. The compiler exposes their IR
+-and planning reports the pending runners before making any provider calls.
++over the returned candidates. One-off native discovery uses Lasair's query
++or the ANTARES search iterator for the requested survey. Lasair receives the
++original conditions, with Alertissimo controlling the tables, projection and
++row limit. ANTARES receives the decoded query and counts all delivered loci
++before keeping those with an identity in the requested survey. The receipt
++keeps the original text alongside the issued parameters, and citations name
++the answered route. The compiler exposes the IR for topics, monitoring and
++actions while their runners are pending.
+ 
+ Beta ranking composes `with <product> using <method>` (registered local derivation
+ into a separate `@alertissimo` product) and ordinary `order by` on one produced
+diff --git a/alertissimo/data_layer/execution/policy.py b/alertissimo/data_layer/execution/policy.py
+index a7fceeb..e4747b4 100644
+--- a/alertissimo/data_layer/execution/policy.py
++++ b/alertissimo/data_layer/execution/policy.py
+@@ -26,6 +26,9 @@ class ExecutionPolicyLimitError(EndpointPaginationError):
+     """A physical execution reached a configured operational safety limit."""
+ 
+ 
++ANTARES_SEARCH_RESULT_CEILING = 3000
++
++
+ @dataclass(frozen=True)
+ class ExecutionPolicy:
+     """Validated runtime representation of declarative execution limits."""
+diff --git a/alertissimo/data_layer/execution/transports.py b/alertissimo/data_layer/execution/transports.py
+index 3f3c78c..7394c37 100644
+--- a/alertissimo/data_layer/execution/transports.py
++++ b/alertissimo/data_layer/execution/transports.py
+@@ -15,7 +15,7 @@ from urllib.parse import urlencode
+ from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+ 
+ from .models import EndpointSpec, TransportResult
+-from .policy import ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
++from .policy import ANTARES_SEARCH_RESULT_CEILING, ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
+ 
+ 
+ def http_error_status(error: Exception) -> int | None:
+@@ -146,12 +146,16 @@ class PythonClientTransport:
+                 raise TypeError(f"{spec.broker}/{spec.origin}/{spec.endpoint}: expected a row iterator")
+             policy = self.policy or load_execution_policy()
+             ceiling = policy.client_iterator_result_ceiling
++            antares_search = (spec.broker, spec.endpoint) == ("antares", "search")
++            if antares_search:
++                ceiling = min(ceiling, ANTARES_SEARCH_RESULT_CEILING)
+             rows = tuple(islice(payload, ceiling))
+             if len(rows) == ceiling:
+                 route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
++                unit = "loci" if antares_search else "rows"
+                 raise ExecutionPolicyLimitError(
+                     f"{route} reached the client iterator result ceiling of {ceiling} "
+-                    "rows. Please narrow your search."
++                    f"{unit}. Please narrow your search."
+                 )
+             payload = rows
+         elif isinstance(payload, Iterator):
+diff --git a/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml b/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml
+index 3d0f843..2184776 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml
+@@ -122,7 +122,7 @@ endpoints:
+     output:
+       type: iterator
+       item: locus
+-    operation_types: [locus_search, object_search, object_summary]
++    operation_types: [locus_search, object_search, object_summary, native_search]
+     server_filters: [query]
+     post_filter: false
+     projection:
+diff --git a/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml b/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml
+index 2481c67..d943eae 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml
+@@ -104,7 +104,7 @@ endpoints:
+     output:
+       type: iterator
+       item: locus
+-    operation_types: [locus_search, object_search, object_summary]
++    operation_types: [locus_search, object_search, object_summary, native_search]
+     server_filters: [query]
+     post_filter: false
+     projection:
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+index d757491..564fb2a 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+@@ -166,6 +166,7 @@ endpoints:
+       type: array
+     operation_types:
+     - sql_query
++    - native_search
+     server_filters:
+     - selected
+     - tables
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+index 5a1904b..d9560ce 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+@@ -203,7 +203,7 @@ endpoints:
+         role: pagination
+         description: Offset of the first returned record.
+     output: {type: array}
+-    operation_types: [sql_query]
++    operation_types: [sql_query, native_search]
+     server_filters: [selected, tables, conditions, limit, offset]
+     projection: {supports_columns: true, param: selected}
+ 
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index 7de0eb7..8253e3e 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -31,7 +31,7 @@ from alertissimo.data_layer.semantic_model.index import (
+ from alertissimo.data_layer.semantic_model.validation import (
+     validate_portfolio_against_semantic_model,
+ )
+-from alertissimo.data_layer.transforms.antares import LOCUS_PAYLOADS, excluded_locus_fields, has_rubin_object_id
++from alertissimo.data_layer.transforms.antares import LOCUS_PAYLOADS, excluded_locus_fields, has_rubin_object_id, has_ztf_object_id
+ 
+ from .capability_graph import split_semantic_path
+ from .classification_headline import derive_output_taxa, load_policy
+@@ -705,11 +705,13 @@ def build_portfolios_from_execution(
+             continue
+         antares_locus = broker == "antares" and payload_key in LOCUS_PAYLOADS
+         rubin_cone = antares_locus and origin == "lsst" and payload_key == "cone_loci"
+-        missing_rubin_id = 0
++        native_search = antares_locus and payload_key == "search_loci" and "native_text" in params
++        check_identity = (has_rubin_object_id if origin == "lsst" else has_ztf_object_id)
++        missing_survey_id = 0
+         for item in items:
+             row = item.value
+-            if rubin_cone and not has_rubin_object_id(row):
+-                missing_rubin_id += 1
++            if (rubin_cone or native_search) and not check_identity(row):
++                missing_survey_id += 1
+                 continue
+             excluded_raw_fields = excluded_locus_fields(row, origin) if antares_locus else ()
+             blame = None
+@@ -861,10 +863,11 @@ def build_portfolios_from_execution(
+                     )
+                 )
+ 
+-        if missing_rubin_id and diagnostics is not None:
++        if missing_survey_id and diagnostics is not None:
++            survey = "Rubin" if origin == "lsst" else "ZTF"
+             diagnostics.append(
+                 f"candidate_survey_identity_missing: {broker}/{origin}/{endpoint} "
+-                f"excluded {missing_rubin_id} loci without a Rubin object ID"
++                f"excluded {missing_survey_id} loci without a {survey} object ID"
+             )
+ 
+     try:
+diff --git a/alertissimo/data_layer/runtime/serialization.py b/alertissimo/data_layer/runtime/serialization.py
+index ea4874e..351056d 100644
+--- a/alertissimo/data_layer/runtime/serialization.py
++++ b/alertissimo/data_layer/runtime/serialization.py
+@@ -122,8 +122,11 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
+     content = CITATIONS_PATH.read_bytes()
+     registry_digest = sha256(content).hexdigest()
+     registry = safe_load_yaml(content, source=CITATIONS_PATH)
+-    routes = sorted({(receipt.broker, receipt.origin, receipt.endpoint) for receipt in receipts
+-                     if receipt.response_status_code is not None or receipt.status in (None, "success", "succeeded")})
++    answered = tuple(receipt for receipt in receipts if receipt.response_status_code is not None
++                     or receipt.status in (None, "success", "succeeded"))
++    routes = sorted({(receipt.broker, receipt.origin, receipt.endpoint) for receipt in answered})
++    native_routes = sorted({f"{receipt.broker}/{receipt.origin}/{receipt.endpoint}"
++                            for receipt in answered if "native_text" in receipt.params})
+     subjects: dict[str, set[str]] = {group: set() for group in CITATION_GROUPS}
+     subjects["software"].add("alertissimo")  # Every run is an Alertissimo run, answered calls or not.
+     pairs = {}
+@@ -155,8 +158,12 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
+ 
+     digest_line = f"Citation registry SHA-256: {registry_digest}"
+     if format == "bibtex":
+-        return _run_citations_bibtex(groups, selected, digest_line)
++        return "".join(f"% Native discovery route: {route}\n" for route in native_routes) + _run_citations_bibtex(
++            groups, selected, digest_line)
+     lines = [digest_line]
++    if native_routes:
++        lines.extend(("", "Native discovery routes"))
++        lines.extend(f"- {route}" for route in native_routes)
+     for group, entries in groups.items():
+         if entries:
+             lines.extend(("", CITATION_GROUPS[group]))
+diff --git a/alertissimo/data_layer/transforms/antares.py b/alertissimo/data_layer/transforms/antares.py
+index 7124d08..c459d4c 100644
+--- a/alertissimo/data_layer/transforms/antares.py
++++ b/alertissimo/data_layer/transforms/antares.py
+@@ -27,6 +27,14 @@ def has_rubin_object_id(row):
+         return False
+ 
+ 
++def has_ztf_object_id(row):
++    try:
++        value = extract_raw_field(row, "properties.ztf_object_id")
++    except RawFieldMissing:
++        return False
++    return isinstance(value, str) and bool(value.strip())
++
++
+ def _single_survey(properties, origin):
+     surveys = properties.get("survey", {})
+     if not isinstance(surveys, Mapping):
+diff --git a/alertissimo/data_layer/transforms/elasticsearch.py b/alertissimo/data_layer/transforms/elasticsearch.py
+index 4785477..a8d95fc 100644
+--- a/alertissimo/data_layer/transforms/elasticsearch.py
++++ b/alertissimo/data_layer/transforms/elasticsearch.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import json
+ import math
+ import re
+ from typing import Any
+@@ -11,6 +12,24 @@ _FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+ _RANGE_OPERATOR = {"<": "lt", "<=": "lte", ">": "gt", ">=": "gte"}
+ 
+ 
++def antares_native_params(text: str) -> dict:
++    """Decode exactly the search clause supported by the ANTARES iterator."""
++    def unique_fields(items):
++        fields = dict(items)
++        if len(fields) != len(items):
++            raise ValueError("duplicate field")
++        return fields
++
++    try:
++        query = json.loads(text, object_pairs_hook=unique_fields)
++        json.dumps(query, allow_nan=False)
++    except (ValueError, RecursionError) as error:
++        raise ValueError("ANTARES native queries require finite JSON without duplicate fields") from error
++    if not isinstance(query, dict) or set(query) != {"query"} or not isinstance(query["query"], dict) or not query["query"]:
++        raise ValueError("ANTARES native queries require one top-level query object; Alertissimo owns paging")
++    return {"query": query}
++
++
+ def numeric_comparison(field: str, operator: str, value: Any, *, identity_field: str | None = None) -> dict:
+     """Encode one finite numeric comparison, without raw query-string syntax."""
+     if not isinstance(field, str) or not _FIELD.fullmatch(field):
+diff --git a/alertissimo/data_layer/transforms/sql.py b/alertissimo/data_layer/transforms/sql.py
+index 9255ee5..88631ce 100644
+--- a/alertissimo/data_layer/transforms/sql.py
++++ b/alertissimo/data_layer/transforms/sql.py
+@@ -11,6 +11,38 @@ from .temporal import time_bound
+ 
+ 
+ _COLUMN = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
++_SQL_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
++_NATIVE_TOKENS = re.compile(
++    r"""'(?:''|\\.|[^'\\])*'|"(?:""|\\.|[^"\\])*"|\x60[A-Za-z_][A-Za-z0-9_]*\x60"""
++    r"""|--|/\*|[A-Za-z_][A-Za-z0-9_]*|\S""",
++    re.DOTALL,
++)
++_LASAIR_NATIVE_TABLES = frozenset({"objects", "objects_ext", "sherlock_classifications", "crossmatch_tns"})
++_LASAIR_NATIVE_COLUMNS = {
++    "ztf": "objects.objectId,objects.ramean,objects.decmean,objects.jdmax,objects.jdmin,objects.ncand",
++    "lsst": ("objects.diaObjectId,objects.ra,objects.decl,objects.firstDiaSourceMjdTai,"
++             "objects.lastDiaSourceMjdTai,objects.nDiaSources"),
++}
++
++
++def lasair_native_params(text: str, origin: str) -> dict:
++    """Infer documented joins from SQL qualifiers without changing conditions."""
++    tokens = _NATIVE_TOKENS.findall(text)
++    if not tokens or any(token in {"'", '"', "`", ";", "--", "/*", "#", "\0"} for token in tokens):
++        raise ValueError("Lasair native queries require one condition without comments or statement separators")
++    if any(token.lower() in {"select", "where", "union", "limit", "offset", "into", "procedure"}
++           for token in tokens):
++        raise ValueError("Lasair native queries take only conditions; Alertissimo sets the projection and row limit")
++    joins = set()
++    for left, dot, right in zip(tokens, tokens[1:], tokens[2:]):
++        if dot == "." and _SQL_IDENTIFIER.fullmatch(left.strip("`")) and _SQL_IDENTIFIER.fullmatch(right.strip("`")):
++            qualifier = left.strip("`").lower()
++            if qualifier not in _LASAIR_NATIVE_TABLES:
++                raise ValueError(f"Lasair cannot infer a native table join for {qualifier!r}")
++            if qualifier not in {"objects", "objects_ext"}:
++                joins.add(qualifier)
++    return {"selected": _LASAIR_NATIVE_COLUMNS[origin], "tables": ",".join(("objects", *sorted(joins))),
++            "conditions": text, "limit": 1000, "offset": 0}
+ 
+ 
+ def string_membership_condition(
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 6e50843..de852d5 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -1050,7 +1050,7 @@ def _walk_eligible(run, graph):
+     if not run.steps or not isinstance(run.workflow.steps[0], SearchStep):
+         return False
+     search = run.workflow.steps[0]
+-    if search.selection is None or search.semantic_type != "summary":
++    if search.provider_selection is not None or search.selection is None or search.semantic_type != "summary":
+         return False
+     boundary = search.selection.after_step or 0
+     if any(not isinstance(step, (GetStep, FilterStep, ConfirmStep)) for step in run.workflow.steps[1:boundary + 1]):
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index e790f19..3a2dca3 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -70,6 +70,7 @@ from alertissimo.orchestration.validation import (
+     confirmation_voice_issues,
+     predicate_material_gaps,
+     initial_discovery_steps,
++    native_selection_params,
+     retrieval_record_requirement as _get_record_requirement,
+     validate_step_capabilities,
+ )
+@@ -375,7 +376,14 @@ def plan_step(step: Step, graph: CapabilityGraph, *, plan_offset: int = 0) -> tu
+     plans: list[EndpointPlan] = []
+     for source_result in validation.source_results:
+         endpoint = _select_one(validation, source_result)
+-        if source_result.recipes:
++        if isinstance(step, SearchStep) and step.provider_selection is not None:
++            plans.append(_check_plan_constants(EndpointPlan(
++                broker=endpoint.broker, origin=endpoint.origin, endpoint=endpoint.endpoint,
++                semantic_type=step.semantic_type, parameter_sources={},
++                request_params=native_selection_params(step.provider_selection.text, endpoint),
++                recency_time_scale="tai" if endpoint.origin == "lsst" else "utc",
++            ), graph))
++        elif source_result.recipes:
+             recipe, = source_result.recipes
+             plans.extend(_recipe_plans(
+                 step, recipe, validation, graph, plan_offset=plan_offset + len(plans),
+@@ -1058,7 +1066,7 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
+ 
+     endpoints = {(item.broker, item.origin, item.endpoint): item for item in graph.endpoint_capabilities}
+     initial = workflow.steps[0] if workflow.steps else None
+-    walk_enabled = (workflow.dsl_version >= 10 and isinstance(initial, SearchStep)
++    walk_enabled = (workflow.dsl_version >= 10 and isinstance(initial, SearchStep) and initial.provider_selection is None
+                     and initial.selection is not None and bool(steps[0].endpoint_plans)
+                     and all(plan.candidate_input_from_plan is None and plan.execution_reuse_from is None
+                         and (binding := graph.latest_selection_for(plan.broker, plan.origin, plan.endpoint)) is not None
+@@ -1184,7 +1192,8 @@ def _check_delivery_execution(
+         return
+     reasons = []
+     for step in workflow.steps:
+-        if isinstance(step, SearchStep) and step.provider_selection is not None:
++        if (isinstance(step, SearchStep) and step.provider_selection is not None
++            and step.provider_selection.kind == "topic"):
+             reasons.append(f"{step.provider_selection.kind} discovery execution is pending")
+         elif isinstance(step, MonitorStep) and step.mode is not None:
+             if step.mode == "batch":
+diff --git a/alertissimo/orchestration/runtime/runner.py b/alertissimo/orchestration/runtime/runner.py
+index 8e79779..393c6ee 100644
+--- a/alertissimo/orchestration/runtime/runner.py
++++ b/alertissimo/orchestration/runtime/runner.py
+@@ -11,13 +11,13 @@ from __future__ import annotations
+ from dataclasses import dataclass, replace
+ 
+ from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor, EndpointPaginationError, ExecutionPolicyLimitError
+-from alertissimo.data_layer.execution.policy import load_execution_policy
++from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, load_execution_policy
+ from alertissimo.data_layer.execution.models import ExecutionResult
+ from alertissimo.orchestration.binding.models import (
+     BoundEndpointCall,
+     StepBindingResult,
+ )
+-from alertissimo.orchestration.ir.models import ConfirmStep, DeriveStep, GetStep, MatchStep
++from alertissimo.orchestration.ir.models import ConfirmStep, DeriveStep, GetStep, MatchStep, SearchStep
+ 
+ from .models import EndpointPlan, StepRun, StepRunState, WorkflowRun
+ 
+@@ -86,6 +86,23 @@ def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
+             or plan.candidate_input_from_plan is not None)
+ 
+ 
++def _native_receipt(step, call, result):
++    """Keep the authored text beside the actual request and reject saturated results."""
++    plan = call.endpoint_plan
++    ceiling = ANTARES_SEARCH_RESULT_CEILING if plan.broker == "antares" else call.params["limit"]
++    route = f"{plan.broker}/{plan.origin}/{plan.endpoint}"
++    if not isinstance(result.payload, (list, tuple)):
++        raise EndpointPaginationError(f"{route} native discovery did not return a row collection")
++    if len(result.payload) >= ceiling:
++        noun = "loci" if plan.broker == "antares" else "rows"
++        raise ExecutionPolicyLimitError(f"{route} reached the native result ceiling of {ceiling} {noun}; narrow your search.")
++    provenance = result.execution_provenance
++    return replace(result, execution_provenance=replace(
++        provenance, params={**dict(call.params), **dict(provenance.params),
++                            "native_text": step.provider_selection.text},
++    ))
++
++
+ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cache=None,
+                            validate_semantic_model=True):
+     """One acquisition path for strict confirmation/Gets and automatic evidence."""
+@@ -95,6 +112,9 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
+     )
+     try:
+         result = execute_bound_call(call, executor, **({"evidence_budget": budget} if budget is not None else {}))
++        if (isinstance(step, SearchStep) and step.provider_selection is not None
++            and step.provider_selection.kind == "native"):
++            result = _native_receipt(step, call, result)
+         if automatic:
+             # Bound parameters are actual invocation evidence even when a fake or
+             # client executor omits them. Native expanded parameters win.
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index 1a65c28..b46e302 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -678,7 +678,7 @@ def initial_discovery_steps(workflow, graph):
+     if not workflow.steps or not isinstance(workflow.steps[0], SearchStep):
+         return None
+     step = workflow.steps[0]
+-    if len(step.sources) < 2:
++    if step.provider_selection is not None or len(step.sources) < 2:
+         return None
+     boundary = next((index for index, item in enumerate(workflow.steps[1:], 1)
+                      if not isinstance(item, GetStep)), None)
+@@ -1558,7 +1558,7 @@ def candidate_capabilities(
+     step: Step, graph: CapabilityGraph
+ ) -> tuple[EndpointCapability, ...]:
+     if isinstance(step, SearchStep) and step.provider_selection is not None:
+-        return ()
++        return validate_step_capabilities(step, graph).candidates
+     keyed = {
+         (item.broker, item.origin, item.endpoint): item
+         for source in _sources(step)
+@@ -1583,6 +1583,41 @@ def provider_selection_issue(kind: str, sources: tuple[Source, ...]) -> str | No
+     return None
+ 
+ 
++def native_selection_params(text: str, endpoint: EndpointCapability) -> dict:
++    from alertissimo.data_layer.transforms.elasticsearch import antares_native_params
++    from alertissimo.data_layer.transforms.sql import lasair_native_params
++
++    if endpoint.broker == "lasair":
++        return lasair_native_params(text, endpoint.origin)
++    return antares_native_params(text)
++
++
++def _native_selection_capabilities(step: SearchStep, graph: CapabilityGraph):
++    selection = step.provider_selection
++    results = []
++    for source in step.sources:
++        routes = graph.query_endpoints(broker=source.broker, origin=source.origin,
++                                      operation_type="native_search", semantic_record_noun=step.semantic_type)
++        if len(routes) != 1:
++            reason = "native discovery requires one declared endpoint for the candidate summaries"
++        elif step.criteria or isinstance(step, ConeSearchStep) or getattr(step, "time_context", None) is not None:
++            reason = "put spatial and temporal conditions inside the native query"
++        elif step.selection is not None and source.broker == "antares":
++            reason = "ANTARES native latest requires survey-attributed detection histories"
++        else:
++            try:
++                native_selection_params(selection.text, routes[0])
++            except ValueError as error:
++                reason = str(error)
++            else:
++                results.append(SourceCapabilityResult(source, "supported", routes, "matching native discovery route"))
++                continue
++        results.append(SourceCapabilityResult(source, "unsupported", (), reason))
++    failure = next((item.reason for item in results if item.status == "unsupported"), None)
++    return CapabilityValidationResult(step.op, step.semantic_type, "unsupported" if failure else "supported",
++                                      tuple(results), failure or "matching native discovery routes")
++
++
+ def validate_step_capabilities(
+     step: Step, graph: CapabilityGraph
+ ) -> CapabilityValidationResult:
+@@ -1592,6 +1627,8 @@ def validate_step_capabilities(
+     if isinstance(step, SearchStep) and step.provider_selection is not None:
+         kind = step.provider_selection.kind
+         issue = provider_selection_issue(kind, tuple(step.sources))
++        if issue is None and kind == "native":
++            return _native_selection_capabilities(step, graph)
+         status = "unsupported" if issue else "deferred"
+         reason = issue or f"not runnable yet: {kind} discovery execution is pending"
+         return CapabilityValidationResult(operation, semantic_type, status, tuple(
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index 704c7c1..239483f 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -112,9 +112,14 @@ refills latest slots.</p>
+ <p>DSL version 41 stores an explicit <code>where native</code> or <code>where topic</code> as an
+ opaque candidate source on the search step. A native query's text or the saved
+ topic name is preserved verbatim. Other <code>where</code> terms become a local filter
+-over the returned candidates. The existing monitor, export and notify steps
+-carry delivery intent for the final result. The compiler exposes their IR
+-and planning reports the pending runners before making any provider calls.</p>
++over the returned candidates. One-off native discovery uses Lasair's query
++or the ANTARES search iterator for the requested survey. Lasair receives the
++original conditions, with Alertissimo controlling the tables, projection and
++row limit. ANTARES receives the decoded query and counts all delivered loci
++before keeping those with an identity in the requested survey. The receipt
++keeps the original text alongside the issued parameters, and citations name
++the answered route. The compiler exposes the IR for topics, monitoring and
++actions while their runners are pending.</p>
+ <p>Beta ranking composes <code>with &lt;product&gt; using &lt;method&gt;</code> (registered local derivation
+ into a separate <code>@alertissimo</code> product) and ordinary <code>order by</code> on one produced
+ attribute. <code>ranked by</code> remains in grammar/code as retained, unscoped future custom
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index e7bded6..4bb4acc 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -74,7 +74,7 @@
+ <li><strong>Pages followed</strong> is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.</li>
+ <li><strong>Result ceiling</strong> is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.</li>
+ <li><strong>Scan cap</strong> limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.</li>
+-<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. Narrow your search if the ceiling is reached.</li>
++<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. ANTARES <code>search</code> also has a fixed upper ceiling of 3000 loci. Narrow your search if the ceiling is reached.</li>
+ </ul>
+ <p><strong>Run-wide evidence budgets.</strong> Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.</p>
+ <p><strong>Monitoring policy.</strong> Minimum batch interval 900 seconds. Maximum 100 watched objects per program.</p>
+diff --git a/docs/limits.md b/docs/limits.md
+index 0325014..bd72ad8 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -6,7 +6,7 @@ One row is one item returned by a provider. ALeRCE and Lasair object queries ret
+ - **Pages followed** is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.
+ - **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.
+ - **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.
+-- **Client-managed paging** is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. Narrow your search if the ceiling is reached.
++- **Client-managed paging** is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. ANTARES `search` also has a fixed upper ceiling of 3000 loci. Narrow your search if the ceiling is reached.
+ 
+ **Run-wide evidence budgets.** Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.
+ 
+diff --git a/scripts/provider_limits.py b/scripts/provider_limits.py
+index cb42ded..ec1d07c 100644
+--- a/scripts/provider_limits.py
++++ b/scripts/provider_limits.py
+@@ -180,7 +180,8 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+         "- **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.",
+         "- **Client-managed paging** is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering "
+         f"and fails on reaching {iterator_ceiling} loci in one execution. The ceiling uses the default automatic page size "
+-        "multiplied by the page allowance. Narrow your search if the ceiling is reached.",
++        "multiplied by the page allowance. ANTARES `search` also has a fixed upper ceiling of 3000 loci. "
++        "Narrow your search if the ceiling is reached.",
+         "",
+         f"**Run-wide evidence budgets.** Alertissimo warns above {policy['evidence_soft_calls']} planned evidence calls "
+         f"and fails before exceeding {policy['evidence_max_calls']} actual evidence calls. "
+diff --git a/tests/test_dsl_delivery.py b/tests/test_dsl_delivery.py
+index d3b2ea9..efdc7aa 100644
+--- a/tests/test_dsl_delivery.py
++++ b/tests/test_dsl_delivery.py
+@@ -1,17 +1,22 @@
+-"""DSL v41 provider selections and delivery are compile-only."""
++"""DSL v41 native discovery, opaque selection and delivery contracts."""
+ 
+ from dataclasses import replace
+ from datetime import timedelta
+ import json
++import sys
++from types import SimpleNamespace
+ 
+ import pytest
+ from pydantic import ValidationError
+ 
+-from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.api import cite_run, execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import RegistryEndpointExecutor
++from alertissimo.data_layer.execution.models import TransportResult
+ from alertissimo.data_layer.execution.policy import load_execution_policy
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+ from alertissimo.orchestration.ir import WorkflowIR
+ from alertissimo.orchestration.planner import PendingExecutionError
++from alertissimo.orchestration.runtime import WorkflowExecutionError
+ from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
+ 
+ 
+@@ -30,20 +35,23 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
+     source = (
+         f"objects from {origin} via {broker}\n"
+         f"where (summary.position.ra > 5 or summary.position.dec < -10) and {kind} {json.dumps(text)} "
+-        "and summary.position.ra < 180\nlatest 2"
++        "and summary.position.ra < 180"
+     )
++    if kind == "topic" or broker == "lasair":
++        source += "\nlatest 2"
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid
+-    assert not result.is_runnable
+-    assert result.plan is None
+-    assert f"not runnable yet: {kind} discovery" in str(result.lowering_error)
++    assert result.is_runnable == (kind == "native")
++    if kind == "topic":
++        assert "not runnable yet: topic discovery" in str(result.lowering_error)
+     workflow = result.compilation.workflow
+     discovery, local = workflow.steps
+     assert workflow.dsl_version == 41
+     assert discovery.provider_selection.model_dump() == {"kind": kind, "text": text}
+     assert (discovery.sources[0].broker, discovery.sources[0].origin) == (broker, origin)
+     assert discovery.predicate is None
+-    assert discovery.selection.after_step == 1
++    if discovery.selection is not None:
++        assert discovery.selection.after_step == 1
+     assert local.op == "filter"
+     assert local.predicate.operator == "and"
+     assert local.predicate.operands[0].operator == "or"
+@@ -65,6 +73,144 @@ def test_ordinary_version_40_search_loads_without_delivery_fields(graph):
+     assert WorkflowIR.model_validate(raw).model_dump() == raw
+ 
+ 
++@pytest.mark.parametrize("origin", ("ztf", "lsst"))
++def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, monkeypatch, origin):
++    ztf = origin == "ztf"
++    ids = ("ZTF20aaaaaaa", "ZTF20bbbbbbb", "ZTF20ccccccc") if ztf else (100, 200, 300)
++    identity, ra, dec, epoch = (("objectId", "ramean", "decmean", "jdmax") if ztf
++                               else ("diaObjectId", "ra", "decl", "lastDiaSourceMjdTai"))
++    mjd = 61200.0 + (2400000.5 if ztf else 0)
++    rows = [
++        {identity: ids[0], ra: 10., dec: -10., epoch: mjd + 4},
++        {identity: ids[1], ra: 15., dec: 10., epoch: mjd + 1},
++        {identity: ids[2], ra: 20., dec: 5., epoch: mjd + 2},
++    ]
++    text = f"  objects.{ra} > 5 AND sherlock_classifications.classification != 'other.table'\n "
++    calls = []
++
++    def request(spec, params, headers=None):
++        calls.append(dict(params))
++        assert spec.endpoint == "query" and spec.url.endswith("/api/query/")
++        assert headers["Authorization"] == "Token fixture"
++        return TransportResult(rows, status_code=200)
++
++    monkeypatch.setenv(f"LASAIR_{origin.upper()}_TOKEN", "fixture")
++    executor = RegistryEndpointExecutor(transports={"rest": SimpleNamespace(execute=request)})
++    program = (f"objects from {origin} via lasair\nwhere native {json.dumps(text)} "
++               "and summary.position.dec > 0\nlatest 1")
++    execution = execute_dsl(program, graph=graph, executor=executor, continue_from=None)
++    assert len(calls) == 1
++    assert calls[0]["conditions"] == text
++    assert calls[0]["tables"] == "objects,sherlock_classifications"
++    assert calls[0]["selected"].split(",")[0] == f"objects.{identity}"
++    assert (calls[0]["offset"], calls[0]["limit"]) == (0, 1000)
++    receipt, = execution.staged.execution.steps[0].executions
++    assert receipt.execution_provenance.params["native_text"] == text
++    assert receipt.payload == rows
++    [portfolio] = execution.portfolios
++    assert str(portfolio.records[0].get("identity.object_id")) == str(ids[2])
++    assert f"lasair/{origin}/query" in cite_run(execution)
++
++
++def test_native_lasair_fails_when_the_bounded_response_is_saturated(graph, monkeypatch):
++    monkeypatch.setenv("LASAIR_ZTF_TOKEN", "fixture")
++    calls = []
++
++    def request(spec, params, headers=None):
++        calls.append(params)
++        return TransportResult([{}] * params["limit"], status_code=200)
++
++    executor = RegistryEndpointExecutor(transports={"rest": SimpleNamespace(execute=request)})
++    source = 'objects from ztf via lasair\nwhere native "objects.ncand >= 3"'
++    with pytest.raises(WorkflowExecutionError, match="1000 rows; narrow your search"):
++        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert len(calls) == 1 and calls[0]["offset"] == 0
++
++
++def test_native_discovery_feeds_the_same_object_bindings_as_an_explicit_lookup(graph):
++    oid = "ZTF20acpwljl"
++    text = f" objects.objectId = '{oid}' "
++    executor = FixtureEndpointExecutor({
++        fixture_key("lasair", "ztf", "query", conditions=text, tables="objects", offset=0, limit=1000,
++                    selected="objects.objectId,objects.ramean,objects.decmean,objects.jdmax,objects.jdmin,objects.ncand"):
++            "../../../tests/fixtures/lasair/ztf/capture_20260813T110413Z/query_core.json",
++        fixture_key("fink", "ztf", "objects", objectId=oid): "fink_objects_ztf20acpwljl_quality.json",
++    })
++    source = f"objects from ztf via lasair\nwhere native {json.dumps(text)}"
++    prior = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    enriched = execute_dsl("with lightcurve via fink", graph=graph, executor=executor, continue_from=prior)
++    receipt, = enriched.staged.execution.steps[0].executions
++    assert receipt.execution_provenance.params["native_text"] == text
++    assert [(broker, endpoint) for broker, _, endpoint, _ in executor.calls] == [
++        ("lasair", "query"), ("fink", "objects"),
++    ]
++    assert any(record.semantic_type.startswith("measurement@ztf:fink")
++               for portfolio in enriched.portfolios for record in portfolio.records)
++
++
++@pytest.mark.parametrize("origin", ("ztf", "lsst"))
++def test_native_antares_keeps_raw_loci_and_materializes_only_requested_survey(graph, monkeypatch, origin):
++    text = ' { "query" : {"range": {"ra": {"gte": 2}}} }\n'
++    loci = [
++        {"locus_id": "ANTztf", "ra": 4., "dec": 2., "properties": {"ztf_object_id": "ZTF20aaaaaaa"}},
++        {"locus_id": "ANTrubin", "ra": 5., "dec": 3.,
++         "properties": {"survey": {"lsst": {"dia_object_id": [150]}}}},
++    ]
++    calls = []
++
++    def search(query):
++        calls.append(query)
++        return iter(loci)
++
++    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(search=search))
++    program = f"objects from {origin} via antares\nwhere native {json.dumps(text)}"
++    execution = execute_dsl(program, graph=graph, continue_from=None)
++    assert calls == [json.loads(text)]
++    receipt, = execution.staged.execution.steps[0].executions
++    assert receipt.execution_provenance.params["native_text"] == text
++    assert receipt.payload == tuple(loci)
++    [portfolio] = execution.portfolios
++    [record] = [record for record in portfolio.records if record.semantic_type.startswith("summary@")]
++    assert str(record.get("identity.object_id")) == ("ZTF20aaaaaaa" if origin == "ztf" else "150")
++    assert f"antares/{origin}/search" in cite_run(execution)
++    assert json.loads(cite_run(execution, format="json"))["answered_routes"] == [
++        {"broker": "antares", "origin": origin, "endpoint": "search"},
++    ]
++
++
++@pytest.mark.parametrize("origin", ("ztf", "lsst"))
++def test_native_antares_rejects_at_3000_before_survey_filtering(graph, monkeypatch, origin):
++    consumed = []
++
++    def search(query):
++        for index in range(3100):
++            consumed.append(index)
++            yield {"locus_id": f"ANT{index}", "properties": {}}
++
++    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(search=search))
++    policy = replace(load_execution_policy(), default_auto_page_size=1000, max_auto_pages=6)
++    executor = RegistryEndpointExecutor(policy=policy)
++    source = f'objects from {origin} via antares\nwhere native "{{\\"query\\": {{\\"match_all\\": {{}}}}}}"'
++    with pytest.raises(WorkflowExecutionError, match=r"3000.*narrow your search") as failure:
++        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert len(consumed) == 3000
++    assert not failure.value.completed_steps[0].executions
++
++
++@pytest.mark.parametrize("broker,text,message", [
++    ("antares", '{"query":{"match_all":{}},"size":10}', "Alertissimo owns paging"),
++    ("antares", '{"query":{},"query":{"match_all":{}}}', "duplicate fields"),
++    ("lasair", "objects.ncand > 3 LIMIT 10", "Alertissimo sets"),
++    ("lasair", "objects.ncand > 3 -- comment", "without comments"),
++    ("lasair", "watchlist_hits.name = 'x'", "cannot infer"),
++])
++def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, text, message):
++    source = f"objects from ztf via {broker}\nwhere native {json.dumps(text)}"
++    result = validate_dsl(source, graph=graph, continue_from=None)
++    assert result.is_valid and not result.is_runnable
++    assert message in str(result.lowering_error)
++
++
+ @pytest.mark.parametrize("clauses,message", [
+     ('where native "x" or summary.position.ra > 5', "top-level and"),
+     ('where not (topic "x")', "top-level and"),
+diff --git a/tests/test_lasair_registry_architecture.py b/tests/test_lasair_registry_architecture.py
+index f9a85ee..37edf28 100644
+--- a/tests/test_lasair_registry_architecture.py
++++ b/tests/test_lasair_registry_architecture.py
+@@ -98,7 +98,7 @@ def test_recipe_owned_endpoints_retire_operation_tags() -> None:
+         endpoints = load(origin, "endpoints.yaml")["endpoints"]
+         for name in names:
+             assert "operation_types" not in endpoints[name]
+-        assert endpoints["query"]["operation_types"] == ["sql_query"]
++        assert endpoints["query"]["operation_types"] == ["sql_query", "native_search"]
+         assert endpoints["sherlock_position"]["operation_types"] == ["context_lookup"]
+ 
+ 
