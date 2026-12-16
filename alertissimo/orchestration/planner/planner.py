@@ -1205,26 +1205,27 @@ def _check_delivery_execution(
     if workflow.dsl_version < DELIVERY_LANGUAGE_VERSION:
         return
     reasons = []
-    batch = False
+    monitor_mode = None
+    initial = next(iter(workflow.steps), None)
+    topic = (isinstance(initial, SearchStep) and initial.provider_selection is not None
+             and initial.provider_selection.kind == "topic")
     for step in workflow.steps:
-        if (isinstance(step, SearchStep) and step.provider_selection is not None
-            and step.provider_selection.kind == "topic"):
-            reasons.append(f"{step.provider_selection.kind} discovery execution is pending")
-        elif isinstance(step, MonitorStep) and step.mode is not None:
-            if step.mode == "batch":
+        if isinstance(step, MonitorStep) and step.mode is not None:
+            monitor_mode = step.mode
+            if monitor_mode == "batch":
                 policy = policy or load_execution_policy()
-                initial = workflow.steps[0]
                 watched = len(initial.target.ids) if isinstance(initial, LookupStep) and not continuation else 0
                 validate_batch_monitor(step, policy, watched)
-                batch = True
-            else:
-                reasons.append(f"monitor {step.mode} execution is pending")
+            elif not topic:
+                reasons.append("monitor live requires where topic")
         elif isinstance(step, NotifyStep) and (step.channel != "email" or step.message is not None):
             reasons.append(f"{step.channel} notification execution is pending")
+    if topic and monitor_mode is None:
+        reasons.append("where topic requires monitor batch or monitor live")
     if reasons:
         raise PendingExecutionError("not runnable yet: " + "; ".join(dict.fromkeys(reasons)))
-    if batch:
-        raise BatchRunnerRequiredError("monitor batch requires monitor_dsl with a local state path")
+    if monitor_mode:
+        raise BatchRunnerRequiredError(f"monitor {monitor_mode} requires monitor_dsl with a local state path")
 
 
 def plan_workflow(

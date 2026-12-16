@@ -9,6 +9,7 @@ ENDPOINT_KEYS = {
     "operation_types", "server_filters", "post_filter", "projection", "citations",
     "enabled", "note", "notes", "transport",
     "rate_limit", "rate_limit_source", "oldest_data_served", "oldest_data_served_source",
+    "stream_retention", "stream_retention_source",
 }
 FORBIDDEN_ENDPOINT_KEYS = {
     "provides", "output_type", "capabilities", "binding", "input",
@@ -33,11 +34,11 @@ def load(origin: str, filename: str) -> dict:
 def test_endpoint_contracts_are_physical_operations() -> None:
     expected = {
         "lsst": {
-            "object", "cone", "query", "sherlock_object", "sherlock_position", "latest_image_links",
+            "object", "cone", "query", "sherlock_object", "sherlock_position", "latest_image_links", "topic",
         },
         "ztf": {
             "object", "objects", "lightcurves", "cone", "query",
-            "sherlock_object", "sherlock_objects", "sherlock_position", "latest_image_links",
+            "sherlock_object", "sherlock_objects", "sherlock_position", "latest_image_links", "topic",
         },
     }
     expected_baseurl = {
@@ -61,6 +62,10 @@ def test_endpoint_contracts_are_physical_operations() -> None:
                 assert endpoint["method"] == "python"
                 assert endpoint["path"] == "alertissimo.data_layer.execution.transports.lasair_latest_image_links"
                 assert endpoint["transport"]["fixed_params"]["survey"] == origin
+            elif name == "topic":
+                assert endpoint["transport"]["kind"] == "kafka"
+                assert endpoint["transport"]["url"].endswith(":9092")
+                assert endpoint["stream_retention_source"].startswith("https://")
             else:
                 assert endpoint["method"] == "POST"
                 assert endpoint["path"].startswith("/api/")

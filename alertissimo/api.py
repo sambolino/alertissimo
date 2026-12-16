@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Iterator
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from email.errors import HeaderParseError
@@ -33,13 +33,17 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
+from alertissimo.data_layer.execution.models import ExecutionResult
+from alertissimo.data_layer.execution.transports import LasairTopicConsumer, lasair_topic_object_ids
 from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, ExecutionPolicy, load_execution_policy
 from alertissimo.data_layer.representations import Portfolio
 from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     build_capability_graph,
 )
-from alertissimo.data_layer.runtime.serialization import export_path, format_email_digest, portfolio_to_dict, render_export
+from alertissimo.data_layer.runtime.serialization import (
+    delivery_receipts, export_path, format_email_digest, portfolio_to_dict, render_export,
+)
 from alertissimo.data_layer.transforms.temporal import first_appearance_lags, mjd_to_utc, resolve_time_context, time_bound, utc_instant
 from alertissimo.dsl import (
     DSLParseError,
@@ -63,7 +67,7 @@ from alertissimo.orchestration.incremental import (
     IncrementalExecutionError,
     execute_incremental_workflow_run,
 )
-from alertissimo.orchestration.ir import ExportStep, LookupStep, MonitorStep, NotifyStep, SearchStep, TimeContext, WorkflowIR
+from alertissimo.orchestration.ir import ExportStep, LookupStep, MonitorStep, NotifyStep, SearchStep, TargetSelector, TimeContext, WorkflowIR
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from alertissimo.orchestration.normalization import WorkflowPortfolioResult
 from alertissimo.orchestration.normalization.models import summary_object_identity
@@ -463,6 +467,7 @@ class MonitorBatch:
     results: tuple[DSLExecutionResult, ...]
     actions: tuple[ExportStep | NotifyStep, ...]
     warnings: tuple[str, ...]
+    topic_receipt: ExecutionResult | None = None
 
     @property
     def portfolios(self) -> tuple[Portfolio, ...]:
@@ -640,7 +645,7 @@ def _email_delivery(actions, *, dry_run, directory):
         if bool(user) != bool(password):
             raise ValueError("provide both ALERTISSIMO_SMTP_USER and ALERTISSIMO_SMTP_PASSWORD for authentication")
 
-    def send(results, portfolios, *, name, end, start=None):
+    def send(results, portfolios, *, name, end, start=None, topic_receipt=None):
         program = " ".join((name or "DSL program").split())
         message = EmailMessage(policy=SMTP)
         message["Subject"] = f"Alertissimo: {program}"
@@ -648,7 +653,8 @@ def _email_delivery(actions, *, dry_run, directory):
         message["To"] = recipients
         message["Date"] = format_datetime(end)
         message["Message-ID"] = make_msgid()
-        message.set_content(format_email_digest(results, portfolios, name=program, end=end, start=start))
+        message.set_content(format_email_digest(results, portfolios, name=program, end=end, start=start,
+                                                topic_receipt=topic_receipt))
         if dry_run:
             filename = f"alertissimo-{end:%Y%m%dT%H%M%S}-{uuid4().hex}.eml"
             _write_local_file(directory / filename, message.as_bytes())
@@ -801,12 +807,12 @@ def _updated_watches(result, watch_ids, start, end, watched):
     return advanced, {key[:2] for key in current}
 
 
-def _select_monitor_results(result, start, end, reported, watched, watch_reported, policy):
+def _select_monitor_results(result, start, end, reported, watched, watch_reported, policy, *, topic=False):
     retained = []
     warnings = []
     unknown = 0
     root = result.workflow.steps[0]
-    watch_ids = {(source.origin, str(oid)) for source in root.sources for oid in root.target.ids} if isinstance(
+    watch_ids = {(source.origin, str(oid)) for source in root.sources for oid in root.target.ids} if not topic and isinstance(
         root, LookupStep) else set()
     advanced, observed = _updated_watches(result, watch_ids, start, end, watched) if watch_ids else ({}, set())
     for portfolio in result.portfolios:
@@ -863,7 +869,7 @@ def monitor_dsl(
     dry_run: bool = False,
     email_directory: str | Path = ".",
 ) -> Iterator[MonitorBatch]:
-    """Yield committed batches from a repeating DSL program and a local checkpoint.
+    """Yield committed polling windows or live topic events using a local checkpoint.
 
     A fragment uses the final objects of an explicit prior execution as a fixed
     watch list. Each poll acquires fresh material. A delivery handler runs before
@@ -882,14 +888,18 @@ def monitor_dsl(
         name = continue_from.workflow.name
     programs = tuple(compile_surface(script, graph=graph) for script in surfaces)
     monitors = tuple(step for step in programs[0].workflow.steps if isinstance(step, MonitorStep))
-    if len(monitors) != 1 or monitors[0].mode != "batch":
-        raise ValueError("monitor_dsl requires a monitor batch clause")
+    if len(monitors) != 1:
+        raise ValueError("monitor_dsl requires a monitor batch or monitor live clause")
     monitor = monitors[0]
+    live = monitor.mode == "live"
     roots = tuple(program.workflow.steps[0] for program in programs)
-    validate_batch_monitor(monitor, policy, sum(len(root.target.ids) for root in roots if isinstance(root, LookupStep)))
-    if any(isinstance(root, SearchStep) and root.provider_selection is not None
-           and root.provider_selection.kind == "topic" for root in roots):
-        raise PendingExecutionError("not runnable yet: topic discovery execution is pending")
+    initial = roots[0]
+    topic = (isinstance(initial, SearchStep) and initial.provider_selection is not None
+             and initial.provider_selection.kind == "topic")
+    if live and not topic:
+        raise ValueError("monitor live requires where topic")
+    if not live:
+        validate_batch_monitor(monitor, policy, sum(len(root.target.ids) for root in roots if isinstance(root, LookupStep)))
     actions = tuple(step for step in programs[0].workflow.steps if isinstance(step, (ExportStep, NotifyStep)))
     notifications = tuple(action for action in actions if isinstance(action, NotifyStep))
     send_digest = (_email_delivery(notifications, dry_run=dry_run, directory=email_directory)
@@ -911,52 +921,94 @@ def monitor_dsl(
     exports = (_export_destinations((action for action in actions if isinstance(action, ExportStep)),
                                     reserved=(path, path.with_name(path.name + ".lock")), monitor=True)
                if deliver is None else {})
-    with _file_lock(path):
+    def topic_consumer():
+        owner = initial.sources[0]
+        spec = registry.resolve(owner.broker, owner.origin, "topic")
+        group = "alertissimo-" + sha256(f"{path}\0{fingerprint}".encode()).hexdigest()
+        return LasairTopicConsumer(spec, initial.provider_selection.text, group, live=live)
+
+    with _file_lock(path), ExitStack() as stack:
         last, reported, watched, watch_reported = _read_monitor_state(path, fingerprint)
+        live_stream = stack.enter_context(topic_consumer()) if live else None
         while True:
             end = _monitor_now()
-            if last is not None:
-                if end < last:
-                    raise ValueError("monitor clock is earlier than the last committed batch")
+            if last is not None and end < last:
+                raise ValueError("monitor clock is earlier than the last committed batch")
+            if last is not None and not live:
                 remaining = (last + monitor.interval - end).total_seconds()
                 if remaining > 0:
                     sleep(remaining)
                     continue
-            start = last if last is not None else end - monitor.interval
-            results, warnings = [], []
-            next_reported, next_watched = reported.copy(), watched.copy()
-            next_watch_reported = watch_reported.copy()
-            for program, delay in zip(programs, delays, strict=True):
-                workflow = _monitor_window(program.workflow, start, end, delay)
-                if workflow is None:
-                    continue
-                compilation = program.model_copy(update={"workflow": workflow})
-                result = _execute_compilation(source, surface, compilation, graph, registry, executor, reference_time=end)
-                result, notices = _select_monitor_results(
-                    result, start, end, next_reported, next_watched, next_watch_reported, policy,
-                )
-                results.append(result)
-                warnings.extend(notices)
-            batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings))
-            portfolios = batch.portfolios
-            if portfolios:
-                if deliver is not None:
-                    deliver(batch)
-                else:
-                    if exports:
-                        _write_exports(exports, batch.results, portfolios, batch=batch)
-                    if send_digest:
-                        send_digest(batch.results, portfolios, name=name, start=start, end=end)
-            _write_monitor_state(path, fingerprint, end, next_reported, next_watched, next_watch_reported)
+            with (topic_consumer() if topic and not live else nullcontext(live_stream)) as stream:
+                receipt = stream.read(limit=policy.client_iterator_result_ceiling) if topic else None
+                if live:
+                    if not receipt.payload:
+                        continue
+                    end = _monitor_now()
+                start = last or end
+                if last is None and not live:
+                    start -= monitor.interval
+                results, warnings = [], []
+                next_reported, next_watched = reported.copy(), watched.copy()
+                next_watch_reported = watch_reported.copy()
+                for program, delay in zip(programs, delays, strict=True):
+                    workflow = (_topic_lookup_workflow(program.workflow, receipt, reported) if receipt is not None
+                                else _monitor_window(program.workflow, start, end, delay))
+                    if workflow is None:
+                        continue
+                    compilation = program.model_copy(update={"workflow": workflow})
+                    result = _execute_compilation(source, surface, compilation, graph, registry, executor, reference_time=end)
+                    if topic:
+                        _verify_topic_lookups(result)
+                    result, notices = _select_monitor_results(
+                        result, start, end, next_reported, next_watched, next_watch_reported, policy, topic=topic,
+                    )
+                    results.append(result)
+                    warnings.extend(notices)
+                batch = MonitorBatch(start, end, tuple(results), actions, tuple(warnings), topic_receipt=receipt)
+                portfolios = batch.portfolios
+                if portfolios:
+                    if deliver is not None:
+                        deliver(batch)
+                    else:
+                        if exports:
+                            _write_exports(exports, batch.results, portfolios, batch=batch)
+                        if send_digest:
+                            send_digest(batch.results, portfolios, name=name, start=start, end=end, topic_receipt=receipt)
+                _write_monitor_state(path, fingerprint, end, next_reported, next_watched, next_watch_reported)
+                if stream is not None:
+                    stream.acknowledge()
             last, reported, watched, watch_reported = end, next_reported, next_watched, next_watch_reported
             yield batch
 
 
-def cite_run(run: DSLExecutionResult | WorkflowExecutionResult, *,
+def _topic_lookup_workflow(workflow, receipt, reported):
+    initial = workflow.steps[0]
+    origin = initial.sources[0].origin
+    ids = [oid for oid in lasair_topic_object_ids(receipt) if (origin, oid) not in reported]
+    if not ids:
+        return None
+    root = LookupStep(sources=initial.sources, target=TargetSelector(kind="object", ids=ids))
+    return workflow.model_copy(update={"steps": [root, *workflow.steps[1:]]})
+
+
+def _verify_topic_lookups(result):
+    root = result.workflow.steps[0]
+    origin = root.sources[0].origin
+    material = {summary_object_identity(portfolio) for portfolio in result.result.steps[0].portfolios}
+    missing = [oid for oid in root.target.ids if (origin, oid) not in material]
+    if missing:
+        raise ValueError(f"Lasair/{origin} topic lookup returned no object for {len(missing)} IDs, "
+                         f"including {missing[:5]!r}; retry after Lasair publishes the object summaries.")
+
+
+def cite_run(run: DSLExecutionResult | WorkflowExecutionResult | MonitorBatch, *,
             format: Literal["text", "bibtex", "json"] = "text") -> str:
     """Render credits for the answered calls in a completed run, without network access."""
     from alertissimo.data_layer.runtime.serialization import format_run_citations
 
+    if isinstance(run, MonitorBatch):
+        return format_run_citations(delivery_receipts(run.results, run.topic_receipt), format=format)
     execution = run.staged.execution if isinstance(run, DSLExecutionResult) else run
     return format_run_citations((receipt.execution_provenance for step in execution.steps
                                  for receipt in step.executions), format=format)
@@ -980,7 +1032,7 @@ def _main(argv=None):
 
     parser = argparse.ArgumentParser(description=_main.__doc__)
     parser.add_argument("program", type=Path, help="DSL program file")
-    parser.add_argument("--state", type=Path, help="Checkpoint for a batch monitor")
+    parser.add_argument("--state", type=Path, help="Checkpoint for a batch or live monitor")
     parser.add_argument("--dry-run", action="store_true", help="Write .eml files instead of sending email")
     parser.add_argument("--email-directory", type=Path, default=Path("."))
     args = parser.parse_args(argv)

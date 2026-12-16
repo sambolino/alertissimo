@@ -77,6 +77,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
+| `topic` | object | Stream retention | Approximately 7 days | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/alert-streams.html)) |
 | `latest_image_links` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
 | `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
 | `cone` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
@@ -91,6 +92,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
+| `topic` | object | Stream retention | Approximately 7 days | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/alert-streams.html)) |
 | `latest_image_links` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
 | `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
 | `object` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |

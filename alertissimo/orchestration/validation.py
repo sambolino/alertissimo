@@ -1580,6 +1580,8 @@ def provider_selection_issue(kind: str, sources: tuple[Source, ...]) -> str | No
         return f"{broker} does not offer native queries in Alertissimo; use Lasair or ANTARES"
     if any(source.origin not in {"ztf", "lsst"} for source in sources):
         return f"where {kind} is available for ZTF and LSST"
+    if kind == "topic" and len(sources) != 1:
+        return "where topic requires the single survey that owns the saved Lasair filter"
     return None
 
 
@@ -1629,6 +1631,23 @@ def validate_step_capabilities(
         issue = provider_selection_issue(kind, tuple(step.sources))
         if issue is None and kind == "native":
             return _native_selection_capabilities(step, graph)
+        if issue is None and kind == "topic":
+            if isinstance(step, ConeSearchStep) or getattr(step, "time_context", None) is not None or step.criteria:
+                issue = "put initial spatial and temporal conditions in the saved Lasair filter"
+            elif (not re.fullmatch(r"[A-Za-z0-9_.-]{1,249}", step.provider_selection.text)
+                  or step.provider_selection.text in {".", ".."}):
+                issue = "where topic requires the exact Kafka topic name shown by Lasair"
+            else:
+                source = step.sources[0]
+                lookups = tuple(recipe for recipe in graph.query_recipes(
+                    broker=source.broker, origin=source.origin, op="lookup",
+                ) if recipe.target_kind == "object")
+                if lookups:
+                    reason = "saved-filter triggers use the broker's object lookup"
+                    return CapabilityValidationResult(operation, semantic_type, "supported", (
+                        SourceCapabilityResult(source, "supported", (), reason, lookups),
+                    ), reason)
+                issue = "saved-filter discovery requires an object lookup route"
         status = "unsupported" if issue else "deferred"
         reason = issue or f"not runnable yet: {kind} discovery execution is pending"
         return CapabilityValidationResult(operation, semantic_type, status, tuple(
