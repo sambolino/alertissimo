@@ -777,6 +777,8 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
         elapsed += delay
 
     def read(route, params):
+        if route.key == f"lasair/{survey}/query":
+            assert params["limit"] == 20  # An explicit centre needs no startup query.
         if route.broker == "fink":
             raise TimeoutError("secret fixture response")
         return []
@@ -793,6 +795,72 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
         ]
         assert {p["status"] for p in series["samples"]} == ({"unavailable"} if key.startswith("fink/") else {"empty"})
     assert "secret fixture" not in json.dumps(run)
+
+
+@pytest.mark.parametrize("survey,identity,epoch,ra,dec", [
+    ("ztf", "objectId", "jdmax", "ramean", "decmean"),
+    ("lsst", "diaObjectId", "lastDiaSourceMjdTai", "ra", "decl"),
+])
+def test_availability_probe_resolves_the_newest_lasair_object_once(survey, identity, epoch, ra, dec):
+    from scripts import probe_data_availability as probe
+
+    calls = []
+    centre = {"ra": 0.0, "dec": -37.2, "radius": 300}
+
+    def read(route, params):
+        calls.append((route.key, params))
+        if params.get("limit") == 1:
+            return {"items": [{ra: centre["ra"], dec: centre["dec"]}]}
+        return []
+
+    field = {"ra": None, "dec": None, "radius": 300}
+    run = probe.collect(survey, date(2026, 12, 14), field, read,
+                        timer=lambda: 0, wait=lambda _: None, sample_count=2)[survey]
+
+    assert calls[0] == (f"lasair/{survey}/query", {
+        "selected": f"{identity},{epoch},{ra},{dec}", "tables": "objects",
+        "conditions": f"{epoch} IS NOT NULL ORDER BY {epoch} DESC, {identity} DESC", "offset": 0, "limit": 1,
+    })
+    assert sum(params.get("limit") == 1 for _, params in calls) == 1
+    for key, extra in (
+        (f"lasair/{survey}/cone", {"requestType": "all"}),
+        (f"fink/{survey}/conesearch", {"n": 10000 if survey == "ztf" else 100,
+                                     "columns": "i:jd" if survey == "ztf" else "r:midpointMjdTai"}),
+    ):
+        assert [params for route, params in calls if route == key] == [{**centre, **extra}] * 2
+    assert run["cone"] == centre
+    assert field == {"ra": None, "dec": None, "radius": 300}
+
+
+@pytest.mark.parametrize("rows,reason", [
+    ([], "no objects returned"),
+    ([{"ramean": None, "decmean": 12}, {"ramean": 30, "decmean": 2}], "newest object has no valid position"),
+    ([{"ramean": 14, "decmean": 92}], "newest object has no valid position"),
+    (TimeoutError("secret upstream detail"), "Timeout"),
+])
+def test_availability_probe_stops_before_sampling_if_the_startup_position_fails(rows, reason):
+    from scripts import probe_data_availability as probe
+
+    def read(route, params):
+        assert route.key == "lasair/ztf/query" and params["limit"] == 1
+        if isinstance(rows, Exception):
+            raise rows
+        return rows
+
+    with pytest.raises(ValueError, match=reason) as error:
+        probe.collect("ztf", date(2026, 12, 14), {"radius": 300}, read)
+    assert "provide both --ra and --dec" in str(error.value)
+    assert "secret upstream detail" not in str(error.value)
+
+
+@pytest.mark.parametrize("coordinate", ["--ra=0", "--dec=-30"])
+def test_availability_probe_requires_explicit_coordinates_as_a_pair(coordinate, capsys):
+    from scripts import probe_data_availability as probe
+
+    with pytest.raises(SystemExit) as error:
+        probe.main(["--survey", "ztf", "--night", "2026-12-14", "--radius=300", coordinate])
+    assert error.value.code == 2
+    assert "provide both --ra" in capsys.readouterr().err
 
 
 def test_availability_probe_uses_survey_clock_and_refuses_to_attribute_mixed_loci():
