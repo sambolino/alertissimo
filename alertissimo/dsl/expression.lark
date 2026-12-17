@@ -18,8 +18,8 @@ start: expression
      | quantifier
 
 // Accepted only by the initial WHERE parser, outside the ontology expression.
-provider_selection: PROVIDER_SELECTION ESCAPED_STRING
-PROVIDER_SELECTION.3: /(?:native|topic)(?=\s+")/i
+provider_selection: PROVIDER_SELECTION (ESCAPED_STRING | SINGLE_QUOTED_STRING)
+PROVIDER_SELECTION.3: /(?:native|topic)(?=\s+["'])/i
 
 exists_expr: EXISTS reference                   -> exists_prefix
            | reference EXISTS                   -> exists_suffix
@@ -65,7 +65,8 @@ COMP_OP: ">=" | "<=" | "!=" | "=" | ">" | "<"
 // Scope digit-leading names to the first qualifier; roots/channels stay unchanged.
 PRODUCER_NAME: /(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9_-]*/
 REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" PRODUCER_NAME (":" /[A-Za-z][A-Za-z0-9_-]*/)?)? /(?:\.[A-Za-z0-9_{}-]+)*/
-STRING: /"(?:\\.|[^"\\])*"/ | /'(?:\\.|[^'\\])*'/
+STRING: /"(?:\\.|[^"\\])*"/ | SINGLE_QUOTED_STRING
+SINGLE_QUOTED_STRING: /'(?:\\.|[^'\\])*'/
 
 %import common.SIGNED_NUMBER
 %import common.ESCAPED_STRING
