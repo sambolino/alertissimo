@@ -50,6 +50,11 @@ documents:
     group: Introduction
     summary: Layers, data flow, invariants and the rules every change follows.
 
+  - source: docs/language.md
+    output: language.html
+    title: Language reference
+    group: Language
+    summary: Every clause of the Alertissimo language at the current version, with checked examples and links to the detailed chapters.
   - source: docs/dsl_collections.md
     output: dsl-collections.html
     title: Collection expressions
