@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Language reference · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Broker diversity</p><ul>
+<li><a href="diversity.html">Broker diversity</a></li>
+<li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
+<li><a href="classification-diversity.html">Classification diversity</a></li>
+<li><a href="measurement-diversity.html">Light, time and completeness</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="language.html" aria-current="page">Language reference</a></li>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+<li><a href="limits.html">Provider limits</a></li>
+<li><a href="cone-distance.html">Distance from the cone centre</a></li>
+<li><a href="monitoring.html">Monitoring, native queries and delivery</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#1-the-shape-of-a-program">1. The shape of a program</a></li>
+<li><a href="#2-selecting-candidates">2. Selecting candidates</a></li>
+<li><a href="#3-space-and-time">3. Space and time</a></li>
+<li><a href="#4-conditions-where-and-filter">4. Conditions: where and filter</a></li>
+<li><a href="#5-products-with">5. Products: with</a></li>
+<li><a href="#6-agreement-between-brokers-confirm-and-match">6. Agreement between brokers: confirm and match</a></li>
+<li><a href="#7-output-order-by-export-and-notify">7. Output: order by, export and notify</a></li>
+<li><a href="#8-monitoring">8. Monitoring</a></li>
+<li><a href="#9-outside-the-beta-language">9. Outside the beta language</a></li>
+<li><a href="#10-versions">10. Versions</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="language-reference">Language reference<a class="headerlink" href="#language-reference" title="Link to this section">#</a></h1>
+<p>An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 42. The formal grammar is <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/dsl/grammar.lark"><code>alertissimo/dsl/grammar.lark</code></a>; the chapters linked from each section give the details and worked examples.</p>
+<p>Every program on this page is checked against the current code when the documentation is built.</p>
+<h2 id="1-the-shape-of-a-program">1. The shape of a program<a class="headerlink" href="#1-the-shape-of-a-program" title="Link to this section">#</a></h2>
+<p>The first line selects candidates. Each further clause goes on its own line:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">210.910674</span><span class="p">,</span><span class="w"> </span><span class="m">54.31165</span><span class="p">,</span><span class="w"> </span><span class="m">10arcsec</span><span class="p">)</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">lightcurve</span><span class="nd">@ztf:fink</span>.<span class="n">points</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">photometry.g.psf.mag</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">19</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">5</span>
+</code></pre></div>
+</div>
+<p>Keywords are case-insensitive and are written in lowercase. Indentation has no meaning. A condition can continue over several lines inside parentheses. A <code>#</code> starts a comment that runs to the end of the line, except inside a quoted string.</p>
+<p>The clauses don't run in the order they are written. Alertissimo builds the initial population from the first line, <code>inside</code>, <code>within</code> and <code>where</code>; then applies <code>confirm</code>; then <code>latest</code>. It then fetches the products named by <code>with</code> and applies <code>filter</code> to them. <code>order by</code> orders the final result, and the delivery clauses (<code>monitor</code>, <code>export</code>, <code>notify</code>) act on it.</p>
+<p>A program can also continue an earlier result. Such a <em>fragment</em> has no first line and may contain only <code>filter</code>, <code>with</code>, <code>confirm</code>, <code>match</code>, <code>order by</code>, <code>monitor</code>, <code>export</code> and <code>notify</code>; it works on the objects the previous program returned:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>filter measurement@ztf:fink.quality.real_bogus &gt;= 0.8
+</code></pre></div>
+</div>
+<h2 id="2-selecting-candidates">2. Selecting candidates<a class="headerlink" href="#2-selecting-candidates" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Form</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>objects from &lt;survey&gt;[, &lt;survey&gt;] [via &lt;broker&gt;[, &lt;broker&gt;]]</code></td>
+<td>Search. The clauses that follow narrow it.</td>
+</tr>
+<tr>
+<td><code>object &lt;id&gt; from &lt;survey&gt; [via …]</code></td>
+<td>Look up one object by its survey ID.</td>
+</tr>
+<tr>
+<td><code>objects &lt;id&gt;, &lt;id&gt; from &lt;survey&gt; [via …]</code></td>
+<td>Look up several objects.</td>
+</tr>
+<tr>
+<td><code>alert &lt;id&gt;</code> and <code>alerts &lt;id&gt;, &lt;id&gt;</code></td>
+<td>Look up alerts by alert ID. Only Fink on Rubin offers this.</td>
+</tr>
+</tbody>
+</table>
+</div><p>The surveys are <code>ztf</code> and <code>lsst</code> (Rubin). The brokers are <code>alerce</code>, <code>antares</code>, <code>fink</code> and <code>lasair</code>; <code>via</code> names the ones to ask. A program that leaves the choice open where several brokers could answer is refused as ambiguous. Each object keeps its survey identity: a ZTF object and its Rubin counterpart are two objects, which <code>match</code> can link.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span>
+</code></pre></div>
+</div>
+<h2 id="3-space-and-time">3. Space and time<a class="headerlink" href="#3-space-and-time" title="Link to this section">#</a></h2>
+<p><strong><code>inside (&lt;ra&gt;, &lt;dec&gt;, &lt;radius&gt;)</code></strong> searches a circle. Right ascension and declination are ICRS degrees. The radius takes a unit: <code>arcsec</code>, <code>arcmin</code> or <code>deg</code>. Each object found gets its distance from the centre, per broker, at <code>summary@alertissimo:&lt;broker&gt;.separation.total</code> (<a href="cone-distance.html">Distance from the cone centre</a>).</p>
+<p><strong><code>within</code></strong> selects by detection time:</p>
+<ul>
+<li><code>within 7d</code>: at least one valid detection in the last seven days. Durations take <code>s</code>, <code>min</code>, <code>h</code>, <code>d</code> or <code>w</code>.</li>
+<li><code>within &lt;start&gt;, &lt;end&gt;</code>: at least one valid detection between two times, given as ISO 8601 times with a time zone (<code>2026-12-01T00:00:00Z</code>) or as MJD values. The pair may also be written in square brackets with quoted times.</li>
+<li><code>first within …</code> and <code>last within …</code>: the first or the last detection falls in the window.</li>
+</ul>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">120</span><span class="p">,</span><span class="w"> </span><span class="m">-6</span><span class="p">,</span><span class="w"> </span><span class="m">5arcsec</span><span class="p">)</span>
+<span class="k">first</span><span class="w"> </span><span class="k">within</span><span class="w"> </span><span class="m">2026-12-01</span><span class="n">T00</span><span class="p">:</span><span class="m">00</span><span class="p">:</span><span class="m">00</span><span class="n">Z</span><span class="p">,</span><span class="w"> </span><span class="m">2026-12-10</span><span class="n">T00</span><span class="p">:</span><span class="m">00</span><span class="p">:</span><span class="m">00</span><span class="n">Z</span>
+</code></pre></div>
+</div>
+<p><strong><code>latest &lt;N&gt;</code></strong> keeps the N objects with the most recent activity, after the other conditions on the initial population.</p>
+<p>Each broker and survey admits only the temporal forms it can prove; where it can't, the program is refused instead of guessed. The <a href="discovery-integration.html#eight-providersurvey-support-matrix">discovery reference</a> lists which pairs admit which forms, and <a href="measurement-diversity.html">Light, time and completeness</a> explains why.</p>
+<h2 id="4-conditions-where-and-filter">4. Conditions: <code>where</code> and <code>filter</code><a class="headerlink" href="#4-conditions-where-and-filter" title="Link to this section">#</a></h2>
+<p><strong><code>where</code></strong> is the condition for the initial population. Alertissimo fetches whatever evidence the condition needs, from the brokers it names, and evaluates it before <code>confirm</code> and <code>latest</code>.</p>
+<p><strong><code>filter</code></strong> is evaluated after the products named by <code>with</code> have been fetched. It removes objects and never adds new ones in their place: with <code>latest 10</code>, a <code>where</code> keeps looking until it has ten objects that pass, while a <code>filter</code> can leave fewer.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">latest</span><span class="w"> </span><span class="m">10</span>
+<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@headline:alerce</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
+</code></pre></div>
+</div>
+<p>Conditions compare record paths with <code>=</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>, test presence with <code>exists &lt;path&gt;</code> or <code>&lt;path&gt; exists</code>, and combine with <code>and</code>, <code>or</code>, <code>not</code> and parentheses. The logic has three values: a condition on data a broker didn't deliver is <em>unknown</em>, never false, and <code>not</code> of unknown is still unknown. A program keeps only the objects for which the condition is true.</p>
+<p><strong>Record paths</strong> name the noun, its producer and channel, and the field: <code>classification@lc_classifier:alerce.best.taxon</code>, <code>crossmatch@gaia_dr3:antares.astrometric_solution.parallax</code>, <code>summary@ztf:alerce.time.first_mjd</code>. <code>classification@headline:&lt;broker&gt;</code> is each broker's normalized headline classification. The <a href="glossary.html">glossary</a> explains the notation, and the three diversity chapters show what each broker delivers: <a href="crossmatch-diversity.html">crossmatches</a>, <a href="classification-diversity.html">classifications</a>, <a href="measurement-diversity.html">measurements and light curves</a>.</p>
+<p><strong>Collections</strong> such as light-curve points and classifier outputs take <code>count</code>, <code>min</code>, <code>max</code>, and the quantifiers <code>for any</code> and <code>for every</code>:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">every</span><span class="w"> </span><span class="nv">{filter}</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="p">[</span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">]:</span><span class="w"> </span><span class="p">(</span><span class="n">min</span><span class="p">(</span><span class="nb">lightcurve</span><span class="nd">@ztf:fink</span>.<span class="n">points.photometry.</span><span class="nv">{filter}</span>.<span class="n">psf.mag</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">16</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<p><a href="dsl-collections.html">Collection expressions</a> gives the full rules.</p>
+<p><strong>Broker queries.</strong> <code>where native "&lt;text&gt;"</code> passes a Lasair SQL condition or an ANTARES Elasticsearch query through unchanged, and <code>where topic "&lt;name&gt;"</code> reads a saved Lasair filter's stream. Both are described in <a href="monitoring.html">Monitoring, native queries and delivery</a>.</p>
+<h2 id="5-products-with">5. Products: <code>with</code><a class="headerlink" href="#5-products-with" title="Link to this section">#</a></h2>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>with &lt;product&gt;[.&lt;component&gt;] [from &lt;producer&gt;] [via &lt;broker&gt;[, &lt;broker&gt;]] [using &lt;method&gt;] [where &lt;condition&gt;]
+</code></pre></div>
+</div>
+<p>The products are <code>summary</code>, <code>measurement</code>, <code>lightcurve</code>, <code>classification</code>, <code>crossmatch</code> and <code>data_product</code> (images). <code>from</code> names a classifier or catalogue (<code>with classification from snn via fink</code>, <code>with crossmatch from gaia_dr3 via antares</code>). A component after a dot requires that part of the product, for example <code>with lightcurve.forced_photometry_points via alerce</code>.</p>
+<p>A single <code>via &lt;broker&gt;</code> fetches the product from that broker, whichever broker found the object. A list, <code>via alerce, fink</code>, chooses among the brokers named on the first line.</p>
+<p><code>using photometry_v1</code> derives a light curve in Alertissimo from the broker light curves available; the result is <code>lightcurve@alertissimo:&lt;broker&gt;</code>. An inline <code>where</code> tests the product's own fields:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="n">points</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">10</span>
+</code></pre></div>
+</div>
+<h2 id="6-agreement-between-brokers-confirm-and-match">6. Agreement between brokers: <code>confirm</code> and <code>match</code><a class="headerlink" href="#6-agreement-between-brokers-confirm-and-match" title="Link to this section">#</a></h2>
+<p><strong><code>confirm by &lt;N&gt; [via &lt;voice&gt;, …]</code></strong> requires at least N independent voices to support the classification condition in <code>where</code>. A voice is a broker or a classifier at a broker (<code>lc_classifier_bhrf_forced_phot:alerce</code>). Without <code>via</code>, the brokers on the first line are the voices. <a href="classification-diversity.html">Classification diversity</a> explains what counts as support.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
+<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span>
+</code></pre></div>
+</div>
+<p><strong><code>match [from &lt;survey&gt; [via &lt;broker&gt;]] on position inside &lt;radius&gt;</code></strong> finds each object's counterpart in the other survey and links the pair:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">match</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span><span class="w"> </span><span class="k">on</span><span class="w"> </span><span class="n">position</span><span class="w"> </span><span class="k">inside</span><span class="w"> </span><span class="m">1arcsec</span>
+</code></pre></div>
+</div>
+<h2 id="7-output-order-by-export-and-notify">7. Output: <code>order by</code>, <code>export</code> and <code>notify</code><a class="headerlink" href="#7-output-order-by-export-and-notify" title="Link to this section">#</a></h2>
+<p><strong><code>order by &lt;path&gt; [asc|desc][, …]</code></strong> orders the result as it is shown and exported. It doesn't select: <code>latest N</code> still chooses by recency.</p>
+<p><strong><code>export as &lt;format&gt; [to "&lt;path&gt;"]</code></strong> writes the result to a file: <code>json</code>, <code>jsonl</code>, <code>csv</code>, <code>ecsv</code> or <code>watchlist-csv</code>. <strong><code>notify email to me</code></strong> or <strong><code>notify email to "&lt;address&gt;"</code></strong> sends the result by email. Both are described in <a href="monitoring.html#5-export">Monitoring, native queries and delivery</a>.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">210.910674</span><span class="p">,</span><span class="w"> </span><span class="m">54.31165</span><span class="p">,</span><span class="w"> </span><span class="m">600arcsec</span><span class="p">)</span>
+<span class="k">order</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="nb">summary</span><span class="nd">@alertissimo:alerce</span>.<span class="n">separation.total</span>
+<span class="n">export</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">ecsv</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="s2">"m101.ecsv"</span>
+</code></pre></div>
+</div>
+<h2 id="8-monitoring">8. Monitoring<a class="headerlink" href="#8-monitoring" title="Link to this section">#</a></h2>
+<p><strong><code>monitor batch &lt;duration&gt;</code></strong> repeats a program every period, at least <code>15min</code>, and reports objects with new data. <strong><code>monitor live</code></strong> reads a Lasair topic as messages arrive. Under <code>monitor</code>, <code>latest</code> and fixed <code>first</code> or <code>last</code> windows are refused. <a href="monitoring.html">Monitoring, native queries and delivery</a> covers both, together with how quickly new data reaches each broker.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="n">monitor</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="m">1h</span>
+<span class="n">notify</span><span class="w"> </span><span class="n">email</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="n">me</span>
+</code></pre></div>
+</div>
+<h2 id="9-outside-the-beta-language">9. Outside the beta language<a class="headerlink" href="#9-outside-the-beta-language" title="Link to this section">#</a></h2>
+<p>Some forms are parsed but refused, so that a program asking for them fails clearly instead of being read differently:</p>
+<!-- dsl-check: expect-error "ranked by is not part of the beta DSL" -->
+
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">120</span><span class="p">,</span><span class="w"> </span><span class="m">-6</span><span class="p">,</span><span class="w"> </span><span class="m">5arcsec</span><span class="p">)</span>
+<span class="k">ranked</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@headline:alerce</span>.<span class="n">best.probability</span><span class="w"> </span><span class="k">desc</span>
+</code></pre></div>
+</div>
+<ul>
+<li><code>ranked by</code>, a custom score ranking; derive a product with <code>using</code> and sort with <code>order by</code> instead.</li>
+<li><code>match … within &lt;duration&gt;</code>, matching in time, and matching across messengers.</li>
+<li>Named element bindings, general arithmetic and nested aggregates in conditions.</li>
+</ul>
+<h2 id="10-versions">10. Versions<a class="headerlink" href="#10-versions" title="Link to this section">#</a></h2>
+<p>Every compiled program records the language version it was written for; the current version is 42. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the <a href="architecture.html">architecture notes</a>, under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to <code>crossmatch@legacy_survey_dr8:fink.redshift.photometric</code>.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/language.md"><code>docs/language.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>
