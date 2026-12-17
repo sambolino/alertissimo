@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Provider limits · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Broker diversity</p><ul>
+<li><a href="diversity.html">Broker diversity</a></li>
+<li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
+<li><a href="classification-diversity.html">Classification diversity</a></li>
+<li><a href="measurement-diversity.html">Light, time and completeness</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+<li><a href="limits.html" aria-current="page">Provider limits</a></li>
+<li><a href="monitoring.html">Monitoring, native queries and delivery</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#alerce-lsst">alerce / LSST</a></li>
+<li><a href="#alerce-ztf">alerce / ZTF</a></li>
+<li><a href="#antares-lsst">antares / LSST</a></li>
+<li><a href="#antares-ztf">antares / ZTF</a></li>
+<li><a href="#fink-lsst">fink / LSST</a></li>
+<li><a href="#fink-ztf">fink / ZTF</a></li>
+<li><a href="#lasair-lsst">lasair / LSST</a></li>
+<li><a href="#lasair-ztf">lasair / ZTF</a></li>
+<li><a href="#measured-data-availability">Measured data availability</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="provider-limits">Provider limits<a class="headerlink" href="#provider-limits" title="Link to this section">#</a></h1>
+<p>One row is one item returned by a provider. ALeRCE and Lasair object queries return object rows. Fink can return several alert rows for the same object. ANTARES returns loci, which can contain alerts from more than one survey.</p>
+<ul>
+<li><strong>Page size</strong> is the number of rows per request. Alertissimo follows pages until the provider indicates exhaustion or a page is short. A safe requested size can be lower than the provider's maximum.</li>
+<li><strong>Pages followed</strong> is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.</li>
+<li><strong>Result ceiling</strong> is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.</li>
+<li><strong>Scan cap</strong> limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.</li>
+<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo counts ANTARES loci before survey filtering and fails on reaching 3000 loci in one execution. The ceiling uses the default automatic page size multiplied by the page allowance. ANTARES <code>search</code> also has a fixed upper ceiling of 3000 loci. Narrow your search if the ceiling is reached.</li>
+</ul>
+<p><strong>Run-wide evidence budgets.</strong> Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.</p>
+<p><strong>Monitoring policy.</strong> Minimum batch interval 900 seconds. Maximum 100 watched objects per program. Default polling overlap 3600 seconds when a broker and survey lack a declared cadence or measured lag.</p>
+<p>The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
+Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.</p>
+<h2 id="alerce-lsst">alerce / LSST<a class="headerlink" href="#alerce-lsst" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Row</th>
+<th>Limit</th>
+<th>Declared value</th>
+<th>Alertissimo behaviour</th>
+<th>Latest audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>query_objects</code></td>
+<td>object</td>
+<td>Page size</td>
+<td>200 rows per page</td>
+<td>Alertissimo asks for up to 200 rows per page and follows full pages. The provider rejects more than 200</td>
+<td>Unavailable (2026-12-15). Probe unavailable. Failure class: HTTP 504. Last verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422).</td>
+</tr>
+<tr>
+<td><code>query_objects</code></td>
+<td>object</td>
+<td>Pages followed</td>
+<td>200 × 3 = 600 object rows per paginated execution</td>
+<td>Fail if another page is needed. Narrow the search</td>
+<td>Local execution policy</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="alerce-ztf">alerce / ZTF<a class="headerlink" href="#alerce-ztf" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Row</th>
+<th>Limit</th>
+<th>Declared value</th>
+<th>Alertissimo behaviour</th>
+<th>Latest audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>query_objects</code></td>
+<td>object</td>
+<td>Page size</td>
+<td>1000 rows per page</td>
+<td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
+<td>Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
+</tr>
+<tr>
+<td><code>query_objects</code></td>
+<td>object</td>
+<td>Pages followed</td>
+<td>1000 × 3 = 3000 object rows per paginated execution</td>
+<td>Fail if another page is needed. Narrow the search</td>
+<td>Local execution policy</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="antares-lsst">antares / LSST<a class="headerlink" href="#antares-lsst" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Row</th>
+<th>Limit</th>
+<th>Declared value</th>
+<th>Alertissimo behaviour</th>
+<th>Latest audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cone_search</code></td>
+<td>locus</td>
+<td>Client-managed paging</td>
+<td>Provider iterator, local ceiling of 3000 loci</td>
+<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
+<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+</tr>
+<tr>
+<td><code>search</code></td>
+<td>locus</td>
+<td>Client-managed paging</td>
+<td>Provider iterator, local ceiling of 3000 loci</td>
+<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
+<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="antares-ztf">antares / ZTF<a class="headerlink" href="#antares-ztf" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Row</th>
+<th>Limit</th>
+<th>Declared value</th>
+<th>Alertissimo behaviour</th>
+<th>Latest audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cone_search</code></td>
+<td>locus</td>
+<td>Client-managed paging</td>
+<td>Provider iterator, local ceiling of 3000 loci</td>
+<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
+<td>Not measurable (2026-12-15). Probe unavailable. Failure class: AntaresException.</td>
+</tr>
+<tr>
+<td><code>search</code></td>
+<td>locus</td>
+<td>Client-managed paging</td>
+<td>Provider iterator, local ceiling of 3000 loci</td>
+<td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
+<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="fink-lsst">fink / LSST<a class="headerlink" href="#fink-lsst" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Row</th>
+<th>Limit</th>
+<th>Declared value</th>
+<th>Alertissimo behaviour</th>
+<th>Latest audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sources</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>fp</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>conesearch</code></td>
+<td>alert</td>
+<td>Scan cap</td>
+<td><code>n</code> = 100 alert rows per HEALPix pixel</td>
+<td>Warn that the provider may have scanned an incomplete population</td>
+<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+</tr>
+<tr>
+<td><code>conesearch</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>sso</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>skymap</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>tags</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated in real time</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+</tbody>
+</table>
+</div><p><code>tags</code> and <code>resolver</code> are unused by Alertissimo capabilities.</p>
+<h2 id="fink-ztf">fink / ZTF<a class="headerlink" href="#fink-ztf" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Row</th>
+<th>Limit</th>
+<th>Declared value</th>
+<th>Alertissimo behaviour</th>
+<th>Latest audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>objects</code></td>
+<td>alert</td>
+<td>Oldest data served</td>
+<td>2019-11-01 (documented start of the Fink ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://fink-broker.org/news/2020-11-11-science-portal/">source</a>)</td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated daily after the observing night</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>conesearch</code></td>
+<td>alert</td>
+<td>Scan cap</td>
+<td><code>n</code> = 10000 alert rows per HEALPix pixel</td>
+<td>Warn that the provider may have scanned an incomplete population</td>
+<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+</tr>
+<tr>
+<td><code>conesearch</code></td>
+<td>alert</td>
+<td>Oldest data served</td>
+<td>2019-11-01 (documented start of the Fink ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://fink-broker.org/news/2020-11-11-science-portal/">source</a>)</td>
+</tr>
+<tr>
+<td><code>conesearch</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated daily after the observing night</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>latests</code></td>
+<td>alert</td>
+<td>Result ceiling</td>
+<td><code>n</code> = 100</td>
+<td>Fail when the returned row count reaches the ceiling</td>
+<td>Verified (2026-12-15). Requested 3, received 3 alert rows.</td>
+</tr>
+<tr>
+<td><code>latests</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated daily after the observing night</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>anomaly</code></td>
+<td>alert</td>
+<td>Result ceiling</td>
+<td><code>n</code> = 1000</td>
+<td>Fail when the returned row count reaches the ceiling</td>
+<td>Verified (2026-12-15). Requested 3, received 3 alert rows.</td>
+</tr>
+<tr>
+<td><code>anomaly</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated daily after the observing night</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+<tr>
+<td><code>sso</code></td>
+<td>alert</td>
+<td>Data availability</td>
+<td>Database updated daily after the observing night</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="lasair-lsst">lasair / LSST<a class="headerlink" href="#lasair-lsst" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Row</th>
+<th>Limit</th>
+<th>Declared value</th>
+<th>Alertissimo behaviour</th>
+<th>Latest audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>topic</code></td>
+<td>object</td>
+<td>Stream retention</td>
+<td>Approximately 7 days</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/alert-streams.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>latest_image_links</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>object</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>cone</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Page size</td>
+<td>1000 rows per page</td>
+<td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
+<td>Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Pages followed</td>
+<td>1000 × 3 = 3000 object rows per paginated execution</td>
+<td>Fail if another page is needed. Narrow the search</td>
+<td>Local execution policy</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Batch size</td>
+<td><code>conditions</code> = 100</td>
+<td>Split identity requests into declared batch sizes</td>
+<td>Declared (endpoint binding)</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>sherlock_object</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>sherlock_position</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html">source</a>)</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="lasair-ztf">lasair / ZTF<a class="headerlink" href="#lasair-ztf" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Row</th>
+<th>Limit</th>
+<th>Declared value</th>
+<th>Alertissimo behaviour</th>
+<th>Latest audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>topic</code></td>
+<td>object</td>
+<td>Stream retention</td>
+<td>Approximately 7 days</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/alert-streams.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>latest_image_links</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>object</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>object</code></td>
+<td>object</td>
+<td>Oldest data served</td>
+<td>2018 (documented start year of the Lasair ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td>object</td>
+<td>Oldest data served</td>
+<td>2018 (documented start year of the Lasair ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>lightcurves</code></td>
+<td>object</td>
+<td>Batch size</td>
+<td><code>objectIds</code> = 50</td>
+<td>Split identity requests into declared batch sizes</td>
+<td>Declared (endpoint binding)</td>
+</tr>
+<tr>
+<td><code>lightcurves</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>lightcurves</code></td>
+<td>object</td>
+<td>Oldest data served</td>
+<td>2018 (documented start year of the Lasair ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>cone</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>cone</code></td>
+<td>object</td>
+<td>Oldest data served</td>
+<td>2018 (documented start year of the Lasair ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Page size</td>
+<td>1000 rows per page</td>
+<td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
+<td>Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Pages followed</td>
+<td>1000 × 3 = 3000 object rows per paginated execution</td>
+<td>Fail if another page is needed. Narrow the search</td>
+<td>Local execution policy</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Batch size</td>
+<td><code>conditions</code> = 100</td>
+<td>Split identity requests into declared batch sizes</td>
+<td>Declared (endpoint binding)</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>object</td>
+<td>Oldest data served</td>
+<td>2018 (documented start year of the Lasair ZTF archive)</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/main/more_info/faqs.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>sherlock_object</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>sherlock_objects</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+<tr>
+<td><code>sherlock_position</code></td>
+<td>object</td>
+<td>Rate limit</td>
+<td>100 calls per hour per standard API account</td>
+<td>Provider declaration</td>
+<td>Declared (<a href="https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html">source</a>)</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="measured-data-availability">Measured data availability<a class="headerlink" href="#measured-data-availability" title="Link to this section">#</a></h2>
+<p>First-appearance delay is measured from a detection time to the first sample in which it advances the route's newest detection. The first timed sample establishes a baseline unless the route was previously empty. Typical is the median. Cone and named selections describe their sampled populations.</p>
+<p>When RA and Dec are omitted, the probe fixes the cone centre at the first sample where Lasair's newest object has a detection less than one hour old and a valid position.</p>
+<p>No observing-window probes have been published.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/limits.md"><code>docs/limits.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

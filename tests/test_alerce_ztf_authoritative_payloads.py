@@ -72,6 +72,7 @@ def test_every_authoritative_fixture_has_zero_unaccounted_leaves(endpoint):
         origin="ztf",
         endpoint=endpoint,
         payload_file=str(path),
+        request_params={"oid": "ZTF18abbuksn"} if endpoint == "query_features" else None,
     )
     assert "Unaccounted leaves:\n  (none)" in report
     assert "Unaccounted leaves: 0" in report
@@ -134,7 +135,7 @@ def test_query_object_has_real_summary_and_no_fabricated_classification():
     assert [r.semantic_type for r in portfolio.records] == ["summary@ztf:alerce"]
     fields = dict(portfolio.records[0].fields)
     assert fields["identity.object_id"] == "ZTF18abbuksn"
-    assert fields["position.ra_error"] == 0.002804951162654439
+    assert fields["position.ra.error"] == 0.002804951162654439
     assert fields["time.timespan_days"] == 2745.665694399737
     assert not any(r.semantic_type.startswith("classification@") for r in portfolio.records)
     assert portfolio.edges == ()
@@ -148,7 +149,7 @@ def test_real_detection_and_non_detection_photometry():
     assert fields["photometry.g.psf.mag.error"] == 0.025473464
     assert fields["photometry.g.psf.mag.corrected"] == 15.443523
     assert fields["photometry.g.psf.mag.corrected.error"] == 100.0
-    assert fields["photometry.g.psf.mag.corrected.extended_component_error"] == 0.0035606765
+    assert fields["photometry.g.psf.mag.corrected.extended_component.error"] == 0.0035606765
     assert fields["photometry.g.aperture.mag"] == 17.6296
     assert fields["image_metrics.is_positive"] is True
 
@@ -168,12 +169,15 @@ def test_real_forced_photometry_astrometry_calibration_and_reference_source():
     assert fields["position.ra"] == 313.7732871
     assert fields["position.dec"] == 39.0979821
     assert fields["time.mjd"] == 60911.23585649999
+    assert fields["provenance.producer.rcid"] == row["rcid"] == 22
+    lightcurve, = (record for record in portfolio.records if record.semantic_type == "lightcurve@ztf:alerce")
+    assert lightcurve.fields["forced_photometry_points"][0]["provenance.producer.rcid"] == 22
     assert fields["time.exposure"] == 30.0
     assert fields["forced_photometry.g.mag"] == 17.28768539428711
     assert fields["forced_photometry.g.mag.error"] == 0.010026260279119015
     assert fields["forced_photometry.g.mag.corrected"] == 15.397634320165597
     assert fields["forced_photometry.g.mag.corrected.error"] == 100.0
-    assert fields["forced_photometry.g.mag.corrected.extended_component_error"] == 0.0017584035219804597
+    assert fields["forced_photometry.g.mag.corrected.extended_component.error"] == 0.0017584035219804597
     assert fields["calibration.g.zero_point"] == 26.351499557495117
     assert fields["calibration.g.zero_point_uncertainty"] == 5.07220011058962e-06
     assert fields["calibration.g.zero_point_rms"] == 0.023729000240564346
@@ -207,7 +211,43 @@ def test_real_classifier_row_uses_classifier_as_producer_and_alerce_as_channel()
     assert dict(record.fields) == {
         "provenance.producer.name": "lc_classifier",
         "provenance.producer.version": "hierarchical_rf_1.1.0",
-        "assessment.snia.class": "SNIa",
-        "assessment.snia.probability": 0.0082,
+        "assessment.SNIa.class": "SNIa",
+        "assessment.SNIa.probability": 0.0082,
+        "assessment.SNIa.rank": 11,
+        "assessment.SNIa.taxon": (2222,),
     }
     assert portfolio.edges == ()
+
+def test_ztf_magstats_keeps_native_band_statistics_and_epochs():
+    rows = _fixture("query_magstats")
+    g, r = _build("query_magstats", rows).records
+    assert g.internal_source.payload_index == 0
+    assert r.internal_source.payload_index == 1
+    for record, band, count, first, last in (
+        (g, "g", 677, 58286.43, 61032.094),
+        (r, "r", 367, 58293.48, 61030.156),
+    ):
+        source = rows[record.internal_source.payload_index]
+        stem = f"photometry.{band}.psf.mag"
+        assert dict(record.fields) == {
+            f"{stem}.mean": source["magmean"],
+            f"{stem}.median": source["magmedian"],
+            f"{stem}.minimum": source["magmin"],
+            f"{stem}.maximum": source["magmax"],
+            f"{stem}.sigma": source["magsigma"],
+            f"{stem}.first": source["magfirst"],
+            f"{stem}.first.mjd": first,
+            f"{stem}.last": source["maglast"],
+            f"{stem}.last.mjd": last,
+            f"{stem}.measurement_count": count,
+        }
+        assert record.fields[f"{stem}.minimum"] < record.fields[f"{stem}.maximum"]
+
+    partial, = _build("query_magstats", [
+        {**rows[0], "magfirst": None, "lastmjd": float("nan")},
+        {**rows[1], "fid": 99},
+    ]).records
+    assert partial.get("photometry.g.psf.mag.first.mjd") == 58286.43
+    assert "photometry.g.psf.mag.first" not in partial.fields
+    assert partial.get("photometry.g.psf.mag.last") == rows[0]["maglast"]
+    assert "photometry.g.psf.mag.last.mjd" not in partial.fields

@@ -13,15 +13,18 @@ from .models import (
     summary_object_identity,
 )
 from .normalize import (
+    apply_classification_selection,
     WorkflowNormalizationAlignmentError,
     normalize_execution,
     normalize_step_execution,
     normalize_workflow_execution,
 )
 from .predicate import evaluate_portfolio_predicate, prune_portfolios
+from .selection import SearchSelectionError, TimeSelectionError, apply_search_selection, apply_time_selection
 
 __all__ = [
     "ExecutionPortfolioResult",
+    "apply_classification_selection",
     "StepPortfolioResult",
     "WorkflowNormalizationAlignmentError",
     "WorkflowPortfolioResult",
@@ -32,4 +35,5 @@ __all__ = [
     "normalize_workflow_execution",
     "prune_portfolios",
     "summary_object_identity",
+    "SearchSelectionError", "apply_search_selection", "TimeSelectionError", "apply_time_selection",
 ]

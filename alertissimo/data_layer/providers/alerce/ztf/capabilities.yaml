@@ -1,0 +1,266 @@
+broker: alerce
+origin: ztf
+delivered_bands:
+  query_lightcurve:
+    lightcurve@ztf:alerce.points: [g, r]
+# Taxon-search audit (4a chunk 3): query_objects selects each classifier's
+# rank-1 class explicitly through binding constants. These bindings support a union
+# of reviewed headline labels only; the whole condition is verified after the
+# existing classification recipe. See docs/classification_headline_policy.md.
+# Phase-2 item 7: the named BHRF model has the same rank-one label contract.
+# Its explicit native spelling is case-sensitive; other inventory-only models
+# and conditional children do not borrow this audit.
+predicate_bindings:
+  query_objects:
+    - path: classification.provenance.producer.name
+      operator: "="
+      parameter: classifier
+      exact: false
+    - path: classification.best.class
+      operator: "="
+      parameter: class_name
+      exact: false
+      params:
+        ranking: {value: 1}
+    # The normalized producer slug differs from the case-sensitive API name.
+    # This qualified binding owns both the classifier selector and its rank.
+    - path: classification@lc_classifier_bhrf_forced_phot:alerce.best.class
+      operator: "="
+      parameter: class_name
+      exact: false
+      params:
+        classifier: {value: lc_classifier_BHRF_forced_phot}
+        ranking: {value: 1}
+    - path: summary.time.first_mjd
+      operator: ">="
+      parameter: firstmjd
+    - path: summary.time.last_mjd
+      operator: ">="
+      parameter: lastmjd
+selection_bindings:
+  query_objects:
+    latest:
+      path: summary.time.last_mjd
+      order: newest_first
+      params:
+        order_by: {value: lastmjd}
+        order_mode: {value: DESC}
+recipes:
+  get_crossmatch:
+    # Nearest catalogue source within 10 arcsec of each candidate's own summary
+    # position; users filter the recorded native separation. No redshift call.
+    - calls:
+        - endpoint: catshtm_crossmatch
+          params:
+            ra: {from: candidate.summary.position.ra}
+            dec: {from: candidate.summary.position.dec}
+            radius: {value: 10}
+            catalog_name: {from: step.catalog}
+  confirm:
+    - calls:
+        - endpoint: query_object
+          params:
+            oid: {from: step.target.ids}
+    - calls:
+        - endpoint: query_probabilities
+          params:
+            oid: {from: step.target.ids}
+    - calls:
+        - endpoint: query_lightcurve
+          params:
+            oid: {from: step.target.ids}
+    - calls:
+        - endpoint: query_forced_photometry
+          params:
+            oid: {from: step.target.ids}
+  semantic_search:
+    - calls:
+        - endpoint: query_objects
+    # A last-detection minimum is a safe superset, not proof of an observation
+    # inside a historical interval. Verify the required full detection history.
+    - time_selection:
+        mode: detection
+        method: material
+        call: 1
+        payload: query_lightcurve.detections
+        complete: true
+        time_scale: utc
+      calls:
+        - endpoint: query_objects
+          params:
+            lastmjd: {from: step.time_context}
+        - endpoint: query_lightcurve
+          params:
+            oid: {from: {call: 0, path: summary.identity.object_id}}
+    - time_selection:
+        mode: first
+        method: native
+        call: 0
+        payload: query_objects
+        complete: true
+        time_scale: utc
+      calls:
+        - endpoint: query_objects
+          params:
+            firstmjd: {from: step.time_context}
+    - time_selection:
+        mode: last
+        method: native
+        call: 0
+        payload: query_objects
+        complete: true
+        time_scale: utc
+      calls:
+        - endpoint: query_objects
+          params:
+            lastmjd: {from: step.time_context}
+  cone_search:
+    - calls:
+        - endpoint: query_objects
+          params:
+            ra: {from: step.ra}
+            dec: {from: step.dec}
+            radius: {from: step.radius}
+    - time_selection:
+        mode: detection
+        method: material
+        call: 1
+        payload: query_lightcurve.detections
+        complete: true
+        time_scale: utc
+      calls:
+        - endpoint: query_objects
+          params:
+            ra: {from: step.ra}
+            dec: {from: step.dec}
+            radius: {from: step.radius}
+            lastmjd: {from: step.time_context}
+        - endpoint: query_lightcurve
+          params:
+            oid: {from: {call: 0, path: summary.identity.object_id}}
+    - time_selection:
+        mode: first
+        method: native
+        call: 0
+        payload: query_objects
+        complete: true
+        time_scale: utc
+      calls:
+        - endpoint: query_objects
+          params:
+            ra: {from: step.ra}
+            dec: {from: step.dec}
+            radius: {from: step.radius}
+            firstmjd: {from: step.time_context}
+    - time_selection:
+        mode: last
+        method: native
+        call: 0
+        payload: query_objects
+        complete: true
+        time_scale: utc
+      calls:
+        - endpoint: query_objects
+          params:
+            ra: {from: step.ra}
+            dec: {from: step.dec}
+            radius: {from: step.radius}
+            lastmjd: {from: step.time_context}
+  get_measurement:
+    - calls:
+        - endpoint: query_lightcurve
+          params:
+            oid: {from: step.target.ids}
+        - endpoint: query_forced_photometry
+          required: false
+          params:
+            oid: {from: step.target.ids}
+  get_lightcurve:
+    - calls:
+        - endpoint: query_lightcurve
+          params:
+            oid: {from: step.target.ids}
+        - endpoint: query_forced_photometry
+          required: false
+          params:
+            oid: {from: step.target.ids}
+  get_forced_photometry:
+    - calls:
+        - endpoint: query_forced_photometry
+          params:
+            oid: {from: step.target.ids}
+  lookup:
+    - target_kind: object
+      calls:
+        - endpoint: query_object
+          params:
+            oid: {from: step.target.ids}
+  get_summary:
+    - target_kind: object
+      calls:
+        - &summary_object
+          endpoint: query_object
+          params:
+            oid: {from: step.target.ids}
+    - target_kind: object
+      calls:
+        - &summary_features
+          endpoint: query_features
+          params:
+            oid: {from: step.target.ids}
+    - target_kind: object
+      calls:
+        - *summary_object
+        - *summary_features
+    - target_kind: object
+      calls:
+        - &summary_magstats
+          endpoint: query_magstats
+          params:
+            oid: {from: step.target.ids}
+    - target_kind: object
+      calls:
+        - *summary_object
+        - *summary_magstats
+    - target_kind: object
+      calls:
+        - *summary_features
+        - *summary_magstats
+    - target_kind: object
+      calls:
+        - *summary_object
+        - *summary_features
+        - *summary_magstats
+  get_classification:
+    - calls:
+        - endpoint: query_probabilities
+          params:
+            oid: {from: step.target.ids}
+        # Keep all probability versions as alternatives. The objects endpoint
+        # supplies the broker-selected output for each reviewed default method.
+        # A missing LC label is evidence for fallback; a failed call is not.
+        - endpoint: query_objects
+          params:
+            oid: {from: step.target.ids}
+            classifier: {value: lc_classifier}
+        - endpoint: query_objects
+          params:
+            oid: {from: step.target.ids}
+            classifier: {value: stamp_classifier}
+  get_cutout:
+    - target_kind: object
+      calls:
+        - endpoint: get_stamps_array
+          params:
+            oid: {from: step.target.ids}
+  get_data_product:
+    - target_kind: object
+      calls:
+        - endpoint: get_stamps_array
+          params:
+            oid: {from: step.target.ids}
+    - target_kind: object
+      calls:
+        - endpoint: get_avro
+          params:
+            oid: {from: step.target.ids}

@@ -248,7 +248,7 @@ def test_lasair_sherlock_physical_bindings_are_registry_driven():
         GetClassificationStep(target=TargetSelector(ids=["123"], kind="object")),
         plan("lasair", "lsst", "sherlock_object"), registry,
     )
-    lsst_batch = bind_endpoint(
+    lsst_calls = bind_endpoint_calls(
         GetCrossmatchStep(target=TargetSelector(ids=["123", "456"], kind="object")),
         plan("lasair", "lsst", "sherlock_object"), registry,
     )
@@ -256,8 +256,8 @@ def test_lasair_sherlock_physical_bindings_are_registry_driven():
     assert ztf_scalar.params == {"objectId": "ZTF-A"}
     assert ztf_batch.params == {"objectIds": "ZTF-A,ZTF-B"}
     assert lsst_scalar.params == {"objectId": "123"}
-    assert lsst_batch.params == {"objectId": "123,456"}
-    assert lsst_batch.endpoint_plan.endpoint == "sherlock_object"
+    assert [call.params for call in lsst_calls] == [{"objectId": "123"}, {"objectId": "456"}]
+    assert all(call.endpoint_plan.endpoint == "sherlock_object" for call in lsst_calls)
 
 
 def test_collection_limit_is_enforced_before_execution():

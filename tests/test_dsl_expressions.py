@@ -13,6 +13,7 @@ from alertissimo.dsl import (
     extract_semantic_record_references,
     iter_references,
     parse_expression,
+    parse_surface_fragment,
     parse_surface_script,
     resolve_expression_references,
 )
@@ -126,6 +127,76 @@ def test_explicit_semantic_reference_resolves_absolutely():
     assert reference.resolution == "absolute"
 
 
+@pytest.mark.parametrize("clause", ["where", "filter"])
+@pytest.mark.parametrize("condition, producer, channel, field", [
+    ("crossmatch@2mass_psc.separation.angular < 1", "2mass_psc", None, "separation.angular"),
+    ("crossmatch@3hsp:fink.identity.object_id exists", "3hsp", "fink", "identity.object_id"),
+    ("crossmatch@4lac:fink.identity.object_id exists", "4lac", "fink", "identity.object_id"),
+    ("measurement@ztf:fink.photometry.g.psf.mag < 19", "ztf", "fink", "photometry.g.psf.mag"),
+])
+def test_native_qualifiers_parse_and_resolve_in_both_predicate_slots(
+    clause, condition, producer, channel, field,
+):
+    surface = parse_surface_script("objects from ztf via fink\n" + clause + " " + condition)
+    expression = parse_expression(surface.clauses[0].condition)
+    resolved = resolve_expression_references(expression, _RECORD_TYPES | {"measurement"})
+    reference, = iter_references(resolved)
+    assert (reference.producer, reference.channel, reference.field_path) == (producer, channel, field)
+    assert reference.resolution == "absolute"
+
+
+@pytest.mark.parametrize("reference", [
+    "crossmatch@123.identity.object_id",
+    "crossmatch@123:fink.identity.object_id",
+    "crossmatch@123_4:fink.identity.object_id",
+    "crossmatch@123-4:fink.identity.object_id",
+    "crossmatch@_3hsp:fink.identity.object_id",
+    "crossmatch@3hsp:3fink.identity.object_id",
+    "3crossmatch@3hsp:fink.identity.object_id",
+])
+def test_digit_leading_producer_rule_does_not_admit_numeric_names_or_channels(reference):
+    with pytest.raises(ExpressionParseError):
+        parse_expression(reference + " exists")
+
+
+def test_digit_leading_producer_keeps_numeric_literals_distinct():
+    expression = parse_expression(
+        "crossmatch@3hsp:fink.separation.angular < 123 and "
+        "crossmatch@2mass_psc.separation.angular >= -1.2e-3"
+    )
+    assert [node.right.value for node in expression.operands] == [123, -0.0012]
+    assert all(isinstance(node.right, LiteralExpression) for node in expression.operands)
+
+    exponent = parse_expression("crossmatch@1e3:fink.separation.angular < 1e3")
+    assert exponent.left.producer == "1e3"
+    assert isinstance(exponent.right, LiteralExpression)
+    assert exponent.right.value == 1000
+
+
+def test_native_producer_names_in_scoped_requirements_and_fragments():
+    fragment = parse_surface_fragment(
+        "with crossmatch from 3hsp via fink where identity.object_id exists\n"
+        "filter crossmatch@3hsp:fink.identity.object_id exists\n"
+    )
+    assert fragment.clauses[0].source == "3hsp"
+    assert fragment.clauses[0].predicates == ("identity.object_id exists",)
+    reference, = iter_references(parse_expression(fragment.clauses[1].condition))
+    assert (reference.producer, reference.channel) == ("3hsp", "fink")
+
+
+@pytest.mark.parametrize("clause", ["where", "filter"])
+def test_native_qualifier_preserves_original_multiline_error_position(clause):
+    lines = [
+        "objects from ztf via fink",
+        f"    {clause} (crossmatch@2mass_psc.separation.angular < 1 and",
+        "        crossmatch@3hsp:fink.identity.object_id exists and @)",
+    ]
+    with pytest.raises(DSLParseError) as error:
+        parse_surface_script("\n".join(lines))
+    assert error.value.line == 3
+    assert error.value.column == lines[2].rindex("@") + 1
+
+
 def test_record_root_without_qualifier_resolves_absolutely():
     expression = parse_expression("summary.time.last_mjd > 60000")
 
@@ -187,3 +258,78 @@ def test_scoped_with_predicate_uses_expression_grammar_as_actual_syntax_gate():
             "objects from lsst via alerce\n"
             "with classification from lc_classifier where best.probability >>> 0.8\n"
         )
+
+
+@pytest.mark.parametrize('text,path', [
+    ('Crossmatch@gaia_dr3:antares.PHOTOMETRY.G.MAG', 'photometry.G.mag'),
+    ('crossmatch@allwise:antares.Photometry.W1.Psf.Mag', 'photometry.W1.psf.mag'),
+    ('classification@lc_classifier:alerce.Assessment.SNIa.Probability', 'assessment.SNIa.probability'),
+    ('crossmatch@test:broker.Distance.Estimate.MyMethod.Lower', 'distance.estimate.MyMethod.lower'),
+    ('survey@test:broker.Selection.MySelection.Operator', 'selection.MySelection.operator'),
+])
+def test_fixed_keys_canonicalize_and_all_parameter_values_keep_their_spelling(text, path):
+    resolved = resolve_expression_references(text + ' exists', _RECORD_TYPES | {'survey'})
+    reference, = iter_references(resolved)
+    assert reference.field_path == path
+
+
+@pytest.mark.parametrize('source,canonical', [
+    ('classification@MyProducer:MyChannel.Assessment.SNIa.Probability',
+     'classification@myproducer:mychannel.assessment.SNIa.probability'),
+    ('crossmatch@GAIA_DR3:ANTARES.Photometry.G.Mag',
+     'crossmatch@gaia_dr3:antares.photometry.G.mag'),
+    ('crossmatch@AllWISE:Antares.Photometry.W1.Psf.Mag',
+     'crossmatch@allwise:antares.photometry.W1.psf.mag'),
+])
+def test_qualifier_slugs_canonicalize_without_folding_parameter_values(source, canonical):
+    parsed = parse_expression(source + ' > 0')
+    qualifiers = canonical.split('@', 1)[1].split('.', 1)[0]
+    assert (parsed.left.producer, parsed.left.channel) == tuple(qualifiers.split(':'))
+    assert parsed.left.path == tuple(source.split('.')[1:])
+    resolved = resolve_expression_references(parsed, _RECORD_TYPES)
+    assert resolved.left.semantic_record_type + '.' + resolved.left.field_path == canonical
+
+
+def test_scoped_and_element_references_use_their_own_ontology_context():
+    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+    resolved = resolve_expression_references('Assessment.SNIa.Probability > 0', _RECORD_TYPES,
+        scoped_noun='classification', scoped_producer='lc_classifier', scoped_channel='alerce')
+    assert resolved.left.field_path == 'assessment.SNIa.probability'
+    assert resolve_expression_references(resolved, _RECORD_TYPES, scoped_noun='classification') == resolved
+    condition = lower_expression_predicate(
+        'count(lightcurve.Points where Photometry.G.Psf.Mag < 30) >= 1', _RECORD_TYPES)
+    assert condition.left.condition.left.field_path == 'photometry.G.psf.mag'
+    assert condition.left.reference.field_path == 'points'
+    feature = lower_expression_predicate('count(lightcurve.Feature_Vector_Points where G > 0) >= 1', _RECORD_TYPES)
+    assert feature.left.condition.left.field_path == 'G'
+
+
+@pytest.mark.parametrize('qualifiers', ['lc_classifier:alerce', 'LC_CLASSIFIER:ALERCE', 'Lc_Classifier:ALeRCE'])
+def test_literal_case_sensitive_alerce_output_matches_captured_probability(qualifiers):
+    import json
+    from pathlib import Path
+    from alertissimo.api import execute_dsl
+    from test_dsl_required_components import Executor
+    executor = Executor()
+    payload = json.loads(Path('tests/fixtures/alerce/ztf/query_probabilities.json').read_text())
+    executor.payloads['query_probabilities'] = payload
+    executor.payloads['query_objects'] = json.loads(Path('tests/fixtures/alerce/ztf/query_objects.json').read_text())
+    value = next(row['probability'] for row in payload
+                 if row['classifier_name'] == 'lc_classifier' and row['class_name'] == 'SNIa')
+    source = (executor.lookup + 'with classification from lc_classifier via alerce\n'
+              f'filter classification@{qualifiers}.Assessment.SNIa.Probability = {value}')
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    portfolio, = result.portfolios
+    assert any(record.get('assessment.SNIa.probability') == value
+               for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+    assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+    assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+    assert result.workflow.dsl_version == 41
+    from alertissimo.api import validate_dsl
+    lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+    validation = validate_dsl(lower, continue_from=result)
+    assert validation.is_runnable
+    assert any("did you mean 'SNIa'?" in warning.message for warning in validation.semantic.warnings)
+    calls = list(executor.calls)
+    assert not execute_dsl(lower, executor=executor, continue_from=result).portfolios
+    assert executor.calls == calls  # A hint never aliases or retrieves another output.

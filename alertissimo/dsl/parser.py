@@ -4,11 +4,16 @@ from __future__ import annotations
 
 from functools import lru_cache
 from importlib.resources import files
+import json
 import re
 from typing import Literal
 
-from lark import Lark, Transformer, UnexpectedInput
+from lark import Lark, Transformer, UnexpectedInput, v_args
 from lark.exceptions import VisitError
+
+from alertissimo.orchestration.ir.models import ProviderSelection
+
+from .expression import ExpressionParseError, parse_expression, parse_initial_where
 
 from .surface import (
     AngularRadius,
@@ -16,11 +21,14 @@ from .surface import (
     ConfirmClause,
     DSLParseError,
     Duration,
+    ExportClause,
     FilterClause,
     InsideClause,
     LatestClause,
     LookupCandidateSet,
     MatchClause,
+    MonitorClause,
+    NotifyClause,
     OrderByClause,
     RankedByClause,
     RequirementClause,
@@ -37,6 +45,7 @@ _ANGLE_RE = re.compile(
     r"^(?P<value>\d+(?:\.\d*)?|\.\d+)(?P<unit>deg|arcmin|arcsec)?$",
     re.IGNORECASE,
 )
+_WITHIN_PREFIX = re.compile(r"^(?:(?:first|last)\s+)?within(?:\s|$)", re.IGNORECASE)
 _CLAUSE_PREFIXES = (
     "inside",
     "within ",
@@ -48,6 +57,9 @@ _CLAUSE_PREFIXES = (
     "match",
     "order by ",
     "ranked by ",
+    "monitor ",
+    "export ",
+    "notify ",
 )
 
 
@@ -123,11 +135,74 @@ def _with_predicates(
 class _SurfaceTransformer(Transformer):
     """Transform formal syntax directly into the provider-independent surface AST."""
 
+    def __init__(self, source: str, *, candidate_sources=()):
+        super().__init__()
+        self.source = source
+        self.origins = tuple(dict.fromkeys(source.origin for source in candidate_sources if source.origin))
+        self.brokers = tuple(dict.fromkeys(source.broker for source in candidate_sources if source.broker))
+        self.requirement_scope = None
+
+    def _remember_candidates(self, candidates):
+        self.origins = candidates.origins
+        self.brokers = candidates.effective_brokers
+        return candidates
+
+    @v_args(meta=True)
+    def predicate_text(self, meta, _items):
+        return self._read_predicate(meta, initial=False)
+
+    @v_args(meta=True)
+    def initial_predicate_text(self, meta, _items):
+        return self._read_predicate(meta, initial=True)
+
+    def _read_predicate(self, meta, *, initial):
+        raw = self.source[meta.start_pos:meta.end_pos]
+        value = raw.strip()
+        start = meta.start_pos + len(raw) - len(raw.lstrip())
+        try:
+            if initial:
+                return parse_initial_where(value)
+            parse_expression(value)
+        except ExpressionParseError as error:
+            prefix = self.source[:start]
+            base_line = prefix.count("\n") + 1
+            base_column = len(prefix.rsplit("\n", 1)[-1]) + 1
+            relative_line = error.line or 1
+            column = error.column or 1
+            message = error.message
+            if "/" in value and self.origins:
+                from .validation import _semantic_path_model, _slash_feature_hint, resolve_record_type
+                model = _semantic_path_model()
+                requirement = self.requirement_scope
+                hint = _slash_feature_hint(
+                    value, model, offset=sum(map(len, value.splitlines(keepends=True)[:relative_line - 1])) + column - 1,
+                    origins=self.origins,
+                    brokers=(requirement.brokers or self.brokers) if requirement else self.brokers,
+                    scoped_noun=resolve_record_type(requirement.product, model.record_types) if requirement else None,
+                    scoped_producer=requirement.source if requirement else None,
+                    scoped_channel=requirement.via if requirement else None,
+                )
+                if hint:
+                    message += f" ({hint})"
+            raise DSLParseError(message, line=base_line + relative_line - 1,
+                                column=column + (base_column - 1 if relative_line == 1 else 0)) from error
+        return value
+
     def start(self, items):
         return items[0]
 
     def script(self, items):
-        return SurfaceScript(candidates=items[0], clauses=tuple(items[1:]))
+        clauses = []
+        provider_selection = None
+        for item in items[1:]:
+            if isinstance(item, tuple):
+                where, provider_selection = item
+                if where is not None:
+                    clauses.append(where)
+            else:
+                clauses.append(item)
+        return SurfaceScript(candidates=items[0], clauses=clauses,
+                             provider_selection=provider_selection)
 
     def fragment(self, items):
         return SurfaceFragment(clauses=tuple(items))
@@ -138,8 +213,22 @@ class _SurfaceTransformer(Transformer):
     def broker_list(self, items):
         return tuple(str(item).lower() for item in items)
 
+    def voice(self, items):
+        return ":".join(str(item).lower() for item in items)
+
+    def voice_list(self, items):
+        return tuple(items)
+
     def via_clause(self, items):
         return "via", str(items[0]).lower()
+
+    def candidate_via(self, items):
+        brokers = items[0]
+        return {"broker": brokers[0]} if len(brokers) == 1 else {"brokers": brokers}
+
+    def requirement_via(self, items):
+        brokers = items[0]
+        return ("via", brokers[0]) if len(brokers) == 1 else ("brokers", brokers)
 
     def from_clause(self, items):
         return "from", str(items[0]).lower()
@@ -149,23 +238,23 @@ class _SurfaceTransformer(Transformer):
 
     def search_statement(self, items):
         origins = items[0]
-        broker = items[1][1] if len(items) > 1 else None
-        return CandidateSet(origins=origins, broker=broker)
+        qualifiers = items[1] if len(items) > 1 else {}
+        return self._remember_candidates(CandidateSet(origins=origins, **qualifiers))
 
     def lookup_id_list(self, items):
         return tuple(str(item) for item in items)
 
     def _lookup_candidates(self, items, *, target_kind, singular):
         ids = items[0]
-        origin = str(items[1]).lower()
-        broker = items[2][1] if len(items) > 2 else None
-        return LookupCandidateSet(
+        origins = items[1]
+        qualifiers = items[2] if len(items) > 2 else {}
+        return self._remember_candidates(LookupCandidateSet(
             target_kind=target_kind,
             ids=ids,
-            origin=origin,
-            broker=broker,
+            origins=origins,
             singular=singular,
-        )
+            **qualifiers,
+        ))
 
     def object_lookup_statement(self, items):
         return self._lookup_candidates(items, target_kind="object", singular=True)
@@ -189,20 +278,33 @@ class _SurfaceTransformer(Transformer):
             radius=_parse_angle(str(items[2])),
         )
 
+    def first_within_mode(self, items):
+        return "first"
+
+    def last_within_mode(self, items):
+        return "last"
+
+    def quoted_window_bound(self, items):
+        return json.loads(str(items[0]))
+
     def within_relative(self, items):
-        return WithinClause(duration=items[0], relative_to="now")
+        mode, duration = ("detection", items[0]) if len(items) == 1 else items
+        return WithinClause(mode=mode, duration=duration, relative_to="now")
 
     def within_explicit(self, items):
-        return WithinClause(
-            start=str(items[0]).strip(),
-            end=str(items[1]).strip(),
-        )
+        mode, start, end = ("detection", *items) if len(items) == 2 else items
+        return WithinClause(mode=mode, start=str(start).strip(), end=str(end).strip())
 
     def latest_clause(self, items):
         return LatestClause(count=int(str(items[0])))
 
     def where_clause(self, items):
-        return WhereClause(condition=str(items[0]).strip())
+        condition, selection = items[0]
+        where = WhereClause(condition=condition) if condition is not None else None
+        if selection is None:
+            return where
+        kind, text = selection
+        return where, ProviderSelection(kind=kind, text=text)
 
     def filter_clause(self, items):
         return FilterClause(condition=str(items[0]).strip())
@@ -210,23 +312,27 @@ class _SurfaceTransformer(Transformer):
     def confirm_clause(self, items):
         return ConfirmClause(
             required_agreement=int(str(items[0])),
-            brokers=items[1],
+            brokers=items[1] if len(items) > 1 else (),
         )
 
     def requirement(self, items):
         product = str(items[0]).strip()
         qualifiers = {item[0]: item[1] for item in items[1:]}
-        return RequirementClause(
+        self.requirement_scope = RequirementClause(
             product=product,
             source=qualifiers.get("from"),
             via=qualifiers.get("via"),
+            brokers=qualifiers.get("brokers", ()),
             method=qualifiers.get("using"),
         )
+
+        return self.requirement_scope
 
     def scoped_where(self, items):
         return str(items[0]).strip()
 
     def with_clause(self, items):
+        self.requirement_scope = None
         requirement = items[0]
         if len(items) == 1:
             return requirement
@@ -251,43 +357,65 @@ class _SurfaceTransformer(Transformer):
         )
 
     def order_clause(self, items):
-        expression, direction = _split_direction(str(items[0]))
-        return OrderByClause(expression=expression, direction=direction)
+        keys = []
+        for part in str(items[0]).split(","):
+            expression, direction = _split_direction(part)
+            keys.append({"expression": expression, "direction": direction or "asc"})
+        return OrderByClause(keys=keys)
 
     def ranked_clause(self, items):
         criterion, direction = _split_direction(str(items[0]))
         return RankedByClause(criterion=criterion, direction=direction)
 
+    def monitor_live(self, _items):
+        return MonitorClause(mode="live")
 
-_TRANSFORMER = _SurfaceTransformer()
+    def monitor_batch(self, items):
+        return MonitorClause(mode="batch", duration=items[0])
+
+    def export_clause(self, items):
+        return ExportClause(format=str(items[0]).lower().replace("_", "-"),
+                            path=json.loads(str(items[1])) if len(items) == 2 else None)
+
+    def notify_me(self, _items):
+        return NotifyClause()
+
+    def notify_address(self, items):
+        return NotifyClause(email=json.loads(str(items[0])))
 
 
 def _canonicalize_layout(script: str) -> str:
-    """Erase indentation as syntax while preserving line-oriented diagnostics.
-
-    Alertissimo DSL does not use indentation to establish scope. Every meaningful
-    line is normalized to the same layout level before parsing. Predicate grouping
-    must therefore be expressed with explicit boolean syntax, and WITH-scoped
-    predicates must be written inline as ``with ... where <expression>``.
-    Blank and comment-only lines preserve line count for diagnostics.
-    """
-
-    out: list[str] = []
-    for raw in script.splitlines():
-        stripped = raw.strip()
-        if not stripped:
-            out.append("")
-        else:
-            out.append(stripped)
-    return "\n".join(out) + ("\n" if script.endswith("\n") else "")
+    """Whitespace is cosmetic in Lark; retain it for original source coordinates."""
+    return script
 
 
 def _meaningful_lines(script: str) -> list[tuple[int, str]]:
-    return [
-        (number, raw.strip())
-        for number, raw in enumerate(script.splitlines(), start=1)
-        if raw.strip() and not raw.lstrip().startswith("#")
-    ]
+    """Preflight logical clauses, skipping only parenthesized continuation lines."""
+    result = []
+    depth = 0
+    quote = None
+    escaped = False
+    for number, raw in enumerate(script.splitlines(), start=1):
+        text = raw.strip()
+        if depth == 0 and text and not text.startswith("#"):
+            result.append((number, text))
+        for character in raw:
+            if quote is not None:
+                if escaped:
+                    escaped = False
+                elif character == "\\":
+                    escaped = True
+                elif character == quote:
+                    quote = None
+            elif character == "#":
+                break
+            elif character in ("'", '"'):
+                quote = character
+            elif character == "(":
+                depth += 1
+            elif character == ")":
+                depth = max(0, depth - 1)
+    return result
 
 
 def _preflight_structure(script: str) -> None:
@@ -308,7 +436,6 @@ def _preflight_structure(script: str) -> None:
         )
 
     filter_seen = False
-    with_seen = False
     where_count = 0
     for line_no, text in lines[1:]:
         lowered = text.lower()
@@ -317,7 +444,8 @@ def _preflight_structure(script: str) -> None:
                 "candidate origins are fixed by the first candidate population statement",
                 line=line_no,
             )
-        if not any(
+        is_within = _WITHIN_PREFIX.match(text) is not None
+        if not is_within and not any(
             lowered == prefix.rstrip() or lowered.startswith(prefix)
             for prefix in _CLAUSE_PREFIXES
         ):
@@ -330,7 +458,6 @@ def _preflight_structure(script: str) -> None:
                     line=line_no,
                 )
         if lowered.startswith("with "):
-            with_seen = True
             if text.endswith(":"):
                 raise DSLParseError(
                     "with predicates are inline; use 'with <requirement> where <expression>'",
@@ -345,19 +472,13 @@ def _preflight_structure(script: str) -> None:
                     "only one general where clause is allowed",
                     line=line_no,
                 )
-            if with_seen:
-                raise DSLParseError(
-                    "general where must precede with clauses; scoped with predicates "
-                    "must be inline as 'with <requirement> where <expression>'",
-                    line=line_no,
-                )
             if filter_seen:
                 raise DSLParseError(
                     "where belongs to the initial candidate pass; use filter for "
                     "later refinement",
                     line=line_no,
                 )
-        elif filter_seen and lowered.startswith(("inside", "within ", "latest ")):
+        elif filter_seen and (is_within or lowered.startswith(("inside", "latest "))):
             raise DSLParseError(
                 "inside, within, and latest belong to the initial candidate pass",
                 line=line_no,
@@ -368,7 +489,8 @@ def _preflight_fragment(fragment: str) -> None:
     lines = _meaningful_lines(fragment)
     if not lines:
         raise DSLParseError("DSL continuation fragment is empty")
-    allowed = ("filter ", "with ", "confirm ", "match", "order by ", "ranked by ")
+    allowed = ("filter ", "with ", "confirm ", "match", "order by ", "ranked by ",
+               "monitor ", "export ", "notify ")
     for line_no, text in lines:
         lowered = text.lower()
         if lowered.startswith("objects "):
@@ -395,7 +517,7 @@ def parse_surface_script(script: str) -> SurfaceScript:
     _preflight_structure(normalized)
 
     try:
-        result = _TRANSFORMER.transform(
+        result = _SurfaceTransformer(normalized).transform(
             _lark_parser().parse(normalized, start="start")
         )
     except VisitError as exc:
@@ -416,7 +538,7 @@ def parse_surface_script(script: str) -> SurfaceScript:
     return result
 
 
-def parse_surface_fragment(fragment: str) -> SurfaceFragment:
+def parse_surface_fragment(fragment: str, *, candidate_sources=()) -> SurfaceFragment:
     """Parse clauses that extend an already-existing workflow."""
 
     if not fragment or not fragment.strip():
@@ -425,7 +547,7 @@ def parse_surface_fragment(fragment: str) -> SurfaceFragment:
     _preflight_fragment(normalized)
 
     try:
-        result = _TRANSFORMER.transform(
+        result = _SurfaceTransformer(normalized, candidate_sources=candidate_sources).transform(
             _lark_parser().parse(normalized, start="fragment")
         )
     except VisitError as exc:

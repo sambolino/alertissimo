@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Monitoring, native queries and delivery · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Broker diversity</p><ul>
+<li><a href="diversity.html">Broker diversity</a></li>
+<li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
+<li><a href="classification-diversity.html">Classification diversity</a></li>
+<li><a href="measurement-diversity.html">Light, time and completeness</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+<li><a href="limits.html">Provider limits</a></li>
+<li><a href="monitoring.html" aria-current="page">Monitoring, native queries and delivery</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#1-three-ways-to-select-candidates">1. Three ways to select candidates</a></li>
+<li><a href="#2-one-off-runs-and-monitors">2. One-off runs and monitors</a></li>
+<li><a href="#3-watching-known-objects">3. Watching known objects</a></li>
+<li><a href="#4-how-fresh-broker-data-is">4. How fresh broker data is</a><ul>
+<li><a href="#41-from-exposure-to-query">4.1 From exposure to query</a></li>
+<li><a href="#42-what-the-surveys-and-brokers-publish">4.2 What the surveys and brokers publish</a></li>
+<li><a href="#43-how-alertissimo-measures-it">4.3 How Alertissimo measures it</a></li>
+<li><a href="#44-first-measurement-night-of-15-december-2026">4.4 First measurement: night of 15 December 2026</a></li>
+<li><a href="#45-second-measurement-night-of-16-december-2026">4.5 Second measurement: night of 16 December 2026</a></li>
+<li><a href="#46-what-this-means-for-monitoring">4.6 What this means for monitoring</a></li>
+</ul>
+</li>
+<li><a href="#5-export">5. Export</a></li>
+<li><a href="#6-email">6. Email</a></li>
+<li><a href="#7-running-a-monitor">7. Running a monitor</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="monitoring-native-queries-and-delivery">Monitoring, native queries and delivery<a class="headerlink" href="#monitoring-native-queries-and-delivery" title="Link to this section">#</a></h1>
+<p>Most Alertissimo programs run once: they select objects, gather what the brokers know about them and return the result. This chapter covers what happens around that: selecting candidates with a broker's own query language or saved filter, repeating a program as new data arrives, writing the result to files and sending it by email. It ends with how quickly new data reaches each broker, which sets how fresh any monitor can be.</p>
+<p>The programs below validate against the current language. Monitors (<code>monitor batch</code> and <code>monitor live</code>) run through the monitor runner described in section 7; everything else runs as an ordinary program.</p>
+<h2 id="1-three-ways-to-select-candidates">1. Three ways to select candidates<a class="headerlink" href="#1-three-ways-to-select-candidates" title="Link to this section">#</a></h2>
+<p><strong>Structured conditions</strong> are the ordinary language: positions, time windows and <code>where</code> conditions on records. Alertissimo translates them for each broker and can ask several brokers at once.</p>
+<p><strong>Native queries</strong> pass a broker's own query text through unchanged. Lasair takes SQL conditions over its tables; ANTARES takes an Elasticsearch query. Alertissimo doesn't interpret the text. It chooses the returned columns (it needs each object's ID and position to look the object up afterwards), pages through the answer and applies the row limit. The receipt keeps the text exactly as written, and the citation names the route that answered.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">where</span><span class="w"> </span><span class="n">native</span><span class="w"> </span><span class="s2">"objects.nDiaSources &gt;= 3 and objects.lastDiaSourceMjdTai &gt; 61390"</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
+<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span>
+</code></pre></div>
+</div>
+<p>Lasair selects Rubin objects with at least three detections and a recent one. The classification condition and <code>confirm</code> are Alertissimo's own: each candidate needs two supporting voices among ALeRCE, Fink and Lasair, and Alertissimo fetches the classifications it doesn't have yet.</p>
+<p>Every <code>table.column</code> prefix in Lasair text is passed on as a table to join, so any Lasair table works, including your watchlist and sky-area matches (<code>watchlist_hits</code>, <code>area_hits</code>). Lasair checks the table and column names and reports its own errors. The text must be conditions only: <code>select</code>, <code>limit</code>, comments and statement separators are refused, because Alertissimo owns the projection and the row limit.</p>
+<p>ANTARES text is one JSON query object. The language only accepts double-quoted strings, so the quotes inside the JSON need a backslash:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">antares</span>
+<span class="k">where</span><span class="w"> </span><span class="n">native</span><span class="w"> </span><span class="s2">"{\"query\": {\"range\": {\"properties.num_mag_values\": {\"gte\": 10}}}}"</span>
+</code></pre></div>
+</div>
+<p>A native selection has three rules. It appears at most once, as a whole term joined by <code>and</code> (never under <code>or</code> or <code>not</code>). It names exactly one broker. And the position and time conditions go inside the native text, because both brokers can express them and two filters on the same quantity would be ambiguous; <code>inside</code> and <code>within</code> next to <code>native</code> are refused. Other <code>and</code> terms are evaluated by Alertissimo on what the broker returns.</p>
+<p><strong>Topics</strong> are a broker's saved filters, delivered as a stream. Alertissimo reads Lasair topics: save a filter on Lasair, include the object ID column in its output (<code>objects.objectId</code> for ZTF, <code>objects.diaObjectId</code> for Rubin) and use the topic name Lasair shows.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">where</span><span class="w"> </span><span class="n">topic</span><span class="w"> </span><span class="s2">"lasair_1234_fast_risers"</span>
+<span class="n">monitor</span><span class="w"> </span><span class="n">live</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="n">notify</span><span class="w"> </span><span class="n">email</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="n">me</span>
+</code></pre></div>
+</div>
+<p>A topic message only says which object matched. Alertissimo then looks the object up on Lasair and continues with the rest of the program, here a light curve from ALeRCE, Fink's classifications and an email. A topic needs <code>monitor batch</code> or <code>monitor live</code>, since a stream has no one-off answer.</p>
+<p>Other brokers' streams are not read. Fink's filters publish topics too, but on Rubin Fink's databases are updated in real time, so a <code>monitor batch</code> reaches Fink's science-module results as quickly as a topic would, through ordinary <code>where</code> conditions. ALeRCE and ANTARES streams need credentials on request.</p>
+<h2 id="2-one-off-runs-and-monitors">2. One-off runs and monitors<a class="headerlink" href="#2-one-off-runs-and-monitors" title="Link to this section">#</a></h2>
+<p>A program without <code>monitor</code> runs once. <code>monitor</code> makes it repeat:</p>
+<ul>
+<li><code>monitor batch &lt;duration&gt;</code> repeats the program every period: <code>15min</code>, <code>1h</code>, <code>1d</code> and so on, at least 15 minutes. Each batch looks for objects with new detections since the previous batch and reports the ones not reported before.</li>
+<li><code>monitor live</code> reads a topic as messages arrive and reports each matching object once. It requires <code>where topic</code>.</li>
+</ul>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@anomaly_detection:fink</span>.<span class="n">assessment.anomaly.flag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">monitor</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="m">1d</span>
+<span class="n">export</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">jsonl</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="s2">"fink-anomalies.jsonl"</span>
+</code></pre></div>
+</div>
+<p>Once a day, this writes the ZTF objects Fink newly flags as anomalous to a JSON Lines file, one object per line, appended batch after batch. One batch a day matches Fink's ZTF database, which is updated after each night.</p>
+<p>How each kind of selection behaves in a batch:</p>
+<ul>
+<li><strong>Structured conditions</strong> get a time window from the previous batch to now, widened backwards by the broker's measured or declared delay (section 4.5), so detections that reach a broker late are still found. Objects already reported are skipped.</li>
+<li><strong>Native text</strong> is run again as written each batch. It carries its own time condition, so write one that covers at least the batch period. Alertissimo warns when an answer reaches 90 percent of the broker's row ceiling.</li>
+<li><strong>Topics</strong> are read up to the newest message present when the batch starts. A first batch starts one period back; earlier messages are not delivered. More than 3,000 waiting messages are read over several batches, with a warning.</li>
+</ul>
+<p>Under <code>monitor</code>, <code>latest</code> and fixed <code>first</code> or <code>last</code> windows are refused, since a repeating program has no fixed end; <code>within</code> counts back from the end of each batch, and the batch window is narrowed to it.</p>
+<p>A monitor keeps its progress in a local state file: the time of the last completed batch and the objects already reported. A failed batch, or a failed export or email, leaves the state file unchanged, so the next run repeats the batch instead of skipping it. Only one runner can use a state file at a time.</p>
+<h2 id="3-watching-known-objects">3. Watching known objects<a class="headerlink" href="#3-watching-known-objects" title="Link to this section">#</a></h2>
+<p>A list of IDs with <code>monitor batch</code> watches those objects. Each batch looks them up again and reports every object with a detection newer than the last one reported, as often as new detections arrive:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="n">monitor</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="m">1h</span>
+<span class="n">notify</span><span class="w"> </span><span class="n">email</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="n">me</span>
+</code></pre></div>
+</div>
+<p>A program that continues an earlier result can watch that result's objects: <code>monitor batch 1h</code> as a fragment turns the objects found by the previous program into a watch list. A watch is limited to 100 objects.</p>
+<p>Watching known objects live is not possible through Alertissimo. No broker has an interface for registering a watch on IDs or positions from outside, so a live watch has to be set up with the broker or service itself:</p>
+<ul>
+<li><strong>Lasair watchlists.</strong> Upload positions on Lasair (one line each: RA, Dec, name and optionally a radius). Lasair matches every incoming alert against them. A Lasair filter on <code>watchlist_hits</code> gives a topic, which <code>where topic … monitor live</code> can read; the same table works in <code>where native</code> with <code>monitor batch</code>. Alertissimo's watchlist export (section 5) writes the upload file. Because the matching is by position, a watchlist also catches new transients at those positions, which a list of IDs can't.</li>
+<li><strong>ALeRCE watchlists</strong> match your targets in real time and notify by email.</li>
+<li><strong>ANTARES watch lists</strong> notify from ANTARES.</li>
+<li><strong>Pitt-Google</strong> publishes the Rubin alert stream on Google Cloud Pub/Sub, where a subscription can filter messages, and keeps the alerts in BigQuery tables.</li>
+<li><strong>Babamul</strong> publishes combined ZTF and Rubin topics, with each Rubin alert already matched against ZTF, and leaves further filtering to the user.</li>
+</ul>
+<p>A possible direction after the freeze is to use Pitt-Google or Babamul only as a trigger, "this object has a new alert", and have Alertissimo continue with its ordinary lookups through the four brokers.</p>
+<h2 id="4-how-fresh-broker-data-is">4. How fresh broker data is<a class="headerlink" href="#4-how-fresh-broker-data-is" title="Link to this section">#</a></h2>
+<p>A monitor can only report what the brokers' interfaces already return. The delay between an exposure and the moment its detections can be queried decides how fresh a batch can be, how far back each batch has to look, and how much a live topic gains over a batch. It also bears on any science that depends on reacting within the night. This section records what the surveys and brokers publish, how Alertissimo measures the delay itself, and what it found.</p>
+<h3 id="41-from-exposure-to-query">4.1 From exposure to query<a class="headerlink" href="#41-from-exposure-to-query" title="Link to this section">#</a></h3>
+<p>A detection passes through several stages before Alertissimo can see it:</p>
+<ol>
+<li><strong>The survey's pipeline</strong> processes the image, subtracts a template, detects sources on the difference image and builds alert packets.</li>
+<li><strong>The survey's distribution system</strong> publishes the packets on Kafka to the brokers.</li>
+<li><strong>The broker</strong> ingests each packet, runs its classifiers and catalogue matching, and writes the result to its database.</li>
+<li><strong>The broker's interface</strong> (REST API, database query, cone search) starts returning it.</li>
+</ol>
+<p>Alertissimo only sees the last stage. A measured delay is the sum of all four, and one broker's figure alone doesn't say where the time went. Comparing brokers that receive the same stream can help: a delay all brokers share must arise before them.</p>
+<h3 id="42-what-the-surveys-and-brokers-publish">4.2 What the surveys and brokers publish<a class="headerlink" href="#42-what-the-surveys-and-brokers-publish" title="Link to this section">#</a></h3>
+<ul>
+<li><strong>Rubin</strong> requires that at least 98% of the alerts from each visit be distributed within 60 seconds of the end of image readout (<a href="https://dmtn-102.lsst.io/">DMTN-102</a>). The Prompt Processing system that produces them is described as generating alerts within 60 to 120 seconds of shutter close (<a href="https://arxiv.org/abs/2603.19541">Findeisen et al. 2026</a>).</li>
+<li><strong>ZTF</strong>: alert packets became available for distribution within 13 minutes of observation for 95% of packets (<a href="https://arxiv.org/abs/1902.01872">Masci et al. 2019</a>), and the distribution system then delivered each alert to consumers within about 10 seconds (<a href="https://arxiv.org/abs/1902.02227">Patterson et al. 2019</a>). Both figures are from 2018.</li>
+<li><strong>Fink</strong> states that its Rubin databases are updated in real time and its ZTF databases once a day, after the observing night.</li>
+<li><strong>ALeRCE</strong>, <strong>ANTARES</strong> and <strong>Lasair</strong> publish no current figure for either survey.</li>
+</ul>
+<h3 id="43-how-alertissimo-measures-it">4.3 How Alertissimo measures it<a class="headerlink" href="#43-how-alertissimo-measures-it" title="Link to this section">#</a></h3>
+<p>The probe (<code>scripts/probe_data_availability.py</code>, run by the "Probe provider data availability" workflow) asks each broker's discovery routes every 15 minutes, for six hours of one survey's night, which is the newest detection they return. Global routes ask for the newest objects anywhere (ALeRCE, Lasair, Fink's tagged and latest alerts). Cone routes (ANTARES, Fink and Lasair cone searches) look inside one field, chosen at the first sample where Lasair has an object detected less than an hour earlier.</p>
+<p>The quantity reported is the <strong>delay at first appearance</strong>: at each sample where a route returns a newer detection than at the previous sample, the time between that detection and the request. The newer detection became available at some moment during the preceding 15 minutes, so each figure is an upper bound, and the true delay lies between the figure minus 15 minutes and the figure itself. Samples where nothing newer appears are not delays at all. They are gaps in observing, or in the field, and they are left out. The first sample of each route is left out too, because there's nothing to compare it with.</p>
+<p>Detection times are the ones the brokers report: the exposure start for ZTF and the exposure midpoint for Rubin (converted from TAI to UTC). The difference is under a minute and doesn't matter at this resolution. Requests are made from GitHub's hosted runners, so network time is included, but it's seconds against minutes. The raw samples are kept in the repository, and every figure in this section can be recomputed from them with <code>first_appearance_lags</code> in <code>alertissimo.data_layer.transforms.temporal</code>.</p>
+<h3 id="44-first-measurement-night-of-15-december-2026">4.4 First measurement: night of 15 December 2026<a class="headerlink" href="#44-first-measurement-night-of-15-december-2026" title="Link to this section">#</a></h3>
+<p>Both probes started at 02:06 UTC on 16 December and ran for six hours. Raw samples: <a href="https://github.com/sambolino/alertissimo/blob/main/docs/evidence/data-availability-2026-12-15.json"><code>docs/evidence/data-availability-2026-12-15.json</code></a>.</p>
+<p><strong>Rubin</strong> (delay at first appearance, minutes):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>First appearances</th>
+<th>Shortest</th>
+<th>Median</th>
+<th>Longest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE, newest objects</td>
+<td>10</td>
+<td>3.0</td>
+<td>5.6</td>
+<td>11.3</td>
+</tr>
+<tr>
+<td>Lasair, newest objects</td>
+<td>10</td>
+<td>4.0</td>
+<td>6.3</td>
+<td>11.3</td>
+</tr>
+<tr>
+<td>ANTARES, field search</td>
+<td>4</td>
+<td>4.0</td>
+<td>7.9</td>
+<td>18.6</td>
+</tr>
+<tr>
+<td>Fink, newest "most likely SN" tags</td>
+<td>4</td>
+<td>7.3</td>
+<td>11.2</td>
+<td>22.8</td>
+</tr>
+<tr>
+<td>Fink, field cone search</td>
+<td>2</td>
+<td>14.6</td>
+<td>15.1</td>
+<td>15.6</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>ZTF</strong> (delay at first appearance, minutes):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>First appearances</th>
+<th>Shortest</th>
+<th>Median</th>
+<th>Longest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE, newest objects</td>
+<td>18</td>
+<td>28.7</td>
+<td>56.0</td>
+<td>101.0</td>
+</tr>
+<tr>
+<td>Lasair, newest objects</td>
+<td>15</td>
+<td>31.0</td>
+<td>66.2</td>
+<td>103.0</td>
+</tr>
+</tbody>
+</table>
+</div><p>What the night shows:</p>
+<ul>
+<li>Rubin detections reached ALeRCE and Lasair within minutes. Every first appearance at either broker came within 11 minutes of the exposure, and twice within 3 to 4 minutes. With 15-minute sampling, that is consistent with the whole chain, from shutter to a broker's query interface, taking a few minutes. ANTARES and Fink were within 4 to 23 minutes; their routes look at one field or at one class of alerts, which advances less often, so they have fewer and coarser measurements.</li>
+<li>ZTF detections took between half an hour and an hour and three-quarters, and the delay grew through the night. At both brokers it was about 30 minutes in the first hour (02:30 to 03:00 UTC) and 90 to 103 minutes in the last (07:00 to 07:40 UTC), with partial recoveries in between. The published figure from 2018 is 13 minutes for 95% of alerts.</li>
+<li>ALeRCE and Lasair moved together. They returned the same newest exposure in 15 of 24 ZTF samples and 21 of 24 Rubin samples. When they differed, ALeRCE was usually one exposure ahead, by a few minutes. Two independent brokers with the same delay point to its origin before the brokers, in the survey's alert production or distribution, but one night can't establish this.</li>
+<li>Rubin had two long stretches with no newer exposure at any broker (02:28 to 04:15 and 04:29 to 06:00 UTC). Those are gaps in the data reaching the brokers, from weather, scheduling or processing; the probe can't tell which, and they are not counted as delays.</li>
+<li>Fink's ZTF routes returned nothing newer than the previous night, as Fink documents. The ZTF cone routes and Lasair's Rubin cone search gave no measurement, because of two flaws in the first version of the probe: it chose its ZTF field before ZTF had started observing, and Lasair's cone route only looked at 25 objects in the field. Both were corrected before the second measurement.</li>
+</ul>
+<p>This is one night, from one network location, sampled every 15 minutes. It establishes orders of magnitude (minutes for Rubin, about an hour for ZTF at these brokers), not a distribution. In particular, the growing ZTF delay needs to be seen on other nights before it is treated as typical.</p>
+<h3 id="45-second-measurement-night-of-16-december-2026">4.5 Second measurement: night of 16 December 2026<a class="headerlink" href="#45-second-measurement-night-of-16-december-2026" title="Link to this section">#</a></h3>
+<blockquote>
+<p><strong>Pending.</strong> The corrected probe runs on the night of 16 December 2026: Rubin from 02:00 UTC and ZTF from 07:00 UTC on 17 December, six hours each. Its results, including the cone routes on both surveys and Fink's Rubin routes, will be added here with the same tables, and compared with the first night: whether the ZTF delay again grows through the night, whether ALeRCE and Lasair again move together, and whether ANTARES receives current ZTF data.</p>
+</blockquote>
+<p>The limits page publishes the newest measurement for every route, with its method, under <a href="limits.html">Measured data availability</a>. The monitor runner reads the same file: a batch looks back by the longest first-appearance delay measured for the broker and survey, plus one probe interval, or by the broker's declared delay, or by one hour when neither is known.</p>
+<h3 id="46-what-this-means-for-monitoring">4.6 What this means for monitoring<a class="headerlink" href="#46-what-this-means-for-monitoring" title="Link to this section">#</a></h3>
+<ul>
+<li>On Rubin, batches of 15 to 30 minutes reach ALeRCE and Lasair data that is minutes old, and a live Lasair topic adds little over a 15-minute batch except for objects that must be acted on within minutes.</li>
+<li>On ZTF, a batch shorter than the delay mostly finds detections from earlier in the night. Batches of 30 minutes to an hour match what the brokers can return, and the lookback keeps late detections from being lost.</li>
+<li>For Fink on ZTF, one batch a day is enough.</li>
+<li>Live topics remove the batch wait but not the delay before the broker, which is the larger part on ZTF.</li>
+</ul>
+<h2 id="5-export">5. Export<a class="headerlink" href="#5-export" title="Link to this section">#</a></h2>
+<p><code>export as &lt;format&gt;</code> writes the result of a one-off run, or of each batch with new objects, to a file. <code>to "&lt;path&gt;"</code> chooses the file; otherwise it is written to the working directory under a default name.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Format</th>
+<th>Contents</th>
+<th>Default file</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>json</code></td>
+<td>The whole result: program, run, every final object with all its records, edges and provenance, and the citations. Raw broker responses are not included.</td>
+<td><code>alertissimo.json</code></td>
+</tr>
+<tr>
+<td><code>jsonl</code></td>
+<td>One object per line, in result order. Monitor batches are appended.</td>
+<td><code>alertissimo.jsonl</code></td>
+</tr>
+<tr>
+<td><code>csv</code></td>
+<td>A flat table, one row per object: survey, object ID, position, then one column for each record path the program names in <code>where</code>, <code>filter</code> and <code>order by</code>.</td>
+<td><code>alertissimo.csv</code></td>
+</tr>
+<tr>
+<td><code>ecsv</code></td>
+<td>The same table with units from the ontology, readable by Astropy.</td>
+<td><code>alertissimo.ecsv</code></td>
+</tr>
+<tr>
+<td><code>watchlist-csv</code></td>
+<td>RA, Dec, ID and a 2″ radius per object, the upload format of Lasair and ALeRCE watchlists.</td>
+<td><code>alertissimo-watchlist.csv</code></td>
+</tr>
+</tbody>
+</table>
+</div><div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">210.910674</span><span class="p">,</span><span class="w"> </span><span class="m">54.31165</span><span class="p">,</span><span class="w"> </span><span class="m">600arcsec</span><span class="p">)</span>
+<span class="n">export</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">watchlist-csv</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="s2">"m101-neighbours.csv"</span>
+<span class="n">export</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">ecsv</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="s2">"m101-neighbours.ecsv"</span>
+</code></pre></div>
+</div>
+<p>Except for <code>jsonl</code>, a monitor replaces the file with each new batch. The format name is checked against a list of known formats, so new formats can be added without changing the language. Formats considered for later are VOTable, FITS, Parquet, MOC, SAMP, VOEvent, and target lists for TOM Toolkit and SkyPortal.</p>
+<h2 id="6-email">6. Email<a class="headerlink" href="#6-email" title="Link to this section">#</a></h2>
+<p><code>notify email to me</code> sends to the address in <code>ALERTISSIMO_EMAIL_TO</code>; <code>notify email to "&lt;address&gt;"</code> names the address. A one-off run sends one message with its result. A monitor sends one digest per batch that has new objects, and nothing for an empty batch.</p>
+<p>A digest lists up to 25 objects in result order, with each object's survey, ID, position, the values the program tested and links to the object's pages at each broker that answered, then the number of objects left out and the citations for the run. Warnings, such as topic objects skipped after failed lookups, are included.</p>
+<p>Email is the only notification channel. Other channels (chat webhooks, a generic HTTPS webhook, publishing to your own Kafka topic, TOM Toolkit or SkyPortal) are recorded for after the freeze.</p>
+<h2 id="7-running-a-monitor">7. Running a monitor<a class="headerlink" href="#7-running-a-monitor" title="Link to this section">#</a></h2>
+<p>Monitors run from the command line or from Python. From the command line, put the program in a file:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>alertissimo.api<span class="w"> </span>fast-risers.dsl<span class="w"> </span>--state<span class="w"> </span>fast-risers-state.json
+</code></pre></div>
+</div>
+<p><code>--state</code> names the state file. <code>--dry-run --email-directory previews</code> writes each email as an <code>.eml</code> file instead of sending it. From Python, <code>alertissimo.api.monitor_dsl(program, state_path=…)</code> returns the batches one by one.</p>
+<p>Email delivery needs <code>ALERTISSIMO_SMTP_SENDER</code> and <code>ALERTISSIMO_SMTP_HOST</code>, with <code>ALERTISSIMO_SMTP_PORT</code> (587 by default, with STARTTLS; 465 for implicit TLS) and <code>ALERTISSIMO_SMTP_USER</code> and <code>ALERTISSIMO_SMTP_PASSWORD</code> when the server requires a login. Lasair topics need the optional Kafka client: <code>pip install '.[kafka]'</code>.</p>
+<p>The limits a monitor works within (the shortest batch, the largest watch list, the topic message ceiling and each broker's rate limits) are on the <a href="limits.html">limits page</a>.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/monitoring.md"><code>docs/monitoring.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

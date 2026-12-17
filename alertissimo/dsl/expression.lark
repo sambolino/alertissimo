@@ -12,8 +12,14 @@ start: expression
 ?not_expr: NOT not_expr                        -> not_expr
          | atom
 ?atom: "(" expression ")"                      -> grouped
+     | provider_selection
      | exists_expr
      | comparison
+     | quantifier
+
+// Accepted only by the initial WHERE parser, outside the ontology expression.
+provider_selection: PROVIDER_SELECTION ESCAPED_STRING
+PROVIDER_SELECTION.3: /(?:native|topic)(?=\s+")/i
 
 exists_expr: EXISTS reference                   -> exists_prefix
            | reference EXISTS                   -> exists_suffix
@@ -22,7 +28,23 @@ comparison: operand COMP_OP operand
 
 ?operand: reference
         | literal
+        | aggregate
 
+aggregate: COUNT "(" reference (WHERE expression)? ")" -> count_aggregate
+         | MIN "(" reference ")"                     -> min_aggregate
+         | MAX "(" reference ")"                     -> max_aggregate
+quantifier: FOR quantifier_kind PARAMETER ("," PARAMETER)? domain_restriction? ":" "(" expression ")"
+quantifier_kind: "any"i -> any_kind
+               | "every"i -> every_kind
+domain_restriction: "in"i "[" [DOMAIN_VALUE ("," DOMAIN_VALUE)*] "]"
+
+COUNT.3: /count(?=(?:\s|#[^\r\n]*(?:\r?\n|$))*\()/i
+MIN.3: /min(?=(?:\s|#[^\r\n]*(?:\r?\n|$))*\()/i
+MAX.3: /max(?=(?:\s|#[^\r\n]*(?:\r?\n|$))*\()/i
+WHERE.3: "where"i
+FOR.3: /for(?=(?:\s|#[^\r\n]*(?:\r?\n|$))+(?:any|every)(?:\s|#[^\r\n]*(?:\r?\n|$))+\{)/i
+PARAMETER: /\{[A-Za-z][A-Za-z0-9_-]*\}/
+DOMAIN_VALUE: /[A-Za-z][A-Za-z0-9_-]*/
 reference: REFERENCE
 
 ?literal: STRING                                -> string
@@ -40,9 +62,13 @@ COMP_OP: ">=" | "<=" | "!=" | "=" | ">" | "<"
 
 // Producer and channel qualifiers intentionally exclude "." so the first dot
 // unambiguously begins the semantic field path.
-REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*(?:@[A-Za-z][A-Za-z0-9_-]*(?::[A-Za-z][A-Za-z0-9_-]*)?)?(?:\.[A-Za-z0-9_{}-]+)*/
+// Scope digit-leading names to the first qualifier; roots/channels stay unchanged.
+PRODUCER_NAME: /(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9_-]*/
+REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" PRODUCER_NAME (":" /[A-Za-z][A-Za-z0-9_-]*/)?)? /(?:\.[A-Za-z0-9_{}-]+)*/
 STRING: /"(?:\\.|[^"\\])*"/ | /'(?:\\.|[^'\\])*'/
 
 %import common.SIGNED_NUMBER
-%import common.WS_INLINE
-%ignore WS_INLINE
+%import common.ESCAPED_STRING
+%import common.WS
+%ignore WS
+%ignore /#[^\r\n]*/

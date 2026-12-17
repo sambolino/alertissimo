@@ -8,8 +8,15 @@ never name provider endpoints or physical request parameters.
 from __future__ import annotations
 
 from typing import Annotated, Literal, TypeAlias
+from functools import lru_cache
+import hashlib
+from pathlib import Path
+import math
+import re
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+
+from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
 
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
@@ -58,14 +65,68 @@ class SemanticReference(PredicateModel):
             value += f"@*:{self.channel}"
         return value
 
+    @property
+    def is_taxon(self) -> bool:
+        return self.ontology_path == "classification.best.taxon" or output_taxon_path(self.ontology_path)
+
 
 class PredicateLiteral(PredicateModel):
     kind: Literal["literal"] = "literal"
-    value: str | int | float | bool
+    value: str | int | float | bool | tuple[StrictInt, ...]
+
+    @field_validator("value")
+    @classmethod
+    def canonical_code_set(cls, value):
+        if isinstance(value, tuple) and (not value or value != tuple(sorted(set(value)))):
+            raise ValueError("code tuples must be non-empty, sorted and duplicate-free")
+        return value
+
+
+def cone_separation_reference(reference: SemanticReference) -> bool:
+    """Identify the local scalar fields produced by cone discovery."""
+    return (reference.semantic_type == "summary" and reference.producer in (None, "alertissimo")
+            and reference.field_path in {"separation.total", "separation.reference", "separation.method"})
+
+
+class ElementReference(PredicateModel):
+    """A path relative to the innermost count condition's element."""
+
+    kind: Literal["element_reference"] = "element_reference"
+    field_path: NonEmptyStr
+
+    @field_validator("field_path")
+    @classmethod
+    def relative_path(cls, value: str) -> str:
+        if "@" in value or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_{}-]*(?:\.[A-Za-z0-9_{}-]+)*", value):
+            raise ValueError("element reference must be an unqualified relative path")
+        return value
+
+
+class AggregateOperand(PredicateModel):
+    kind: Literal["aggregate"] = "aggregate"
+    function: Literal["count", "min", "max"]
+    reference: SemanticReference
+    condition: "Predicate | None" = None
+
+    @model_validator(mode="after")
+    def count_condition_only(self):
+        if self.condition is not None and self.function != "count":
+            raise ValueError("only count accepts an element condition")
+        model = _collection_paths()
+        path = self.reference.ontology_path
+        boundaries = model.array_boundaries(path)
+        if self.reference.semantic_type not in model.concrete_record_types:
+            raise ValueError("aggregate must name a concrete record collection")
+        if self.function == "count":
+            if self.reference.field_path and (not boundaries or boundaries[-1] != path):
+                raise ValueError("count reference must resolve to an array or record collection")
+        elif not boundaries or boundaries[-1] == path or not model.is_scalar_path(path):
+            raise ValueError("min/max reference must resolve to a scalar field inside an array element")
+        return self
 
 
 PredicateOperand: TypeAlias = Annotated[
-    SemanticReference | PredicateLiteral,
+    SemanticReference | ElementReference | PredicateLiteral | AggregateOperand,
     Field(discriminator="kind"),
 ]
 
@@ -76,10 +137,39 @@ class ComparisonPredicate(PredicateModel):
     left: PredicateOperand
     right: PredicateOperand
 
+    @model_validator(mode="after")
+    def aggregate_numeric_comparison(self):
+        for aggregate, other in ((self.left, self.right), (self.right, self.left)):
+            if isinstance(aggregate, AggregateOperand) and not (
+                isinstance(other, PredicateLiteral)
+                and (type(other.value) is int or type(other.value) is float and math.isfinite(other.value))
+            ):
+                raise ValueError("an aggregate must be compared with a finite numeric literal")
+        return self
+
+    @model_validator(mode="after")
+    def restrict_code_sets(self):
+        for literal, reference in ((self.left, self.right), (self.right, self.left)):
+            is_taxon = (isinstance(reference, SemanticReference) and reference.is_taxon
+                        or isinstance(reference, ElementReference) and any(
+                            output_taxon_path(noun + "." + reference.field_path)
+                            for noun in ("classification", "crossmatch")))
+            if isinstance(literal, PredicateLiteral):
+                # Older saved counts used a scalar for best.taxon. Keep their shape
+                # readable. Contextual validation checks the collection for tuples.
+                element_best_taxon = isinstance(reference, ElementReference) and reference.field_path == "best.taxon"
+                if isinstance(literal.value, tuple) and not ((is_taxon or element_best_taxon) and self.operator in {"=", "!="}):
+                    raise ValueError("code tuples are only legal for taxon comparisons using = or !=")
+                if is_taxon and (self.operator not in {"=", "!="} or not isinstance(literal.value, tuple)):
+                    raise ValueError("taxon comparisons require = or != and resolved code tuples")
+            elif is_taxon:
+                raise ValueError("taxon comparisons require a resolved literal")
+        return self
+
 
 class ExistsPredicate(PredicateModel):
     kind: Literal["exists"] = "exists"
-    reference: SemanticReference
+    reference: SemanticReference | ElementReference
 
 
 class NotPredicate(PredicateModel):
@@ -99,13 +189,69 @@ class BooleanPredicate(PredicateModel):
         return self
 
 
+class QuantifierPredicate(PredicateModel):
+    kind: Literal["quantifier"] = "quantifier"
+    quantifier: Literal["any", "every"]
+    parameter: Literal["filter", "output"] | tuple[Literal["positive"], Literal["reference"]]
+    values: tuple[NonEmptyStr, ...] | None = None
+    operand: "Predicate"
+
+    @model_validator(mode="after")
+    def explicit_domain(self):
+        if isinstance(self.parameter, tuple) and self.values is not None:
+            raise ValueError("contest quantifiers use delivered pairs and do not take an explicit domain")
+        if self.values is not None and (not self.values or len(set(self.values)) != len(self.values)):
+            raise ValueError("quantifier values must be nonempty and duplicate-free")
+        return self
+
+
 Predicate: TypeAlias = Annotated[
-    ComparisonPredicate | BooleanPredicate | NotPredicate | ExistsPredicate,
+    ComparisonPredicate | BooleanPredicate | NotPredicate | ExistsPredicate | QuantifierPredicate,
     Field(discriminator="kind"),
 ]
 
+AggregateOperand.model_rebuild()
+ComparisonPredicate.model_rebuild()
 NotPredicate.model_rebuild()
 BooleanPredicate.model_rebuild()
+QuantifierPredicate.model_rebuild()
+
+
+def _positive_references(predicate: Predicate | None) -> tuple[SemanticReference, ...]:
+    if predicate is None:
+        return ()
+    if isinstance(predicate, ComparisonPredicate):
+        return tuple(
+            operand
+            for operand in (predicate.left, predicate.right)
+            if isinstance(operand, SemanticReference)
+        )
+    if isinstance(predicate, ExistsPredicate):
+        return (predicate.reference,) if isinstance(predicate.reference, SemanticReference) else ()
+    if isinstance(predicate, BooleanPredicate) and predicate.operator == "and":
+        return tuple(
+            reference
+            for operand in predicate.operands
+            for reference in _positive_references(operand)
+        )
+    if isinstance(predicate, NotPredicate):
+        return ()
+    return ()
+
+
+def predicate_requires_reference(
+    predicate: Predicate | None, requirement: SemanticReference
+) -> bool:
+    """Require a qualified reference positively, including conjunctions only."""
+    for reference in _positive_references(predicate):
+        if reference.semantic_type != requirement.semantic_type:
+            continue
+        if requirement.producer is not None and reference.producer != requirement.producer:
+            continue
+        if requirement.channel is not None and reference.channel != requirement.channel:
+            continue
+        return True
+    return False
 
 
 def and_predicates(predicates: list[Predicate] | tuple[Predicate, ...]) -> Predicate | None:
@@ -119,24 +265,306 @@ def and_predicates(predicates: list[Predicate] | tuple[Predicate, ...]) -> Predi
     return BooleanPredicate(operator="and", operands=items)
 
 
-def iter_semantic_references(predicate: Predicate):
-    """Yield ontology references in stable predicate order."""
+def iter_semantic_references(predicate: Predicate, _collection: SemanticReference | None = None):
+    """Yield absolute material dependencies, including element-relative leaves."""
+    def reference(value):
+        if isinstance(value, SemanticReference):
+            yield value
+        elif isinstance(value, ElementReference) and _collection is not None:
+            path = ".".join(p for p in (_collection.field_path, value.field_path) if p)
+            yield _collection.model_copy(update={"field_path": path})
+        elif isinstance(value, AggregateOperand):
+            yield value.reference
+            if value.condition is not None:
+                yield from iter_semantic_references(value.condition, value.reference)
 
     if isinstance(predicate, ComparisonPredicate):
-        if isinstance(predicate.left, SemanticReference):
-            yield predicate.left
-        if isinstance(predicate.right, SemanticReference):
-            yield predicate.right
+        yield from reference(predicate.left)
+        yield from reference(predicate.right)
     elif isinstance(predicate, ExistsPredicate):
-        yield predicate.reference
-    elif isinstance(predicate, NotPredicate):
-        yield from iter_semantic_references(predicate.operand)
+        yield from reference(predicate.reference)
+    elif isinstance(predicate, (NotPredicate, QuantifierPredicate)):
+        yield from iter_semantic_references(predicate.operand, _collection)
     elif isinstance(predicate, BooleanPredicate):
         for operand in predicate.operands:
-            yield from iter_semantic_references(operand)
+            yield from iter_semantic_references(operand, _collection)
+
+
+def contains_collection_predicate(predicate) -> bool:
+    if isinstance(predicate, (AggregateOperand, QuantifierPredicate, ElementReference)):
+        return True
+    if isinstance(predicate, ComparisonPredicate):
+        return any(contains_collection_predicate(value) for value in (predicate.left, predicate.right))
+    if isinstance(predicate, ExistsPredicate):
+        return contains_collection_predicate(predicate.reference)
+    if isinstance(predicate, NotPredicate):
+        return contains_collection_predicate(predicate.operand)
+    if isinstance(predicate, BooleanPredicate):
+        return any(contains_collection_predicate(item) for item in predicate.operands)
+    return False
+
+
+def _iter_collection_nodes(predicate):
+    if isinstance(predicate, AggregateOperand):
+        yield predicate
+        yield from _iter_collection_nodes(predicate.condition)
+    elif isinstance(predicate, ComparisonPredicate):
+        yield predicate
+        yield from _iter_collection_nodes(predicate.left)
+        yield from _iter_collection_nodes(predicate.right)
+    elif isinstance(predicate, ExistsPredicate):
+        yield from _iter_collection_nodes(predicate.reference)
+    elif isinstance(predicate, ElementReference):
+        yield predicate
+    elif isinstance(predicate, (NotPredicate, QuantifierPredicate)):
+        if isinstance(predicate, QuantifierPredicate):
+            yield predicate
+        yield from _iter_collection_nodes(predicate.operand)
+    elif isinstance(predicate, BooleanPredicate):
+        for child in predicate.operands:
+            yield from _iter_collection_nodes(child)
+
+
+def iter_aggregate_operands(predicate):
+    return (node for node in _iter_collection_nodes(predicate) if isinstance(node, AggregateOperand))
+
+
+def iter_quantifiers(predicate):
+    return (node for node in _iter_collection_nodes(predicate) if isinstance(node, QuantifierPredicate))
+
+
+def uses_extended_count_scope(predicate) -> bool:
+    """Identify counts whose element paths or resolved taxa need the newer DSL."""
+    for aggregate in iter_aggregate_operands(predicate):
+        for node in _iter_collection_nodes(aggregate.condition):
+            if isinstance(node, ElementReference) and node.field_path.split(".", 1)[0] in _collection_paths().record_types:
+                return True
+            if isinstance(node, ComparisonPredicate) and any(
+                isinstance(ref, ElementReference) and ref.field_path == "best.taxon"
+                and isinstance(literal, PredicateLiteral) and isinstance(literal.value, tuple)
+                for ref, literal in ((node.left, node.right), (node.right, node.left))
+            ):
+                return True
+    return False
+
+
+def contains_container_reference(predicate) -> bool:
+    return any(reference.field_path and not _collection_paths().is_scalar_path(
+        reference.qualified_record_type + "." + reference.field_path
+    ) for reference in iter_semantic_references(predicate))
+
+
+def validate_collection_selectors(predicate, material):
+    """Reject ambiguity using declared products, never observed array contents.
+
+    Material entries are noun/producer/channel/origin and optionally the declared
+    root arrays. Callers without mapping evidence retain conservative matching.
+    """
+    for aggregate in iter_aggregate_operands(predicate):
+        ref = aggregate.reference
+        if not ref.field_path:
+            continue  # A record collection counts records, not pooled product arrays.
+        matches = {}
+        for entry in material:
+            noun, producer, channel, origin = entry[:4]
+            if len(entry) == 5 and ref.field_path.split(".", 1)[0] not in entry[4]:
+                continue
+            if (noun != ref.semantic_type or ref.producer is not None and ref.producer != producer
+                or ref.channel is not None and ref.channel != channel):
+                continue
+            matches.setdefault(origin, set()).add((producer, channel))
+        if any(len(products) > 1 for products in matches.values()):
+            raise ValueError("ambiguous collection product; qualify the selector, e.g. lightcurve@ztf:fink.points")
+
+
+def _collection_paths():
+    from alertissimo.data_layer.semantic_model import semantic_paths
+    path = Path(semantic_paths.ONTOLOGY_PATH).resolve()
+    content = path.read_bytes()
+    return _cached_collection_paths(path, hashlib.sha256(content).digest(), content)
+
+
+@lru_cache(maxsize=8)
+def _cached_collection_paths(path, digest, content):
+    from alertissimo.data_layer.semantic_model import SemanticPathModel
+    return SemanticPathModel.from_ontology(path, content=content)
+
+
+def declared_filter_domains(predicate, *, semantic_paths=None, origins=(), collection=None):
+    """Resolve each reference's declared bands, never its populated values.
+
+    Catalogue crossmatches use their producer's domain. Other products retain
+    the candidate survey domain. One quantifier cannot merge incompatible
+    producer domains; multi-survey programs resolve separately per candidate.
+    """
+    model = semantic_paths or _collection_paths()
+    refs = tuple(ref for ref in iter_semantic_references(predicate, collection)
+                 if "{filter}" in ref.field_path) if predicate is not None else ()
+    result = []
+    for origin in tuple(origins) or model.parameter_origins("photometry.{filter}") or ("",):
+        domains = []
+        for ref in refs:
+            if ref.semantic_type == "crossmatch":
+                domain = (model.parameter_domain("photometry.{filter}", origin, producer=ref.producer)
+                          if ref.producer is not None else None)
+            else:
+                domain = model.parameter_domain("photometry.{filter}", origin)
+            domains.append(domain)
+        if not refs:
+            domains.append(model.parameter_domain("photometry.{filter}", origin))
+        if any(domain is None for domain in domains):
+            result.append(None)
+        elif any(set(domain) != set(domains[0]) for domain in domains[1:]):
+            raise ValueError("filter quantifier references incompatible declared producer domains; qualify and quantify each product separately")
+        else:
+            result.append(domains[0])
+    return tuple(result)
+
+
+def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(), require_photometric_bands=False):
+    """Validate contextual collection invariants at DSL and canonical IR boundaries.
+
+    New DSL requires nonempty band domains; saved IR retains empty-domain unknown
+    semantics for receipt-only replay rather than acquiring a load refusal.
+    """
+    if not contains_collection_predicate(predicate):
+        return
+    model = semantic_paths or _collection_paths()
+    required = ("parameter_scopes", "array_boundaries", "parameter_domain", "parameter_origins",
+                "is_scalar_path", "is_valid_element_path", "concrete_record_types")
+    if not all(hasattr(model, name) for name in required):
+        raise ValueError("collection predicates require ontology array, scalar and parameter metadata")
+
+    def path(reference):
+        return reference.semantic_type + ("." + reference.field_path if reference.field_path else "")
+
+    def parameters(value, bound):
+        names = set(re.findall(r"\{([^{}]+)\}", value))
+        if names - bound:
+            raise ValueError(f"unbound ontology parameter(s): {', '.join(sorted(names - bound))}")
+        declared = {name for _, name in model.parameter_scopes(value)}
+        if names - declared:
+            raise ValueError("parameter must occupy its declared ontology path scope")
+
+    def visit(node, bound=frozenset(), collection=None):
+        if isinstance(node, QuantifierPredicate):
+            names = node.parameter if isinstance(node.parameter, tuple) else (node.parameter,)
+            if shadowed := bound.intersection(names):
+                raise ValueError(f"quantifier parameter {sorted(shadowed)[0]!r} shadows an enclosing quantifier")
+            refs = tuple(iter_semantic_references(node.operand, collection))
+            if isinstance(node.parameter, tuple):
+                relevant = [ref for ref in refs if any("{" + name + "}" in ref.field_path for name in names)]
+                if not any(".{positive}.{reference}" in ref.field_path for ref in relevant):
+                    raise ValueError("contest domain requires a path with both {positive} and {reference}")
+                selectors = {(ref.qualified_record_type, ref.field_path.split(".{positive}", 1)[0]) for ref in relevant}
+                if node.quantifier == "every" and (len(selectors) != 1 or any(ref.producer is None for ref in relevant)):
+                    raise ValueError("`for every` over contests needs a single producer, for example `classification@snn:fink.contest…`")
+                contest_paths = {"classification": "contest", "crossmatch": "classification.contest"}
+                if len(selectors) != 1 or any(
+                    ref.semantic_type not in contest_paths or not re.fullmatch(
+                        re.escape(contest_paths[ref.semantic_type])
+                        + r"\.\{positive\}\.(?:taxon|\{reference\}(?:\.(?:probability|score))?)",
+                        ref.field_path,
+                    ) for ref in relevant
+                ):
+                    raise ValueError("contest domain must bind one classification or matched-source contest selector")
+                visit(node.operand, bound.union(names), collection)
+                return
+            relevant = tuple(ref for ref in refs if "{" + node.parameter + "}" in ref.field_path)
+            if node.parameter == "output" and not relevant:
+                raise ValueError("output domain requires a bound classification assessment path")
+            if node.parameter == "filter":
+                if require_photometric_bands:
+                    for ref in relevant:
+                        if ref.semantic_type == "crossmatch" and ref.producer is not None:
+                            for origin in tuple(origins) or model.parameter_origins("photometry.{filter}") or ("",):
+                                if model.parameter_domain("photometry.{filter}", origin, producer=ref.producer) == ():
+                                    raise ValueError(f"{ref.producer} declares no photometric bands")
+                filter_domains = declared_filter_domains(node.operand, semantic_paths=model,
+                                                         origins=origins, collection=collection)
+                if not filter_domains or any(domain is None for domain in filter_domains):
+                    raise ValueError("filter quantifier requires a declared domain for the referenced producer or candidate origin; qualify catalogue crossmatches by producer")
+            for ref in relevant:
+                scopes = {name for _, name in model.parameter_scopes(path(ref))}
+                if node.parameter not in scopes:
+                    raise ValueError("quantifier parameter has no matching ontology path scope")
+            if node.parameter == "output":
+                selectors = {(r.semantic_type, r.producer, r.channel) for r in relevant}
+                if len(selectors) != 1 or any(r.semantic_type != "classification" for r in relevant):
+                    raise ValueError("output domain must bind one classification selector")
+                if node.quantifier == "every" and any(r.producer is None for r in relevant):
+                    raise ValueError("for every {output} requires a single producer-qualified classification selector")
+            if node.values is not None:
+                # Explicit restrictions require a finite authored domain. Runtime
+                # classification outputs do not supply a static declared domain.
+                domain_path = "photometry.{filter}" if node.parameter == "filter" else "classification.assessment.{output}"
+                domain_origins = tuple(origins) or model.parameter_origins(domain_path)
+                domains = (list(filter_domains) if node.parameter == "filter" else
+                           [model.parameter_domain(domain_path, origin) for origin in domain_origins])
+                if not domains or any(domain is None for domain in domains):
+                    raise ValueError(f"explicit {node.parameter} restriction requires a declared finite domain")
+                if not origins:
+                    domains = [set().union(*domains)]
+                if any(set(node.values) - set(domain) for domain in domains):
+                    raise ValueError("quantifier values must be members of the referenced producer or candidate origin's declared domain")
+            visit(node.operand, bound | {node.parameter}, collection)
+        elif isinstance(node, AggregateOperand):
+            reference_path = path(node.reference)
+            parameters(reference_path, bound)
+            if node.reference.semantic_type not in model.concrete_record_types:
+                raise ValueError("aggregate must name a concrete record collection")
+            boundaries = model.array_boundaries(reference_path)
+            if node.function == "count":
+                if node.reference.field_path and (not boundaries or boundaries[-1] != reference_path):
+                    raise ValueError("count reference must resolve to an array or record collection")
+            elif not boundaries or boundaries[-1] == reference_path or not model.is_scalar_path(reference_path):
+                raise ValueError("min/max reference must resolve to a scalar field inside an array element")
+            if node.condition is not None:
+                visit(node.condition, bound, node.reference)
+        elif isinstance(node, ElementReference):
+            if collection is None:
+                raise ValueError("element reference is only valid inside a count condition")
+            absolute = ".".join(p for p in (path(collection), node.field_path) if p)
+            if any(output_taxon_path(noun + "." + node.field_path) for noun in ("classification", "crossmatch")) and not output_taxon_path(absolute):
+                raise ValueError("output taxon comparisons require a classification or matched-source output")
+            from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+            qualified_collection = collection.qualified_record_type + ("." + collection.field_path if collection.field_path else "")
+            reject_renamed_output_path(qualified_collection + "." + node.field_path)
+            parameters(absolute, bound)
+            head = collection.qualified_record_type
+            valid = (model.is_valid_element_path(qualified_collection, node.field_path)
+                     if collection.field_path else model.is_valid((head if "@" in head else head + "@dsl") + "." + node.field_path))
+            if not valid:
+                raise ValueError("count conditions require paths relative to the current element")
+        elif isinstance(node, SemanticReference):
+            from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+            reject_renamed_output_path(node.qualified_record_type + "." + node.field_path)
+            if collection is not None:
+                raise ValueError("count conditions require element-relative references")
+            parameters(path(node), bound)
+        elif isinstance(node, ComparisonPredicate):
+            for ref, literal in ((node.left, node.right), (node.right, node.left)):
+                if (isinstance(ref, ElementReference) and ref.field_path == "best.taxon"
+                        and isinstance(literal, PredicateLiteral) and isinstance(literal.value, tuple)
+                        and (collection is None or collection.ontology_path != "classification")):
+                    raise ValueError("best.taxon code tuples require a classification record collection")
+            visit(node.left, bound, collection)
+            visit(node.right, bound, collection)
+        elif isinstance(node, ExistsPredicate):
+            visit(node.reference, bound, collection)
+        elif isinstance(node, NotPredicate):
+            visit(node.operand, bound, collection)
+        elif isinstance(node, BooleanPredicate):
+            for child in node.operands:
+                visit(child, bound, collection)
+
+    visit(predicate)
 
 
 __all__ = [
+    "AggregateOperand", "ElementReference", "QuantifierPredicate",
+    "contains_collection_predicate", "contains_container_reference", "validate_collection_predicate",
+    "iter_aggregate_operands", "validate_collection_selectors",
     "BooleanPredicate",
     "ComparisonPredicate",
     "ExistsPredicate",
@@ -148,4 +576,5 @@ __all__ = [
     "SemanticReference",
     "and_predicates",
     "iter_semantic_references",
+    "predicate_requires_reference",
 ]

@@ -1,0 +1,14 @@
+{
+  "source": "Fink/ZTF GET /api/v1/latests, class=RRLyr, n=40, projected columns",
+  "captured_on": "2026-12-09",
+  "payload": [
+    {
+      "d:DR3Name": "Gaia DR3 696661017016324736",
+      "d:Plx": -0.1754,
+      "d:e_Plx": 0.1018,
+      "i:candid": 2810523645315015035,
+      "i:jd": 2460565.0236458,
+      "i:objectId": "ZTF17aaajalz"
+    }
+  ]
+}

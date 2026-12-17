@@ -1,0 +1,118 @@
+broker: fink
+origin: ztf
+# No latest selection proof: latests ranks historical class alerts, while
+# objects histories have a server-configured cap and no pagination.
+# Mapped jdendhist values alone do not establish current object recency.
+# A later non-class alert can make an object newer than its class-index row;
+# sorting class alerts or capped histories cannot prove global object latest.
+predicate_bindings:
+  anomaly:
+    - path: classification@anomaly_detection:fink.assessment.anomaly.flag
+      operator: "="
+      parameter: null  # The endpoint itself selects the tagged population.
+      values: [true]
+      exact: false
+  latests:
+    - path: classification@fink:fink.best.class
+      operator: "="
+      parameter: class
+      # Only the audited ordinary class-index routes. Physical class aliases
+      # and special grouped tables do not inherit this scientific meaning.
+      values:
+        - SN candidate
+        - Early SN Ia candidate
+        - Kilonova candidate
+        - Microlensing candidate
+        - Tracklet
+        - Solar System MPC
+        - Solar System candidate
+        - Ambiguous
+      # Keep the returned v:classification as scientific evidence; the stream
+      # selector alone does not establish a current classification per object.
+      exact: false
+recipes:
+  semantic_search:
+    # Keep searches without an authored window on their physical defaults.
+    - calls:
+        - endpoint: latests
+    - calls:
+        - endpoint: latests
+          params:
+            startdate: {from: step.time_context}
+            stopdate: {from: step.time_context}
+      time_selection:
+        mode: detection
+        method: native
+        call: 0
+        payload: latests
+        complete: true
+        time_scale: utc
+    - calls:
+        - endpoint: anomaly
+          params:
+            n: {value: 1000}
+            columns: {value: "i:objectId,i:candid,i:jd,i:fid,i:magpsf,d:anomaly_score"}
+            start_date: {from: step.time_context}
+            stop_date: {from: step.time_context}
+      time_selection:
+        mode: detection
+        method: native
+        call: 0
+        payload: anomaly
+        complete: true
+        time_scale: utc
+        detection_identity: measurement.identity.source_id
+  confirm:
+    - calls:
+        - endpoint: objects
+          params:
+            objectId: {from: step.target.ids}
+  cone_search:
+    - calls:
+        - endpoint: conesearch
+          params:
+            ra: {from: step.ra}
+            dec: {from: step.dec}
+            radius: {from: step.radius}
+            # Production-tested mitigation (2026-12-03), never completeness proof.
+            # The pinned upstream handler declares no maximum n.
+            n: {value: 10000}
+  get_measurement:
+    - calls:
+        - endpoint: objects
+          params:
+            objectId: {from: step.target.ids}
+            withupperlim: {value: true}
+  get_lightcurve:
+    - calls:
+        - endpoint: objects
+          params:
+            objectId: {from: step.target.ids}
+  lookup:
+    - target_kind: object
+      calls:
+        - endpoint: objects
+          params:
+            objectId: {from: step.target.ids}
+  get_classification:
+    - calls:
+        - endpoint: objects
+          params:
+            objectId: {from: step.target.ids}
+  get_crossmatch:
+    - calls:
+        - endpoint: objects
+          params:
+            objectId: {from: step.target.ids}
+  get_cutout:
+    - target_kind: object
+      calls:
+        - endpoint: cutouts_array
+          params:
+            objectId: {from: step.target.ids}
+  get_data_product:
+    - target_kind: object
+      calls:
+        - endpoint: cutouts_array
+          params:
+            objectId: {from: step.target.ids}

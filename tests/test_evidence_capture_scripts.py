@@ -1,5 +1,6 @@
 """Offline guardrails for the maintained evidence acquisition entrypoints."""
 from __future__ import annotations
+import pytest
 import py_compile
 import re
 import stat
@@ -89,3 +90,16 @@ def test_jsonable_preserves_non_finite_floats_distinctly_from_null():
  ]
  assert all(value is not None for value in values)
  assert len({value["__capture_float__"] for value in values}) == 3
+
+
+def test_jsonable_keeps_astropy_quantities_and_coordinates_with_units():
+    units = pytest.importorskip("astropy.units")
+    coordinates = pytest.importorskip("astropy.coordinates")
+    value = {
+        "radius": coordinates.Angle(10, units.arcsec),
+        "center": coordinates.SkyCoord(210.91 * units.deg, 54.31 * units.deg),
+    }
+    assert jsonable(value) == {
+        "radius": {"value": 10.0, "unit": "arcsec"},
+        "center": {"ra": {"value": 210.91, "unit": "deg"}, "dec": {"value": 54.31, "unit": "deg"}, "frame": "icrs"},
+    }

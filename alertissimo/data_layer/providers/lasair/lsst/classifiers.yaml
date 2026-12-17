@@ -1,0 +1,132 @@
+# Reviewed classifier inventory; JSON is a YAML subset. No remote updates.
+{
+  "schema_version": 2,
+  "policy_id": "lasair-lsst-headline-v2",
+  "mapping_version": "elasticc-v1",
+  "broker": "lasair",
+  "origin": "lsst",
+  "sources": [
+    "https://lasair.readthedocs.io/en/main/core_functions/sherlock.html",
+    "https://github.com/thespacedoctor/sherlock/blob/v2.2.0/sherlock/transient_catalogue_crossmatch.py#L481",
+    "https://github.com/thespacedoctor/sherlock/blob/vv3.1.0/sherlock/transient_catalogue_crossmatch.py#L474",
+    "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+  ],
+  "headline": [
+    "sherlock"
+  ],
+  "classifiers": [
+    {
+      "producer": "sherlock",
+      "kind": "contextual",
+      "version_rule": "label_contract",
+      "basis": "contextual",
+      "description": "Native/mapped source name: sherlock. Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
+      "vocabulary": [
+        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
+        {"label": "CV", "codes": [2234, 2231], "scope": "candidate", "status": "candidate"},
+        {"label": "BS", "codes": [1000, 2320, 2233], "scope": "candidate", "status": "candidate"},
+        {"label": "NT", "codes": [2332, 2243, 2220], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": [
+        "NULL",
+        "ORPHAN",
+        "UNCLEAR"
+      ]
+    },
+    {
+      "producer": "tns",
+      "kind": "reported",
+      "version_rule": "label_contract",
+      "description": "Externally reported transient classification from TNS, usually spectroscopic. Explicit native taxon/voice only; never a broker headline. Broad SN includes SN-like, SLSN and PISN; subclasses retain only their established dictionary meanings. Labels without a reviewed dictionary translation remain unreviewed. No assessment basis or model score is invented.",
+      "sources": [
+        "alertissimo/data_layer/providers/lasair/lsst/mappings.yaml",
+        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
+        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_with_context.json",
+        "tests/fixtures/lasair/lsst/object.json",
+        "https://www.wis-tns.org/search",
+        "https://github.com/astrolabsoftware/fink-object-api/blob/a10923b0626aa7b73ef41e684e198c96713f2dd3/assets/fink_types.csv",
+        "https://github.com/lsst-uk/lasair-lsst/blob/e2bdd3f039dafe726b265c731be3e2a6ffbb0549/common/schema/11_2/crossmatch_tns.py",
+        "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+      ],
+      "vocabulary": [
+        {"label": "Afterglow", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "CV", "codes": [2234, 2231], "scope": "candidate", "status": "candidate"},
+        {"label": "FRB", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Galaxy", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "ILRT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Impostor-SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Kilonova", "codes": [2232], "scope": "candidate", "status": "candidate"},
+        {"label": "LBV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Light-Echo", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "LRN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "M dwarf", "codes": [2233], "scope": "candidate", "status": "candidate"},
+        {"label": "Nova", "codes": [2231], "scope": "candidate", "status": "candidate"},
+        {"label": "Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "QSO", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "SLSN-I", "codes": [2242], "scope": "candidate", "status": "candidate"},
+        {"label": "SLSN-II", "codes": [2242], "scope": "candidate", "status": "candidate"},
+        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+        {"label": "SN I", "codes": [2222, 2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ia-91bg-like", "codes": [2226], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ia-91T-like", "codes": [2222], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ia-CSM", "codes": [2222], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ia-pec", "codes": [2222], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Iax[02cx-like]", "codes": [2225], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ib", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ib-Ca-rich", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SN Ib-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ib/c", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ibn", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ic", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ic-BL", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ic-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Icn", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "SN II-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "SN IIb", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "IIb"},
+        {"label": "SN IIL", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "SN IIn", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "SN IIn-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "SN IIP", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "TDE", "codes": [2243], "scope": "candidate", "status": "candidate"},
+        {"label": "Varstar", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": ["", "Unknown", "nan"]
+    },
+    {
+      "producer": "r0b_lvra",
+      "kind": "score_only",
+      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score serialized in classification. It is separate from the LVRA annotation. Unreviewed physical contest domain: real/bogus has no reviewed physical taxon codes. The native score retains its restricted applicability.",
+      "sources": [
+        "https://lasairvras.github.io/lvra-doc/r0b.html",
+        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
+        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_with_context.json"
+      ],
+      "vocabulary": [
+        {"label": "real.bogus", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "lvra",
+      "kind": "score_only",
+      "description": "Native annotation topic LVRA. The numeric classification is the champion extragal score; champion, challenger and retired entries identify separate model outputs in its annotation metadata. Inventory the annotation for drift checks. It supplies no categorical labels or candidate taxon codes.",
+      "sources": [
+        "https://api.lasair.lsst.ac.uk/annotators/LVRA/",
+        "https://api.lasair.lsst.ac.uk/objects/170028512510476404/",
+        "tests/fixtures/lasair/lsst/classifier_audit_425.json"
+      ],
+      "citation_sources": [
+        "annotations#classification"
+      ],
+      "vocabulary": [],
+      "sentinels": []
+    }
+  ],
+  "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes.",
+  "audit": {"listing": null, "probes": ["313761042336317573", "170028512510476404"]}
+}

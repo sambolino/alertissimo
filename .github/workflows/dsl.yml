@@ -3,41 +3,99 @@ name: DSL compiler
 on:
   pull_request:
     paths:
+      - '**/*.md'
+      - 'scripts/ci_change_scope.py'
+      - 'tests/test_ci_change_scope.py'
       - 'alertissimo/api.py'
+      - 'alertissimo/app_dsl.py'
       - 'alertissimo/dsl/**'
+      - 'alertissimo/data_layer/execution/**'
       - 'alertissimo/data_layer/runtime/capability_graph.py'
-      - 'alertissimo/data_layer/providers/**/request_mappings.yaml'
+      - 'alertissimo/data_layer/runtime/recipes.py'
+      - 'alertissimo/data_layer/transforms/**'
+      - 'alertissimo/data_layer/providers/**/*.yaml'
       - 'alertissimo/orchestration/ir/**'
       - 'alertissimo/orchestration/incremental.py'
+      - 'alertissimo/orchestration/pipeline.py'
       - 'alertissimo/orchestration/planner/**'
       - 'alertissimo/orchestration/binding/**'
+      - 'alertissimo/orchestration/confirmation/**'
       - 'alertissimo/orchestration/runtime/**'
       - 'alertissimo/orchestration/normalization/**'
       - 'alertissimo/orchestration/results/**'
       - 'alertissimo/orchestration/validation.py'
       - 'tests/test_dsl_*.py'
       - 'tests/test_api_continuation.py'
+      - 'tests/test_discovery_integration_acceptance.py'
+      - 'tests/test_discovery_time_bindings.py'
+      - 'tests/test_fink_semantic_search.py'
+      - 'tests/test_alerce_semantic_search.py'
+      - 'tests/test_lasair_semantic_search.py'
+      - 'tests/test_antares_semantic_search.py'
+      - 'tests/test_antares_ztf_classification_context.py'
       - 'tests/test_capability_graph.py'
+      - 'tests/test_recipe_registry.py'
+      - 'tests/test_lasair_ztf_compact_cone_summary.py'
       - 'tests/test_orchestration_*.py'
+      - 'scripts/check_release_package.py'
+      - 'scripts/live_dsl_complex.py'
+      - 'scripts/live_dsl_continuation.py'
+      - 'scripts/live_dsl_discovery.py'
+      - 'setup.py'
+      - 'pyproject.toml'
+      - 'MANIFEST.in'
       - '.github/workflows/dsl.yml'
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
+    # Run the full suites on the final integration-to-main PR, or on demand.
+    if: github.event_name != 'pull_request' || github.base_ref != 'integration/classification-headlines'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install CI scope dependencies
+        run: python -m pip install --disable-pip-version-check pytest pytest-xdist pytest-timeout PyYAML
+      - name: Verify CI scope contracts
+        run: PYTHONPATH=. python -m pytest -q -n auto --dist loadfile --timeout=600 --durations=25 tests/test_ci_change_scope.py
+      - name: Classify pull request changes
+        id: scope
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python scripts/ci_change_scope.py --event "$CI_EVENT" --base "$CI_BASE_SHA"
       - name: Install focused DSL dependencies
+        if: steps.scope.outputs.run_backend == 'true'
         run: >-
           python -m pip install --disable-pip-version-check
-          pytest PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+          pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+          'setuptools>=69.5.1' wheel 'astropy>=6.1.4'
       - name: Run DSL and touched orchestration contracts
+        if: steps.scope.outputs.run_backend == 'true'
         run: |
-          PYTHONPATH=. pytest -q \
+          PYTHONPATH=. pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
             tests/test_dsl_*.py \
             tests/test_api_continuation.py \
+            tests/test_discovery_integration_acceptance.py \
+            tests/test_discovery_time_bindings.py \
+            tests/test_fink_semantic_search.py \
+            tests/test_alerce_semantic_search.py \
+            tests/test_lasair_semantic_search.py \
+          tests/test_antares_semantic_search.py \
+            tests/test_antares_ztf_classification_context.py \
             tests/test_capability_graph.py \
+            tests/test_recipe_registry.py \
+            tests/test_lasair_ztf_compact_cone_summary.py \
             tests/test_orchestration_*.py
+      - name: Check installed-wheel recipe contracts
+        if: steps.scope.outputs.run_backend == 'true'
+        run: PYTHONPATH=. python scripts/check_release_package.py

@@ -9,7 +9,7 @@ README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 setup(
     name="alertissimo",
-    version="0.9.0",
+    version="0.1.0",
     description="An uber broker for transient alert orchestration",
     long_description=README,
     long_description_content_type="text/markdown",
@@ -43,4 +43,9 @@ setup(
         "alerce>=2.3.0",
         "numpy>=2.0.0,<2.1.0",  # Allow NumPy 2.0.x but not 2.1+
     ],
+    extras_require={
+        # scripts/build_docs.py; exact pins keep the committed HTML reproducible.
+        "docs": ["Markdown==3.11.4", "Pygments==2.21.0"],
+        "kafka": ["confluent-kafka>=2.6,<3"],
+    },
 )

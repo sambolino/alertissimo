@@ -3,6 +3,9 @@ origin: lsst
 baseurl: https://api.lsst.fink-portal.org
 endpoints:
   sources:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/sources
     method: GET
     description: Retrieve diaSource/lightcurve data from the Fink/LSST database based on Rubin diaObjectId.
@@ -40,7 +43,6 @@ endpoints:
       item: source_row
     operation_types:
     - object_history
-    - lightcurve
     server_filters:
     - diaObjectId
     - midpointMjdTai
@@ -49,6 +51,9 @@ endpoints:
       supports_columns: true
       param: columns
   objects:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/objects
     method: GET
     description: Retrieve diaObject/aggregated object data from the Fink/LSST database based on Rubin diaObjectId.
@@ -81,7 +86,6 @@ endpoints:
       type: array
       item: object_row
     operation_types:
-    - object_lookup
     - object_summary
     server_filters:
     - diaObjectId
@@ -90,6 +94,9 @@ endpoints:
       supports_columns: true
       param: columns
   fp:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [none]
     path: /api/v1/fp
     method: GET
     description: Retrieve forced-photometry data from the Fink/LSST database based on Rubin diaObjectId.
@@ -122,7 +129,6 @@ endpoints:
       type: array
       item: forced_photometry_row
     operation_types:
-    - forced_photometry
     - object_history
     server_filters:
     - diaObjectId
@@ -131,6 +137,9 @@ endpoints:
       supports_columns: true
       param: columns
   conesearch:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/conesearch
     method: GET
     description: Retrieve LSST alert/lightcurve data from the Fink database based on sky coordinates.
@@ -158,8 +167,8 @@ endpoints:
       n:
         required: false
         type: integer
-        default: 1000
-        description: Maximum number of alerts to return.
+        default: 100
+        description: Maximum number of alert rows per HEALPix scan; the pinned handler rejects n greater than 100.
       startdate:
         required: false
         type: string
@@ -197,10 +206,11 @@ endpoints:
         default: json
         description: Output format.
     output:
+      warnings:
+        - "provider_truncation_possible: fink/lsst/conesearch; Fink limits cone scans to 100 rows per HEALPix pixel before grouping and filtering, and live checks found objects known to Fink by ID missing from cone results even below that limit; the result may be incomplete."
       type: array
       item: alert_row
     operation_types:
-    - spatial_search
     - alert_search
     server_filters:
     - ra
@@ -215,6 +225,7 @@ endpoints:
       supports_columns: true
       param: columns
   cutouts:
+    citations: [none]
     path: /api/v1/cutouts
     method: GET
     description: Retrieve Rubin/LSST alert cutout data from the Fink/Rubin datalake.
@@ -225,6 +236,7 @@ endpoints:
         required: true
         type: string
         description: diaSourceId / long integer source ID of the alert.
+        bind: target_id
       kind:
         required: true
         type: string
@@ -243,6 +255,7 @@ endpoints:
         - array
         default: PNG
         description: Cutout output format.
+        role: output_format
       stretch:
         required: false
         type: string
@@ -279,16 +292,36 @@ endpoints:
     output:
       type: data_product
       item: cutout
-    operation_types:
-    - data_product_lookup
-    - cutout
     server_filters:
     - diaSourceId
     - kind
     post_filter: false
     projection:
       supports_columns: false
+  cutouts_array:
+    citations: [none]
+    description: Retrieve science, template and difference image arrays for the latest detection of one object.
+    transport:
+      kind: python
+      module: alertissimo.data_layer.execution.transports
+      method: fink_lsst_latest_stamp_arrays
+    params:
+      diaObjectId:
+        type: string
+        required: true
+        bind: target_id
+        description: Survey object identifier for the source history and the selected stamps.
+    output:
+      type: object
+      item: cutout_bundle
+      required_matrices:
+      - b:cutoutScience
+      - b:cutoutTemplate
+      - b:cutoutDifference
+    server_filters: [diaObjectId]
+    post_filter: false
   schema:
+    citations: [none]
     path: /api/v1/schema
     method: GET
     description: Retrieve the data schema for a given Fink/Rubin endpoint. This describes fields; it is not itself a science data source.
@@ -318,6 +351,9 @@ endpoints:
     projection:
       supports_columns: false
   sso:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [fink_science, miriade, shg1g2]
     path: /api/v1/sso
     method: GET
     description: Retrieve Solar System object data from Fink/Rubin based on IAU number or designation.
@@ -368,9 +404,10 @@ endpoints:
       supports_columns: true
       param: columns
   resolver:
+    citations: [simbad, ssodnet, tns]
     path: /api/v1/resolver
     method: GET
-    description: Resolve astronomical names to LSST identifiers, or LSST identifiers back to external names.
+    description: Resolve astronomical names to LSST identifiers, or LSST identifiers back to external names. Unused by Alertissimo capabilities.
     transport:
       kind: rest
     params:
@@ -420,6 +457,9 @@ endpoints:
     projection:
       supports_columns: false
   skymap:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [gracedb]
     path: /api/v1/skymap
     method: GET
     description: Return Fink/LSST alerts inside a gravitational-wave skymap and time window.
@@ -479,6 +519,7 @@ endpoints:
     projection:
       supports_columns: false
   statistics:
+    citations: [none]
     path: /api/v1/statistics
     method: GET
     description: Get statistics about Fink and the Rubin alert stream.
@@ -517,9 +558,12 @@ endpoints:
       supports_columns: true
       param: columns
   tags:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [none]
     path: /api/v1/tags
     method: GET
-    description: Retrieve LSST alert data from the Fink database by Fink tag.
+    description: Retrieve LSST alert data from the Fink database by Fink tag. Unused by Alertissimo capabilities.
     transport:
       kind: rest
     params:

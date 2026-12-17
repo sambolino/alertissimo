@@ -7,13 +7,22 @@ always grounded in the same ontology paths used by response mappings.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import lru_cache
+import hashlib
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Mapping
 
 import yaml
 
 from ..paths import PROVIDERS_ROOT
+from ..execution.models import validate_output_warnings
+from . import safe_load_yaml
+from .terminal_values import prepare_terminal_values
+from .recipes import (
+    LatestSelectionCapability, RecipeCapability, RecipeParameter, RecipeRegistryError, load_provider_capabilities,
+)
 
 
 class CapabilityGraphError(ValueError):
@@ -35,6 +44,10 @@ class EndpointCapability:
     output_type: str | None
     binding_roles: tuple[str, ...] = ()
     collection_binding_roles: tuple[str, ...] = ()
+    output_format_params: tuple[str, ...] = ()
+    # Required caller inputs after parameter and transport defaults are applied.
+    required_params: tuple[str, ...] = ()
+    data_availability: str | None = None
 
 
 @dataclass(frozen=True)
@@ -44,6 +57,8 @@ class PayloadCapability:
     payload_key: str
     endpoint: str
     path: str
+    partition_mode: str | None = None
+    partition_field: str | None = None
 
 
 @dataclass(frozen=True)
@@ -58,6 +73,23 @@ class FieldMappingCapability:
     raw_ref: str
     endpoint: str
     payload_path: str
+    count_scope: str | None = None
+
+
+@lru_cache(maxsize=32)
+def declared_collection_products(fields):
+    """Index possible root arrays by qualified product, independent of data.
+
+    Callers restrict fields to the applicable route/payload before indexing. A
+    declared array remains eligible even if absent or empty in a particular row.
+    """
+    products = {}
+    for field in fields:
+        noun, _, qualifiers = field.semantic_record_type.partition("@")
+        producer, _, channel = qualifiers.partition(":")
+        key = noun, producer or None, channel or field.broker, field.origin
+        products.setdefault(key, set()).add(field.relative_field_path.split(".", 1)[0])
+    return tuple((*key, frozenset(arrays)) for key, arrays in products.items())
 
 
 @dataclass(frozen=True)
@@ -68,6 +100,20 @@ class TransformCapability:
     raw_ref: str
     transform_type: str
     transform_map: Mapping[Any, Any] | None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "transform_map", _freeze_transform_value(self.transform_map))
+
+
+def _freeze_transform_value(value: Any) -> Any:
+    """Freeze YAML containers left inside otherwise frozen graph declarations."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze_transform_value(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_transform_value(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze_transform_value(item) for item in value)
+    return value
 
 
 @dataclass(frozen=True)
@@ -81,14 +127,26 @@ class SemanticRecordCapability:
 
 @dataclass(frozen=True)
 class RequestConstraintCapability:
-    """One physical server-filter parameter's exact ontology meaning."""
+    """Ontology meaning of a server parameter or an intrinsic endpoint selector."""
 
     broker: str
     origin: str
     endpoint: str
-    parameter: str
+    parameter: str | None
     semantic_path: str
     operator: str
+    values: tuple[Any, ...] | None = None
+    # False means the filter is a candidate superset, requiring local recheck.
+    exact: bool = True
+    # Optional physical SQL representation, authored beside semantic bindings.
+    sql_column: str | None = None
+    sql_subtract: float = 0
+    sql_order_by: str | None = None
+    # Structured numeric query representation; no raw query language in IR.
+    elasticsearch_field: str | None = None
+    elasticsearch_identity: str | None = None
+    # Physical constants sent whenever this binding is realized.
+    params: tuple[RecipeParameter, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -99,6 +157,31 @@ class CapabilityGraph:
     transform_capabilities: tuple[TransformCapability, ...]
     semantic_record_capabilities: tuple[SemanticRecordCapability, ...]
     request_constraint_capabilities: tuple[RequestConstraintCapability, ...] = ()
+    recipe_capabilities: tuple[RecipeCapability, ...] = ()
+    latest_selection_capabilities: tuple[LatestSelectionCapability, ...] = ()
+
+    def latest_selection_for(
+        self, broker: str, origin: str, endpoint: str,
+    ) -> LatestSelectionCapability | None:
+        return next((
+            item for item in self.latest_selection_capabilities
+            if (item.broker, item.origin, item.endpoint) == (broker, origin, endpoint)
+        ), None)
+
+    def query_recipes(
+        self,
+        *,
+        broker: str | None = None,
+        origin: str | None = None,
+        op: str | None = None,
+    ) -> tuple[RecipeCapability, ...]:
+        """Return declarations without selecting, ranking, or proving feasibility."""
+        return tuple(
+            recipe for recipe in self.recipe_capabilities
+            if (broker is None or recipe.broker == broker)
+            and (origin is None or recipe.origin == origin)
+            and (op is None or recipe.op == op)
+        )
 
     def endpoints_for(self, broker: str, origin: str) -> tuple[EndpointCapability, ...]:
         return tuple(
@@ -161,6 +244,35 @@ class CapabilityGraph:
             if item.semantic_record_type == semantic_record_type
         )
 
+    def fields_for_endpoint(
+        self,
+        broker: str,
+        origin: str,
+        endpoint: str,
+        *,
+        semantic_record_noun: str | None = None,
+    ) -> tuple[FieldMappingCapability, ...]:
+        """Return mapped field evidence for exactly one physical endpoint.
+
+        Provider-level record fields may combine several endpoints. Keep the
+        endpoint, payload, and qualified semantic path on each returned mapping
+        so callers cannot mistake that union for one call's outputs. A mapping
+        describes a possible output, not guaranteed presence in every response
+        or under every projection.
+        """
+        return tuple(
+            item for item in self.field_mapping_capabilities
+            if item.broker == broker
+            and item.origin == origin
+            and item.endpoint == endpoint
+            and (
+                semantic_record_noun is None
+                or semantic_record_noun_matches(
+                    item.semantic_record_type, semantic_record_noun
+                )
+            )
+        )
+
     def records_for_endpoint(
         self, broker: str, origin: str, endpoint: str
     ) -> tuple[SemanticRecordCapability, ...]:
@@ -220,7 +332,7 @@ def semantic_record_noun_matches(semantic_record_type: str, noun: str) -> bool:
 def _load_mapping(path: Path) -> dict[str, Any]:
     try:
         with path.open(encoding="utf-8") as stream:
-            value = yaml.safe_load(stream)
+            value = safe_load_yaml(stream)
     except (OSError, yaml.YAMLError) as exc:
         raise CapabilityGraphError(f"{path}: cannot read YAML: {exc}") from exc
     if not isinstance(value, dict):
@@ -260,18 +372,55 @@ def _parameter_binding_roles(declaration: Any) -> tuple[str, ...]:
 
 
 def build_capability_graph(registry_root: Path | str | None = None) -> CapabilityGraph:
-    """Build a deterministic graph from every data-layer provider declaration."""
-    root = Path(registry_root) if registry_root is not None else PROVIDERS_ROOT
+    """Reuse an immutable graph while its provider and ontology bytes match.
+
+    Hash names and content on every call, so edits, additions and deletions cannot
+    reuse stale declarations, even when file sizes and timestamps are preserved.
+    Recipes read the ontology for delivered-band validation; no execution or
+    classifier policy is read by graph construction. Include all provider YAMLs
+    conservatively. The bounded process-local cache retains no mutable graph data.
+    """
+    from ..semantic_model import semantic_paths
+
+    root = (Path(registry_root) if registry_root is not None else PROVIDERS_ROOT).resolve()
+    digest = hashlib.sha256()
+    paths = [path for path in sorted(root.glob("*/*/*.yaml")) if path.is_file()]
+    # Use the same source as SemanticPathModel.from_ontology, including overrides.
+    paths.append(Path(semantic_paths.ONTOLOGY_PATH).resolve())
+    for path in paths:
+        try:
+            digest.update(str(path).encode("utf-8"))
+            digest.update(b"\0")
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+        except OSError as exc:
+            raise CapabilityGraphError(f"{path}: cannot read declaration: {exc}") from exc
+    return _build_capability_graph(root, digest.digest())
+
+
+@lru_cache(maxsize=8)
+def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGraph:
+    """Compile one content revision; content_digest is the cache key, not mtime."""
     endpoint_items: list[EndpointCapability] = []
     payload_items: list[PayloadCapability] = []
     field_items: list[FieldMappingCapability] = []
     transform_items: list[TransformCapability] = []
-    request_items: list[RequestConstraintCapability] = []
+    recipe_providers: dict[Path, tuple[str, str, dict, dict]] = {}
+
+    for request_path in sorted(root.glob("*/*/request_mappings.yaml")):
+        if request_path.is_file():
+            raise CapabilityGraphError(
+                f"{request_path}: request_mappings.yaml is retired; move translations "
+                "to predicate_bindings in provider capabilities.yaml"
+            )
 
     mapping_paths = sorted(root.glob("*/*/mappings.yaml"))
     if not mapping_paths:
         raise CapabilityGraphError(f"{root}: no normalized mappings.yaml files found")
 
+    from .mapping_schema import MappingSchemaError, validate_terminal_payload
+    from alertissimo.data_layer.semantic_model import SemanticPathModel
+
+    semantic_model = None
     for mapping_path in mapping_paths:
         endpoint_path = mapping_path.with_name("endpoints.yaml")
         unmapped_path = mapping_path.with_name("unmapped_fields.yaml")
@@ -291,6 +440,15 @@ def build_capability_graph(registry_root: Path | str | None = None) -> Capabilit
             raise CapabilityGraphError(f"{endpoint_path}: broker/origin do not match mappings.yaml")
 
         endpoint_defs = _dict(endpoints_doc.get("endpoints"), f"{endpoint_path}: endpoints")
+        transport_defaults = _dict(
+            endpoints_doc.get("transport_defaults") or {}, f"{endpoint_path}: transport_defaults"
+        )
+        provider_fixed_params = _dict(
+            transport_defaults.get("fixed_params", {}), f"{endpoint_path}: fixed_params"
+        )
+        recipe_providers[mapping_path.parent] = (
+            broker, origin, endpoint_defs, transport_defaults,
+        )
         for endpoint, raw_spec in endpoint_defs.items():
             if not isinstance(endpoint, str):
                 raise CapabilityGraphError(f"{endpoint_path}: endpoint names must be strings")
@@ -312,6 +470,12 @@ def build_capability_graph(registry_root: Path | str | None = None) -> Capabilit
             if supports_projection and not isinstance(projection_param, str):
                 raise CapabilityGraphError(f"{endpoint_path}: projected endpoint requires a param")
             output = _dict(spec.get("output", {}), f"{endpoint_path}: endpoint {endpoint!r} output")
+            try:
+                validate_output_warnings(
+                    output.get("warnings", []), source=f"{endpoint_path}: {endpoint}.output.warnings",
+                )
+            except ValueError as error:
+                raise CapabilityGraphError(str(error)) from error
             output_type = output.get("type")
             if output_type is not None and not isinstance(output_type, str):
                 raise CapabilityGraphError(f"{endpoint_path}: output type must be a string")
@@ -328,6 +492,10 @@ def build_capability_graph(registry_root: Path | str | None = None) -> Capabilit
                 and declaration["binding"].get("collection") is not None
                 for role in _parameter_binding_roles(declaration)
             }))
+            fixed_params = {
+                **provider_fixed_params,
+                **_dict(transport.get("fixed_params", {}), f"{endpoint_path}: endpoint {endpoint!r} fixed_params"),
+            }
             endpoint_items.append(EndpointCapability(
                 broker, origin, endpoint, path, method,
                 _strings(spec.get("operation_types"), f"{endpoint_path}: operation_types"),
@@ -336,6 +504,16 @@ def build_capability_graph(registry_root: Path | str | None = None) -> Capabilit
                 projection_param, supports_projection, output_type,
                 binding_roles,
                 collection_binding_roles,
+                tuple(sorted(
+                    name for name, declaration in params.items()
+                    if isinstance(declaration, dict) and declaration.get("role") == "output_format"
+                )),
+                tuple(sorted(
+                    name for name, declaration in params.items()
+                    if isinstance(declaration, dict) and declaration.get("required")
+                    and declaration.get("default") is None and name not in fixed_params
+                )),
+                data_availability=spec.get("data_availability"),
             ))
 
         payload_defs = _dict(mappings_doc.get("payloads"), f"{mapping_path}: payloads")
@@ -351,15 +529,42 @@ def build_capability_graph(registry_root: Path | str | None = None) -> Capabilit
             if not isinstance(payload_key, str) or not isinstance(payload_path, str):
                 raise CapabilityGraphError(f"{mapping_path}: payload key/path must be strings")
             payload_lookup[payload_key] = (endpoint, payload_path)
-            payload_items.append(PayloadCapability(broker, origin, payload_key, endpoint, payload_path))
+            partition = _dict(spec.get("object_partition") or {}, f"{mapping_path}: payload {payload_key!r} partition")
+            payload_items.append(PayloadCapability(
+                broker, origin, payload_key, endpoint, payload_path,
+                partition.get("mode"), partition.get("field"),
+            ))
+
+            if {"assembly", "terminal_values", "row_filter", "crossmatch_distance_tolerance_arcsec"} & spec.keys():
+                if semantic_model is None:
+                    semantic_model = SemanticPathModel.from_ontology()
+                try:
+                    validate_terminal_payload(spec, semantic_model, f"{mapping_path}: payload {payload_key!r}",
+                                              endpoint_defs[endpoint])
+                except MappingSchemaError as exc:
+                    raise CapabilityGraphError(str(exc)) from exc
+            if "assembly" in spec:
+                assembly = spec["assembly"]
+                record = assembly["record"]
+                outputs = {
+                    "identity.object_id": assembly["request_identity"],
+                    "provenance.channel.science_version": assembly["version_field"],
+                }
+                for terminal in prepare_terminal_values(spec):
+                    outputs.update(dict.fromkeys(terminal.paths(), terminal.value_field))
+                for relative, raw_field in outputs.items():
+                    field_items.append(FieldMappingCapability(
+                        broker, origin, f"{record}.{relative}", record, relative,
+                        payload_key, raw_field, f"{payload_key}#{raw_field}", endpoint, payload_path,
+                    ))
 
         mappings = _dict(mappings_doc.get("mappings"), f"{mapping_path}: mappings")
-        canonical_mapped_paths: set[str] = set()
+        transforms = _dict(mappings_doc.get("transforms", {}), f"{mapping_path}: transforms")
         for semantic_path, refs in mappings.items():
             if not isinstance(semantic_path, str) or not isinstance(refs, list) or not refs:
                 raise CapabilityGraphError(f"{mapping_path}: invalid mapping {semantic_path!r}")
-            canonical_mapped_paths.add(canonical_semantic_path(semantic_path))
             record_type, relative_path = split_semantic_path(semantic_path)
+            specifications = _dict(transforms.get(semantic_path, {}), f"{mapping_path}: transform {semantic_path!r}")
             for raw_ref in refs:
                 if not isinstance(raw_ref, str) or raw_ref.count("#") != 1:
                     raise CapabilityGraphError(
@@ -375,77 +580,13 @@ def build_capability_graph(registry_root: Path | str | None = None) -> Capabilit
                         f"{mapping_path}: mapping ref {raw_ref!r} uses unknown payload"
                     )
                 endpoint, payload_path = payload_lookup[payload_key]
+                specification = _dict(specifications.get(raw_ref, {}), f"{mapping_path}: transform {raw_ref!r}")
                 field_items.append(FieldMappingCapability(
                     broker, origin, semantic_path, record_type, relative_path,
                     payload_key, raw_field, raw_ref, endpoint, payload_path,
+                    count_scope=specification.get("count_scope"),
                 ))
 
-        request_path = mapping_path.with_name("request_mappings.yaml")
-        if request_path.is_file():
-            request_doc = _load_mapping(request_path)
-            if request_doc.get("broker") != broker or request_doc.get("origin") != origin:
-                raise CapabilityGraphError(
-                    f"{request_path}: broker/origin do not match mappings.yaml"
-                )
-            constraints = _dict(
-                request_doc.get("constraints", {}), f"{request_path}: constraints"
-            )
-            for endpoint, raw_parameters in constraints.items():
-                if endpoint not in endpoint_defs:
-                    raise CapabilityGraphError(
-                        f"{request_path}: unknown endpoint {endpoint!r}"
-                    )
-                endpoint_spec = _dict(
-                    endpoint_defs[endpoint], f"{endpoint_path}: endpoint {endpoint!r}"
-                )
-                endpoint_params = _dict(
-                    endpoint_spec.get("params", {}),
-                    f"{endpoint_path}: endpoint {endpoint!r} params",
-                )
-                server_filters = set(
-                    _strings(
-                        endpoint_spec.get("server_filters"),
-                        f"{endpoint_path}: endpoint {endpoint!r} server_filters",
-                    )
-                )
-                parameters = _dict(
-                    raw_parameters, f"{request_path}: endpoint {endpoint!r}"
-                )
-                for parameter, raw_constraint in parameters.items():
-                    if parameter not in endpoint_params:
-                        raise CapabilityGraphError(
-                            f"{request_path}: {endpoint}.{parameter} is not a declared parameter"
-                        )
-                    if parameter not in server_filters:
-                        raise CapabilityGraphError(
-                            f"{request_path}: {endpoint}.{parameter} is not a server filter"
-                        )
-                    constraint = _dict(
-                        raw_constraint,
-                        f"{request_path}: {endpoint}.{parameter}",
-                    )
-                    semantic_path = constraint.get("semantic_path")
-                    operator = constraint.get("operator")
-                    if not isinstance(semantic_path, str) or semantic_path not in canonical_mapped_paths:
-                        raise CapabilityGraphError(
-                            f"{request_path}: {endpoint}.{parameter} must reference an existing ontology mapping"
-                        )
-                    if operator not in {"=", "!=", "<", "<=", ">", ">="}:
-                        raise CapabilityGraphError(
-                            f"{request_path}: {endpoint}.{parameter} has invalid operator {operator!r}"
-                        )
-                    request_items.append(
-                        RequestConstraintCapability(
-                            broker=broker,
-                            origin=origin,
-                            endpoint=endpoint,
-                            parameter=parameter,
-                            semantic_path=semantic_path,
-                            operator=operator,
-                        )
-                    )
-
-        transforms = _dict(mappings_doc.get("transforms", {}), f"{mapping_path}: transforms")
         for semantic_path, raw_transforms in transforms.items():
             if semantic_path not in mappings:
                 raise CapabilityGraphError(
@@ -477,9 +618,6 @@ def build_capability_graph(registry_root: Path | str | None = None) -> Capabilit
         x.broker, x.origin, x.semantic_record_type, x.semantic_path, x.raw_ref, x.payload_key
     ))
     transform_items.sort(key=lambda x: (x.broker, x.origin, x.semantic_path, x.raw_ref))
-    request_items.sort(
-        key=lambda x: (x.broker, x.origin, x.endpoint, x.parameter, x.semantic_path)
-    )
 
     grouped: dict[tuple[str, str, str], tuple[set[str], set[str]]] = {}
     for field in field_items:
@@ -492,9 +630,33 @@ def build_capability_graph(registry_root: Path | str | None = None) -> Capabilit
         SemanticRecordCapability(broker, origin, record_type, tuple(sorted(endpoints)), tuple(sorted(fields)))
         for (broker, origin, record_type), (endpoints, fields) in sorted(grouped.items())
     )
-    return CapabilityGraph(
+    graph = CapabilityGraph(
         tuple(endpoint_items), tuple(payload_items), tuple(field_items),
-        tuple(transform_items), record_items, tuple(request_items),
+        tuple(transform_items), record_items,
+    )
+    request_items: list[RequestConstraintCapability] = []
+    recipes, selections = [], []
+    for recipe_path in sorted(root.glob("*/*/capabilities.yaml")):
+        if recipe_path.parent not in recipe_providers:
+            raise CapabilityGraphError(f"{recipe_path}: no normalized provider contracts")
+        broker, origin, endpoint_defs, transport_defaults = recipe_providers[recipe_path.parent]
+        try:
+            provider = load_provider_capabilities(
+                recipe_path, graph, endpoint_defs, broker=broker, origin=origin,
+                transport_defaults=transport_defaults,
+            )
+            recipes.extend(provider.recipes)
+            request_items.extend(provider.predicate_bindings)
+            selections.extend(provider.latest_selections)
+        except RecipeRegistryError as exc:
+            raise CapabilityGraphError(str(exc)) from exc
+    return replace(
+        graph, recipe_capabilities=tuple(recipes),
+        latest_selection_capabilities=tuple(selections),
+        request_constraint_capabilities=tuple(sorted(
+            request_items,
+            key=lambda x: (x.broker, x.origin, x.endpoint, x.parameter, x.semantic_path),
+        )),
     )
 
 
@@ -502,6 +664,7 @@ __all__ = [
     "CapabilityGraph", "CapabilityGraphError", "EndpointCapability",
     "FieldMappingCapability", "PayloadCapability", "RequestConstraintCapability",
     "SemanticRecordCapability", "TransformCapability", "build_capability_graph",
+    "RecipeCapability",
     "canonical_semantic_noun", "canonical_semantic_path",
     "semantic_record_noun_matches", "split_semantic_path",
 ]

@@ -12,7 +12,7 @@ from tools.audit_payload_mapping_coverage import audit_payload
 
 FIXTURES = Path(__file__).parent / "fixtures" / "alerce" / "lsst"
 MAPPINGS = Path(__file__).parents[1] / "alertissimo/data_layer/providers/alerce/lsst/mappings.yaml"
-ENDPOINTS = ("query_objects", "query_object", "query_detections", "query_non_detections", "query_forced_photometry", "query_lightcurve", "query_probabilities")
+ENDPOINTS = ("query_objects", "query_object", "query_detections", "query_non_detections", "query_forced_photometry", "query_lightcurve", "query_probabilities", "query_magstats")
 
 def fixture(endpoint): return json.loads((FIXTURES / f"{endpoint}.json").read_text())
 def build(endpoint, payload):
@@ -38,7 +38,7 @@ def test_authoritative_shapes_and_forced_count_discrepancy():
 def test_query_object_builds_only_the_clean_summary():
     p=build("query_object",fixture("query_object")); assert len(p.records)==1
     r=p.records[0]; assert r.semantic_type=="summary@lsst:alerce"
-    assert dict(r.fields)=={"identity.object_id":170587117485817955,"position.ra":62.45763123249455,"position.dec":-48.481492749718534,"position.ra_error":4.146258333646398e-06,"position.dec_error":3.97436696170811e-06,"time.first_mjd":61217.42118006405,"time.last_mjd":61235.41918367943,"time.timespan_days":17.998003615379275,"detection_count":16}
+    assert dict(r.fields)=={"identity.object_id":170587117485817955,"position.ra":62.45763123249455,"position.dec":-48.481492749718534,"position.ra.error":4.146258333646398e-06,"position.dec.error":3.97436696170811e-06,"time.first_mjd":61217.42118006405,"time.last_mjd":61235.41918367943,"time.timespan_days":17.998003615379275,"detection_count":16}
     assert not any(x.semantic_type.startswith("classification@") for x in p.records); assert p.edges==()
 
 def test_query_objects_same_oid_preserves_object_position_classifier_records_and_row_association():
@@ -60,12 +60,16 @@ def test_query_objects_same_oid_preserves_object_position_classifier_records_and
         "classification@stamp_classifier_rubin_beta:alerce",
     }
     assert {record.fields["best.class"] for record in classifications} == {"SN", "AGN"}
+    assert all(record.fields["best.rank"] == rows[record.internal_source.payload_index]["ranking"]
+               for record in classifications)
     assert len(summaries) == 2
     assert all(
         dict(record.fields) == {
             "identity.object_id": 170587117485817955,
             "position.ra": 62.45763123249455,
             "position.dec": -48.481492749718534,
+            "time.first_mjd": 61217.42118006405,
+            "time.last_mjd": 61235.41918367943,
         }
         for record in summaries
     )
@@ -95,13 +99,13 @@ def test_real_detection_maps_safe_identity_astrometry_photometry_and_provenance(
     assert f["image_metrics.is_positive"] is True
     assert f["time.processed_mjd"] == row["timeProcessedMjdTai"] == 61217.42270213738
     assert f["time.invalidated_mjd"] is None
-    assert f["forced_photometry.g.psf.flux"] == row["scienceFlux"] == 4041.9963
-    assert f["forced_photometry.g.psf.flux.error"] == row["scienceFluxErr"] == 136.00594
+    assert f["science_image.forced_photometry.g.psf.flux"] == row["scienceFlux"] == 4041.9963
+    assert f["science_image.forced_photometry.g.psf.flux.error"] == row["scienceFluxErr"] == 136.00594
     assert f["reference_image.forced_photometry.g.psf.flux"] == row["templateFlux"] == 1294.5573
     assert f["reference_image.forced_photometry.g.psf.flux.error"] == row["templateFluxErr"] == 37.687428
-    assert f["forced_photometry.g.psf.flags.failed"] is False
-    assert f["forced_photometry.g.psf.flags.edge"] is False
-    assert f["forced_photometry.g.psf.flags.no_good_pixels"] is False
+    assert f["science_image.forced_photometry.g.psf.flags.failed"] is False
+    assert f["science_image.forced_photometry.g.psf.flags.edge"] is False
+    assert f["science_image.forced_photometry.g.psf.flags.no_good_pixels"] is False
 
 def test_later_detection_proves_object_and_measurement_id_are_distinct_integers():
     row = fixture("query_detections")[1]
@@ -184,7 +188,7 @@ def test_unsupported_psf_flag_value_is_omitted_instead_of_coerced_to_false(endpo
 
 def test_real_forced_row_maps_canonical_forced_photometry_branch():
     row=fixture("query_forced_photometry")[0]; p=build("query_forced_photometry",[row]); f=dict(p.records[0].fields)
-    assert p.records[0].semantic_type=="detection@lsst:alerce"
+    assert p.records[0].semantic_type=="measurement@lsst:alerce"
     assert f["forced_photometry.i.psf.flux"]==3118.2173 and f["forced_photometry.i.psf.flux.error"]==256.24115
     assert f["time.mjd"]==61217.425639118446 and f["identity.visit_id"]==2026062500656 and p.edges==()
 
@@ -207,7 +211,7 @@ def test_shared_rubin_detection_fields_converge_with_antares_semantic_paths():
         matches = [
             target.split(f"@lsst:{provider}.", 1)[1]
             for target, sources in registries[provider].items()
-            if raw in sources and target.startswith(f"detection@lsst:{provider}.")
+            if raw in sources and target.startswith(f"measurement@lsst:{provider}.")
         ]
         assert len(matches) == 1
         return matches[0]
@@ -246,12 +250,22 @@ def test_shared_rubin_detection_fields_converge_with_antares_semantic_paths():
 def test_probability_row_is_classifier_produced_assessment_not_computed_best():
     row=fixture("query_probabilities")[0]; r=build("query_probabilities",[row]).records[0]
     assert r.semantic_type=="classification@stamp_classifier_rubin_beta:alerce"
-    assert dict(r.fields)=={"provenance.producer.name":"stamp_classifier_rubin_beta","provenance.producer.version":201,"assessment.sn.class":"SN","assessment.sn.probability":0.1623767}
+    assert dict(r.fields)=={"provenance.producer.name":"stamp_classifier_rubin_beta","provenance.producer.version":201,"assessment.SN.class":"SN","assessment.SN.probability":0.1623767,"assessment.SN.rank":2,"assessment.SN.taxon":(2220,2242,2246)}
     assert "best.class" not in r.fields
+
+
+def test_per_output_taxon_respects_the_pinned_rubin_classifier_version():
+    reviewed = next(row for row in fixture("query_probabilities")
+                    if row["classifier_version"] == 202 and row["class_name"] == "SN")
+    supported = build("query_probabilities", [reviewed]).records[0]
+    unsupported = build("query_probabilities", [{**reviewed, "classifier_version": "202"}]).records[0]
+    assert supported.get("assessment.SN.taxon") == (2220, 2242, 2246)
+    assert unsupported.get("assessment.SN.class") == "SN"
+    assert not unsupported.has("assessment.SN.taxon")
 
 def test_lightcurve_delegates_all_three_branches_without_edges():
     p=build("query_lightcurve",fixture("query_lightcurve"))
-    detections=[r for r in p.records if r.semantic_type=="detection@lsst:alerce"]
+    detections=[r for r in p.records if r.semantic_type=="measurement@lsst:alerce"]
     lightcurves=[r for r in p.records if r.semantic_type=="lightcurve@lsst:alerce"]
     assert len(detections)==26
     assert len(lightcurves)==1
@@ -261,5 +275,26 @@ def test_lightcurve_delegates_all_three_branches_without_edges():
     assert len(lightcurves[0].fields["forced_photometry_points"])==10
     assert p.edges==()
 
-def test_unsupported_methods_have_no_active_payload_definitions():
-    text=MAPPINGS.read_text(); assert "query_magstats:" not in text and "query_features:" not in text
+def test_legacy_forced_flux_and_rounded_astrometry_stay_out_of_rubin_magstats_summary():
+    row, = fixture("query_magstats")
+    fields = build("query_magstats", [dict(row, g_fpFluxMean=123.0, g_fpFluxMeanErr=7.0)]).records[0].fields
+    assert fields["identity.object_id"] == row["oid"]
+    assert fields["time.snapshot_mjd"] == row["validityStartMjdTai"]
+    assert fields["photometry.g.psf.flux.measurement_count"] == 5
+    assert fields["photometry.u.psf.flux.measurement_count"] == 0
+    assert "photometry.u.psf.flux.mean" not in fields
+    assert "photometry.z.psf.flux.maximum_slope" not in fields
+    assert fields["science_image.forced_photometry.g.psf.flux.mean"] == row["g_scienceFluxMean"]
+    assert fields["science_image.forced_photometry.g.psf.flux.mean.error"] == row["g_scienceFluxMeanErr"]
+    assert not any(key.startswith("position.") for key in fields)
+    assert {"time.first_mjd", "time.last_mjd", "detection_count"}.isdisjoint(fields)
+
+    # The large positive native slopes are consistent with close observations
+    # in the matching detection capture. The i-band slope is signed.
+    detections = fixture("query_detections")
+    for band in "gri":
+        ordered = sorted((entry["mjd"], entry["psfFlux"])
+                         for entry in detections if entry["band_name"] == band)
+        maximum = max((bflux - aflux) / (btime - atime)
+                      for (atime, aflux), (btime, bflux) in zip(ordered, ordered[1:]))
+        assert fields[f"photometry.{band}.psf.flux.maximum_slope"] == pytest.approx(maximum, rel=1e-5)

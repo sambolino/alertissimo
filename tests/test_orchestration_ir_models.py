@@ -9,7 +9,7 @@ from alertissimo.orchestration.ir import (
     ActionStep, AggregateStep, AnalyzeStep, ClassifyStep, CompareStep,
     ConeSearchStep, ConfirmStep, ExportStep, FilterStep, FollowupRequestStep,
     GetClassificationStep, GetCrossmatchStep, GetCutoutStep, GetDataProductStep,
-    GetForcedPhotometryStep, GetLightcurveStep, GetSpectrumStep, GetStep,
+    GetForcedPhotometryStep, GetLightcurveStep, GetMeasurementStep, GetSpectrumStep, GetStep,
     LightcurveStep, LookupStep, MatchStep, MethodAnalysisStep, MonitorStep,
     NotifyStep, SearchStep, SemanticSearchStep, Source, SqlQueryStep, TimeContext,
     Step, TargetKind, TargetSelector, UtilityScoreStep, WorkflowIR,
@@ -26,9 +26,10 @@ def concrete_steps():
             sources=[source],
         ),
         SemanticSearchStep(semantic_type="summary", criteria={"classification": "SN"}, time_context=time),
-        ConeSearchStep(semantic_type="detection", ra=12.5, dec=-20, radius=0.1),
+        ConeSearchStep(semantic_type="measurement", ra=12.5, dec=-20, radius=0.1),
         SqlQueryStep(semantic_type="classification", query="SELECT class FROM classifications"),
         FilterStep(criteria={"magnitude": {"lt": 20}}),
+        GetMeasurementStep(target=TargetSelector(ids=["target"], kind="object")),
         GetLightcurveStep(target=TargetSelector(ids=["target"], kind="object"), bands=["g", "r"], time_context=time),
         GetCrossmatchStep(target=TargetSelector(ids=["target"], kind="object"), catalog="gaia", radius=1.0),
         GetCutoutStep(target=TargetSelector(ids=["target"], kind="object"), format="fits", size=30),
@@ -57,20 +58,20 @@ def concrete_steps():
 
 def test_constructs_every_concrete_step():
     steps = concrete_steps()
-    assert len(steps) == 24
+    assert len(steps) == 25
     assert len({step.op for step in steps}) == len(steps)
 
 
 def test_hierarchies_express_operation_concepts():
     searches = [
         SemanticSearchStep(semantic_type="summary"),
-        ConeSearchStep(semantic_type="detection", ra=1, dec=2, radius=0.1),
+        ConeSearchStep(semantic_type="measurement", ra=1, dec=2, radius=0.1),
         SqlQueryStep(semantic_type="classification", query="SELECT class FROM records"),
     ]
     assert all(isinstance(step, SearchStep) for step in searches)
     assert not issubclass(FilterStep, SearchStep)
 
-    get_types = (GetLightcurveStep, GetCrossmatchStep, GetCutoutStep,
+    get_types = (GetMeasurementStep, GetLightcurveStep, GetCrossmatchStep, GetCutoutStep,
                  GetForcedPhotometryStep, GetClassificationStep, GetSpectrumStep,
                  GetDataProductStep)
     assert all(issubclass(step_type, GetStep) for step_type in get_types)
@@ -171,7 +172,7 @@ def test_time_context_rejects_reversed_range():
 ])
 def test_cone_search_rejects_invalid_coordinates_or_radius(kwargs):
     with pytest.raises(ValidationError):
-        ConeSearchStep(semantic_type="detection", **kwargs)
+        ConeSearchStep(semantic_type="measurement", **kwargs)
 
 
 def test_crossmatch_radius_must_be_positive():
@@ -273,3 +274,60 @@ def test_compare_comparison_target_validation_and_deferred_entity_context():
         CompareStep(comparison_target="  ")
     with pytest.raises(ValidationError):
         CompareStep(target="classification")
+
+
+@pytest.mark.parametrize("producer", [None, "lc_classifier_bhrf_forced_phot"])
+def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+    import json
+    from pydantic import TypeAdapter
+
+    source = Source(broker="alerce", origin="ztf", producer=producer)
+    workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+    raw = workflow.model_dump(mode="json")
+    assert workflow.dsl_version == 41
+    assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+    assert WorkflowIR.model_validate(raw) == workflow
+    assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+    assert TypeAdapter(list[WorkflowIR]).validate_json(json.dumps([raw])) == [workflow]
+
+
+@pytest.mark.parametrize("step", [item for item in concrete_steps() if not isinstance(item, ConfirmStep)],
+                         ids=lambda item: item.op)
+def test_classifier_producer_is_rejected_on_every_non_confirm_source(step):
+    raw = step.model_dump()
+    raw["sources"] = [{"broker": "alerce", "origin": "ztf", "producer": "lc_classifier"}]
+    with pytest.raises(ValidationError, match="permitted only in ConfirmStep"):
+        type(step).model_validate(raw)
+
+
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
+def test_producer_voice_older_workflow_requires_recompile_on_all_load_paths(version):
+    import json
+    from pydantic import TypeAdapter
+    from alertissimo.orchestration.runtime.models import WorkflowRun
+
+    raw = {"dsl_version": version, "steps": [{"op": "confirm", "sources": [{
+        "broker": "alerce", "origin": "ztf", "producer": "lc_classifier",
+    }]}]}
+    adapter = TypeAdapter(list[WorkflowIR])
+    for load in (
+        lambda: WorkflowIR(**raw),
+        lambda: WorkflowIR.model_validate(raw),
+        lambda: WorkflowIR.model_validate_json(json.dumps(raw)),
+        lambda: WorkflowRun.model_validate({"workflow": raw, "steps": []}),
+        lambda: adapter.validate_python([raw]),
+        lambda: adapter.validate_json(json.dumps([raw])),
+    ):
+        with pytest.raises(ValidationError, match="meaning changed in version 7; recompile"):
+            load()
+
+
+def test_version_six_runtime_refuses_version_seven_producer_workflow(monkeypatch):
+    from alertissimo.orchestration.ir import models
+
+    saved = WorkflowIR(steps=[ConfirmStep(sources=[
+        Source(broker="alerce", origin="ztf", producer="lc_classifier"),
+    ])], dsl_version=7).model_dump_json()
+    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 6)
+    with pytest.raises(ValidationError, match="newer than supported"):
+        WorkflowIR.model_validate_json(saved)

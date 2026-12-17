@@ -3,9 +3,21 @@ name: Semantic registry
 on:
   pull_request:
     paths:
+      - '**/*.md'
+      - 'scripts/audit_classifiers.py'
+      - 'tests/test_audit_classifiers.py'
+      - 'tests/fixtures/classifiers/**'
+      - '.github/workflows/classifier-audit.yml'
+      - 'scripts/ci_change_scope.py'
+      - 'tests/test_ci_change_scope.py'
       - 'alertissimo/data_layer/**'
+      - 'alertissimo/orchestration/confirmation/**'
       - 'tests/test_mapping_schema.py'
+      - 'tests/test_classification_headline_policy.py'
+      - 'tests/test_tns_classification.py'
+      - 'tests/test_classification_headline_integration.py'
       - 'tests/test_semantic_paths.py'
+      - 'tests/test_semantic_families.py'
       - 'tests/test_semantic_model_validation.py'
       - 'tests/test_semantic_record_builder.py'
       - 'tests/test_normalization_cardinality.py'
@@ -18,12 +30,34 @@ on:
       - 'tests/test_orchestration_ir_models.py'
       - 'tests/test_orchestration_binding.py'
       - 'tests/test_orchestration_capability_validation.py'
+      - 'tests/test_orchestration_classification_recipes.py'
+      - 'tests/test_orchestration_fink_lsst_classification.py'
+      - 'tests/test_orchestration_lasair_classification.py'
+      - 'tests/test_orchestration_crossmatch_capability.py'
+      - 'tests/test_orchestration_crossmatch_recipes.py'
+      - 'tests/test_orchestration_product_recipes.py'
+      - 'tests/test_orchestration_fink_cutouts.py'
+      - 'tests/test_orchestration_predicate_recipes.py'
+      - 'tests/test_orchestration_selection_recipes.py'
+      - 'tests/test_dsl_latest_evidence.py'
+      - 'tests/test_dsl_temporal_evidence.py'
+      - 'tests/test_dsl_mixed_evidence.py'
+      - 'tests/test_dsl_multi_broker_cone_evidence.py'
+      - 'tests/test_orchestration_search_recipes.py'
+      - 'tests/test_orchestration_confirmation_recipes.py'
+      - 'tests/test_orchestration_sql_recipes.py'
       - 'tests/test_orchestration_planner.py'
       - 'tests/test_orchestration_runner.py'
       - 'tests/test_orchestration_runtime.py'
       - 'tests/test_capability_graph.py'
+      - 'tests/test_recipe_registry.py'
+      - 'tests/test_request_transforms.py'
       - 'tests/test_endpoint_execution.py'
+      - 'tests/test_orchestration_endpoint_pagination.py'
       - 'tests/test_lasair_registry_architecture.py'
+      - 'tests/test_antares_registry_architecture.py'
+      - 'tests/test_fink_registry_architecture.py'
+      - 'tests/test_alerce_registry_architecture.py'
       - 'tests/test_lasair_ztf_live_capture.py'
       - 'tests/test_lasair_lsst_live_capture.py'
       - 'tests/test_lasair_payload_example.py'
@@ -32,6 +66,7 @@ on:
       - 'tests/test_alerce_classification_mappings.py'
       - 'tests/test_alerce_lsst_authoritative_payloads.py'
       - 'tests/test_alerce_ztf_authoritative_payloads.py'
+      - 'tests/test_alerce_reference_distance_units.py'
       - 'tests/test_payload_mapping_coverage.py'
       - 'tests/test_ui_fixtures.py'
       - 'examples/build_lasair_portfolio_from_payload.py'
@@ -41,6 +76,8 @@ on:
       - 'scripts/smoke/**'
       - 'tests/test_smoke_scenarios.py'
       - 'tests/test_antares_ztf_authoritative_payloads.py'
+      - 'tests/test_antares_ztf_classification_context.py'
+      - 'tests/test_reference_workflow_material.py'
       - 'tests/test_fink_ztf_authoritative_payloads.py'
       - 'tests/test_fink_lsst_authoritative_payloads.py'
       - 'tests/fixtures/fink/**'
@@ -52,21 +89,51 @@ on:
       - '.github/workflows/semantic-registry.yml'
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
+    # Run the full suites on the final integration-to-main PR, or on demand.
+    if: github.event_name != 'pull_request' || github.base_ref != 'integration/classification-headlines'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install CI scope dependencies
+        run: python -m pip install --disable-pip-version-check pytest pytest-xdist pytest-timeout PyYAML
+      - name: Verify CI scope contracts
+        run: PYTHONPATH=. python -m pytest -q -n auto --dist loadfile --timeout=600 --durations=25 tests/test_ci_change_scope.py
+      - name: Classify pull request changes
+        id: scope
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python scripts/ci_change_scope.py --event "$CI_EVENT" --base "$CI_BASE_SHA"
       - name: Install focused test dependencies
-        run: python -m pip install --disable-pip-version-check pytest PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1'
+        if: steps.scope.outputs.run_backend == 'true'
+        # test_ui_fixtures imports ui_portfolios; match the UI job's dataframe dependencies.
+        run: >-
+          python -m pip install --disable-pip-version-check
+          pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+          'pandas==2.2.3' 'numpy>=2.0.0,<2.1.0'
+          'astropy>=6.1.4'
       - name: Run semantic core and Lasair live-capture tests
+        if: steps.scope.outputs.run_backend == 'true'
         run: |
-          PYTHONPATH=. pytest -q \
+          PYTHONPATH=. pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
             tests/test_mapping_schema.py \
+            tests/test_classification_headline_policy.py \
+            tests/test_tns_classification.py \
+            tests/test_audit_classifiers.py \
+            tests/test_classification_headline_integration.py \
             tests/test_semantic_paths.py \
+            tests/test_semantic_families.py \
             tests/test_semantic_model_validation.py \
             tests/test_semantic_record_builder.py \
             tests/test_normalization_cardinality.py \
@@ -79,19 +146,44 @@ jobs:
             tests/test_orchestration_ir_models.py \
             tests/test_orchestration_binding.py \
             tests/test_orchestration_capability_validation.py \
+            tests/test_orchestration_classification_recipes.py \
+            tests/test_orchestration_fink_lsst_classification.py \
+            tests/test_orchestration_lasair_classification.py \
+            tests/test_orchestration_crossmatch_capability.py \
+            tests/test_orchestration_crossmatch_recipes.py \
+            tests/test_orchestration_product_recipes.py \
+            tests/test_orchestration_fink_cutouts.py \
+            tests/test_orchestration_predicate_recipes.py \
+            tests/test_orchestration_selection_recipes.py \
+            tests/test_dsl_latest_evidence.py \
+            tests/test_dsl_temporal_evidence.py \
+            tests/test_dsl_mixed_evidence.py \
+            tests/test_dsl_multi_broker_cone_evidence.py \
+            tests/test_orchestration_search_recipes.py \
+            tests/test_orchestration_confirmation_recipes.py \
+            tests/test_orchestration_sql_recipes.py \
             tests/test_orchestration_planner.py \
             tests/test_orchestration_runner.py \
             tests/test_orchestration_runtime.py \
             tests/test_capability_graph.py \
+            tests/test_recipe_registry.py \
+            tests/test_request_transforms.py \
             tests/test_endpoint_execution.py \
+            tests/test_orchestration_endpoint_pagination.py \
             tests/test_antares_ztf_authoritative_payloads.py \
+            tests/test_antares_ztf_classification_context.py \
+            tests/test_reference_workflow_material.py \
             tests/test_fink_ztf_authoritative_payloads.py \
             tests/test_fink_lsst_authoritative_payloads.py \
             tests/test_lasair_registry_architecture.py \
+            tests/test_antares_registry_architecture.py \
+            tests/test_fink_registry_architecture.py \
+            tests/test_alerce_registry_architecture.py \
             tests/test_lasair_ztf_live_capture.py \
             tests/test_alerce_classification_mappings.py \
             tests/test_alerce_lsst_authoritative_payloads.py \
             tests/test_alerce_ztf_authoritative_payloads.py \
+            tests/test_alerce_reference_distance_units.py \
             tests/test_lasair_lsst_live_capture.py \
             tests/test_lasair_payload_example.py \
             tests/test_lasair_ztf_authoritative_payloads.py \
@@ -100,4 +192,5 @@ jobs:
             tests/test_ui_fixtures.py \
             tests/test_smoke_scenarios.py
       - name: Validate every provider mapping
+        if: steps.scope.outputs.run_backend == 'true'
         run: PYTHONPATH=. python -m alertissimo.data_layer.runtime.mapping_schema --all

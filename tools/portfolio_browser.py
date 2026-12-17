@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass, field
 import html
 import json
 import sys
@@ -53,39 +54,51 @@ def _value_kind(value: Any) -> str:
     return "string"
 
 
-def _field_tree(fields: dict[str, Any]) -> dict[str, Any]:
-    """Turn dot-separated field paths into a nested dictionary."""
-    tree: dict[str, Any] = {}
+_MISSING = object()
+
+
+@dataclass
+class _FieldNode:
+    value: Any = _MISSING
+    children: dict[str, _FieldNode] = field(default_factory=dict)
+
+
+def _field_tree(fields: dict[str, Any]) -> dict[str, _FieldNode]:
+    """Keep a node's own value alongside any child fields."""
+    root = _FieldNode()
     for path, value in fields.items():
-        branch = tree
-        segments = path.split(".")
-        for segment in segments[:-1]:
-            branch = branch.setdefault(segment, {})
-        branch[segments[-1]] = value
-    return tree
+        node = root
+        for segment in path.split("."):
+            node = node.children.setdefault(segment, _FieldNode())
+        node.value = value
+    return root.children
 
 
-def _render_field_tree(tree: dict[str, Any], prefix: str = "", semantic_type: str = "") -> str:
+def _render_field_tree(tree: dict[str, _FieldNode], prefix: str = "", semantic_type: str = "") -> str:
     """Render a nested field tree with collapsible branches and searchable leaves."""
     parts: list[str] = []
-    for key, value in tree.items():
+    for key, node in tree.items():
         path = f"{prefix}.{key}" if prefix else key
-        if isinstance(value, dict):
-            parts.append(
-                f'<details class="tree-node" open><summary><span class="folder-icon">◇</span>'
-                f'<span>{_text(key)}</span><code>{_text(path)}</code></summary>'
-                f'<div class="tree-children">{_render_field_tree(value, path, semantic_type)}</div></details>'
-            )
-        else:
-            formatted = _format_value(value)
+        own = ""
+        if node.value is not _MISSING:
+            formatted = _format_value(node.value)
             searchable = f"{path} {key} {formatted} {semantic_type}".lower()
-            kind = _value_kind(value)
-            parts.append(
+            kind = _value_kind(node.value)
+            own = (
                 f'<div class="field-leaf" data-search="{_text(searchable)}">'
                 f'<span class="field-key">{_text(key)}</span>'
                 f'<span class="full-path">{_text(path)}</span>'
                 f'<span class="value value-{kind}">{_text(formatted)}</span></div>'
             )
+        if node.children:
+            children = _render_field_tree(node.children, path, semantic_type)
+            parts.append(
+                f'<details class="tree-node" open><summary><span class="folder-icon">◇</span>'
+                f'<span>{_text(key)}</span><code>{_text(path)}</code></summary>'
+                f'<div class="tree-children">{own}{children}</div></details>'
+            )
+        else:
+            parts.append(own)
     return "".join(parts)
 
 
@@ -172,13 +185,13 @@ def render_portfolio_html(portfolio: dict[str, Any]) -> str:
           {_fields_tree(fields, semantic_type)}<p class="record-no-match empty">No matching fields.</p></article>''')
 
     record_html = "".join(
-        f'<details class="record-group" {"open" if base in ("summary", "detection") else ""}>'
+        f'<details class="record-group" {"open" if base in ("summary", "measurement") else ""}>'
         f'<summary>{_text(base)} ({len(record_cards[base])})</summary>'
         f'<div class="record-group-cards">{"".join(record_cards[base])}</div></details>'
         for base in bases
     ) or '<div class="empty-state"><strong>No records.</strong><span>This dossier does not contain semantic records yet.</span></div>'
     nav_html = "".join(
-        f'<details class="rail-record-group" {"open" if base in ("summary", "detection") else ""}>'
+        f'<details class="rail-record-group" {"open" if base in ("summary", "measurement") else ""}>'
         f'<summary>{_text(base)} ({len(navigation[base])})</summary>'
         f'{"".join(navigation[base])}</details>'
         for base in bases

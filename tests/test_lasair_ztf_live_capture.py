@@ -115,7 +115,7 @@ def test_live_object_and_plural_object_are_fully_accounted() -> None:
     assert tns.fields["separation.total"] == pytest.approx(0.12)
     assert tns.fields["photometry.r.mag"] == pytest.approx(19.7399)
     plural = _build("objects", objs)
-    assert len([r for r in plural.records if r.semantic_type == "detection@ztf:lasair"]) == 92
+    assert len([r for r in plural.records if r.semantic_type == "measurement@ztf:lasair"]) == 92
 
 
 def test_plural_objects_keep_nested_candidates_with_their_root() -> None:
@@ -138,7 +138,7 @@ def test_plural_objects_keep_nested_candidates_with_their_root() -> None:
     assert {
         object_id: len([
             record for record in portfolio.records
-            if record.semantic_type == "detection@ztf:lasair"
+            if record.semantic_type == "measurement@ztf:lasair"
         ])
         for object_id, portfolio in by_object_id.items()
     } == {first["objectId"]: len(first["candidates"]), second["objectId"]: 7}
@@ -160,7 +160,7 @@ def test_live_lightcurve_is_fully_accounted_with_detections_and_limits() -> None
     portfolio = _build("lightcurves", payload)
     detections = [
         record for record in portfolio.records
-        if record.semantic_type == "detection@ztf:lasair"
+        if record.semantic_type == "measurement@ztf:lasair"
     ]
     measured = next(
         record for record in detections
@@ -177,7 +177,7 @@ def test_live_lightcurve_is_fully_accounted_with_detections_and_limits() -> None
         if record.fields.get("photometry.g.limit.mag") == 19.93899917602539
     )
     upper_fields = dict(upper.fields)
-    assert "photometry.g.upper_limit" not in upper_fields
+    assert upper_fields["photometry.g.upper_limit"] is True
     assert "photometry.g.psf.mag" not in upper_fields
 
 
@@ -200,8 +200,8 @@ def test_live_fixed_query_projection_is_fully_accounted() -> None:
     )
     fields = dict(summary.fields)
     assert fields["identity.object_id"] == "ZTF20acpwljl"
-    assert fields["detection_count"] == 35
-    assert fields["time.first_mjd"] == pytest.approx(59165.43546300009)
+    assert "detection_count" not in fields
+    assert "time.first_mjd" not in fields
     assert fields["time.last_mjd"] == pytest.approx(59194.461053200066)
 
 
@@ -215,9 +215,9 @@ def test_live_plural_sherlock_object_shape_is_fully_accounted() -> None:
     semantic_types = {record.semantic_type for record in portfolio.records}
     assert "classification@sherlock:lasair" in semantic_types
     assert "crossmatch@sdss_2mass_ps1:lasair" in semantic_types
-    assert "crossmatch@twomass:lasair" in semantic_types
-    assert "crossmatch@panstarrs:lasair" in semantic_types
-    assert "crossmatch@sdss:lasair" in semantic_types
+    assert "crossmatch@twomass_psc:lasair" in semantic_types
+    assert "crossmatch@panstarrs_dr1:lasair" in semantic_types
+    assert "crossmatch@sdss_dr12:lasair" in semantic_types
 
 
 @pytest.mark.parametrize(

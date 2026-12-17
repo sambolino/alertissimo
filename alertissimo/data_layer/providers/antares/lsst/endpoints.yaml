@@ -1,10 +1,35 @@
 broker: antares
 origin: lsst
 endpoints:
-  get_by_lsst_dia_object_id:
-    path: antares_client.search.get_by_lsst_dia_object_id
+  latest_thumbnail_links:
+    citations: [none]
+    path: alertissimo.data_layer.execution.antares.latest_thumbnail_links
     method: python
-    description: Get one ANTARES locus by LSST diaObjectId using the official antares_client Python client.
+    description: Retrieve verified cutout links for the latest detection of one LSST object.
+    transport:
+      kind: python
+      fixed_params:
+        survey: lsst
+        thumbnail_url: https://api.antares.noirlab.edu/v2/alerts/{alert_id}/thumbnails
+        archive_urls:
+          - https://storage.googleapis.com/antares-production-lsst-stamps/
+    params:
+      object_id:
+        type: string
+        required: true
+        bind: target_id
+        description: Survey object identifier for the source history and its latest cutouts.
+    output:
+      type: object
+      item: cutout_links
+    server_filters: [object_id]
+    post_filter: false
+
+  get_by_lsst_dia_object_id:
+    citations: [none]
+    path: alertissimo.data_layer.execution.antares.get_by_lsst_dia_object_id
+    method: python
+    description: Get one ANTARES locus by LSST diaObjectId with the native catalogue-match response.
     params:
       lsst_object_id:
         required: true
@@ -14,12 +39,13 @@ endpoints:
     output:
       type: object_or_null
       item: locus
-    operation_types: [object_lookup, locus_lookup, object_summary, lightcurve_lookup]
+    operation_types: [locus_lookup, object_summary]
     server_filters: [lsst_object_id]
     post_filter: false
     projection:
       supports_columns: false
   get_by_lsst_ss_object_id:
+    citations: [none]
     path: antares_client.search.get_by_lsst_ss_object_id
     method: python
     description: Get one ANTARES locus by LSST Solar System Object ID using the official antares_client Python client.
@@ -37,6 +63,7 @@ endpoints:
     projection:
       supports_columns: false
   get_by_id:
+    citations: [none]
     path: antares_client.search.get_by_id
     method: python
     description: Get one ANTARES locus by ANTARES locus_id using the official antares_client Python client.
@@ -54,6 +81,7 @@ endpoints:
     projection:
       supports_columns: false
   cone_search:
+    citations: [none]
     path: antares_client.search.cone_search
     method: python
     description: Search ANTARES loci by sky coordinate and radius using the official antares_client Python client.
@@ -76,12 +104,13 @@ endpoints:
     output:
       type: iterator
       item: locus
-    operation_types: [spatial_search, locus_search, object_summary]
+    operation_types: [locus_search, object_summary]
     server_filters: [center, radius]
     post_filter: false
     projection:
       supports_columns: false
   search:
+    citations: [none]
     path: antares_client.search.search
     method: python
     description: Run an ANTARES Elasticsearch locus query using the official antares_client Python client.
@@ -93,7 +122,7 @@ endpoints:
     output:
       type: iterator
       item: locus
-    operation_types: [locus_search, object_search, object_summary]
+    operation_types: [locus_search, object_search, object_summary, native_search]
     server_filters: [query]
     post_filter: false
     projection:

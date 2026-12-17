@@ -1,4 +1,5 @@
 import pytest
+from dataclasses import replace
 
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.dsl import (
@@ -57,25 +58,27 @@ def test_adjacent_where_attaches_its_canonical_predicate_to_confirm():
     }
 
 
-def test_nonadjacent_where_does_not_turn_later_confirm_into_predicate_quorum():
+@pytest.mark.parametrize("constraint", [
+    "latest 1", "within 7d", "first within 7d", "last within 7d", "inside (1, 2, 5arcsec)",
+])
+def test_initial_constraints_do_not_turn_proposition_confirmation_into_existence(constraint):
     surface = parse_surface_script(
         "objects from ztf via alerce\n"
         'where classification.best.class = "SN"\n'
-        "latest 1\n"
+        f"{constraint}\n"
         "confirm by 2 via fink, lasair\n"
     )
     workflow = lower_surface(surface).workflow
 
     assert [step.op for step in workflow.steps] == [
-        "semantic_search",
-        "get_classification",
-        "confirm",
+        "cone_search" if constraint.startswith("inside") else "semantic_search", "confirm",
     ]
     search = workflow.steps[0]
-    assert isinstance(search, SemanticSearchStep)
     assert search.predicate is not None
     confirm = next(step for step in workflow.steps if isinstance(step, ConfirmStep))
-    assert confirm.predicate is None
+    assert confirm.predicate == search.predicate
+    if constraint == "latest 1":
+        assert search.selection.latest == 1
 
 
 def test_predicate_confirm_requires_broker_endpoint_that_can_materialize_predicate():
@@ -192,3 +195,87 @@ def test_singular_confirm_endpoint_uses_generic_runtime_fanout():
     assert run.steps[1].endpoint_plans[0].candidate_input_from == CandidateInputRef(
         step_index=0
     )
+
+
+def test_surface_confirmation_cannot_use_an_infeasible_owned_recipe():
+    graph = build_capability_graph()
+    graph = replace(graph, recipe_capabilities=tuple(
+        replace(recipe, calls=tuple(replace(call, params=()) for call in recipe.calls))
+        if recipe.op == "confirm" and recipe.broker == "alerce" and recipe.origin == "ztf"
+        else recipe for recipe in graph.recipe_capabilities
+    ))
+    report = validate_surface_capabilities(parse_surface_script(
+        "objects from ztf via alerce\nconfirm by 1 via alerce\n"
+    ), graph=graph)
+    check, = [item for item in report.checks if item.subject == "confirm"]
+    assert check.status is SurfaceCapabilityStatus.DEFERRED
+    assert "does not bind the candidate identities" in check.reason
+
+
+def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+    from alertissimo.api import validate_dsl
+
+    result = validate_dsl(
+        'object ZTF20aaaaaaa from ztf via fink\n'
+        'confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce',
+        continue_from=None,
+    )
+    assert result.is_runnable, result.lowering_error
+    step = result.compilation.workflow.steps[-1]
+    assert result.compilation.workflow.dsl_version == 41
+    assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+        ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+    ]
+    assert len(result.plan.steps[-1].endpoint_plans) == 3
+
+
+@pytest.mark.parametrize("voice,reason", [
+    ("ztf:alerce", "alerce has no classifier named ztf"),
+    ("missing_classifier:alerce", "alerce has no classifier named missing_classifier"),
+    ("anomaly_detection:fink", "no reviewed candidate rows"),
+    ("anomaly:fink", "fink has no classifier named anomaly"),
+])
+def test_invalid_or_unreviewed_classifier_voice_is_a_named_validation_error(voice, reason):
+    from alertissimo.api import validate_dsl
+
+    result = validate_dsl(f'object ZTF20aaaaaaa from ztf via fink\nconfirm by 1 via {voice}',
+                          continue_from=None)
+    assert not result.is_runnable
+    message = str(result.lowering_error) + str(result.capabilities)
+    assert reason in message
+    assert voice in message
+
+
+def test_superphot_explicit_voice_is_plannable_but_no_implicit_classifier_defaults_are_added():
+    from alertissimo.api import validate_dsl
+
+    result = validate_dsl(
+        'object ZTF20aaaaaaa from ztf via fink\n'
+        'where classification.best.taxon = "supernova"\n'
+        'confirm by 2 via alerce, superphot_plus:antares',
+        continue_from=None,
+    )
+    assert result.is_runnable, result.lowering_error
+    sources = result.compilation.workflow.steps[-1].sources
+    assert [(source.broker, source.producer) for source in sources] == [
+        ("alerce", None), ("antares", "superphot_plus"),
+    ]
+    plain = validate_dsl('object ZTF20aaaaaaa from ztf via fink\nconfirm by 1 via alerce',
+                         continue_from=None)
+    assert plain.is_runnable, plain.lowering_error
+    assert all(source.producer is None for source in plain.compilation.workflow.steps[-1].sources)
+
+
+def test_survey_name_is_never_reinterpreted_as_classifier_or_prioritized_over_candidate_origin():
+    from alertissimo.api import validate_dsl
+
+    result = validate_dsl('object 123456 from lsst via alerce\nconfirm by 1 via ztf:alerce',
+                          continue_from=None)
+    assert not result.is_runnable
+    assert "alerce has no classifier named ztf" in str(result.lowering_error) + str(result.capabilities)
+
+
+def test_producer_voices_do_not_expand_requirement_broker_list_syntax():
+    with pytest.raises(DSLParseError):
+        parse_surface_script('object ZTF20aaaaaaa from ztf via alerce\n'
+                             'with classification via lc_classifier:alerce')

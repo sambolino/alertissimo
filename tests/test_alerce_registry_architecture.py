@@ -36,7 +36,7 @@ def test_payload_shapes_and_semantic_paths(origin):
     for semantic_path, references in document["mappings"].items():
         assert ".raw." not in semantic_path
         assert ".classifier." not in semantic_path
-        if semantic_path.startswith(("detection@", "non_detection@", "forced_photometry@")):
+        if semantic_path.startswith(("measurement@", "non_measurement@", "forced_photometry@")):
             assert not any(ref.startswith("query_lightcurve#") for ref in references)
 
 
@@ -52,7 +52,7 @@ def test_unmapped_is_disjoint_and_excludes_lightcurve_containers(origin):
         "query_lightcurve#non_detections",
         "query_lightcurve#forced_photometry",
     } & unmapped_refs
-    assert "query_probabilities#ranking" in unmapped_refs
+    assert "query_probabilities#ranking" in mapped_refs
     if origin == "ztf":
         assert any("step_id_corr" in ref for ref in unmapped_refs)
     else:
@@ -68,19 +68,45 @@ def test_endpoints_remain_physical_contracts(origin):
         "capabilities",
     }
     for endpoint in endpoints.values():
-        assert endpoint.get("operation_types")
+        assert all("@" not in tag for tag in endpoint.get("operation_types", []))
         assert set(endpoint.get("server_filters", ())) <= set(endpoint.get("params", {}))
         assert "post_filter" in endpoint
         for name, parameter in endpoint.get("params", {}).items():
             assert parameter.get("description"), name
-        stack = [endpoint]
+        stack = [(endpoint, ())]
         while stack:
-            value = stack.pop()
+            value, path = stack.pop()
             if isinstance(value, dict):
-                assert forbidden.isdisjoint(value)
-                stack.extend(value.values())
+                # Value encoders belong to physical parameter declarations.
+                # They are not endpoint-level semantic planning capabilities.
+                parameter = len(path) == 2 and path[0] == "params"
+                disallowed = forbidden - {"binding"} if parameter else forbidden
+                assert disallowed.isdisjoint(value)
+                if parameter and "binding" in value:
+                    assert value.get("bind")
+                    assert set(value["binding"]) <= {
+                        "adapter", "adapter_options", "collection", "max_items",
+                    }
+                stack.extend((child, path + (key,)) for key, child in value.items())
             elif isinstance(value, list):
-                stack.extend(value)
+                stack.extend((child, path + (index,)) for index, child in enumerate(value))
+
+
+@pytest.mark.parametrize("origin", ORIGINS)
+def test_recipe_owned_tags_are_retired(origin):
+    endpoints = load(origin, "endpoints.yaml")["endpoints"]
+    retired = {
+        "query_objects": {"object_search", "cone_search", "classification_filter"},
+        "query_object": {"object_lookup"},
+        "query_lightcurve": {"lightcurve"},
+        "query_forced_photometry": {"forced_photometry"},
+    }
+    if origin == "ztf":
+        retired["get_avro"] = {"data_product_lookup"}
+    for name, tags in retired.items():
+        assert tags.isdisjoint(endpoints[name].get("operation_types", []))
+    for name in ("query_probabilities", "get_stamps"):
+        assert "operation_types" not in endpoints[name]
 
 
 def test_lsst_query_probabilities_excludes_unsupported_classifier_argument():

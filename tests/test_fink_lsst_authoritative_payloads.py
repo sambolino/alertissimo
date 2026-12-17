@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import statistics
+from collections import Counter
 from itertools import count
 from pathlib import Path
 
@@ -116,15 +117,15 @@ def test_object_psf_aggregates_are_scientifically_reproduced():
 def test_core_mapping_contract_and_debt_are_disjoint():
     document = registry(); mappings = document["mappings"]
     assert mappings["summary@lsst:fink.time.snapshot_mjd"] == ["objects#r:validityStartMjdTai", "conesearch#r:validityStartMjdTai"]
-    forbidden = {"summary@lsst:fink.time.first_mjd_fink", "detection@lsst:fink.image_metrics.is_negative"}
+    forbidden = {"summary@lsst:fink.time.first_mjd_fink", "measurement@lsst:fink.image_metrics.is_negative"}
     forbidden |= {path for path in mappings if any(token in path for token in ("position.pixel.", ".psf.log_likelihood", ".centroid.flag", ".shape.flags.", ".pixel_flags.failed", ".dipole.fit_ndata", ".trail.fit_ndata", ".trail.flags.edge"))}
     assert not forbidden & mappings.keys()
-    expected = {"detection@lsst:fink.position.image_x", "detection@lsst:fink.position.image_x_error", "detection@lsst:fink.position.image_y", "detection@lsst:fink.position.image_y_error", "detection@lsst:fink.time.exposure", "detection@lsst:fink.photometry.{filter}.psf.fit_log_likelihood", "detection@lsst:fink.image_metrics.centroid_flag", "detection@lsst:fink.image_metrics.trail.is_glint", "detection@lsst:fink.image_metrics.shape.flag", "detection@lsst:fink.image_metrics.pixel_flags.any", "detection@lsst:fink.image_metrics.dipole.ndata", "detection@lsst:fink.image_metrics.trail.ndata", "detection@lsst:fink.image_metrics.trail.flag_edge"}
+    expected = {"measurement@lsst:fink.position.image_x", "measurement@lsst:fink.position.image_x.error", "measurement@lsst:fink.position.image_y", "measurement@lsst:fink.position.image_y.error", "measurement@lsst:fink.time.exposure", "measurement@lsst:fink.photometry.{filter}.psf.fit_log_likelihood", "measurement@lsst:fink.image_metrics.centroid_flag", "measurement@lsst:fink.image_metrics.trail.is_glint", "measurement@lsst:fink.image_metrics.shape.flag", "measurement@lsst:fink.image_metrics.pixel_flags.any", "measurement@lsst:fink.image_metrics.dipole.ndata", "measurement@lsst:fink.image_metrics.trail.ndata", "measurement@lsst:fink.image_metrics.trail.flag_edge"}
     assert expected <= mappings.keys()
-    assert document["transforms"]["detection@lsst:fink.image_metrics.is_positive"]["sources#r:isNegative"] == {"type": "boolean_not"}
+    assert document["transforms"]["measurement@lsst:fink.image_metrics.is_positive"]["sources#r:isNegative"] == {"type": "boolean_not"}
     assert "lightcurve@lsst:fink.points.photometry.{filter}.psf.flux" in mappings
     assert "lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{filter}.psf.flux" in mappings
-    assert "fp#r:diaForcedSourceId" in mappings["detection@lsst:fink.identity.source_id"]
+    assert "fp#r:diaForcedSourceId" in mappings["measurement@lsst:fink.identity.source_id"]
     mapped = {ref for refs in mappings.values() for ref in refs}
     debt = {next(iter(entry)) for entry in yaml.safe_load(UNMAPPED.read_text())["unmapped"]}
     assert mapped.isdisjoint(debt)
@@ -151,22 +152,25 @@ def test_first_mjd_native_precedence_and_documented_fallback(tmp_path):
     assert fields["time.first_mjd"] == 61200.25
 
 
-def test_cone_separation_is_scaled_to_arcseconds(tmp_path):
+def test_cone_query_offset_is_raw_ledger_detail_not_association_separation(tmp_path):
     row = fixture("conesearch")[0]
+    snapshot = copy.deepcopy(row)
     portfolio = _build_filtered(
-        tmp_path, "conesearch", [row],
-        ["detection@lsst:fink.separation.from_search_center"],
+        tmp_path, "conesearch", [row], ["measurement@lsst:fink.identity.source_id"],
     )
-    assert portfolio.records[0].fields["separation.from_search_center"] == pytest.approx(
-        0.13504932
-    )
+    assert row["v:separation_degree"] * 3600 == pytest.approx(0.13504932)
+    assert not any(path.startswith("separation.") for record in portfolio.records for path in record.fields)
+    assert row == snapshot
+    debt = {key: value for entry in yaml.safe_load(UNMAPPED.read_text())["unmapped"] for key, value in entry.items()}
+    assert debt["conesearch#v:separation_degree"]["reason"] == "specialist detail: kept raw, mapped on request"
+    assert all("conesearch#v:separation_degree" not in refs for refs in registry()["mappings"].values())
 
 
 @pytest.mark.parametrize("endpoint", ("sources", "conesearch"))
 def test_optional_ss_object_id_suppresses_zero_and_preserves_integer(tmp_path, endpoint):
     row = copy.deepcopy(fixture(endpoint)[0])
-    path = "detection@lsst:fink.solar_system.identity.object_id"
-    paths = [path, "detection@lsst:fink.identity.source_id"]
+    path = "measurement@lsst:fink.solar_system.identity.object_id"
+    paths = [path, "measurement@lsst:fink.identity.source_id"]
     fields = dict(_build_filtered(tmp_path, endpoint, [row], paths).records[0].fields)
     assert "solar_system.identity.object_id" not in fields
     row["r:ssObjectId"] = 123456789
@@ -190,26 +194,48 @@ def _build_filtered(tmp_path, endpoint, payload, semantic_paths):
     return build_portfolio_from_execution(result, mappings_path=path, internal_portfolio_id=InternalPortfolioId("portfolio:fixture"), record_id_factory=lambda: InternalRecordId(f"record:{next(ids)}"), validate_semantic_model=True)
 
 
+@pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
+@pytest.mark.parametrize("catalog", ["3hsp", "4lac"])
+def test_real_catalog_qualifiers_keep_native_type_label_fields(tmp_path, endpoint, catalog):
+    # Populate an absent/null optional catalogue type with a controlled label.
+    row = copy.deepcopy(fixture(endpoint)[0])
+    row[f"f:xm_x{catalog}_type"] = "synthetic-type-label"
+    path = f"crossmatch@{catalog}:fink.classification.assessment.catalogue.class"
+    mappings = registry()["mappings"]
+    assert mappings[path] == [f"sources#f:xm_x{catalog}_type", f"conesearch#f:xm_x{catalog}_type"]
+    assert not any(key.startswith(f"crossmatch@x{catalog}:fink.") for key in mappings)
+    portfolio = _build_filtered(tmp_path, endpoint, [row], [path])
+    record, = portfolio.records
+    assert record.semantic_type == f"crossmatch@{catalog}:fink"
+    assert dict(record.fields) == {"classification.assessment.catalogue.class": "synthetic-type-label"}
+
+    # Align catalogue identity, not field meaning: ZTF still carries a matched ID.
+    ztf = yaml.safe_load((MAPPINGS.parents[1] / "ztf/mappings.yaml").read_text())
+    assert ztf["mappings"][f"crossmatch@{catalog}:fink.identity.object_id"] == [
+        f"objects#d:x{catalog}", f"sso#d:x{catalog}", f"latests#d:x{catalog}", f"anomaly#d:x{catalog}",
+    ]
+
+
 def test_real_source_and_boolean_not_end_to_end(tmp_path):
-    paths = [path for path in registry()["mappings"] if path.startswith("detection@lsst:fink.") and any(ref.startswith("sources#") for ref in registry()["mappings"][path]) and not any(token in path for token in ("solar_system", "classification", "crossmatch"))]
+    paths = [path for path in registry()["mappings"] if path.startswith("measurement@lsst:fink.") and any(ref.startswith("sources#") for ref in registry()["mappings"][path]) and not any(token in path for token in ("solar_system", "classification", "crossmatch"))]
     row = next(row for row in fixture("sources") if row["r:diaSourceId"] != row["r:diaObjectId"])
     portfolio = _build_filtered(tmp_path, "sources", [row, {**copy.deepcopy(row), "r:isNegative": True}], paths)
-    records = [record for record in portfolio.records if record.semantic_type == "detection@lsst:fink"]
+    records = [record for record in portfolio.records if record.semantic_type == "measurement@lsst:fink"]
     assert len(records) == 2
     first, second = map(lambda record: dict(record.fields), records)
     band = row["r:band"]
-    exact = {"identity.object_id": "r:diaObjectId", "identity.source_id": "r:diaSourceId", "identity.visit_id": "r:visit", "identity.detector_id": "r:detector", "time.mjd": "r:midpointMjdTai", "position.ra": "r:ra", "position.dec": "r:dec", "position.ra_error": "r:raErr", "position.dec_error": "r:decErr", "position.ra_dec_covariance": "r:ra_dec_Cov", "position.image_x": "r:x", "position.image_x_error": "r:xErr", "position.image_y": "r:y", "position.image_y_error": "r:yErr", f"photometry.{band}.psf.flux": "r:psfFlux", f"photometry.{band}.psf.flux.error": "r:psfFluxErr", f"forced_photometry.{band}.psf.flux": "r:scienceFlux", f"forced_photometry.{band}.psf.flux.error": "r:scienceFluxErr", f"forced_photometry.{band}.psf.flags.failed": "r:forced_PsfFlux_flag", f"forced_photometry.{band}.psf.flags.edge": "r:forced_PsfFlux_flag_edge", f"forced_photometry.{band}.psf.flags.no_good_pixels": "r:forced_PsfFlux_flag_noGoodPixels", f"reference_image.forced_photometry.{band}.psf.flux": "r:templateFlux", f"reference_image.forced_photometry.{band}.psf.flux.error": "r:templateFluxErr", f"photometry.{band}.psf.fit_chi2": "r:psfChi2", f"photometry.{band}.psf.fit_ndata": "r:psfNdata", f"photometry.{band}.aperture.flux": "r:apFlux", f"photometry.{band}.aperture.flux.error": "r:apFluxErr", "quality.signal_to_noise": "r:snr", "quality.reliability": "r:reliability", "image_metrics.centroid_flag": "r:centroid_flag", "image_metrics.dipole.ndata": "r:dipoleNdata", "image_metrics.trail.ndata": "r:trailNdata", "image_metrics.trail.flag_edge": "r:trail_flag_edge"}
+    exact = {"identity.object_id": "r:diaObjectId", "identity.source_id": "r:diaSourceId", "identity.visit_id": "r:visit", "identity.detector_id": "r:detector", "time.mjd": "r:midpointMjdTai", "position.ra": "r:ra", "position.dec": "r:dec", "position.ra.error": "r:raErr", "position.dec.error": "r:decErr", "position.ra_dec_covariance": "r:ra_dec_Cov", "position.image_x": "r:x", "position.image_x.error": "r:xErr", "position.image_y": "r:y", "position.image_y.error": "r:yErr", f"photometry.{band}.psf.flux": "r:psfFlux", f"photometry.{band}.psf.flux.error": "r:psfFluxErr", f"science_image.forced_photometry.{band}.psf.flux": "r:scienceFlux", f"science_image.forced_photometry.{band}.psf.flux.error": "r:scienceFluxErr", f"science_image.forced_photometry.{band}.psf.flags.failed": "r:forced_PsfFlux_flag", f"science_image.forced_photometry.{band}.psf.flags.edge": "r:forced_PsfFlux_flag_edge", f"science_image.forced_photometry.{band}.psf.flags.no_good_pixels": "r:forced_PsfFlux_flag_noGoodPixels", f"reference_image.forced_photometry.{band}.psf.flux": "r:templateFlux", f"reference_image.forced_photometry.{band}.psf.flux.error": "r:templateFluxErr", f"photometry.{band}.psf.fit_chi2": "r:psfChi2", f"photometry.{band}.psf.fit_ndata": "r:psfNdata", f"photometry.{band}.aperture.flux": "r:apFlux", f"photometry.{band}.aperture.flux.error": "r:apFluxErr", "quality.signal_to_noise": "r:snr", "quality.reliability": "r:reliability", "image_metrics.centroid_flag": "r:centroid_flag", "image_metrics.dipole.ndata": "r:dipoleNdata", "image_metrics.trail.ndata": "r:trailNdata", "image_metrics.trail.flag_edge": "r:trail_flag_edge"}
     assert all(first[semantic] == row[raw] for semantic, raw in exact.items())
     assert first["image_metrics.is_positive"] is True and second["image_metrics.is_positive"] is False
 
 
 def test_lifecycle_reliability_and_trail_debt_converges_end_to_end(tmp_path):
     paths = [
-        "detection@lsst:fink.time.processed_mjd",
-        "detection@lsst:fink.time.invalidated_mjd",
-        "detection@lsst:fink.quality.reliability.version",
-        "detection@lsst:fink.image_metrics.trail.algorithm",
-        "detection@lsst:fink.image_metrics.trail.fit_failed",
+        "measurement@lsst:fink.time.processed_mjd",
+        "measurement@lsst:fink.time.invalidated_mjd",
+        "measurement@lsst:fink.quality.reliability.version",
+        "measurement@lsst:fink.image_metrics.trail.algorithm",
+        "measurement@lsst:fink.image_metrics.trail.fit_failed",
     ]
     rows = fixture("sources")
     recent = next(row for row in rows if row["r:reliabilityVersion"] == "0.3")
@@ -230,7 +256,7 @@ def test_lifecycle_reliability_and_trail_debt_converges_end_to_end(tmp_path):
 def test_fp_endpoint_preserves_twenty_detection_records_while_exposing_lightcurve_semantics(tmp_path):
     paths = [path for path, refs in registry()["mappings"].items() if any(ref.startswith("fp#") for ref in refs)]
     portfolio = _build_filtered(tmp_path, "fp", fixture("fp"), paths)
-    detections = [record for record in portfolio.records if record.semantic_type == "detection@lsst:fink"]
+    detections = [record for record in portfolio.records if record.semantic_type == "measurement@lsst:fink"]
     assert len(detections) == 20
     assert any(record.semantic_type == "lightcurve@lsst:fink" for record in portfolio.records)
     row, fields = fixture("fp")[0], dict(detections[0].fields); band = row["r:band"]
@@ -247,7 +273,7 @@ def test_authoritative_detection_payload_cardinality(endpoint, count_expected):
     (portfolio,) = build_portfolios_from_execution(
         execution, mappings_path=MAPPINGS, validate_semantic_model=True
     )
-    detections = [record for record in portfolio.records if record.semantic_type == "detection@lsst:fink"]
+    detections = [record for record in portfolio.records if record.semantic_type == "measurement@lsst:fink"]
     assert len(detections) == count_expected
     assert {record.fields["identity.object_id"] for record in detections} == {170587117485817955}
     assert portfolio.executions[0].internal_execution_id == InternalExecutionId(f"execution:{endpoint}")
@@ -265,7 +291,7 @@ def test_synthetic_sso_partitions_by_physical_solar_system_identity():
         {"r:ssObjectId": 42, "r:diaObjectId": 1002, "r:diaSourceId": 2},
     ])
     assert len(one) == 1
-    detections = [r for r in one[0].records if r.semantic_type == "detection@lsst:fink"]
+    detections = [r for r in one[0].records if r.semantic_type == "measurement@lsst:fink"]
     assert len(detections) == 2
     assert {r.fields["identity.object_id"] for r in detections} == {1001, 1002}
     assert {r.fields["solar_system.identity.object_id"] for r in detections} == {42}
@@ -279,15 +305,192 @@ def test_crossmatch_identity_service_sentinels_are_suppressed():
     external_ids = {
         record.fields["identity.object_id"]
         for record in portfolio.records
-        if record.semantic_type in {"crossmatch@gaia:fink", "crossmatch@tns:fink"}
+        if record.semantic_type in {"crossmatch@gaia_dr3:fink", "crossmatch@tns:fink"}
         and "identity.object_id" in record.fields
     }
     assert not {"Fail", "nan"} & external_ids
     assert "AT 2026qhm" in external_ids
+    assert Counter(record.semantic_type for record in portfolio.records if record.semantic_type.startswith("crossmatch@")) == {
+        "crossmatch@gaia_dr3:fink": 16,
+        "crossmatch@legacy_survey_dr8:fink": 12,
+        "crossmatch@tns:fink": 9,
+    }
+
+
+@pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
+def test_empty_crossmatch_modules_create_no_records(endpoint):
+    null_fields = {
+        field: None
+        for path, refs in registry()["mappings"].items()
+        if path.startswith("crossmatch@")
+        for route, field in (ref.split("#", 1) for ref in refs)
+        if route == endpoint
+    }
+    assert null_fields
+    row = {"r:diaObjectId": 1, "r:diaSourceId": 2, **null_fields}
+    matched_row = {**row, "r:diaSourceId": 3, "f:xm_gaiadr3_Plx": 0.0}
+    execution = ExecutionResult([row, matched_row], InternalExecutionProvenance(
+        InternalExecutionId("execution:crossmatch"), "fink", "lsst", endpoint,
+    ))
+    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    record, = [record for record in portfolio.records if record.semantic_type.startswith("crossmatch@")]
+    assert record.semantic_type == "crossmatch@gaia_dr3:fink"
+    assert dict(record.fields) == {"astrometric_solution.parallax": 0.0}
+
+
+@pytest.mark.parametrize(("endpoint", "raw_field", "semantic_type", "leaf"), [
+    ("sources", "f:xm_simbad_otype", "crossmatch@simbad:fink", "classification.assessment.catalogue.class"),
+    ("conesearch", "f:xm_simbad_otype", "crossmatch@simbad:fink", "classification.assessment.catalogue.class"),
+    ("objects", "f:main_label_crossmatch", "classification@fink", "assessment.crossmatch.class"),
+    ("conesearch", "f:main_label_crossmatch", "classification@fink", "assessment.crossmatch.class"),
+])
+def test_crossmatch_failure_is_unknown_but_native_labels_survive(endpoint, raw_field, semantic_type, leaf):
+    values = ["Fail", "Fail 429", "Fail 503", "nan", "QSO", "QSO?"]
+    rows = [
+        {"r:diaObjectId": object_id, "r:diaSourceId": object_id, raw_field: value}
+        for object_id, value in enumerate(values, 1)
+    ]
+    execution = ExecutionResult(rows, InternalExecutionProvenance(
+        InternalExecutionId("execution:crossmatch"), "fink", "lsst", endpoint,
+    ))
+    portfolios = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    records = [record for portfolio in portfolios for record in portfolio.records_of_type(semantic_type)]
+    assert [record.fields[leaf] for record in records if leaf in record.fields] == ["QSO", "QSO?"]
+    if semantic_type == "crossmatch@simbad:fink":
+        assert len(records) == 2
+    assert [row[raw_field] for row in execution.payload] == values
 
 
 def test_rubin_native_destinations_converge_with_alerce_and_antares():
     providers = {name: yaml.safe_load((ROOT / f"alertissimo/data_layer/providers/{name}/lsst/mappings.yaml").read_text())["mappings"] for name in ("fink", "alerce", "antares")}
-    suffixes = ("identity.object_id", "identity.source_id", "identity.visit_id", "identity.detector_id", "time.mjd", "position.ra", "position.dec", "position.ra_error", "position.dec_error", "position.ra_dec_covariance", "position.image_x", "position.image_x_error", "position.image_y", "position.image_y_error", "photometry.{filter}.psf.flux", "photometry.{filter}.psf.flux.error", "photometry.{filter}.psf.fit_chi2", "photometry.{filter}.psf.fit_ndata", "photometry.{filter}.aperture.flux", "photometry.{filter}.aperture.flux.error", "quality.signal_to_noise", "quality.reliability", "image_metrics.bbox_size", "image_metrics.centroid_flag", "image_metrics.dipole.ndata", "image_metrics.trail.ndata", "image_metrics.trail.is_glint", "image_metrics.is_positive")
+    suffixes = ("identity.object_id", "identity.source_id", "identity.visit_id", "identity.detector_id", "time.mjd", "position.ra", "position.dec", "position.ra.error", "position.dec.error", "position.ra_dec_covariance", "position.image_x", "position.image_x.error", "position.image_y", "position.image_y.error", "photometry.{filter}.psf.flux", "photometry.{filter}.psf.flux.error", "photometry.{filter}.psf.fit_chi2", "photometry.{filter}.psf.fit_ndata", "photometry.{filter}.aperture.flux", "photometry.{filter}.aperture.flux.error", "quality.signal_to_noise", "quality.reliability", "image_metrics.bbox_size", "image_metrics.centroid_flag", "image_metrics.dipole.ndata", "image_metrics.trail.ndata", "image_metrics.trail.is_glint", "image_metrics.is_positive")
     for suffix in suffixes:
         assert all(any(path.endswith(suffix) for path in mappings) for mappings in providers.values()), suffix
+
+
+@pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
+def test_milliquas_native_type_is_matched_source_context(tmp_path, endpoint):
+    row = copy.deepcopy(fixture(endpoint)[0])
+    row["f:xm_milliquas_type"] = "Q"
+    path = "crossmatch@milliquas:fink.classification.assessment.catalogue.class"
+    portfolio = _build_filtered(tmp_path, endpoint, [row], [path])
+    record, = portfolio.records
+    assert record.semantic_type == "crossmatch@milliquas:fink"
+    assert dict(record.fields) == {"classification.assessment.catalogue.class": "Q"}
+
+
+def test_mangrove_distances_preserve_mpc_and_the_captured_distance_relation():
+    payload = fixture("mangrove_distance")["payload"]
+    execution = ExecutionResult(payload, InternalExecutionProvenance(
+        InternalExecutionId("execution:mangrove"), "fink", "lsst", "sources",
+    ))
+    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    record, = portfolio.records_of_type("crossmatch@mangrove:fink")
+    base = "distance.estimate.cosmological."
+    luminosity = record.fields[base + "luminosity"]
+    angular = record.fields[base + "angular_diameter"]
+    assert record.fields[base + "unit"] == "Mpc"
+    assert record.fields["identity.hyperleda_id"] == "1186323"
+    assert luminosity == 204.03029
+    assert angular == 186.54881
+    assert luminosity >= angular
+    assert 0 < math.sqrt(luminosity / angular) - 1 < 1
+    # The distance ratio is consistent with the independently delivered TNS
+    # redshift at the 0.1% level, allowing for the distinct galaxy estimate.
+    redshift = payload[0]["f:xm_tns_redshift"]
+    assert luminosity == pytest.approx((1 + redshift) ** 2 * angular, rel=0.001)
+    assert "separation.total" not in record.fields
+
+
+def test_science_image_forced_means_preserve_the_native_object_values():
+    def summary_at(endpoint, rows):
+        execution = ExecutionResult(rows, InternalExecutionProvenance(
+            InternalExecutionId("execution:science-depth"), "fink", "lsst", endpoint,
+        ))
+        portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+        summary, = portfolio.records_of_type("summary@lsst:fink")
+        return summary
+
+    rows = fixture("objects")
+    summary = summary_at("objects", rows)
+    for band in "ugrizy":
+        leaf = f"science_image.forced_photometry.{band}.psf.flux.mean"
+        assert summary.get(leaf) == rows[0][f"r:{band}_scienceFluxMean"]
+        assert summary.get(leaf + ".error") == rows[0][f"r:{band}_scienceFluxMeanErr"]
+
+    g_mean = "science_image.forced_photometry.g.psf.flux.mean"
+    cone = summary_at("conesearch", fixture("coverage_depth")["science_flux_cone"]["payload"])
+    assert cone.get(g_mean) == summary.get(g_mean) == 4003.887
+    assert cone.get(g_mean + ".error") == summary.get(g_mean + ".error") == 68.35306
+    assert "photometry.g.psf.flux.mean" not in cone.fields
+
+    # Legacy aggregates have no established image or unit in the capture.
+    legacy = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0, "r:g_fpFluxMeanErr": 2.0}])
+    assert legacy.get(g_mean) == summary.get(g_mean)
+    assert legacy.get(g_mean + ".error") == summary.get(g_mean + ".error")
+    assert legacy.get("forced_photometry.g.psf.flux.mean") is None
+
+
+def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch():
+    epoch = 61230.417929722
+    records = {}
+    for endpoint in ("sources", "fp"):
+        row, = [row for row in fixture(endpoint) if row["r:midpointMjdTai"] == epoch and row["r:band"] == "r"]
+        execution = ExecutionResult([row], InternalExecutionProvenance(
+            InternalExecutionId(f"execution:at2026qhm:{endpoint}"), "fink", "lsst", endpoint,
+        ))
+        portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+        records[endpoint], = portfolio.records_of_type("measurement@lsst:fink")
+        assert records[endpoint].get("time.mjd") == epoch
+        assert records[endpoint].get("identity.object_id") == 170587117485817955
+        assert records[endpoint].get("science_image.forced_photometry.r.psf.flux.error") == row["r:scienceFluxErr"]
+        if endpoint == "fp":
+            lightcurve, = portfolio.records_of_type("lightcurve@lsst:fink")
+            point, = lightcurve.get("forced_photometry_points")
+            assert point["forced_photometry.r.psf.flux"] == 2695.3289
+            assert point["forced_photometry.r.psf.flux.error"] == row["r:psfFluxErr"]
+
+    assert records["sources"].get("photometry.r.psf.flux") == 2630.4128
+    assert records["sources"].get("forced_photometry.r.psf.flux") is None
+    assert records["sources"].get("science_image.forced_photometry.r.psf.flux") == 5706.092
+    assert records["fp"].get("forced_photometry.r.psf.flux") == 2695.3289
+    assert records["fp"].get("science_image.forced_photometry.r.psf.flux") == 5581.43
+
+    from alertissimo.api import execute_dsl
+
+    class CaptureExecutor:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            return ExecutionResult(fixture(endpoint), InternalExecutionProvenance(
+                InternalExecutionId(f"execution:documented:{endpoint}"), broker, origin, endpoint,
+                params=dict(params or {}),
+            ))
+
+    # On the same r-band measurement, the forced difference flux is positive
+    # and below 3000 nJy, while the associated visit flux exceeds 5500 nJy.
+    program = (
+        "object 170587117485817955 from lsst via fink\n"
+        "with lightcurve.forced_photometry_points via fink\n"
+        "filter count(measurement@lsst:fink where forced_photometry.r.psf.flux > 0 and "
+        "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
+    )
+    result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
+    assert result.workflow.dsl_version == 41
+    assert len(result.portfolios) == 1
+
+
+@pytest.mark.parametrize(("route", "capture", "expected"), [
+    ("sources", "template_sources", (60816.0494829095, 60819.0234335955)),
+    ("conesearch", "template_cone", (60819.0280630225, 60819.0427391915)),
+])
+def test_reference_image_time_bounds_keep_same_source_tai_epochs(route, capture, expected):
+    rows = fixture("coverage_depth")[capture]["payload"]
+    execution = ExecutionResult(rows, InternalExecutionProvenance(
+        InternalExecutionId("execution:reference-bounds"), "fink", "lsst", route,
+    ))
+    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    record, = portfolio.records_of_type("measurement@lsst:fink")
+    first = record.get("reference_image.time.first_mjd")
+    last = record.get("reference_image.time.last_mjd")
+    assert (first, last) == expected
+    assert first <= last < record.get("time.mjd")
+    assert record.get("identity.source_id") == rows[0]["r:diaSourceId"]

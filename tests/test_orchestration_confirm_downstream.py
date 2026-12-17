@@ -46,6 +46,7 @@ class _ConfirmThenGetExecutor:
                 "oid": TARGET,
                 "meanra": 124.87996115142856,
                 "meandec": -6.0205001,
+                "lastmjd": 59001.0,
             }
             if self.predicate_mode:
                 item.update({"class": "SN", "classifier": "stamp"})
@@ -128,7 +129,7 @@ def _summary_ids(step_view):
         str(record.fields["identity.object_id"])
         for portfolio in step_view.portfolios
         for record in portfolio.records
-        if record.semantic_type.startswith("summary@")
+        if record.semantic_type.startswith("summary@ztf:")
     }
 
 
@@ -145,6 +146,13 @@ def test_confirm_quorum_survivor_is_bound_to_downstream_get():
     assert _summary_ids(finalized.steps[1]) == {TARGET}
     assert _summary_ids(finalized.steps[2]) == {TARGET}
     assert len(finalized.steps[1].executions) == 2
+
+    distance_type = "summary@alertissimo:alerce"
+    [discovered] = finalized.steps[0].portfolios
+    [distance] = [record for record in discovered.records if record.semantic_type == distance_type]
+    for step in finalized.steps[1:]:
+        [survivor] = step.portfolios
+        assert [record for record in survivor.records if record.semantic_type == distance_type] == [distance]
 
 
 def test_below_quorum_makes_downstream_get_vacuous():

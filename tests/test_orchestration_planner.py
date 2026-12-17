@@ -4,6 +4,7 @@ from alertissimo.orchestration.ir import TargetSelector
 import pytest
 
 from alertissimo.data_layer.execution.registry import EndpointRegistry
+from alertissimo.orchestration.binding import bind_endpoint_calls
 from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph, EndpointCapability, SemanticRecordCapability, build_capability_graph,
 )
@@ -62,7 +63,10 @@ def test_explicit_lasair_ztf_lightcurve_selects_registered_endpoint(graph):
     )
     plans = plan_step(step, graph)
     assert plans == (
-        EndpointPlan(broker="lasair", origin="ztf", endpoint="lightcurves"),
+        EndpointPlan(
+            broker="lasair", origin="ztf", endpoint="lightcurves",
+            parameter_sources={"objectIds": ("target", "ids")},
+        ),
     )
     _assert_resolves(plans)
 
@@ -77,7 +81,7 @@ def test_explicit_alerce_lsst_forced_photometry(graph):
     _assert_resolves(plans)
 
 
-def test_explicit_cone_and_sql_select_only_matching_operations(graph):
+def test_explicit_cone_plans_and_untranslated_sql_defers(graph):
     cone = plan_step(
         ConeSearchStep(
             semantic_type="summary",
@@ -88,25 +92,19 @@ def test_explicit_cone_and_sql_select_only_matching_operations(graph):
         ),
         graph,
     )
-    sql = plan_step(
-        SqlQueryStep(
+    with pytest.raises(PlanningDeferredError, match="whole-query binding"):
+        plan_step(SqlQueryStep(
             semantic_type="summary",
             query="select * from objects",
             sources=[Source(broker="lasair", origin="ztf")],
-        ),
-        graph,
-    )
+        ), graph)
     assert cone[0].endpoint == "cone"
-    assert sql[0].endpoint == "query"
-    for plan, operation in ((cone[0], "cone_search"), (sql[0], "sql_query")):
-        capability = next(
-            item
-            for item in graph.endpoint_capabilities
-            if (item.broker, item.origin, item.endpoint)
-            == (plan.broker, plan.origin, plan.endpoint)
-        )
-        assert operation in capability.operation_types
-    _assert_resolves(cone + sql)
+    assert [plan.endpoint for plan in cone] == ["cone", "query"]
+    assert [plan.required for plan in cone] == [True, False]
+    assert cone[0].parameter_sources == {
+        "ra": ("ra",), "dec": ("dec",), "radius": ("radius",),
+    }
+    _assert_resolves(cone)
 
 
 def test_classification_uses_semantic_candidates_without_guessing(graph):
@@ -193,9 +191,8 @@ def test_unsupported_deferred_and_local_statuses_are_distinct(graph):
 def test_workflow_planning_preserves_step_boundaries_and_fails_on_local_steps(graph):
     workflow = WorkflowIR(
         steps=[
-            SqlQueryStep(
-                semantic_type="summary",
-                query="select 1",
+            LookupStep(
+                target=TargetSelector(ids=["ZTF20abc"], kind="object"),
                 sources=[Source(broker="lasair", origin="ztf")],
             ),
             GetLightcurveStep(
@@ -214,7 +211,7 @@ def test_workflow_planning_preserves_step_boundaries_and_fails_on_local_steps(gr
         StepRunState.PLANNED,
     ]
     assert [[item.endpoint for item in step.endpoint_plans] for step in run.steps] == [
-        ["query"],
+        ["object"],
         ["lightcurves"],
         [],
     ]
@@ -281,7 +278,7 @@ def test_multi_target_multiple_sources_remain_one_plan_each_without_supplements(
     ]
 
 
-def test_forced_photometry_supplement_is_skipped_when_ambiguous():
+def test_legacy_lightcurve_does_not_invent_a_supplement_from_multiple_endpoints():
     primary = EndpointCapability(
         "test", "lsst", "lightcurve", "/lc", "GET",
         ("lightcurve",), (), (), None, False, "array",
@@ -308,7 +305,7 @@ def test_forced_photometry_supplement_is_skipped_when_ambiguous():
     )
 
 
-def test_forced_photometry_supplement_requires_compatible_target_cardinality():
+def test_legacy_lightcurve_does_not_invent_a_supplement_for_any_target_cardinality():
     primary = EndpointCapability(
         "test", "lsst", "lightcurve", "/lc", "GET",
         ("lightcurve",), (), (), None, False, "array",
@@ -330,7 +327,7 @@ def test_forced_photometry_supplement_requires_compatible_target_cardinality():
             ),
             graph,
         )
-    ] == ["lightcurve", "fp"]
+    ] == ["lightcurve"]
     assert [p.endpoint for p in plan_step(GetLightcurveStep(sources=source), graph)] == [
         "lightcurve"
     ]
@@ -345,7 +342,7 @@ def test_forced_photometry_supplement_requires_compatible_target_cardinality():
     ] == ["lightcurve"]
 
 
-def test_constrained_lightcurve_does_not_guess_forced_photometry_equivalence():
+def test_legacy_constrained_lightcurve_does_not_invent_a_supplement():
     primary = EndpointCapability(
         "test", "lsst", "lightcurve", "/lc", "GET",
         ("lightcurve",), (), (), None, False, "array",
@@ -368,20 +365,15 @@ def test_constrained_lightcurve_does_not_guess_forced_photometry_equivalence():
     )
 
 
-def test_singular_cutout_accepts_multiple_targets_through_fanout(graph):
+def test_verified_cutout_json_mode_plans_for_one_or_many_object_targets(graph):
     source = [Source(broker="fink", origin="ztf")]
-    assert plan_step(
-        GetCutoutStep(
-            target=TargetSelector(ids=["A"], kind="object"), sources=source
-        ),
-        graph,
-    )[0].endpoint == "cutouts"
-    assert plan_step(
-        GetCutoutStep(
-            target=TargetSelector(ids=["A", "B"], kind="object"), sources=source
-        ),
-        graph,
-    )[0].endpoint == "cutouts"
+    for ids in (["A"], ["A", "B"]):
+        plan, = plan_step(GetCutoutStep(
+            target=TargetSelector(ids=ids, kind="object"), sources=source,
+        ), graph)
+        assert plan.endpoint == "cutouts_array"
+        assert plan.execution_reuse_from is None
+        assert plan.parameter_sources == {"objectId": ("target", "ids")}
 
 
 def test_singular_data_product_can_be_fanned_out_for_multiple_targets():
@@ -446,24 +438,57 @@ def test_semantic_target_planning_uses_only_collection_candidate(step_type, noun
     )[0].endpoint == f"{noun}_many"
 
 
-@pytest.mark.parametrize("step_type", [GetClassificationStep, GetCrossmatchStep])
-def test_lasair_sherlock_planning_preserves_real_ambiguity(step_type, graph):
-    ztf = step_type(
-        target=TargetSelector(ids=["A", "B"], kind="object"),
-        sources=[Source(broker="lasair", origin="ztf")],
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@pytest.mark.parametrize("target_count", [1, 2])
+def test_lasair_crossmatch_plans_full_recipe_with_survey_target_encoding(graph, origin, target_count):
+    ids = ("A", "B") if origin == "ztf" else ("313761042336317573", "313761042336317574")
+    ids = ids[:target_count]
+    context, associations, parameter = (
+        ("objects", "sherlock_objects", "objectIds") if origin == "ztf"
+        else ("object", "sherlock_object", "objectId")
     )
-    candidates = validate_step_capabilities(ztf, graph).candidates
-    assert {"objects", "sherlock_objects"} <= {item.endpoint for item in candidates}
-    assert "sherlock_object" not in {item.endpoint for item in candidates}
-    with pytest.raises(PlanningAmbiguityError):
-        plan_step(ztf, graph)
+    step = GetCrossmatchStep(
+        target=TargetSelector(ids=list(ids), kind="object"),
+        sources=[Source(broker="lasair", origin=origin)],
+    )
+    capability = validate_step_capabilities(step, graph)
+    assert capability.status == "supported"
+    # A candidate names the recipe's primary endpoint; required calls belong to
+    # that one recipe rather than competing as endpoint alternatives.
+    assert {item.endpoint for item in capability.candidates} == {context}
+    source_result, = capability.source_results
+    recipe, = source_result.recipes
+    assert [call.endpoint for call in recipe.calls] == [context, associations]
+    assert all(call.required for call in recipe.calls)
 
-    lsst = step_type(
-        target=TargetSelector(
-            ids=["313761042336317573", "313761042336317574"], kind="object"
-        ),
-        sources=[Source(broker="lasair", origin="lsst")],
-    )
-    assert plan_step(lsst, graph) == (
-        EndpointPlan(broker="lasair", origin="lsst", endpoint="sherlock_object"),
-    )
+    plans = plan_step(step, graph)
+    assert [plan.endpoint for plan in plans] == [context, associations]
+    assert all(plan.required for plan in plans)
+    assert plans[1].request_params["lite"] is False
+    _assert_resolves(plans)
+    # Rubin uses singular object and Sherlock calls. ZTF batches both.
+    expected_ids = [",".join(ids)] if origin == "ztf" else list(ids)
+    for plan in plans:
+        calls = bind_endpoint_calls(step, plan, EndpointRegistry())
+        assert [call.params[parameter] for call in calls] == expected_ids
+        if plan.endpoint == associations:
+            assert all(call.params["lite"] is False for call in calls)
+
+
+@pytest.mark.parametrize("match,reason", [
+    (MatchStep(sources=[Source(origin="ztf", broker="fink")],
+               params={"candidate_origins": ["ztf"], "counterpart_origin": "ztf",
+                       "predicate": "position inside 1arcsec"}), "opposite ZTF/LSST"),
+    (MatchStep(params={"candidate_origins": ["ztf"], "max_time_delta": 3,
+                       "predicate": "position inside 1arcsec"}), "object-level time anchors"),
+    (MatchStep(params={"candidate_origins": ["ztf"], "predicate": "probability above 0.9"}), "position inside"),
+    (MatchStep(method="position", params={"candidate_origins": ["ztf"],
+                                         "max_angular_separation_arcsec": 0}), "must be positive"),
+])
+def test_canonical_workflow_admission_reuses_the_match_runtime_contract(graph, match, reason):
+    workflow = WorkflowIR(steps=[
+        LookupStep(target=TargetSelector(ids=["ZTF20abc"], kind="object"),
+                   sources=[Source(broker="alerce", origin="ztf")]), match,
+    ])
+    with pytest.raises(PlanningDeferredError, match=reason):
+        plan_workflow(workflow, graph)

@@ -1,0 +1,218 @@
+# Reviewed classifier inventory; JSON is a YAML subset. No remote updates.
+{
+  "schema_version": 2,
+  "policy_id": "fink-lsst-headline-v2",
+  "mapping_version": "elasticc-v1",
+  "broker": "fink",
+  "origin": "lsst",
+  "sources": [
+    "https://lsst.fink-portal.org/schemas",
+    "tests/fixtures/fink/lsst/objects.json",
+    "https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py",
+    "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+  ],
+  "headline": [
+    "fink"
+  ],
+  "classifiers": [
+    {
+      "producer": "tns",
+      "kind": "reported",
+      "version_rule": "label_contract",
+      "description": "Externally reported transient classification from TNS, usually spectroscopic. Explicit native taxon/voice only; never a broker headline. Broad SN includes SN-like, SLSN and PISN; subclasses retain only their established dictionary meanings. Labels without a reviewed dictionary translation remain unreviewed. No assessment basis or model score is invented.",
+      "sources": [
+        "tests/fixtures/fink/lsst/classifier_audit_tns.json",
+        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+        "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/xmatch/processor.py",
+        "https://www.wis-tns.org/search",
+        "https://github.com/astrolabsoftware/fink-object-api/blob/a10923b0626aa7b73ef41e684e198c96713f2dd3/assets/fink_types.csv",
+        "https://github.com/lsst-uk/lasair-lsst/blob/e2bdd3f039dafe726b265c731be3e2a6ffbb0549/common/schema/11_2/crossmatch_tns.py",
+        "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+      ],
+      "vocabulary": [
+        {"label": "Afterglow", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "CV", "codes": [2234, 2231], "scope": "candidate", "status": "candidate"},
+        {"label": "FRB", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Galaxy", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "ILRT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Impostor-SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Kilonova", "codes": [2232], "scope": "candidate", "status": "candidate"},
+        {"label": "LBV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Light-Echo", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "LRN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "M dwarf", "codes": [2233], "scope": "candidate", "status": "candidate"},
+        {"label": "Nova", "codes": [2231], "scope": "candidate", "status": "candidate"},
+        {"label": "Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "QSO", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "SLSN-I", "codes": [2242], "scope": "candidate", "status": "candidate"},
+        {"label": "SLSN-II", "codes": [2242], "scope": "candidate", "status": "candidate"},
+        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+        {"label": "SN I", "codes": [2222, 2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ia-91bg-like", "codes": [2226], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ia-91T-like", "codes": [2222], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ia-CSM", "codes": [2222], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ia-pec", "codes": [2222], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Iax[02cx-like]", "codes": [2225], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ib", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ib-Ca-rich", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SN Ib-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ib/c", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ibn", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ic", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ic-BL", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Ic-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN Icn", "codes": [2223], "scope": "candidate", "status": "candidate"},
+        {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "SN II-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "SN IIb", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "IIb"},
+        {"label": "SN IIL", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "SN IIn", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "SN IIn-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "SN IIP", "codes": [2224], "scope": "candidate", "status": "candidate"},
+        {"label": "TDE", "codes": [2243], "scope": "candidate", "status": "candidate"},
+        {"label": "Varstar", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": ["", "Unknown", "nan"]
+    },
+    {
+      "producer": "fink",
+      "kind": "broker_composite",
+      "version_rule": "label_contract",
+      "basis": "broker_composite",
+      "description": "Native/mapped source name: fink. Native Fink main classifier label. Crossmatch labels and individual source assessments remain separate alternatives.",
+      "vocabulary": [
+        {"label": 11, "codes": [2220], "scope": "candidate", "status": "candidate"},
+        {"label": 12, "codes": [2230], "scope": "candidate", "status": "candidate"},
+        {"label": 13, "codes": [2240], "scope": "candidate", "status": "candidate"},
+        {"label": 21, "codes": [2320], "scope": "candidate", "status": "candidate"},
+        {"label": 22, "codes": [2332], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": [
+        -1
+      ]
+    },
+    {
+      "producer": "cats",
+      "kind": "model",
+      "description": "Fink science Rubin cats module. Native selected class and maximum probability, not a full vector. Wire codes 11/12/13/21/22 are distinct from internal indices 0-4. The frozen capture reports science 8.52.0 and broker 5.0rc0; the matching tagged pipeline explicitly selects argmax and array_max of the probability vector. Reported software versions remain in provenance; no training checkpoint is fabricated.",
+      "sources": [
+        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+        "conesearch#f:clf_cats_class",
+        "conesearch#f:clf_cats_score",
+        "sources#f:clf_cats_class",
+        "sources#f:clf_cats_score",
+        "https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py",
+        "https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352",
+        "https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py"
+      ],
+      "vocabulary": [
+        {
+          "label": 11,
+          "codes": [
+            2220
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        },
+        {
+          "label": 12,
+          "codes": [
+            2230
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        },
+        {
+          "label": 13,
+          "codes": [
+            2240
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        },
+        {
+          "label": 21,
+          "codes": [
+            2320
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        },
+        {
+          "label": 22,
+          "codes": [
+            2332
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        }
+      ],
+      "sentinels": [
+        -1
+      ]
+    },
+    {
+      "producer": "crossmatch",
+      "kind": "contextual",
+      "description": "Native/mapped source name: crossmatch. The embedded Fink crossmatch assessment is unreviewed and non-voting. Its main label inherits the SIMBAD catalogue type, including Fail for a failed lookup and nan for a missing type.",
+      "sources": [
+        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+        "conesearch#f:main_label_crossmatch",
+        "objects#f:main_label_crossmatch",
+        "conesearch#f:xm_simbad_otype",
+        "sources#f:xm_simbad_otype"
+      ],
+      "vocabulary": [],
+      "sentinels": [
+        "Fail",
+        "nan"
+      ]
+    },
+    {
+      "producer": "random_forest_snia",
+      "kind": "score_only",
+      "description": "Fink science random_forest_snia module. Native Ia contest under this model producer; Rubin keeps its native score measure and unresolved task/checkpoint metadata. The ZTF positive breadth remains unreviewed. No threshold or categorical class is inferred.",
+      "sources": [
+        "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/random_forest_snia/processor.py",
+        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+        "conesearch#f:clf_earlySNIa_score",
+        "sources#f:clf_earlySNIa_score"
+      ],
+      "vocabulary": [
+        {
+          "label": "SNIa.nonIa",
+          "positive": null,
+          "within": null,
+          "scope": "candidate",
+          "status": "unreviewed"
+        }
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "snn",
+      "kind": "score_only",
+      "description": "Fink science snn module. Separate native contests retain their own positive/within domain and checkpoint provenance. ZTF has two documented questions; Rubin SN-versus-others remains unresolved. Reviewed positive targets can supply the output taxon. The conditional domain stays in the vocabulary.",
+      "sources": [
+        "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/snn/processor.py",
+        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+        "conesearch#f:clf_snnSnVsOthers_score",
+        "sources#f:clf_snnSnVsOthers_score"
+      ],
+      "vocabulary": [
+        {
+          "label": "supernova.others",
+          "positive": null,
+          "within": null,
+          "scope": "candidate",
+          "status": "unreviewed"
+        }
+      ],
+      "sentinels": []
+    }
+  ],
+  "note": "Only main_label_classifier mapped to best.class, not main_label_crossmatch or per-source CATS assessments. Numeric published codes are exact; string codes are not silently coerced. Code 11 means SN-like candidate assessment, not confirmed SN. Version-independent published code contract. CATS_CLASS_DICT labels 22 as non-Periodic (AGN), supporting the 2332 mapping.",
+  "audit": {"listing": null, "probes": ["170587117485817955", "170028510695916335"]}
+}

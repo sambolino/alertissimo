@@ -58,15 +58,36 @@ def test_query_object_selected_result_is_classifier_produced_record():
 def test_probability_version_is_provenance_and_class_is_assessment_namespace():
     portfolio = _build(
         "query_probabilities",
-        [{"classifier_name": "Stamp Classifier", "classifier_version": "1.2.0", "class_name": "SN Ia", "probability": 0.82}],
+        [{"classifier_name": "Stamp Classifier", "classifier_version": "1.2.0", "class_name": "SN Ia", "probability": 0.82, "ranking": 2}],
     )
     record = portfolio.records[0]
     assert record.semantic_type == "classification@stamp_classifier:alerce"
     assert record.fields["provenance.producer.name"] == "Stamp Classifier"
     assert record.fields["provenance.producer.version"] == "1.2.0"
-    assert record.fields["assessment.sn_ia.class"] == "SN Ia"
-    assert record.fields["assessment.sn_ia.probability"] == 0.82
+    assert record.fields["assessment.SN_Ia.class"] == "SN Ia"
+    assert record.fields["assessment.SN_Ia.probability"] == 0.82
+    assert record.fields["assessment.SN_Ia.rank"] == 2
     assert not any("1.2.0" in field for field in record.fields)
+
+
+def test_per_output_taxon_keeps_rank_and_is_scoped_to_the_delivering_model():
+    rows = [
+        {"classifier_name": producer, "class_name": label, "classifier_version": "1.2.0",
+         "probability": probability, "ranking": rank}
+        for producer, label, probability, rank in [
+            ("lc_classifier", "AGN", 0.9, 1),
+            ("lc_classifier", "SNIa", 0.1, 2),
+            ("stamp_classifier", "SNIa", 0.8, 2),
+        ]
+    ]
+    competing, record, other = _build("query_probabilities", rows).records
+    assert competing.get("assessment.AGN.taxon") == (2332,)
+    assert record.get("assessment.SNIa.taxon") == (2222,)
+    assert record.get("assessment.SNIa.rank") == 2
+    assert record.get("assessment.SNIa.probability") == 0.1
+    assert other.get("assessment.SNIa.class") == "SNIa"
+    assert not other.has("assessment.SNIa.taxon")
+    assert not record.has("best.taxon")
 
 
 def test_filter_specific_calibration_paths_are_bound_from_fid():
@@ -85,7 +106,7 @@ def test_only_declared_identifier_placeholders_are_slugified():
     assert _resolve_dynamic_field_paths({
         "assessment.{output}": "SN Ia",
         "assessment.{output}.probability": 0.82,
-    }) == {"assessment.sn_ia.probability": 0.82}
+    }) == {"assessment.SN_Ia.probability": 0.82}
     assert _resolve_dynamic_field_paths({
         "photometry.{filter}": "g",
         "photometry.{filter}.mag": 19.1,
@@ -106,7 +127,7 @@ def test_isdiffpos_uses_ztf_sign_semantics_without_unsafe_default():
         (
             record
             for record in portfolio.records
-            if record.semantic_type == "detection@ztf:alerce"
+            if record.semantic_type == "measurement@ztf:alerce"
         ),
         key=lambda record: record.fields["time.mjd"],
     )
@@ -128,7 +149,7 @@ def test_payload_selection_uses_only_authoritative_nested_lightcurve_rows():
     detections = [
         record
         for record in lightcurve.records
-        if record.semantic_type == "detection@ztf:alerce"
+        if record.semantic_type == "measurement@ztf:alerce"
     ]
     lightcurves = [
         record
@@ -144,3 +165,13 @@ def test_payload_selection_uses_only_authoritative_nested_lightcurve_rows():
     assert {record.internal_source.payload_key for record in detections} == expected_payloads
     assert lightcurves[0].internal_source is None
     assert len(lightcurves[0].fields["points"]) == 2
+
+
+def test_output_sanitization_preserves_case_and_punctuation_rules_without_changing_slugs():
+    from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
+    assert _semantic_identifier(' Stamp Classifier! ') == 'stamp_classifier'
+    assert _semantic_identifier(' SN--Ia! ', preserve_case=True) == 'SN_Ia'
+    assert _semantic_identifier(' ! ', preserve_case=True) == 'unknown'
+    for output in ('star_galaxy', 'sn_vs_all', 'blazar_extreme_state_cdf_quantile'):
+        assert _resolve_dynamic_field_paths({'assessment.{output}': output,
+            'assessment.{output}.probability': 0.82}) == {'assessment.' + output + '.probability': 0.82}

@@ -5,6 +5,7 @@ import pytest
 from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     EndpointCapability,
+    FieldMappingCapability,
     SemanticRecordCapability,
 )
 from alertissimo.dsl import (
@@ -38,7 +39,7 @@ class _FakeSemanticPaths:
     record_types = frozenset(
         {
             "summary",
-            "detection",
+            "measurement",
             "lightcurve",
             "crossmatch",
             "classification",
@@ -50,10 +51,13 @@ class _FakeSemanticPaths:
     )
 
     def is_valid(self, semantic_path: str) -> bool:
-        return semantic_path in {
-            "summary@dsl.time.last_mjd",
-            "classification@dsl.best.class",
-            "classification@dsl.best.probability",
+        # The validator retains producer/channel qualifiers for rename checks.
+        # This stub models only structural field availability, like the ontology.
+        head, _, field = semantic_path.partition(".")
+        return head.partition("@")[0] + "." + field in {
+            "summary.time.last_mjd",
+            "classification.best.class",
+            "classification.best.probability",
         }
 
 
@@ -89,13 +93,14 @@ def _record(
     origin: str,
     semantic_record_type: str,
     *endpoints: str,
+    fields: tuple[str, ...] = (),
 ) -> SemanticRecordCapability:
     return SemanticRecordCapability(
         broker=broker,
         origin=origin,
         semantic_record_type=semantic_record_type,
         endpoints=tuple(endpoints),
-        fields=(),
+        fields=fields,
     )
 
 
@@ -106,7 +111,7 @@ def _supported_graph() -> CapabilityGraph:
     )
     records = (
         _record("antares", "ztf", "summary@ztf:antares", "cone", "object"),
-        _record("antares", "ztf", "crossmatch@gaia:antares", "object"),
+        _record("antares", "ztf", "crossmatch@gaia_dr3:antares", "object"),
     )
     return CapabilityGraph(endpoints, (), (), (), records)
 
@@ -164,6 +169,18 @@ def _alerce_graph() -> CapabilityGraph:
             server_filters=("classifier", "class_name", "probability"),
         ),
     )
+    # Local verification requires returned leaf mappings, as well as the record
+    # family and the server's classifier-selector parameter.
+    fields = tuple(FieldMappingCapability(
+        broker="alerce", origin="lsst",
+        semantic_path=f"classification@{{producer}}:alerce.{path}",
+        semantic_record_type="classification@{producer}:alerce", relative_field_path=path,
+        payload_key="query_objects", raw_field=raw, raw_ref=f"query_objects#{raw}",
+        endpoint="query_objects", payload_path="[]",
+    ) for path, raw in (
+        ("best.class", "class_name"), ("best.probability", "probability"),
+        ("provenance.producer.name", "classifier"),
+    ))
     records = (
         _record("alerce", "lsst", "summary@lsst:alerce", "query_objects"),
         _record(
@@ -171,9 +188,10 @@ def _alerce_graph() -> CapabilityGraph:
             "lsst",
             "classification@{producer}:alerce",
             "query_objects",
+            fields=tuple(field.relative_field_path for field in fields),
         ),
     )
-    return CapabilityGraph(endpoints, (), (), (), records)
+    return CapabilityGraph(endpoints, (), fields, (), records)
 
 
 def _lower(script: str):
@@ -255,8 +273,8 @@ def test_order_by_lowers_only_to_result_view_not_workflow_step():
 
     assert len(compilation.workflow.steps) == 1
     assert isinstance(compilation.workflow.steps[0], SemanticSearchStep)
-    assert compilation.view.order_by.expression == "summary.time.last_mjd"
-    assert compilation.view.order_by.direction == "desc"
+    assert compilation.view.order_by[0].expression == "summary@lsst.time.last_mjd"
+    assert compilation.view.order_by[0].direction == "desc"
 
 
 def test_workflow_only_compatibility_helper_refuses_to_drop_result_view():
@@ -288,12 +306,15 @@ def test_general_where_is_candidate_search_predicate_not_filter_step():
     )
 
 
-def test_scoped_classification_predicate_implies_search_condition_and_requirement():
-    compilation = _lower(
+@pytest.mark.parametrize("production_ontology", [False, True])
+def test_scoped_classification_predicate_implies_search_condition_and_requirement(production_ontology):
+    from alertissimo.data_layer.semantic_model import SemanticPathModel
+    paths = SemanticPathModel.from_ontology() if production_ontology else _FakeSemanticPaths()
+    compilation = lower_surface(parse_surface_script(
         "objects from lsst via alerce\n"
         'with classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
-    )
+    ), semantic_paths=paths)
 
     assert [type(step) for step in compilation.workflow.steps] == [
         SemanticSearchStep,
@@ -424,12 +445,12 @@ def test_second_pass_scoped_with_enriches_then_filters_current_candidates():
 def test_with_crossmatch_preserves_fixed_origin_and_local_broker_override():
     compilation = _lower(
         "objects from lsst via fink\n"
-        "with crossmatch from gaia via antares\n"
+        "with crossmatch from gaia_dr3 via antares\n"
     )
 
     step = compilation.workflow.steps[1]
     assert isinstance(step, GetCrossmatchStep)
-    assert step.catalog == "gaia"
+    assert step.catalog == "gaia_dr3"
     assert [(source.origin, source.broker) for source in step.sources] == [
         ("lsst", "antares")
     ]
@@ -489,11 +510,14 @@ def test_external_match_uses_counterpart_source_without_mutating_candidates():
     ]
 
 
-def test_ranked_by_remains_unlowered_until_ranking_semantics_exist():
+def test_ranked_by_remains_preserved_but_outside_the_beta_dsl():
     with pytest.raises(SurfaceLoweringError) as exc:
         _lower("objects from lsst\nranked by followup utility\n")
 
     assert exc.value.code == "ranking_semantics_deferred"
+    assert "not part of the beta DSL" in str(exc.value)
+    assert "`with <product> using <method>`" in str(exc.value)
+    assert "`order by <attribute path>`" in str(exc.value)
 
 
 def test_search_selection_classifier_and_predicate_round_trip_through_workflow_union():
@@ -543,7 +567,7 @@ def test_compile_runs_capabilities_before_lowering_exact_crossmatch_requirement(
     surface = parse_surface_script(
         "objects from ztf via antares\n"
         "inside (34, 33, 0.5deg)\n"
-        "with crossmatch from gaia\n"
+        "with crossmatch from gaia_dr3\n"
     )
 
     compilation = compile_surface(
@@ -554,14 +578,14 @@ def test_compile_runs_capabilities_before_lowering_exact_crossmatch_requirement(
 
     assert isinstance(compilation.workflow.steps[0], ConeSearchStep)
     assert isinstance(compilation.workflow.steps[1], GetCrossmatchStep)
-    assert compilation.workflow.steps[1].catalog == "gaia"
+    assert compilation.workflow.steps[1].catalog == "gaia_dr3"
 
 
 def test_compile_refuses_dynamic_crossmatch_capability_that_is_only_deferred():
     surface = parse_surface_script(
         "objects from ztf via lasair\n"
         "inside (34, 33, 0.5deg)\n"
-        "with crossmatch from gaia\n"
+        "with crossmatch from gaia_dr3\n"
     )
 
     with pytest.raises(SurfaceLoweringError) as exc:

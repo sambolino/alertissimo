@@ -122,7 +122,7 @@ def test_workflow_normalization_applies_residual_per_aligned_execution(monkeypat
         ),
     }
 
-    def fake_normalize(execution, *, validate_semantic_model=True):
+    def fake_normalize(execution, *, validate_semantic_model=True, diagnostics=None):
         return normalized[execution.internal_execution_id.value]
 
     monkeypatch.setattr(
@@ -167,7 +167,7 @@ def test_pushdown_only_realization_does_not_recheck_or_prune(monkeypatch):
 
     monkeypatch.setattr(
         "alertissimo.orchestration.normalization.normalize.normalize_execution",
-        lambda execution, *, validate_semantic_model=True: portfolios,
+        lambda execution, *, validate_semantic_model=True, diagnostics=None: portfolios,
     )
 
     result = normalize_workflow_execution(_result((plan,), (execution,)))
@@ -184,7 +184,7 @@ def test_standalone_step_normalization_remains_strategy_free(monkeypatch):
 
     monkeypatch.setattr(
         "alertissimo.orchestration.normalization.normalize.normalize_execution",
-        lambda execution, *, validate_semantic_model=True: portfolios,
+        lambda execution, *, validate_semantic_model=True, diagnostics=None: portfolios,
     )
 
     result = normalize_step_execution(

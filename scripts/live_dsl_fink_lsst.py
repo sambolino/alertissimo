@@ -6,6 +6,9 @@ healthy ZTF fallback in ``live_dsl_complex.py``.  It is expected to report a
 provider failure while Fink/LSST is unavailable; when the service is healthy it
 verifies classifier-search reuse, late binding, sources+forced-photometry
 completeness, and Step-level semantic Portfolio consolidation.
+
+Ordering is result-view intent, outside workflow execution. The final displayed
+object list uses the shared presentation helper.
 """
 
 from __future__ import annotations
@@ -14,9 +17,10 @@ from dotenv import load_dotenv
 
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
-from alertissimo.dsl import compile_surface, parse_surface_script
+from alertissimo.dsl import SurfaceLoweringError, compile_surface, parse_surface_script
 from alertissimo.orchestration.pipeline import execute_staged_workflow_run
 from alertissimo.orchestration.planner import plan_workflow
+from alertissimo.orchestration.results import apply_result_view
 
 
 CLASSIFIER = "stamp_classifier_rubin_beta_20260421"
@@ -52,7 +56,13 @@ def main() -> int:
     print()
 
     graph = build_capability_graph()
-    compilation = compile_surface(parse_surface_script(DSL), graph=graph)
+    try:
+        compilation = compile_surface(parse_surface_script(DSL), graph=graph)
+    except SurfaceLoweringError as error:
+        if error.code != "deferred_capability":
+            raise
+        print(f"DEFERRED: {error}")
+        return 2
     workflow = compilation.workflow
     run = plan_workflow(workflow, graph)
 
@@ -187,7 +197,11 @@ def main() -> int:
 
     print("OK: cross-execution Portfolio occurrences consolidated by semantic object identity")
     print(f"Unique physical execution IDs observed: {len(unique_execution_ids)}")
-    print("Result ordering remains view-only:", compilation.view.model_dump())
+    print("Ordered result object IDs:", [
+        record.get("identity.object_id")
+        for portfolio in apply_result_view(staged.normalized.steps[-1].portfolios, compilation.view)
+        for record in portfolio.records if record.semantic_type.startswith("summary@")
+    ])
     print()
     print("FINK/LSST CONSOLIDATION ACCEPTANCE PASSED")
     return 0

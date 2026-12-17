@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import yaml
+import pytest
 
 ROOT = Path(__file__).parents[1] / "alertissimo/data_layer/providers/fink"
 ORIGINS = ("lsst", "ztf")
@@ -49,13 +50,14 @@ def test_cutout_mappings_are_data_products():
     for origin in ORIGINS:
         mappings = load(origin, "mappings.yaml")["mappings"]
         for path, refs in mappings.items():
-            if any(ref.startswith("cutouts#") for ref in refs):
+            if any(ref.split("#", 1)[0] in {"cutouts", "cutouts_array"} for ref in refs):
                 assert path.startswith(f"data_product@{origin}:fink.")
 
 
 def test_endpoints_are_physical_contracts():
     forbidden = {"binding", "input", "value_from", "capabilities"}
-    allowed = {"path", "method", "description", "transport", "params", "output", "operation_types", "server_filters", "post_filter", "projection", "enabled", "note", "notes"}
+    allowed = {"path", "method", "description", "transport", "params", "output", "operation_types", "server_filters", "post_filter", "projection", "enabled", "note", "notes", "citations"}
+    allowed.update({"data_availability", "data_availability_source", "oldest_data_served", "oldest_data_served_source"})
     for origin in ORIGINS:
         for name, endpoint in load(origin, "endpoints.yaml")["endpoints"].items():
             assert not (set(endpoint) & forbidden), name
@@ -85,14 +87,29 @@ def test_fink_projection_metadata_matches_columns_param():
                 assert projection.get("param") in params, endpoint_name
 
 
+def test_recipe_owned_tags_are_retired():
+    for origin in ORIGINS:
+        endpoints = load(origin, "endpoints.yaml")["endpoints"]
+        assert {"object_lookup", "lightcurve"}.isdisjoint(
+            endpoints["objects"].get("operation_types", [])
+        )
+        assert "spatial_search" not in endpoints["conesearch"].get("operation_types", [])
+        assert "operation_types" not in endpoints["cutouts"]
+        if origin == "lsst":
+            assert "lightcurve" not in endpoints["sources"].get("operation_types", [])
+            assert "forced_photometry" not in endpoints["fp"].get("operation_types", [])
+        else:
+            assert "operation_types" not in endpoints["latests"]
+
+
 def test_valid_fink_semantic_paths_are_preserved():
     ztf = load("ztf", "mappings.yaml")["mappings"]
     lsst = load("lsst", "mappings.yaml")["mappings"]
     for path in (
-        "detection@ztf:fink.position.image_x", "detection@ztf:fink.position.image_y",
-        "detection@ztf:fink.position.distance_to_edge", "detection@ztf:fink.separation.from_search_center",
-        "detection@ztf:fink.calibration.{filter}.zero_point", "detection@ztf:fink.time.exposure",
-        "detection@ztf:fink.quality.real_bogus",
+        "measurement@ztf:fink.position.image_x", "measurement@ztf:fink.position.image_y",
+        "measurement@ztf:fink.position.distance_to_edge",
+        "measurement@ztf:fink.calibration.{filter}.zero_point", "measurement@ztf:fink.time.exposure",
+        "measurement@ztf:fink.quality.real_bogus",
     ):
         assert path in ztf
     assert "summary@lsst:fink.detection_count" in lsst
@@ -109,3 +126,12 @@ def test_lsst_summary_flags_are_mapped_and_not_unmapped():
     for path, refs in expected.items():
         assert set(mappings[path]) == refs
         assert not refs & unmapped_refs
+
+
+@pytest.mark.parametrize('origin', ORIGINS)
+def test_retired_cone_query_offset_is_ledgered_and_retained_raw(origin):
+    document = load(origin, 'mappings.yaml')
+    assert not any('separation.from_search_center' in path for path in document['mappings'])
+    assert not any('conesearch#v:separation_degree' in refs for refs in document['mappings'].values())
+    debt = {key: value for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for key, value in entry.items()}
+    assert debt['conesearch#v:separation_degree']['reason'] == 'specialist detail: kept raw, mapped on request'

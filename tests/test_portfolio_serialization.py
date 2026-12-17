@@ -27,6 +27,24 @@ def test_portfolio_serialization_is_plain_and_excludes_raw_payload():
     assert json.loads(portfolio_to_json(portfolio)) == result
 
 
+def test_historical_record_receipts_are_not_renamed_when_serialized():
+    for semantic_type, fields in (
+        ("crossmatch@ned:alerce", {"redshift.value": 0.002058, "position.ra_error": 0.0001,
+                                  "distance.estimate.geometric.value": 12.0}),
+        ("crossmatch@gaia_dr3:antares", {"classification.assessment.gaia_dsc_star.probability": 0.99}),
+        ("crossmatch@gaia_dr3_variability:antares", {"classification.assessment.gaia_variability.class": "RS",
+                                                  "classification.assessment.gaia_variability.method": "nTransits:5+"}),
+        ("crossmatch@allwise:antares", {"photometry.W4.mag": 9.076, "photometry.W4.mag.error": 0.0}),
+        ("crossmatch@twomass_psc:antares", {"photometry.J.mag.error": 0.019999999552965164}),
+        ("crossmatch@gsc:antares", {"identity.object_id": 20, "position.ra": 51.8481426196701}),
+    ):
+        record = SemanticRecord(InternalRecordId("record:historical"), semantic_type, fields)
+        portfolio = Portfolio(InternalPortfolioId("portfolio:historical"), (record,))
+        assert portfolio_to_dict(portfolio)["records"][0]["fields"] == fields
+        assert json.loads(portfolio_to_json(portfolio))["records"][0]["fields"] == fields
+        assert dict(record.fields) == fields
+
+
 def test_native_python_client_parameters_serialize_as_stable_text():
     class NativeCoordinate:
         def __str__(self):
@@ -55,7 +73,7 @@ def test_native_python_client_parameters_serialize_as_stable_text():
 
 def test_record_edge_serialization_keeps_existing_endpoint_keys():
     first = SemanticRecord(InternalRecordId("record:1"), "summary@ztf:lasair", {})
-    second = SemanticRecord(InternalRecordId("record:2"), "detection@ztf:lasair", {})
+    second = SemanticRecord(InternalRecordId("record:2"), "measurement@ztf:lasair", {})
     edge = SemanticEdge(
         InternalEdgeId("edge:record"),
         "--association--",
@@ -90,3 +108,28 @@ def test_portfolio_edge_serialization_uses_portfolio_endpoint_keys():
     assert result["fields"] == {"angular_separation": 0.7}
     assert "subject_record_id" not in result
     assert "target_record_id" not in result
+
+
+def test_pre_case_fix_alerce_receipts_keep_their_folded_output_paths():
+    fields = {'assessment.snia.class': 'SNIa', 'assessment.snia.probability': 0.0082}
+    record = SemanticRecord(InternalRecordId('historical:folded'), 'classification@lc_classifier:alerce', fields)
+    portfolio = Portfolio(InternalPortfolioId('historical:folded'), (record,))
+    assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
+    assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
+
+
+def test_pre_ned_completed_fields_are_never_rewritten_into_new_containers():
+    fields = {'distance.estimate.cosmological': 120.0, 'photometry.unbanded.mag': 19.27,
+              'kinematics': 'raw legacy scalar', 'morphology': 'legacy code'}
+    record = SemanticRecord(InternalRecordId('historical:ned'), 'crossmatch@ned:antares', fields)
+    portfolio = Portfolio(InternalPortfolioId('historical:ned'), (record,))
+    assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
+    assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
+
+
+def test_completed_query_context_offsets_remain_in_historical_receipts():
+    fields = {'identity.object_id': 'old', 'separation.from_search_center': 0.0}
+    record = SemanticRecord(InternalRecordId('historical:query-offset'), 'crossmatch@ned:antares', fields)
+    portfolio = Portfolio(InternalPortfolioId('historical:query-offset'), (record,))
+    assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
+    assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields

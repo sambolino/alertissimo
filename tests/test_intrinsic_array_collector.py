@@ -165,17 +165,17 @@ def test_serialized_feature_vectors_decode_skip_empty_and_collect(tmp_path):
     mappings = {
         "lightcurve@fink.feature_vector_points.time.mjd": ["row#jd"],
         "lightcurve@fink.feature_vector_points.identity.source_id": ["row#source"],
-        "lightcurve@fink.feature_vector_points.g.value": ["row#g"],
-        "lightcurve@fink.feature_vector_points.r.value": ["row#r"],
+        "lightcurve@fink.feature_vector_points.g": ["row#g"],
+        "lightcurve@fink.feature_vector_points.r": ["row#r"],
     }
     transforms = {
         "lightcurve@fink.feature_vector_points.time.mjd": {
             "row#jd": {"type": "jd_to_mjd"}
         },
-        "lightcurve@fink.feature_vector_points.g.value": {
+        "lightcurve@fink.feature_vector_points.g": {
             "row#g": {"type": "array_decode", "skip_empty": True}
         },
-        "lightcurve@fink.feature_vector_points.r.value": {
+        "lightcurve@fink.feature_vector_points.r": {
             "row#r": {"type": "array_decode", "skip_empty": True}
         },
     }
@@ -199,8 +199,8 @@ def test_serialized_feature_vectors_decode_skip_empty_and_collect(tmp_path):
         {
             "time.mjd": 11.0,
             "identity.source_id": "b",
-            "g.value": [1.0, 2.0],
-            "r.value": [3.0, None],
+            "g": [1.0, 2.0],
+            "r": [3.0, None],
         },
     )
 
@@ -243,7 +243,7 @@ def test_conflicting_root_values_fail_instead_of_silently_overwriting(tmp_path):
 
 def test_non_lightcurve_records_keep_row_cardinality(tmp_path):
     mappings = {
-        "detection@ztf:test.time.mjd": ["row#jd"],
+        "measurement@ztf:test.time.mjd": ["row#jd"],
         "lightcurve@ztf:test.points.time.mjd": ["row#jd"],
         "lightcurve@ztf:test.points.photometry.g.psf.mag": ["row#mag"],
     }
@@ -255,7 +255,7 @@ def test_non_lightcurve_records_keep_row_cardinality(tmp_path):
     detections = [
         record
         for record in portfolio.records
-        if record.semantic_type == "detection@ztf:test"
+        if record.semantic_type == "measurement@ztf:test"
     ]
     lightcurves = [
         record

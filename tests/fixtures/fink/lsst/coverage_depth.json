@@ -1,0 +1,48 @@
+{
+  "template_sources": {
+    "source": "Projected Fink/LSST GET /api/v1/sources row from the SN 2025mbp probe for #430",
+    "payload": [
+      {
+        "r:diaObjectId": 170028510695916335,
+        "r:diaSourceId": 171312775577993404,
+        "r:midpointMjdTai": 61382.3418504758,
+        "r:band": "u",
+        "r:templateMjdMin": 60816.0494829095,
+        "r:templateMjdMax": 60819.0234335955
+      }
+    ]
+  },
+  "template_cone": {
+    "source": "Fink/LSST GET /api/v1/conesearch, ra=151.5925839419, dec=1.1583418809, radius=1 arcsec, n=100",
+    "captured_on": "2026-12-09",
+    "payload": [
+      {
+        "r:band": "g",
+        "r:dec": 1.158331034,
+        "r:diaObjectId": 170028510695916335,
+        "r:diaSourceId": 171317162613932436,
+        "r:midpointMjdTai": 61383.3311341837,
+        "r:ra": 151.5925804792,
+        "r:templateMjdMax": 60819.0427391915,
+        "r:templateMjdMin": 60819.0280630225,
+        "v:separation_degree": 1.1386e-05
+      }
+    ]
+  },
+  "science_flux_cone": {
+    "source": "Projected Fink/LSST GET /api/v1/conesearch for the authoritative LSST object fixture",
+    "payload": [
+      {
+        "r:dec": -48.4815147209,
+        "r:diaObjectId": 170587117485817955,
+        "r:diaSourceId": 170666304474710039,
+        "r:midpointMjdTai": 61235.4191836794,
+        "r:nDiaSources": 16,
+        "r:ra": 62.4576771038,
+        "r:g_scienceFluxMean": 4003.887,
+        "r:g_scienceFluxMeanErr": 68.35306,
+        "v:separation_degree": 3.75137e-05
+      }
+    ]
+  }
+}
