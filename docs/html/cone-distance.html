@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Distance from the cone centre · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Broker diversity</p><ul>
+<li><a href="diversity.html">Broker diversity</a></li>
+<li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
+<li><a href="classification-diversity.html">Classification diversity</a></li>
+<li><a href="measurement-diversity.html">Light, time and completeness</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+<li><a href="limits.html">Provider limits</a></li>
+<li><a href="cone-distance.html" aria-current="page">Distance from the cone centre</a></li>
+<li><a href="monitoring.html">Monitoring, native queries and delivery</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#1-what-alertissimo-records">1. What Alertissimo records</a></li>
+<li><a href="#2-how-it-is-computed">2. How it is computed</a></li>
+<li><a href="#3-why-one-distance-per-broker">3. Why one distance per broker</a></li>
+<li><a href="#4-examples">4. Examples</a></li>
+<li><a href="#5-reading-the-distance-against-uncertainty">5. Reading the distance against uncertainty</a></li>
+<li><a href="#6-what-the-distance-is-not">6. What the distance is not</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="distance-from-the-cone-centre">Distance from the cone centre<a class="headerlink" href="#distance-from-the-cone-centre" title="Link to this section">#</a></h1>
+<p>A search inside a radius (<code>inside</code>) asks what is near a position. The first thing to read in the answer is how far each object lies from that position: it separates the source being looked for from unrelated neighbours, and it is how a candidate is compared with a localization, such as a gamma-ray burst, neutrino or gravitational-wave error region, or with a host galaxy's position.</p>
+<p>Only Fink returns such a distance itself, in degrees and from its own position. Alertissimo computes it for every broker, in one unit and with one formula, and keeps one value per broker, because the brokers report different positions for the same object. This chapter describes the computation, why it is done per broker, and how to read the result against positional uncertainty, with examples from the documentation captures.</p>
+<h2 id="1-what-alertissimo-records">1. What Alertissimo records<a class="headerlink" href="#1-what-alertissimo-records" title="Link to this section">#</a></h2>
+<p>Each <code>inside</code> search adds, for every object and every broker that returned it, a record <code>summary@alertissimo:&lt;broker&gt;</code> with:</p>
+<ul>
+<li><code>separation.total</code>: the angular distance in arcseconds from that broker's summary position of the object to the cone centre;</li>
+<li><code>separation.reference</code>: the cone centre, as ICRS right ascension and declination in degrees;</li>
+<li><code>separation.method</code>: which broker's position the distance starts from.</li>
+</ul>
+<p>A <code>--derived_from--&gt;</code> edge links the record to the broker summary whose position was used. The producer is <code>alertissimo</code> and the channel is the broker, as for Alertissimo's derived light curves: the number is Alertissimo's computation, from that broker's data.</p>
+<p>The record exists only for cone searches. A program that looks objects up by ID has no cone centre: a <code>where</code> condition on the distance is refused when the program is checked, and a <code>filter</code> condition on it is unknown for every object. When a broker returns no position for an object, or conflicting ones, there is no distance for that broker.</p>
+<p>The distance can be used like any other field:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">210.910674</span><span class="p">,</span><span class="w"> </span><span class="m">54.31165</span><span class="p">,</span><span class="w"> </span><span class="m">10arcsec</span><span class="p">)</span>
+<span class="k">order</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="nb">summary</span><span class="nd">@alertissimo:alerce</span>.<span class="n">separation.total</span>
+</code></pre></div>
+</div>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">187.27791596</span><span class="p">,</span><span class="w"> </span><span class="m">2.05238857</span><span class="p">,</span><span class="w"> </span><span class="m">5arcsec</span><span class="p">)</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">summary</span><span class="nd">@alertissimo:alerce</span>.<span class="n">separation.total</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">0.5</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="nb">summary</span><span class="nd">@alertissimo:antares</span>.<span class="n">separation.total</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">0.5</span>
+</code></pre></div>
+</div>
+<p>The second program keeps an object only if both ALeRCE's and ANTARES's positions put it within half an arcsecond of 3C 273. Choosing which broker's distance to test, or requiring several, is part of the question being asked.</p>
+<h2 id="2-how-it-is-computed">2. How it is computed<a class="headerlink" href="#2-how-it-is-computed" title="Link to this section">#</a></h2>
+<p>The distance is the great-circle angle between two ICRS positions, computed with the Vincenty formula:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>θ = atan2( √[ (cos δ₂ sin Δα)² + (cos δ₁ sin δ₂ − sin δ₁ cos δ₂ cos Δα)² ],
+           sin δ₁ sin δ₂ + cos δ₁ cos δ₂ cos Δα )
+</code></pre></div>
+</div>
+<p>where (α₁, δ₁) is the cone centre, (α₂, δ₂) the broker's position and Δα = α₂ − α₁, reduced to the range −180° to 180°. The result is converted to arcseconds. Alertissimo uses Astropy's implementation (<code>astropy.coordinates.angular_separation</code>).</p>
+<p>The more familiar forms are less suitable here. The spherical law of cosines takes the arccosine of a number very close to 1 when the angle is small, and loses precision exactly where cone searches work, below an arcsecond. The haversine form is accurate for small angles but degrades near the antipode. Vincenty's form is accurate at every separation and at the poles.</p>
+<p>The positions are the ones each broker gives for the object as a whole:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Broker</th>
+<th>Position used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE</td>
+<td>Mean position over the object's detections (<code>meanra</code>, <code>meandec</code>)</td>
+</tr>
+<tr>
+<td>ANTARES</td>
+<td>The locus position</td>
+</tr>
+<tr>
+<td>Fink</td>
+<td>The position of the alert row the cone search returns for the object, marked in the record's provenance as a representative detection</td>
+</tr>
+<tr>
+<td>Lasair</td>
+<td>The mean ZTF object position, or the Rubin <code>diaObject</code> position, fetched for the cone's objects</td>
+</tr>
+</tbody>
+</table>
+</div><p>Fink's own <code>v:separation_degree</code> and Lasair's upstream separation stay in the receipts as the brokers delivered them. Alertissimo doesn't use them, because they start from positions the other brokers don't share.</p>
+<h2 id="3-why-one-distance-per-broker">3. Why one distance per broker<a class="headerlink" href="#3-why-one-distance-per-broker" title="Link to this section">#</a></h2>
+<p>The brokers don't agree on where an object is. They hold different sets of detections, they average them differently, and some report a single detection rather than an average. Collapsing these into one distance would hide which position it came from and how much the brokers differ, and that difference is itself information about how well the position is known. Keeping each broker's distance follows the same principle as the rest of Alertissimo: broker outputs stay side by side, with their provenance.</p>
+<h2 id="4-examples">4. Examples<a class="headerlink" href="#4-examples" title="Link to this section">#</a></h2>
+<p>Both examples come from the documentation capture of 12 December 2026, replayed on the current code. The positions and distances are in <a href="https://github.com/sambolino/alertissimo/blob/main/docs/evidence/cone-distance-2026-12-12.json"><code>docs/evidence/cone-distance-2026-12-12.json</code></a>. Lasair's distances will be added from the next capture: the position query Lasair needs for them was added after this capture was made.</p>
+<p><strong>SN 2023ixf in M101</strong>, cone of 10″ around RA 210.910674°, Dec +54.31165° (distances in arcseconds):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Object</th>
+<th>ALeRCE</th>
+<th>ANTARES</th>
+<th>Fink</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ZTF23aaklqou (SN 2023ixf)</td>
+<td>0.067</td>
+<td>0.061</td>
+<td>0.111</td>
+</tr>
+<tr>
+<td>ZTF18aaksqum</td>
+<td>8.161</td>
+<td>8.256</td>
+<td>not returned</td>
+</tr>
+</tbody>
+</table>
+</div><p>All three brokers place the supernova within about a tenth of an arcsecond of the centre. ALeRCE's and ANTARES's positions for it, both averages over its 111 detections, are 0.011″ apart. Fink's, which is one detection, is 0.155″ from both. The difference between two distances is never larger than the distance between the two positions, and can be much smaller, so comparing positions directly says more: here 0.006″ between the ALeRCE and ANTARES distances, 0.011″ between their positions.</p>
+<p>The second object lies about 8″ away. ALeRCE's and ANTARES's positions for it are 0.27″ apart, as expected for an object with two detections, while their distances differ by only 0.095″. Fink doesn't return it: both detections are from May 2018, before Fink began processing ZTF in late 2019.</p>
+<p><strong>3C 273</strong>, cone of 5″ around RA 187.27791596°, Dec +2.05238857° (distances in arcseconds):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Object</th>
+<th>ALeRCE</th>
+<th>ANTARES</th>
+<th>Detections (ALeRCE / ANTARES)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ZTF18acvgvir</td>
+<td>0.328</td>
+<td>0.202</td>
+<td>595 / not reported</td>
+</tr>
+<tr>
+<td>ZTF19aailyqo</td>
+<td>0.338</td>
+<td>not returned</td>
+<td>135 / —</td>
+</tr>
+<tr>
+<td>ZTF20aaywnna</td>
+<td>0.948</td>
+<td>1.778</td>
+<td>4 / 2</td>
+</tr>
+</tbody>
+</table>
+</div><p>ZTF has three object IDs within an arcsecond of this bright quasar. For the best-observed one, ALeRCE's and ANTARES's positions are 0.13″ apart. For ZTF20aaywnna they are 0.84″ apart: ALeRCE averages four detections and ANTARES two, so they are not averaging the same data. The filter at 0.5″ in the second program of section 1 keeps ZTF18acvgvir on both brokers' positions, drops ZTF20aaywnna on both, and leaves ZTF19aailyqo unknown, because ANTARES didn't return it and its ANTARES distance doesn't exist. Whether ZTF20aaywnna's detections belong to the quasar is a separate question, which its light curve answers better than its position.</p>
+<h2 id="5-reading-the-distance-against-uncertainty">5. Reading the distance against uncertainty<a class="headerlink" href="#5-reading-the-distance-against-uncertainty" title="Link to this section">#</a></h2>
+<p>A distance on its own doesn't say whether an object is at the cone centre. It has to be compared with how well both positions are known: the object's position as the broker gives it, and the centre's, which may be a catalogue position good to milliarcseconds or a localization many arcminutes wide. As a rule of thumb, a distance well inside the combined uncertainty is consistent with the same source, and a distance several times larger is not.</p>
+<p>What the brokers report about their positions' uncertainty differs:</p>
+<ul>
+<li><strong>ALeRCE</strong> reports, for each object, the standard deviation of its detections' positions in right ascension and declination (<code>summary@ztf:alerce.position.ra.error</code> and <code>.dec.error</code>, in degrees, as ALeRCE documents them). This is the spread of the individual detections, not the uncertainty of the mean position, which is smaller by roughly the square root of the number of detections. For SN 2023ixf it is 40″ in right ascension and 23″ in declination over 111 detections, far more than the 0.16″ within which the three brokers' positions agree. Spreads like this are what a few outlying detections produce; Alertissimo passes them on as ALeRCE reports them.</li>
+<li><strong>ANTARES</strong>, <strong>Fink</strong> and <strong>Lasair</strong> report no positional uncertainty for the objects in these examples.</li>
+</ul>
+<p>So in practice the most direct check is often the brokers themselves. When several brokers' positions agree to a small fraction of the radius being tested, as for SN 2023ixf, the position is not what limits the conclusion. When they disagree by a large part of it, as for ZTF20aaywnna, the conclusion depends on which broker's position is trusted, and that is worth knowing before acting on it.</p>
+<h2 id="6-what-the-distance-is-not">6. What the distance is not<a class="headerlink" href="#6-what-the-distance-is-not" title="Link to this section">#</a></h2>
+<p>The distance is geometry. It doesn't say that two sources are associated, that an object belongs to a host galaxy, or that a candidate is the counterpart of an alert from another messenger. Those questions use catalogue crossmatches (see <a href="crossmatch-diversity.html">Crossmatch diversity</a>), host-association classifications such as Sherlock's, and, across surveys, <code>match … on position</code>. The distance from the cone centre is one input to them.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/cone_distance.md"><code>docs/cone_distance.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

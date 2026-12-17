@@ -20,12 +20,14 @@ Lasair selects Rubin objects with at least three detections and a recent one. Th
 
 Every `table.column` prefix in Lasair text is passed on as a table to join, so any Lasair table works, including your watchlist and sky-area matches (`watchlist_hits`, `area_hits`). Lasair checks the table and column names and reports its own errors. The text must be conditions only: `select`, `limit`, comments and statement separators are refused, because Alertissimo owns the projection and the row limit.
 
-ANTARES text is one JSON query object. The language only accepts double-quoted strings, so the quotes inside the JSON need a backslash:
+ANTARES text is one JSON query object. Native text can be written in single quotes, which leaves the JSON's double quotes as they are:
 
 ```dsl
 objects from ztf via antares
-where native "{\"query\": {\"range\": {\"properties.num_mag_values\": {\"gte\": 10}}}}"
+where native '{"query": {"range": {"properties.num_mag_values": {"gte": 10}}}}'
 ```
+
+For ANTARES, the JSON may also use single quotes for its own keys and strings, as in `"{'query': {'range': …}}"`; Alertissimo converts them to standard JSON. Lasair text is never converted, because single quotes are string literals in SQL. Alertissimo checks only that ANTARES text is valid JSON forming one object, and the receipt keeps both the text as written and the JSON sent.
 
 A native selection has three rules. It appears at most once, as a whole term joined by `and` (never under `or` or `not`). It names exactly one broker. And the position and time conditions go inside the native text, because both brokers can express them and two filters on the same quantity would be ambiguous; `inside` and `within` next to `native` are refused. Other `and` terms are evaluated by Alertissimo on what the broker returns.
 

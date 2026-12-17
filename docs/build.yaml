@@ -71,6 +71,11 @@ documents:
     title: Provider limits
     group: Language
     summary: Page sizes, scan caps, evidence call budgets, and the latest provider audit results.
+  - source: docs/cone_distance.md
+    output: cone-distance.html
+    title: Distance from the cone centre
+    group: Language
+    summary: How Alertissimo computes each broker's distance from a search centre, why per broker, and how to read it against positional uncertainty.
   - source: docs/monitoring.md
     output: monitoring.html
     title: Monitoring, native queries and delivery

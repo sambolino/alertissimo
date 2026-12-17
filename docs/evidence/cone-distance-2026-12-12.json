@@ -1,0 +1,117 @@
+{
+ "captured": "2026-12-12",
+ "source": "documentation capture of 12 December 2026, replayed on main 866fda8",
+ "cones": [
+  {
+   "target": "SN 2023ixf",
+   "survey": "ztf",
+   "centre": {
+    "ra": 210.910674,
+    "dec": 54.31165
+   },
+   "radius_arcsec": 10,
+   "brokers": {
+    "alerce": [
+     {
+      "object": "ZTF23aaklqou",
+      "ra": 210.91068550823377,
+      "dec": 54.31166731170613,
+      "ra_error_deg": 0.011084850896742354,
+      "dec_error_deg": 0.006466633918772627,
+      "detections": 111,
+      "separation_arcsec": 0.0668445412343767
+     },
+     {
+      "object": "ZTF18aaksqum",
+      "ra": 210.90910745000002,
+      "dec": 54.31372465,
+      "ra_error_deg": 0.00017995867581985957,
+      "dec_error_deg": 7.283199845920593e-06,
+      "detections": 2,
+      "separation_arcsec": 8.16122574057598
+     }
+    ],
+    "antares": [
+     {
+      "object": "ZTF23aaklqou",
+      "ra": 210.91068843158513,
+      "dec": 54.3116646536715,
+      "detections": 111,
+      "separation_arcsec": 0.06084003443573061
+     },
+     {
+      "object": "ZTF18aaksqum",
+      "ra": 210.9089802,
+      "dec": 54.3137195,
+      "detections": 2,
+      "separation_arcsec": 8.255834584061471
+     }
+    ],
+    "fink": [
+     {
+      "object": "ZTF23aaklqou",
+      "ra": 210.9106219,
+      "dec": 54.3116455,
+      "separation_arcsec": 0.11061077607453865
+     }
+    ]
+   }
+  },
+  {
+   "target": "3C 273",
+   "survey": "ztf",
+   "centre": {
+    "ra": 187.27791596,
+    "dec": 2.05238857
+   },
+   "radius_arcsec": 5,
+   "brokers": {
+    "alerce": [
+     {
+      "object": "ZTF18acvgvir",
+      "ra": 187.27785223062008,
+      "dec": 2.052323291164274,
+      "ra_error_deg": 0.001140477046954318,
+      "dec_error_deg": 0.001139745459987135,
+      "detections": 595,
+      "separation_arcsec": 0.3283221960321164
+     },
+     {
+      "object": "ZTF19aailyqo",
+      "ra": 187.2778670409541,
+      "dec": 2.0523083016718595,
+      "ra_error_deg": 0.0024195834227683705,
+      "dec_error_deg": 0.0024180313388866004,
+      "detections": 135,
+      "separation_arcsec": 0.3383427080471345
+     },
+     {
+      "object": "ZTF20aaywnna",
+      "ra": 187.27796414999997,
+      "dec": 2.0526475250000003,
+      "ra_error_deg": 8.202708901435968e-05,
+      "dec_error_deg": 0.00020685394807271997,
+      "detections": 4,
+      "separation_arcsec": 0.9482224318406893
+     }
+    ],
+    "antares": [
+     {
+      "object": "ZTF18acvgvir",
+      "ra": 187.27788072230695,
+      "dec": 2.0523448998433906,
+      "separation_arcsec": 0.20195919905741228
+     },
+     {
+      "object": "ZTF20aaywnna",
+      "ra": 187.2779699,
+      "dec": 2.0528796,
+      "detections": 2,
+      "separation_arcsec": 1.7783280418238119
+     }
+    ],
+    "fink": []
+   }
+  }
+ ]
+}
