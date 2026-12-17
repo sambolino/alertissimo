@@ -98,6 +98,9 @@ Reaching that physical safety limit raises an explicit error; Alertissimo does n
 
 ## DSL examples
 
+The [language reference](docs/language.md) describes every clause of the
+current language, with checked examples.
+
 The [offline DSL showcase](tests/test_dsl_showcase.py) contains 26 curated programs,
 from object lookup to multi-broker taxon quorum, collections, literal catalogue
 bands, local photometry and cross-survey counterparts. Every runnable entry

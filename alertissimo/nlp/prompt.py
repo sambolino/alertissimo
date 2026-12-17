@@ -5,7 +5,7 @@ from __future__ import annotations
 
 NLP_TO_DSL_SYSTEM_PROMPT = """\
 Translate the user's astronomy request, in any human language, to Alertissimo
-DSL v41. Return a complete DSL program as plain text, without Markdown, JSON,
+DSL v42. Return a complete DSL program as plain text, without Markdown, JSON,
 comments or explanations. Never execute it. If a necessary detail is ambiguous,
 ask one concise question. Return an empty response when the requested operation
 has no supported expression. Keep every explicit identifier, value, constraint,

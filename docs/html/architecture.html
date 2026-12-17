@@ -28,10 +28,12 @@
 <li><a href="architecture.html" aria-current="page">Architecture and development contract</a></li>
 </ul>
 <p class="nav-group">Language</p><ul>
+<li><a href="language.html">Language reference</a></li>
 <li><a href="dsl-collections.html">Collection expressions</a></li>
 <li><a href="discovery-integration.html">Discovery support</a></li>
 <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
 <li><a href="limits.html">Provider limits</a></li>
+<li><a href="cone-distance.html">Distance from the cone centre</a></li>
 <li><a href="monitoring.html">Monitoring, native queries and delivery</a></li>
 </ul>
 <p class="nav-group">Data and semantics</p><ul>
@@ -65,6 +67,7 @@
 <li><a href="#shared-photometry">Shared photometry</a></li>
 <li><a href="#retired-code-and-compatibility">Retired code and compatibility</a></li>
 <li><a href="#functional-priorities">Functional priorities</a></li>
+<li><a href="#fink-rubin-legacy-survey-dr8-photometric-redshift-version-42">Fink Rubin Legacy Survey DR8 photometric redshift (version 42)</a></li>
 <li><a href="#catalogue-producer-domains-and-gaia-source-depth-version-17">Catalogue producer domains and Gaia source depth (version 17)</a></li>
 <li><a href="#fink-classification-producer-split-version-26">Fink classification producer split (version 26)</a></li>
 <li><a href="#matched-source-catalogue-labels-version-29">Matched-source catalogue labels (version 29)</a></li>
@@ -140,15 +143,20 @@ summary@alertissimo:lasair.separation.total</code> selects Lasair's distance
 for display order.</p>
 <p>DSL version 41 stores an explicit <code>where native</code> or <code>where topic</code> as an
 opaque candidate source on the search step. A native query's text or the saved
-topic name is preserved verbatim. Other <code>where</code> terms become a local filter
+topic name is preserved verbatim after decoding the DSL string. Both double
+and single delimiters are accepted. Inside a single-delimited string a
+backslash can escape the delimiter or a backslash. Other backslashes remain
+part of the provider text. Scientific <code>where</code> terms become a local filter
 over the returned candidates. One-off native discovery uses Lasair's query
 or the ANTARES search iterator for the requested survey. Lasair receives the
 original conditions and each table prefix as written. Lasair validates the
 table names and reports query errors. Alertissimo sets the projection and
-row limit. ANTARES receives the decoded query and counts all delivered loci
-before keeping those with an identity in the requested survey. The receipt
-keeps the original text alongside the issued parameters, and citations name
-the answered route. <code>alertissimo.api.monitor_dsl</code> runs a batch monitor through
+row limit. ANTARES accepts JSON and also accepts single quotes for JSON
+keys and strings. Its decoder enforces the existing single query object,
+finite numbers and unique keys. ANTARES receives the decoded query and counts
+all delivered loci before keeping those with an identity in the requested survey.
+The receipt keeps the original text alongside the issued parameters, and citations
+name the answered route. <code>alertissimo.api.monitor_dsl</code> runs a batch monitor through
 the ordinary planner and executor. Pass a local <code>state_path</code> and iterate over
 the <code>MonitorBatch</code> results. Each successful batch checkpoints its start time
 and reported survey/object pairs. The first batch starts with one interval.
@@ -768,6 +776,14 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
 checklist and dated targeted-catalogue snapshot. The existing
 <a href="discovery-integration.html">discovery guide</a> remains the implementation support
 baseline. Neither a mapping nor an admitted plan is live acceptance.</p>
+<h2 id="fink-rubin-legacy-survey-dr8-photometric-redshift-version-42">Fink Rubin Legacy Survey DR8 photometric redshift (version 42)<a class="headerlink" href="#fink-rubin-legacy-survey-dr8-photometric-redshift-version-42" title="Link to this section">#</a></h2>
+<p>The Legacy Survey DR8 redshift and uncertainty are available at
+<code>crossmatch@legacy_survey_dr8:fink.redshift.photometric</code> and
+<code>crossmatch@legacy_survey_dr8:fink.redshift.photometric.error</code>.
+Saved predicates using the former paths require recompilation. A bare
+crossmatch redshift predicate also requires recompilation if its workflow
+can read Fink Rubin material. Completed receipts retain their original
+fields and native values.</p>
 <h2 id="catalogue-producer-domains-and-gaia-source-depth-version-17">Catalogue producer domains and Gaia source depth (version 17)<a class="headerlink" href="#catalogue-producer-domains-and-gaia-source-depth-version-17" title="Link to this section">#</a></h2>
 <p>The existing ordered ontology/domain owner reads <code>producer_domains</code> beside the
 survey <code>domains</code> on the photometry filter parameter. Crossmatch quantifiers use

@@ -317,6 +317,47 @@ def test_crossmatch_identity_service_sentinels_are_suppressed():
     }
 
 
+
+@pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
+def test_rubin_crossmatch_placeholders_and_legacy_dr8_photoz(endpoint):
+    row = {
+        "r:diaObjectId": 170587117485817955,
+        "r:diaSourceId": 170587117485817955,
+        "f:xm_tns_fullname": "AT 2026qhm",
+        "f:xm_tns_type": "nan",
+        "f:xm_mangrove_2MASS_name": "nan",
+        "f:xm_mangrove_HyperLEDA_name": "nan",
+        "f:xm_legacydr8_zphot": 0.508,
+        "f:xm_legacydr8_e_zphot": 0.093,
+    }
+    labelled = {
+        **row, "r:diaSourceId": row["r:diaSourceId"] + 1,
+        "f:xm_tns_type": "SN Ia",
+        "f:xm_mangrove_2MASS_name": "00041900-0723373",
+        "f:xm_mangrove_HyperLEDA_name": "1186323",
+        "f:xm_legacydr8_zphot": None,
+        "f:xm_legacydr8_e_zphot": None,
+    }
+    execution = ExecutionResult([row, labelled], InternalExecutionProvenance(
+        InternalExecutionId("execution:rubin-crossmatch"), "fink", "lsst", endpoint,
+    ))
+    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+
+    tns = {record.internal_source.payload_index: record for record in portfolio.records_of_type("crossmatch@tns:fink")}
+    assert tns[0].get("identity.object_id") == "AT 2026qhm"
+    assert tns[0].get("classification.assessment.catalogue.class") is None
+    assert tns[1].get("classification.assessment.catalogue.class") == "SN Ia"
+    candidate, = portfolio.records_of_type("classification@tns:fink")
+    assert candidate.get("best.class") == "SN Ia"
+
+    mangrove, = portfolio.records_of_type("crossmatch@mangrove:fink")
+    assert mangrove.get("identity.twomass_id") == "00041900-0723373"
+    assert mangrove.get("identity.hyperleda_id") == "1186323"
+    legacy, = portfolio.records_of_type("crossmatch@legacy_survey_dr8:fink")
+    assert dict(legacy.fields) == {"redshift.photometric": 0.508, "redshift.photometric.error": 0.093}
+    assert execution.payload == [row, labelled]
+
+
 @pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
 def test_empty_crossmatch_modules_create_no_records(endpoint):
     null_fields = {
@@ -474,7 +515,7 @@ def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch()
         "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
     )
     result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
-    assert result.workflow.dsl_version == 41
+    assert result.workflow.dsl_version == 42
     assert len(result.portfolios) == 1
 
 
