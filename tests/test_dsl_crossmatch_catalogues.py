@@ -409,6 +409,48 @@ def test_reviewed_sherlock_catalogues_can_be_requested(graph, origin, oid, catal
     assert validated.compilation.workflow.steps[-1].catalog == catalogue
 
 
+@pytest.mark.parametrize("oid,native,producer", [
+    ("170032917163016282", "SDSS/DESI/PS1", "sdss_desi_ps1"),
+    ("314003014107006318", "NED/GAIA", "ned_gaia"),
+    ("170503521580875964", "PS1/2MASS", "ps1_2mass"),
+])
+def test_rubin_sherlock_rank_one_resolves_composite_view(graph, oid, native, producer):
+    capture = Path(__file__).resolve().parents[1] / "docs/diversity/evidence/2026-12-17-crossmatch.json"
+    records = json.loads(capture.read_text())["objects"]["set_lsst"]["programs"]["lasair_crossmatch"]["records"]
+    # The archive is normalized. Reconstruct the provider fields exercised by this request.
+    fields, = [row["fields"] for row in records if row["object"] == oid and row["fields"].get("rank") == 1]
+    assert fields["provenance.producer.name"] == native
+    match = {"transient_object_id": oid, "catalogue_table_name": native,
+             "catalogue_object_id": fields["identity.object_id"], "rank": fields["rank"]}
+
+    class Replay:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            if endpoint == "sherlock_object":
+                assert params["objectId"] == oid
+                payload = {"crossmatches": [match]}
+            else:
+                assert endpoint == "object"
+                payload = {"diaObjectId": oid}
+            return ExecutionResult(payload, InternalExecutionProvenance(
+                InternalExecutionId(f"capture:{endpoint}"), broker, origin, endpoint, params=dict(params or {}),
+            ))
+
+    semantic_type = f"crossmatch@{producer}:lasair"
+    source = (f"object {oid} from lsst via lasair\nwith crossmatch from {producer} via lasair\n"
+              f"filter {semantic_type}.rank = 1")
+    execution = execute_dsl(source, graph=graph, executor=Replay(), continue_from=None)
+    portfolio, = execution.portfolios
+    record, = portfolio.records_of_type(semantic_type)
+    assert record.get("rank") == 1
+    assert record.get("identity.object_id") == fields["identity.object_id"]
+    assert record.get("provenance.producer.id") == producer
+    assert record.get("provenance.producer.name") == native
+    receipt, = [receipt for receipt in execution.staged.execution.steps[1].executions
+                if receipt.execution_provenance.endpoint == "sherlock_object"]
+    assert receipt.payload["crossmatches"][0]["catalogue_table_name"] == native
+    assert not sherlock_catalogue_findings("lsst", [receipt.payload])
+
+
 def test_same_position_candidates_keep_receipt_ownership_even_after_empty_call(graph):
     class SharedPosition(Executor):
         def execute(self, broker, origin, endpoint, params=None, headers=None):
@@ -831,7 +873,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
                              graph=graph, continue_from=None)
     assert execution.is_runnable
     raw = execution.compilation.workflow.model_dump(mode="json")
-    assert raw["dsl_version"] == 41
+    assert raw["dsl_version"] == 42
     raw["dsl_version"] = 35
     raw["steps"][-1]["catalog"] = old
     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):

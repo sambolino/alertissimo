@@ -107,16 +107,19 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 | `milliquas_v8` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `ned` | PZ | PZ |  |  | IPMZLH | IPMZLH |  | IPAMZL |
 | `ned_d` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+| `ned_gaia` |  |  |  |  |  | IPMZLH |  |  |
 | `ned_sdss_milliquas_gaia` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `ned_sdss_milliquas_gsc_gaia` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `ned_sdss_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `nvss` | P | P |  |  |  |  |  |  |
 | `panstarrs_dr1` |  |  | IML |  | IPMZLH | IPMZLH | IML |  |
+| `ps1_2mass` |  |  |  |  |  | IPMZLH |  |  |
 | `ptf_photometric_catalogue` | PM | PM |  |  |  |  |  |  |
 | `rc3` |  |  |  |  |  |  | IP |  |
 | `rosat_fsc` | P | P |  |  |  |  |  |  |
 | `sdss` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `sdss_2mass_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+| `sdss_desi_ps1` |  |  |  |  |  | IPMZLH |  |  |
 | `sdss_dr10` | PML | PML |  |  |  |  |  |  |
 | `sdss_dr12` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `sdss_dr14_spectroscopic` | PM | PM |  |  |  |  |  |  |
@@ -217,7 +220,7 @@ Only Lasair names a plausible host. Sherlock gives a *different hypothesis for e
 For the other Rubin objects, ALeRCE's nearest sources match its ZTF results for the same galaxies: SN 2026gzf has the same nine catalogues, with NED at 0.17″, and AT 2026pab the same nine, starting at 4.9″. AT 2026ekf has an SDSS DR10 galaxy 0.31″ away. Fink delivers Gaia DR3 variability flags, Legacy Survey DR8 photometric redshifts, Mangrove and TNS records for each source, and its TNS records give "SN Ia" for AT 2026ekf and "SN Ic-BL" for SN 2026gzf. Lasair's Rubin crossmatches agree with its ZTF ones for the same galaxies: SN 2026gzf lies 0.17″ from the nucleus of SDSS J095942.88+002506.2 (Sherlock: "NT", a nuclear transient, as on ZTF), AT 2026ekf 0.30″ from an SDSS galaxy and AT 2026pab 5.1″ from the 2MASS and Pan-STARRS galaxy (both "SN"). ANTARES gives each Rubin object exactly the catalogue matches, to the last digit, that it gives the object's ZTF counterpart: SN 2026gzf the SDSS star and both TNS reports, AT 2026ekf the SDSS galaxy, AT 2026pab the 2MASS extended source.
 
 > **For astronomers**
-> Lasair rank 1: `desi` ID `10000,83170,4789`, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method `association`. Rank 2: `desi` ID `10000,83170,4758`, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Lasair's three other rank-1 Rubin matches come from catalogue views Alertissimo doesn't name yet on Rubin (`SDSS/DESI/PS1`, `NED/GAIA`, `PS1/2MASS`) and appear under `crossmatch@unknown:lasair` ([chapter 9](#9-limitations)). The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag `"0"`, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See [chapter 9](#9-limitations).
+> Lasair rank 1: `desi` ID `10000,83170,4789`, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method `association`. Rank 2: `desi` ID `10000,83170,4758`, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Lasair's other rank-1 Rubin views resolve to `ned_gaia` for SN 2026gzf, `sdss_desi_ps1` for AT 2026ekf and `ps1_2mass` for AT 2026pab ([chapter 9](#9-limitations)). The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag `"0"`, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See [chapter 9](#9-limitations).
 
 ## 5. What the source is, and what the transient would be
 
@@ -438,11 +441,7 @@ Each is recorded in the pair's ledger with a reason.
 
 ### Catalogue names not recognised yet
 
-On ZTF, every catalogue view Lasair's Sherlock names now maps to a producer, including composite views such as `NED/SDSS/PS1`. On Rubin, three views don't yet: `SDSS/DESI/PS1`, `NED/GAIA` and `PS1/2MASS` (the reverse of ZTF's `2MASS/PS1`). Their matches appear under `crossmatch@unknown:lasair`, with the native name in `provenance.producer.name`, so a program that names the catalogue doesn't see them. In the 17 December capture they are the rank-1 matches for SN 2026gzf, AT 2026ekf and AT 2026pab. ANTARES's RC3, TNS, SDSS, 2MASS XSC and XMM matches are mapped; its GALEX matches are not yet.
-
-### Placeholder text kept as a value
-
-Fink's TNS module reports "nan" for alerts without a TNS classification, and on Rubin its Mangrove module does the same for missing HyperLEDA and 2MASS identifiers. Today that text is kept as the value; it should be unknown, as SIMBAD's failed lookups ("Fail" and "Fail 400") already are. Fink's Legacy Survey DR8 redshift, which is photometric, is recorded as `redshift` rather than `redshift.photometric`.
+ANTARES's RC3, TNS, SDSS, 2MASS XSC and XMM matches are mapped. Its GALEX matches still lack a mapping.
 
 ### Other gaps
 
@@ -454,6 +453,8 @@ Fink's TNS module reports "nan" for alerts without a TNS classification, and on 
 > Normalization details from these captures:
 >
 > - Lasair: Sherlock's `NED D` and `NED_D` aliases resolve to `ned_d`, the redshift-independent distance catalogue, and `PS1` resolves to `panstarrs_dr1`. The native table spelling remains in `provenance.producer.name`. M101's unclassified filter `unk` is carried as `photometry.unbanded.band_label`, with its 8.31 mag value at `photometry.unbanded.mag`. TNS discovery dates are normalised only when Lasair's display date agrees with its same-row MJD within one second (SN 2023ixf: `2023-05-19T17:27:15+00:00`). On Rubin, Alertissimo sends one Sherlock request per object, because Lasair's Rubin endpoint accepts a single integer `objectId` ([request serializer](https://github.com/lsst-uk/lasair-lsst/blob/b4c59a59bfe736a7b1294899f2dad983c46da894/webserver/lasairapi/serializers.py#L207)).
+> - Lasair/Rubin: the native views `SDSS/DESI/PS1`, `NED/GAIA` and `PS1/2MASS` resolve to `sdss_desi_ps1`, `ned_gaia` and `ps1_2mass`. The native view spelling stays in `provenance.producer.name`.
+> - Fink: the TNS class `"nan"` is unknown on both surveys. On Rubin, the same placeholder leaves the Mangrove HyperLEDA and 2MASS identifiers unknown. Legacy Survey DR8's `zphot` and `e_zphot` map to `redshift.photometric` and `redshift.photometric.error` in DSL v42.
 > - Fink/Rubin: a catalogue contributes a crossmatch record only when at least one mapped field has a value; SIMBAD's `Fail` and `nan` leave the catalogue class unknown, and raw values remain in the receipt.
 > - ALeRCE catsHTM: the search is centred on the retrieving broker's own summary position, and when that is missing, on a single position the other summaries agree on; if they disagree, the call is skipped with `candidate_position_ambiguous` and the associations stay unknown. Every catsHTM catalogue with mapped positions and service separations must agree with the query centre to 0.01″; rows without verified geometry stay in the raw receipt. After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″ ([fresh capture](../../tests/fixtures/alerce/catshtm/xmm_repaired.json)). ALeRCE returns no XMM source ID. Unit-dependent values require a reviewed native unit label on the same row; WISE declination errors accept `arcsec` and the older `arcse`. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as `"11065530"`.
 

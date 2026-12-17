@@ -241,6 +241,10 @@ producers:
     references:
     - ned_service
     - steer2017nedd
+  ned_gaia:
+    references:
+    - ned_service
+    - gaia2016mission
   ned_sdss_milliquas_gaia:
     references:
     - ned_service
@@ -265,6 +269,10 @@ producers:
   panstarrs_dr1:
     references:
     - chambers2016panstarrs
+  ps1_2mass:
+    references:
+    - chambers2016panstarrs
+    - skrutskie2006twomass
   ptf_photometric_catalogue:
     references:
     - ofek2012ptf_photometric
@@ -287,6 +295,11 @@ producers:
     references:
     - york2000sdss
     - skrutskie2006twomass
+    - chambers2016panstarrs
+  sdss_desi_ps1:
+    references:
+    - york2000sdss
+    - dey2019legacy
     - chambers2016panstarrs
   sdss_dr10:
     references:

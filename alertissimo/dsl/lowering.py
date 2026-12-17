@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph
 from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, headline_reference
-from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
+from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path, renamed_output_path
 from alertissimo.orchestration.ir.predicates import cone_separation_reference
 from alertissimo.orchestration.ir import (
     BooleanPredicate,
@@ -858,7 +858,6 @@ def _lower_requirement(
 
     if noun == "crossmatch":
         if clause.source:
-            from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
             if replacement := renamed_output_path(f"crossmatch@{clause.source.lower()}"):
                 raise SurfaceLoweringError(
                     f"crossmatch producer {clause.source!r} was renamed to {replacement.partition('@')[2]!r}",
@@ -1256,8 +1255,11 @@ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph,
             if (not reference.field_path or classification_derived_reference(reference)
                 or reference.semantic_type == "lightcurve" and reference.producer == "alertissimo"):
                 continue
-            component = (reference if reference.semantic_type == "summary" or output_taxon_path(reference.ontology_path) else
-                         reference.model_copy(update={"field_path": reference.field_path.split(".")[0]}))
+            component = reference
+            root = reference.field_path.split(".", 1)[0]
+            if (reference.semantic_type != "summary" and not output_taxon_path(reference.ontology_path)
+                    and renamed_output_path(f"{reference.qualified_record_type}.{root}") is None):
+                component = reference.model_copy(update={"field_path": root})
             for owner_index in range(index - 1, population_start - 1, -1):
                 owner = steps[owner_index]
                 if not isinstance(owner, GetStep) or owner.op != "get_" + reference.semantic_type:
@@ -1795,13 +1797,17 @@ def _lower_fragment_intent(
         lasair_lsst_possible = not sources or any(
             source.broker in (None, "lasair") and source.origin in (None, "lsst") for source in sources
         )
+        fink_lsst_possible = any(
+            source.broker in (None, "fink") and source.origin in (None, "lsst")
+            and (source.broker == "fink" or source.origin == "lsst") for source in sources
+        )
         antares_sources = [source for source in sources if source.broker in (None, "antares")]
         origins = {source.origin for source in sources if source.origin}
         namespace_version = max((quantity_namespace_version(
             path, lasair_lsst_possible=lasair_lsst_possible, classification_membership=True,
             antares_possible=not sources or bool(antares_sources),
             antares_lsst_possible=not sources or any(source.origin in (None, "lsst") for source in antares_sources),
-            rubin_possible=not origins or "lsst" in origins,
+            rubin_possible=not origins or "lsst" in origins, fink_lsst_possible=fink_lsst_possible,
         ) for path in (
             *(ref.qualified_record_type + "." + ref.field_path for ref in new_references),
             *(key.expression for key in view.order_by or ()),
