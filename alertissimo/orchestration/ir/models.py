@@ -15,7 +15,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
 
 from alertissimo.data_layer.semantic_model.semantic_paths import (
-    ALERCE_CATSHTM_CATALOGUE_VERSION, RUBIN_FORCED_IMAGE_VERSION,
+    ALERCE_CATSHTM_CATALOGUE_VERSION, FINK_RUBIN_PHOTOZ_VERSION, RUBIN_FORCED_IMAGE_VERSION,
 )
 
 from .predicates import Predicate, SemanticReference
@@ -29,7 +29,7 @@ SUMMARY_RETRIEVAL_VERSION = 37
 WITH_AND_COUNT_VERSION = 38
 FIXED_BAND_VALIDATION_VERSION = 40
 DELIVERY_LANGUAGE_VERSION = 41
-CURRENT_DSL_VERSION = DELIVERY_LANGUAGE_VERSION
+CURRENT_DSL_VERSION = FINK_RUBIN_PHOTOZ_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -1004,6 +1004,12 @@ class WorkflowIR(IRModel):
         sources = [source for step in steps if isinstance(step, dict) for source in step.get("sources") or ()]
         fink_possible = not sources or any(not isinstance(source, dict) or source.get("broker") in (None, "fink")
                                            for source in sources)
+        fink_lsst_possible = any(
+            isinstance(source, dict) and source.get("broker") in (None, "fink")
+            and source.get("origin") in (None, "lsst")
+            and (source.get("broker") == "fink" or source.get("origin") == "lsst")
+            for source in sources
+        )
         lasair_lsst_possible = not sources or any(
             not isinstance(source, dict) or (
                 source.get("broker") in (None, "lasair") and source.get("origin") in (None, "lsst")
@@ -1023,9 +1029,9 @@ class WorkflowIR(IRModel):
         )
 
         def check(path, *, membership=False):
-            if type(version) is int and version < ALERCE_CATSHTM_CATALOGUE_VERSION:
+            if type(version) is int and version < FINK_RUBIN_PHOTOZ_VERSION:
                 rename = _output_rename(path, version)
-                if rename is not None and rename[1] == ALERCE_CATSHTM_CATALOGUE_VERSION:
+                if rename is not None and rename[1] in {ALERCE_CATSHTM_CATALOGUE_VERSION, FINK_RUBIN_PHOTOZ_VERSION}:
                     reject_renamed_output_path(path, workflow_version=version)
             if retired_quantity_path(path):
                 raise ValueError(
@@ -1035,7 +1041,7 @@ class WorkflowIR(IRModel):
                 path, fink_possible=fink_possible, lasair_lsst_possible=lasair_lsst_possible,
                 classification_membership=membership, summary_membership=membership,
                 antares_possible=antares_possible, antares_lsst_possible=antares_lsst_possible,
-                rubin_possible=rubin_possible,
+                rubin_possible=rubin_possible, fink_lsst_possible=fink_lsst_possible,
             )
             if type(version) is int and version < required:
                 raise ValueError(

@@ -921,9 +921,12 @@ transforms:
         Gaia DR3: gaia_dr3
         DESI Legacy Survey DR10: legacy_survey_dr10
         DESI: desi
+        SDSS/DESI/PS1: sdss_desi_ps1
         NED: ned
+        NED/GAIA: ned_gaia
         2MASS XSC: twomass_xsc
         2MASS/PS1: 2mass_ps1
+        PS1/2MASS: ps1_2mass
         Gaia DR2: gaia_dr2
         GSC v2.3: gsc_v2_3
         Million Quasars (MILLIQUAS) Catalog v5.2: milliquas_v5_2

@@ -92,7 +92,6 @@
 <li><a href="#9-limitations">9. Limitations</a><ul>
 <li><a href="#catalogue-fields-not-mapped-yet">Catalogue fields not mapped yet</a></li>
 <li><a href="#catalogue-names-not-recognised-yet">Catalogue names not recognised yet</a></li>
-<li><a href="#placeholder-text-kept-as-a-value">Placeholder text kept as a value</a></li>
 <li><a href="#other-gaps">Other gaps</a></li>
 </ul>
 </li>
@@ -526,6 +525,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
 <td></td>
 </tr>
 <tr>
+<td><code>ned_gaia</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>ned_sdss_milliquas_gaia</code></td>
 <td></td>
 <td></td>
@@ -581,6 +591,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
 <td></td>
 </tr>
 <tr>
+<td><code>ps1_2mass</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>ptf_photometric_catalogue</code></td>
 <td>PM</td>
 <td>PM</td>
@@ -631,6 +652,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
 <td></td>
 <td></td>
 <td>IPMZLH</td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>sdss_desi_ps1</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
 <td>IPMZLH</td>
 <td></td>
 <td></td>
@@ -1032,7 +1064,7 @@ Lasair's Sherlock matches in this table all carry a named producer, including co
 </div><p>Only Lasair names a plausible host. Sherlock gives a <em>different hypothesis for each match</em>: if the galaxy is the host, the transient is a supernova; if the star is the source, it is a variable star. The ranking says the galaxy is more likely. This is why Alertissimo keeps the hypothesis on each match instead of one verdict per object (see <a href="#5-what-the-source-is-and-what-the-transient-would-be">chapter 5</a>).</p>
 <p>For the other Rubin objects, ALeRCE's nearest sources match its ZTF results for the same galaxies: SN 2026gzf has the same nine catalogues, with NED at 0.17″, and AT 2026pab the same nine, starting at 4.9″. AT 2026ekf has an SDSS DR10 galaxy 0.31″ away. Fink delivers Gaia DR3 variability flags, Legacy Survey DR8 photometric redshifts, Mangrove and TNS records for each source, and its TNS records give "SN Ia" for AT 2026ekf and "SN Ic-BL" for SN 2026gzf. Lasair's Rubin crossmatches agree with its ZTF ones for the same galaxies: SN 2026gzf lies 0.17″ from the nucleus of SDSS J095942.88+002506.2 (Sherlock: "NT", a nuclear transient, as on ZTF), AT 2026ekf 0.30″ from an SDSS galaxy and AT 2026pab 5.1″ from the 2MASS and Pan-STARRS galaxy (both "SN"). ANTARES gives each Rubin object exactly the catalogue matches, to the last digit, that it gives the object's ZTF counterpart: SN 2026gzf the SDSS star and both TNS reports, AT 2026ekf the SDSS galaxy, AT 2026pab the 2MASS extended source.</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-Lasair rank 1: <code>desi</code> ID <code>10000,83170,4789</code>, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method <code>association</code>. Rank 2: <code>desi</code> ID <code>10000,83170,4758</code>, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Lasair's three other rank-1 Rubin matches come from catalogue views Alertissimo doesn't name yet on Rubin (<code>SDSS/DESI/PS1</code>, <code>NED/GAIA</code>, <code>PS1/2MASS</code>) and appear under <code>crossmatch@unknown:lasair</code> (<a href="#9-limitations">chapter 9</a>). The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag <code>"0"</code>, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See <a href="#9-limitations">chapter 9</a>.</p>
+Lasair rank 1: <code>desi</code> ID <code>10000,83170,4789</code>, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method <code>association</code>. Rank 2: <code>desi</code> ID <code>10000,83170,4758</code>, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Lasair's other rank-1 Rubin views resolve to <code>ned_gaia</code> for SN 2026gzf, <code>sdss_desi_ps1</code> for AT 2026ekf and <code>ps1_2mass</code> for AT 2026pab (<a href="#9-limitations">chapter 9</a>). The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag <code>"0"</code>, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See <a href="#9-limitations">chapter 9</a>.</p>
 </details><h2 id="5-what-the-source-is-and-what-the-transient-would-be">5. What the source is, and what the transient would be<a class="headerlink" href="#5-what-the-source-is-and-what-the-transient-would-be" title="Link to this section">#</a></h2>
 <p>A crossmatch record describes a <strong>catalogue source</strong>, not the transient. Two kinds of label can appear in it, and Alertissimo keeps them apart:</p>
 <ul>
@@ -1177,9 +1209,7 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
 <li><strong>Specialist detail</strong> (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.</li>
 </ul>
 <h3 id="catalogue-names-not-recognised-yet">Catalogue names not recognised yet<a class="headerlink" href="#catalogue-names-not-recognised-yet" title="Link to this section">#</a></h3>
-<p>On ZTF, every catalogue view Lasair's Sherlock names now maps to a producer, including composite views such as <code>NED/SDSS/PS1</code>. On Rubin, three views don't yet: <code>SDSS/DESI/PS1</code>, <code>NED/GAIA</code> and <code>PS1/2MASS</code> (the reverse of ZTF's <code>2MASS/PS1</code>). Their matches appear under <code>crossmatch@unknown:lasair</code>, with the native name in <code>provenance.producer.name</code>, so a program that names the catalogue doesn't see them. In the 17 December capture they are the rank-1 matches for SN 2026gzf, AT 2026ekf and AT 2026pab. ANTARES's RC3, TNS, SDSS, 2MASS XSC and XMM matches are mapped; its GALEX matches are not yet.</p>
-<h3 id="placeholder-text-kept-as-a-value">Placeholder text kept as a value<a class="headerlink" href="#placeholder-text-kept-as-a-value" title="Link to this section">#</a></h3>
-<p>Fink's TNS module reports "nan" for alerts without a TNS classification, and on Rubin its Mangrove module does the same for missing HyperLEDA and 2MASS identifiers. Today that text is kept as the value; it should be unknown, as SIMBAD's failed lookups ("Fail" and "Fail 400") already are. Fink's Legacy Survey DR8 redshift, which is photometric, is recorded as <code>redshift</code> rather than <code>redshift.photometric</code>.</p>
+<p>ANTARES's RC3, TNS, SDSS, 2MASS XSC and XMM matches are mapped. Its GALEX matches still lack a mapping.</p>
 <h3 id="other-gaps">Other gaps<a class="headerlink" href="#other-gaps" title="Link to this section">#</a></h3>
 <ul>
 <li><strong>Fink ZTF cone results use the representative alert position</strong> for <code>summary@alertissimo:fink.separation.total</code>. Cross-survey matching requires an object-level position, so Fink/ZTF remains deferred as a counterpart source.</li>
@@ -1189,6 +1219,8 @@ Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy 
 <p>Normalization details from these captures:</p>
 <ul>
 <li>Lasair: Sherlock's <code>NED D</code> and <code>NED_D</code> aliases resolve to <code>ned_d</code>, the redshift-independent distance catalogue, and <code>PS1</code> resolves to <code>panstarrs_dr1</code>. The native table spelling remains in <code>provenance.producer.name</code>. M101's unclassified filter <code>unk</code> is carried as <code>photometry.unbanded.band_label</code>, with its 8.31 mag value at <code>photometry.unbanded.mag</code>. TNS discovery dates are normalised only when Lasair's display date agrees with its same-row MJD within one second (SN 2023ixf: <code>2023-05-19T17:27:15+00:00</code>). On Rubin, Alertissimo sends one Sherlock request per object, because Lasair's Rubin endpoint accepts a single integer <code>objectId</code> (<a href="https://github.com/lsst-uk/lasair-lsst/blob/b4c59a59bfe736a7b1294899f2dad983c46da894/webserver/lasairapi/serializers.py#L207">request serializer</a>).</li>
+<li>Lasair/Rubin: the native views <code>SDSS/DESI/PS1</code>, <code>NED/GAIA</code> and <code>PS1/2MASS</code> resolve to <code>sdss_desi_ps1</code>, <code>ned_gaia</code> and <code>ps1_2mass</code>. The native view spelling stays in <code>provenance.producer.name</code>.</li>
+<li>Fink: the TNS class <code>"nan"</code> is unknown on both surveys. On Rubin, the same placeholder leaves the Mangrove HyperLEDA and 2MASS identifiers unknown. Legacy Survey DR8's <code>zphot</code> and <code>e_zphot</code> map to <code>redshift.photometric</code> and <code>redshift.photometric.error</code> in DSL v42.</li>
 <li>Fink/Rubin: a catalogue contributes a crossmatch record only when at least one mapped field has a value; SIMBAD's <code>Fail</code> and <code>nan</code> leave the catalogue class unknown, and raw values remain in the receipt.</li>
 <li>ALeRCE catsHTM: the search is centred on the retrieving broker's own summary position, and when that is missing, on a single position the other summaries agree on; if they disagree, the call is skipped with <code>candidate_position_ambiguous</code> and the associations stay unknown. Every catsHTM catalogue with mapped positions and service separations must agree with the query centre to 0.01″; rows without verified geometry stay in the raw receipt. After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″ (<a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/catshtm/xmm_repaired.json">fresh capture</a>). ALeRCE returns no XMM source ID. Unit-dependent values require a reviewed native unit label on the same row; WISE declination errors accept <code>arcsec</code> and the older <code>arcse</code>. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as <code>"11065530"</code>.</li>
 </ul>

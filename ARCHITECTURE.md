@@ -712,6 +712,16 @@ checklist and dated targeted-catalogue snapshot. The existing
 [discovery guide](docs/discovery_integration.md) remains the implementation support
 baseline. Neither a mapping nor an admitted plan is live acceptance.
 
+## Fink Rubin Legacy Survey DR8 photometric redshift (version 42)
+
+The Legacy Survey DR8 redshift and uncertainty are available at
+`crossmatch@legacy_survey_dr8:fink.redshift.photometric` and
+`crossmatch@legacy_survey_dr8:fink.redshift.photometric.error`.
+Saved predicates using the former paths require recompilation. A bare
+crossmatch redshift predicate also requires recompilation if its workflow
+can read Fink Rubin material. Completed receipts retain their original
+fields and native values.
+
 ## Catalogue producer domains and Gaia source depth (version 17)
 
 The existing ordered ontology/domain owner reads `producer_domains` beside the

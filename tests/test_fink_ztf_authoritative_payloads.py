@@ -511,3 +511,18 @@ def test_sso_nan_tns_labels_are_unknown_without_losing_native_labels():
     match, = _records(labelled, "crossmatch@tns:fink")
     assert candidate.get("best.class") == "SN Ia"
     assert match.get("classification.assessment.catalogue.class") == "SN Ia"
+
+
+@pytest.mark.parametrize("endpoint", ["objects", "latests", "anomaly"])
+def test_nan_tns_stays_raw_on_ztf_discovery_and_lookup(endpoint):
+    row = {"i:objectId": "ZTF23aaklqou", "d:tns": "nan"}
+    portfolio = _build(endpoint, [row])
+    assert row["d:tns"] == "nan"
+    assert not _records(portfolio, "classification@tns:fink")
+    assert not _records(portfolio, "crossmatch@tns:fink")
+
+    labelled = _build(endpoint, [{**row, "d:tns": "SN II"}])
+    candidate, = _records(labelled, "classification@tns:fink")
+    match, = _records(labelled, "crossmatch@tns:fink")
+    assert candidate.get("best.class") == "SN II"
+    assert match.get("classification.assessment.catalogue.class") == "SN II"
