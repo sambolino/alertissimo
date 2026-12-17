@@ -57,6 +57,7 @@
 <li><a href="#declarative-runtime">Declarative runtime</a></li>
 <li><a href="#dsl-examples">DSL examples</a></li>
 <li><a href="#ui-prototypes">UI prototypes</a></li>
+<li><a href="#local-qwen3-qlora-model">Local Qwen3 QLoRA model</a></li>
 <li><a href="#release-package-check">Release package check</a></li>
 <li><a href="#documentation-pages">Documentation pages</a></li>
 <li><a href="#orchestration-smoke-scenarios">Orchestration smoke scenarios</a></li>
@@ -179,6 +180,15 @@ integrated application. The <a href="ui-state.html">UI overhaul plan</a> tracks 
 next small branches.</p>
 <p>The UI is not exposed as a console command in the 0.1.0 package; the supported
 integration boundary is <code>alertissimo.api</code>.</p>
+<p>Natural-language entry page (uses the local Ollama QLoRA model and then the
+same DSL execution flow as the search page):</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>streamlit<span class="w"> </span>run<span class="w"> </span>alertissimo/app_nlp_search.py
+</code></pre></div>
+</div>
+<h2 id="local-qwen3-qlora-model">Local Qwen3 QLoRA model<a class="headerlink" href="#local-qwen3-qlora-model" title="Link to this section">#</a></h2>
+<p>Instructions for installing Ollama, creating the fine-tuned local model,
+evaluating it, and sharing it with colleagues are in
+<a href="https://github.com/sambolino/alertissimo/blob/main/docs/ollama_qlora.md"><code>docs/ollama_qlora.md</code></a>.</p>
 <h2 id="release-package-check">Release package check<a class="headerlink" href="#release-package-check" title="Link to this section">#</a></h2>
 <p>Before tagging a release, build and inspect the wheel, compare its declarative
 resources with the checkout, and validate/plan cone recipes for all eight
