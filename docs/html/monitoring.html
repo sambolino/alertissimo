@@ -32,6 +32,7 @@
 <li><a href="discovery-integration.html">Discovery support</a></li>
 <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
 <li><a href="limits.html">Provider limits</a></li>
+<li><a href="cone-distance.html">Distance from the cone centre</a></li>
 <li><a href="monitoring.html" aria-current="page">Monitoring, native queries and delivery</a></li>
 </ul>
 <p class="nav-group">Data and semantics</p><ul>
@@ -87,11 +88,12 @@
 </div>
 <p>Lasair selects Rubin objects with at least three detections and a recent one. The classification condition and <code>confirm</code> are Alertissimo's own: each candidate needs two supporting voices among ALeRCE, Fink and Lasair, and Alertissimo fetches the classifications it doesn't have yet.</p>
 <p>Every <code>table.column</code> prefix in Lasair text is passed on as a table to join, so any Lasair table works, including your watchlist and sky-area matches (<code>watchlist_hits</code>, <code>area_hits</code>). Lasair checks the table and column names and reports its own errors. The text must be conditions only: <code>select</code>, <code>limit</code>, comments and statement separators are refused, because Alertissimo owns the projection and the row limit.</p>
-<p>ANTARES text is one JSON query object. The language only accepts double-quoted strings, so the quotes inside the JSON need a backslash:</p>
+<p>ANTARES text is one JSON query object. Native text can be written in single quotes, which leaves the JSON's double quotes as they are:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">antares</span>
-<span class="k">where</span><span class="w"> </span><span class="n">native</span><span class="w"> </span><span class="s2">"{\"query\": {\"range\": {\"properties.num_mag_values\": {\"gte\": 10}}}}"</span>
+<span class="k">where</span><span class="w"> </span><span class="n">native</span><span class="w"> </span><span class="s1">'{"query": {"range": {"properties.num_mag_values": {"gte": 10}}}}'</span>
 </code></pre></div>
 </div>
+<p>For ANTARES, the JSON may also use single quotes for its own keys and strings, as in <code>"{'query': {'range': …}}"</code>; Alertissimo converts them to standard JSON. Lasair text is never converted, because single quotes are string literals in SQL. Alertissimo checks only that ANTARES text is valid JSON forming one object, and the receipt keeps both the text as written and the JSON sent.</p>
 <p>A native selection has three rules. It appears at most once, as a whole term joined by <code>and</code> (never under <code>or</code> or <code>not</code>). It names exactly one broker. And the position and time conditions go inside the native text, because both brokers can express them and two filters on the same quantity would be ambiguous; <code>inside</code> and <code>within</code> next to <code>native</code> are refused. Other <code>and</code> terms are evaluated by Alertissimo on what the broker returns.</p>
 <p><strong>Topics</strong> are a broker's saved filters, delivered as a stream. Alertissimo reads Lasair topics: save a filter on Lasair, include the object ID column in its output (<code>objects.objectId</code> for ZTF, <code>objects.diaObjectId</code> for Rubin) and use the topic name Lasair shows.</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
