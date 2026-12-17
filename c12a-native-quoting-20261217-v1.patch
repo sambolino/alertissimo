@@ -1,0 +1,316 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index c47a125..0dcda07 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -68,15 +68,20 @@ for display order.
+ 
+ DSL version 41 stores an explicit `where native` or `where topic` as an
+ opaque candidate source on the search step. A native query's text or the saved
+-topic name is preserved verbatim. Other `where` terms become a local filter
++topic name is preserved verbatim after decoding the DSL string. Both double
++and single delimiters are accepted. Inside a single-delimited string a
++backslash can escape the delimiter or a backslash. Other backslashes remain
++part of the provider text. Scientific `where` terms become a local filter
+ over the returned candidates. One-off native discovery uses Lasair's query
+ or the ANTARES search iterator for the requested survey. Lasair receives the
+ original conditions and each table prefix as written. Lasair validates the
+ table names and reports query errors. Alertissimo sets the projection and
+-row limit. ANTARES receives the decoded query and counts all delivered loci
+-before keeping those with an identity in the requested survey. The receipt
+-keeps the original text alongside the issued parameters, and citations name
+-the answered route. `alertissimo.api.monitor_dsl` runs a batch monitor through
++row limit. ANTARES accepts JSON and also accepts single quotes for JSON
++keys and strings. Its decoder enforces the existing single query object,
++finite numbers and unique keys. ANTARES receives the decoded query and counts
++all delivered loci before keeping those with an identity in the requested survey.
++The receipt keeps the original text alongside the issued parameters, and citations
++name the answered route. `alertissimo.api.monitor_dsl` runs a batch monitor through
+ the ordinary planner and executor. Pass a local `state_path` and iterate over
+ the `MonitorBatch` results. Each successful batch checkpoints its start time
+ and reported survey/object pairs. The first batch starts with one interval.
+diff --git a/alertissimo/data_layer/transforms/elasticsearch.py b/alertissimo/data_layer/transforms/elasticsearch.py
+index a8d95fc..732d86d 100644
+--- a/alertissimo/data_layer/transforms/elasticsearch.py
++++ b/alertissimo/data_layer/transforms/elasticsearch.py
+@@ -12,6 +12,28 @@ _FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+ _RANGE_OPERATOR = {"<": "lt", "<=": "lte", ">": "gt", ">=": "gte"}
+ 
+ 
++# Match a complete quoted token before falling back to a lone quote. Bare JSON
++# tokens and punctuation pass through to the same decoder used for strict JSON.
++_JSON_STRING = re.compile(r""" "(?:\\.|[^"\\])*" | '(?:\\.|[^'\\])*' | ["'] """, re.VERBOSE)
++_SINGLE_STRING_ESCAPE = re.compile(r'\\.|"')
++
++
++def _single_quoted_json(text: str) -> str:
++    def encode_token(match: re.Match[str]) -> str:
++        token = match[0]
++        if len(token) == 1:
++            raise ValueError("unterminated quoted string")
++        if token.startswith('"'):
++            return token
++
++        def escape(character: re.Match[str]) -> str:
++            return {r"\'": "'", '"': r'\"'}.get(character[0], character[0])
++
++        return '"' + _SINGLE_STRING_ESCAPE.sub(escape, token[1:-1]) + '"'
++
++    return _JSON_STRING.sub(encode_token, text)
++
++
+ def antares_native_params(text: str) -> dict:
+     """Decode exactly the search clause supported by the ANTARES iterator."""
+     def unique_fields(items):
+@@ -21,7 +43,10 @@ def antares_native_params(text: str) -> dict:
+         return fields
+ 
+     try:
+-        query = json.loads(text, object_pairs_hook=unique_fields)
++        try:
++            query = json.loads(text, object_pairs_hook=unique_fields)
++        except json.JSONDecodeError:
++            query = json.loads(_single_quoted_json(text), object_pairs_hook=unique_fields)
+         json.dumps(query, allow_nan=False)
+     except (ValueError, RecursionError) as error:
+         raise ValueError("ANTARES native queries require finite JSON without duplicate fields") from error
+diff --git a/alertissimo/dsl/expression.lark b/alertissimo/dsl/expression.lark
+index e7b3c27..3e5abf6 100644
+--- a/alertissimo/dsl/expression.lark
++++ b/alertissimo/dsl/expression.lark
+@@ -18,8 +18,8 @@ start: expression
+      | quantifier
+ 
+ // Accepted only by the initial WHERE parser, outside the ontology expression.
+-provider_selection: PROVIDER_SELECTION ESCAPED_STRING
+-PROVIDER_SELECTION.3: /(?:native|topic)(?=\s+")/i
++provider_selection: PROVIDER_SELECTION (ESCAPED_STRING | SINGLE_QUOTED_STRING)
++PROVIDER_SELECTION.3: /(?:native|topic)(?=\s+["'])/i
+ 
+ exists_expr: EXISTS reference                   -> exists_prefix
+            | reference EXISTS                   -> exists_suffix
+@@ -65,7 +65,8 @@ COMP_OP: ">=" | "<=" | "!=" | "=" | ">" | "<"
+ // Scope digit-leading names to the first qualifier; roots/channels stay unchanged.
+ PRODUCER_NAME: /(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9_-]*/
+ REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" PRODUCER_NAME (":" /[A-Za-z][A-Za-z0-9_-]*/)?)? /(?:\.[A-Za-z0-9_{}-]+)*/
+-STRING: /"(?:\\.|[^"\\])*"/ | /'(?:\\.|[^'\\])*'/
++STRING: /"(?:\\.|[^"\\])*"/ | SINGLE_QUOTED_STRING
++SINGLE_QUOTED_STRING: /'(?:\\.|[^'\\])*'/
+ 
+ %import common.SIGNED_NUMBER
+ %import common.ESCAPED_STRING
+diff --git a/alertissimo/dsl/expression.py b/alertissimo/dsl/expression.py
+index d59dbf6..0f2caa7 100644
+--- a/alertissimo/dsl/expression.py
++++ b/alertissimo/dsl/expression.py
+@@ -8,6 +8,7 @@ from importlib.resources import files
+ from typing import Annotated, Literal, TypeAlias
+ import json
+ import math
++import re
+ 
+ from lark import Lark, Token, Transformer, Tree, UnexpectedInput
+ from lark.exceptions import VisitError
+@@ -358,9 +359,14 @@ def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
+                                    line=selection.meta.line, column=selection.meta.column)
+     kind, quoted = selection.children
+     try:
+-        payload = json.loads(str(quoted))
++        if quoted.type == "SINGLE_QUOTED_STRING":
++            # Only the delimiter and backslash are escaped at this layer. Keep
++            # other backslashes for the broker's own query language.
++            payload = re.sub(r"\\(['\\])", r"\1", quoted[1:-1])
++        else:
++            payload = json.loads(str(quoted))
+     except ValueError as exc:
+-        raise ExpressionParseError("native or topic requires a valid double-quoted string",
++        raise ExpressionParseError("native or topic requires a valid quoted string",
+                                    line=quoted.line, column=quoted.column) from exc
+     if not payload.strip():
+         raise ExpressionParseError("native or topic requires non-empty text",
+diff --git a/alertissimo/dsl/grammar.lark b/alertissimo/dsl/grammar.lark
+index b5b8890..8b4e086 100644
+--- a/alertissimo/dsl/grammar.lark
++++ b/alertissimo/dsl/grammar.lark
+@@ -90,8 +90,8 @@ voice: NAME (":" NAME)?
+ with_clause: "with"i requirement scoped_where?
+ scoped_where: "where"i predicate_text
+ 
+-// Newlines belong to a predicate only inside an open parenthesis.
+-// Quoted strings are atomic, so their parentheses and # are ordinary characters.
++// Outside quoted strings, a predicate can span lines inside an open parenthesis.
++// Within a quoted token, newlines, parentheses and # are part of the text.
+ predicate_text: (PREDICATE_CHUNK | predicate_group)+
+ initial_predicate_text: (PREDICATE_CHUNK | predicate_group)+
+ predicate_group: "(" (PREDICATE_CHUNK | predicate_group | _NL)* ")"
+diff --git a/alertissimo/dsl/parser.py b/alertissimo/dsl/parser.py
+index 8adb6bd..c16b8ed 100644
+--- a/alertissimo/dsl/parser.py
++++ b/alertissimo/dsl/parser.py
+@@ -390,14 +390,14 @@ def _canonicalize_layout(script: str) -> str:
+ 
+ 
+ def _meaningful_lines(script: str) -> list[tuple[int, str]]:
+-    """Preflight logical clauses, skipping only parenthesized continuation lines."""
++    """Preflight clauses without splitting open groups or quoted text."""
+     result = []
+     depth = 0
+     quote = None
+     escaped = False
+     for number, raw in enumerate(script.splitlines(), start=1):
+         text = raw.strip()
+-        if depth == 0 and text and not text.startswith("#"):
++        if depth == 0 and quote is None and text and not text.startswith("#"):
+             result.append((number, text))
+         for character in raw:
+             if quote is not None:
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index cb1419a..8a862ab 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -140,15 +140,20 @@ summary@alertissimo:lasair.separation.total</code> selects Lasair's distance
+ for display order.</p>
+ <p>DSL version 41 stores an explicit <code>where native</code> or <code>where topic</code> as an
+ opaque candidate source on the search step. A native query's text or the saved
+-topic name is preserved verbatim. Other <code>where</code> terms become a local filter
++topic name is preserved verbatim after decoding the DSL string. Both double
++and single delimiters are accepted. Inside a single-delimited string a
++backslash can escape the delimiter or a backslash. Other backslashes remain
++part of the provider text. Scientific <code>where</code> terms become a local filter
+ over the returned candidates. One-off native discovery uses Lasair's query
+ or the ANTARES search iterator for the requested survey. Lasair receives the
+ original conditions and each table prefix as written. Lasair validates the
+ table names and reports query errors. Alertissimo sets the projection and
+-row limit. ANTARES receives the decoded query and counts all delivered loci
+-before keeping those with an identity in the requested survey. The receipt
+-keeps the original text alongside the issued parameters, and citations name
+-the answered route. <code>alertissimo.api.monitor_dsl</code> runs a batch monitor through
++row limit. ANTARES accepts JSON and also accepts single quotes for JSON
++keys and strings. Its decoder enforces the existing single query object,
++finite numbers and unique keys. ANTARES receives the decoded query and counts
++all delivered loci before keeping those with an identity in the requested survey.
++The receipt keeps the original text alongside the issued parameters, and citations
++name the answered route. <code>alertissimo.api.monitor_dsl</code> runs a batch monitor through
+ the ordinary planner and executor. Pass a local <code>state_path</code> and iterate over
+ the <code>MonitorBatch</code> results. Each successful batch checkpoints its start time
+ and reported survey/object pairs. The first batch starts with one interval.
+diff --git a/tests/test_dsl_delivery.py b/tests/test_dsl_delivery.py
+index 1629569..1b0685d 100644
+--- a/tests/test_dsl_delivery.py
++++ b/tests/test_dsl_delivery.py
+@@ -27,16 +27,21 @@ def graph():
+     return build_capability_graph()
+ 
+ 
++def _single_quoted(text):
++    return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
++
++
+ @pytest.mark.parametrize("origin", ("ztf", "lsst"))
+ @pytest.mark.parametrize("broker,kind,text", [
+     ("lasair", "native", " objects.ncand > 4 AND objects.objectId != '# keep (and)' "),
+     ("antares", "native", '{"query":{"term":{"tags":"a#b"}}}\n'),
+     ("lasair", "topic", "SavedFilter-ExactCase"),
+ ])
+-def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, broker, kind, text):
++@pytest.mark.parametrize("literal", (json.dumps, _single_quoted), ids=("double", "single"))
++def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, broker, kind, text, literal):
+     source = (
+         f"objects from {origin} via {broker}\n"
+-        f"where (summary.position.ra > 5 or summary.position.dec < -10) and {kind} {json.dumps(text)} "
++        f"where (summary.position.ra > 5 or summary.position.dec < -10) and {kind} {literal(text)} "
+         "and summary.position.ra < 180"
+     )
+     if kind == "topic" or broker == "lasair":
+@@ -76,7 +81,8 @@ def test_ordinary_version_40_search_loads_without_delivery_fields(graph):
+ 
+ 
+ @pytest.mark.parametrize("origin", ("ztf", "lsst"))
+-def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, monkeypatch, origin):
++@pytest.mark.parametrize("literal", (json.dumps, _single_quoted), ids=("double", "single"))
++def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, monkeypatch, origin, literal):
+     ztf = origin == "ztf"
+     ids = ("ZTF20aaaaaaa", "ZTF20bbbbbbb", "ZTF20ccccccc") if ztf else (100, 200, 300)
+     identity, ra, dec, epoch = (("objectId", "ramean", "decmean", "jdmax") if ztf
+@@ -88,6 +94,7 @@ def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, mon
+         {identity: ids[2], ra: 20., dec: 5., epoch: mjd + 2},
+     ]
+     text = (f"  objects.{ra} > 5 AND sherlock_classifications.classification != 'other.table'\n"
++            " AND sherlock_classifications.classification != 'SN'"
+             " AND NewTable.score > 0 AND objects_ext.score > 0"
+             " AND `OtherTable`.`quality` > 0 AND NewTable.rank >= 1 ")
+     calls = []
+@@ -100,7 +107,7 @@ def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, mon
+ 
+     monkeypatch.setenv(f"LASAIR_{origin.upper()}_TOKEN", "fixture")
+     executor = RegistryEndpointExecutor(transports={"rest": SimpleNamespace(execute=request)})
+-    program = (f"objects from {origin} via lasair\nwhere native {json.dumps(text)} "
++    program = (f"objects from {origin} via lasair\nwhere native {literal(text)} "
+                "and summary.position.dec > 0\nlatest 1")
+     execution = execute_dsl(program, graph=graph, executor=executor, continue_from=None)
+     assert len(calls) == 1
+@@ -173,8 +180,22 @@ def test_native_discovery_feeds_the_same_object_bindings_as_an_explicit_lookup(g
+ 
+ 
+ @pytest.mark.parametrize("origin", ("ztf", "lsst"))
+-def test_native_antares_keeps_raw_loci_and_materializes_only_requested_survey(graph, monkeypatch, origin):
+-    text = ' { "query" : {"range": {"ra": {"gte": 2}}} }\n'
++@pytest.mark.parametrize("style", ("strict", "strict-single-delimiter", "single-json", "single-both"))
++def test_native_antares_keeps_raw_loci_and_materializes_only_requested_survey(graph, monkeypatch, origin, style):
++    if style.startswith("strict"):
++        text = " " + r'{"query": {"term": {"tags": "Barnard\"" }} }'
++        expected = {"query": {"term": {"tags": 'Barnard"'}}}
++    else:
++        text = r""" {'query': {"terms": {'tags': ['O\'Brien', "Barnard's # (and)", 'a"b', 'a\u0027b',
++                         "a\\'b", true, false, null, 3]}}} """
++        expected = {"query": {"terms": {"tags": [
++            "O'Brien", "Barnard's # (and)", 'a"b', "a'b", r"a\'b", True, False, None, 3,
++        ]}}}
++    if style == "strict-single-delimiter":
++        # Standard JSON escapes can be written directly between single DSL delimiters.
++        quoted = f"'{text}'"
++    else:
++        quoted = _single_quoted(text) if style == "single-both" else json.dumps(text)
+     loci = [
+         {"locus_id": "ANTztf", "ra": 4., "dec": 2., "properties": {"ztf_object_id": "ZTF20aaaaaaa"}},
+         {"locus_id": "ANTrubin", "ra": 5., "dec": 3.,
+@@ -187,11 +208,12 @@ def test_native_antares_keeps_raw_loci_and_materializes_only_requested_survey(gr
+         return iter(loci)
+ 
+     monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(search=search))
+-    program = f"objects from {origin} via antares\nwhere native {json.dumps(text)}"
++    program = f"objects from {origin} via antares\nwhere native {quoted}"
+     execution = execute_dsl(program, graph=graph, continue_from=None)
+-    assert calls == [json.loads(text)]
++    assert calls == [expected]
+     receipt, = execution.staged.execution.steps[0].executions
+     assert receipt.execution_provenance.params["native_text"] == text
++    assert receipt.execution_provenance.params["query"] == expected
+     assert receipt.payload == tuple(loci)
+     [portfolio] = execution.portfolios
+     [record] = [record for record in portfolio.records if record.semantic_type.startswith("summary@")]
+@@ -224,6 +246,15 @@ def test_native_antares_rejects_at_3000_before_survey_filtering(graph, monkeypat
+ @pytest.mark.parametrize("broker,text,message", [
+     ("antares", '{"query":{"match_all":{}},"size":10}', "Alertissimo owns paging"),
+     ("antares", '{"query":{},"query":{"match_all":{}}}', "duplicate fields"),
++    ("antares", "{'query': {'match_all': {}}, 'size': 10}", "Alertissimo owns paging"),
++    ("antares", r""" {'query': {'term': {'tag': 1, "t\u0061g": 2}}} """, "duplicate fields"),
++    ("antares", "{'query': {'term': {'tag': 1e999}}}", "finite JSON"),
++    ("antares", "{'query': {'term': {'tag': NaN}}}", "finite JSON"),
++    ("antares", "{'query': {'term': {'tag': True}}}", "finite JSON"),
++    ("antares", "{'query': {'term': {'tag': None}}}", "finite JSON"),
++    ("antares", "{'query': {'term': {'tag': 'x',}}}", "finite JSON"),
++    ("antares", r"{'query': {'term': {'tag': '\x41'}}}", "finite JSON"),
++    ("antares", "{'query': {'term': {'tag': 'unfinished}}}", "finite JSON"),
+     ("lasair", "objects.ncand > 3 LIMIT 10", "Alertissimo sets"),
+     ("lasair", "objects.ncand > 3 -- comment", "without comments"),
+     ("lasair", "SELECT objects.objectId FROM objects", "Alertissimo sets"),
+@@ -242,6 +273,9 @@ def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, t
+     ('where native "x" and topic "y"', "at most one"),
+     ('where summary.position.ra > 1 and (native "x" and summary.position.ra < 5)', "top-level and"),
+     ('where native "  "', "non-empty"),
++    ("where topic '  '", "non-empty"),
++    ("where native 'x' or summary.position.ra > 5", "top-level and"),
++    ("filter native 'x'", "only allowed in the initial where"),
+     ('filter native "x"', "only allowed in the initial where"),
+     ('with summary where topic "x"', "only allowed in the initial where"),
+ ])
