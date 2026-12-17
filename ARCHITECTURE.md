@@ -68,15 +68,20 @@ for display order.
 
 DSL version 41 stores an explicit `where native` or `where topic` as an
 opaque candidate source on the search step. A native query's text or the saved
-topic name is preserved verbatim. Other `where` terms become a local filter
+topic name is preserved verbatim after decoding the DSL string. Both double
+and single delimiters are accepted. Inside a single-delimited string a
+backslash can escape the delimiter or a backslash. Other backslashes remain
+part of the provider text. Scientific `where` terms become a local filter
 over the returned candidates. One-off native discovery uses Lasair's query
 or the ANTARES search iterator for the requested survey. Lasair receives the
 original conditions and each table prefix as written. Lasair validates the
 table names and reports query errors. Alertissimo sets the projection and
-row limit. ANTARES receives the decoded query and counts all delivered loci
-before keeping those with an identity in the requested survey. The receipt
-keeps the original text alongside the issued parameters, and citations name
-the answered route. `alertissimo.api.monitor_dsl` runs a batch monitor through
+row limit. ANTARES accepts JSON and also accepts single quotes for JSON
+keys and strings. Its decoder enforces the existing single query object,
+finite numbers and unique keys. ANTARES receives the decoded query and counts
+all delivered loci before keeping those with an identity in the requested survey.
+The receipt keeps the original text alongside the issued parameters, and citations
+name the answered route. `alertissimo.api.monitor_dsl` runs a batch monitor through
 the ordinary planner and executor. Pass a local `state_path` and iterate over
 the `MonitorBatch` results. Each successful batch checkpoints its start time
 and reported survey/object pairs. The first batch starts with one interval.
