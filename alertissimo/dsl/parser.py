@@ -390,14 +390,14 @@ def _canonicalize_layout(script: str) -> str:
 
 
 def _meaningful_lines(script: str) -> list[tuple[int, str]]:
-    """Preflight logical clauses, skipping only parenthesized continuation lines."""
+    """Preflight clauses without splitting open groups or quoted text."""
     result = []
     depth = 0
     quote = None
     escaped = False
     for number, raw in enumerate(script.splitlines(), start=1):
         text = raw.strip()
-        if depth == 0 and text and not text.startswith("#"):
+        if depth == 0 and quote is None and text and not text.startswith("#"):
             result.append((number, text))
         for character in raw:
             if quote is not None:

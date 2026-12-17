@@ -27,16 +27,21 @@ def graph():
     return build_capability_graph()
 
 
+def _single_quoted(text):
+    return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
 @pytest.mark.parametrize("origin", ("ztf", "lsst"))
 @pytest.mark.parametrize("broker,kind,text", [
     ("lasair", "native", " objects.ncand > 4 AND objects.objectId != '# keep (and)' "),
     ("antares", "native", '{"query":{"term":{"tags":"a#b"}}}\n'),
     ("lasair", "topic", "SavedFilter-ExactCase"),
 ])
-def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, broker, kind, text):
+@pytest.mark.parametrize("literal", (json.dumps, _single_quoted), ids=("double", "single"))
+def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, broker, kind, text, literal):
     source = (
         f"objects from {origin} via {broker}\n"
-        f"where (summary.position.ra > 5 or summary.position.dec < -10) and {kind} {json.dumps(text)} "
+        f"where (summary.position.ra > 5 or summary.position.dec < -10) and {kind} {literal(text)} "
         "and summary.position.ra < 180"
     )
     if kind == "topic" or broker == "lasair":
@@ -48,7 +53,7 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
         assert "where topic requires monitor batch or monitor live" in str(result.lowering_error)
     workflow = result.compilation.workflow
     discovery, local = workflow.steps
-    assert workflow.dsl_version == 41
+    assert workflow.dsl_version == 42
     assert discovery.provider_selection.model_dump() == {"kind": kind, "text": text}
     assert (discovery.sources[0].broker, discovery.sources[0].origin) == (broker, origin)
     assert discovery.predicate is None
@@ -76,7 +81,8 @@ def test_ordinary_version_40_search_loads_without_delivery_fields(graph):
 
 
 @pytest.mark.parametrize("origin", ("ztf", "lsst"))
-def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, monkeypatch, origin):
+@pytest.mark.parametrize("literal", (json.dumps, _single_quoted), ids=("double", "single"))
+def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, monkeypatch, origin, literal):
     ztf = origin == "ztf"
     ids = ("ZTF20aaaaaaa", "ZTF20bbbbbbb", "ZTF20ccccccc") if ztf else (100, 200, 300)
     identity, ra, dec, epoch = (("objectId", "ramean", "decmean", "jdmax") if ztf
@@ -88,6 +94,7 @@ def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, mon
         {identity: ids[2], ra: 20., dec: 5., epoch: mjd + 2},
     ]
     text = (f"  objects.{ra} > 5 AND sherlock_classifications.classification != 'other.table'\n"
+            " AND sherlock_classifications.classification != 'SN'"
             " AND NewTable.score > 0 AND objects_ext.score > 0"
             " AND `OtherTable`.`quality` > 0 AND NewTable.rank >= 1 ")
     calls = []
@@ -100,7 +107,7 @@ def test_native_lasair_passes_conditions_and_keeps_the_residual_local(graph, mon
 
     monkeypatch.setenv(f"LASAIR_{origin.upper()}_TOKEN", "fixture")
     executor = RegistryEndpointExecutor(transports={"rest": SimpleNamespace(execute=request)})
-    program = (f"objects from {origin} via lasair\nwhere native {json.dumps(text)} "
+    program = (f"objects from {origin} via lasair\nwhere native {literal(text)} "
                "and summary.position.dec > 0\nlatest 1")
     execution = execute_dsl(program, graph=graph, executor=executor, continue_from=None)
     assert len(calls) == 1
@@ -173,8 +180,22 @@ def test_native_discovery_feeds_the_same_object_bindings_as_an_explicit_lookup(g
 
 
 @pytest.mark.parametrize("origin", ("ztf", "lsst"))
-def test_native_antares_keeps_raw_loci_and_materializes_only_requested_survey(graph, monkeypatch, origin):
-    text = ' { "query" : {"range": {"ra": {"gte": 2}}} }\n'
+@pytest.mark.parametrize("style", ("strict", "strict-single-delimiter", "single-json", "single-both"))
+def test_native_antares_keeps_raw_loci_and_materializes_only_requested_survey(graph, monkeypatch, origin, style):
+    if style.startswith("strict"):
+        text = " " + r'{"query": {"term": {"tags": "Barnard\"" }} }'
+        expected = {"query": {"term": {"tags": 'Barnard"'}}}
+    else:
+        text = r""" {'query': {"terms": {'tags': ['O\'Brien', "Barnard's # (and)", 'a"b', 'a\u0027b',
+                         "a\\'b", true, false, null, 3]}}} """
+        expected = {"query": {"terms": {"tags": [
+            "O'Brien", "Barnard's # (and)", 'a"b', "a'b", r"a\'b", True, False, None, 3,
+        ]}}}
+    if style == "strict-single-delimiter":
+        # Standard JSON escapes can be written directly between single DSL delimiters.
+        quoted = f"'{text}'"
+    else:
+        quoted = _single_quoted(text) if style == "single-both" else json.dumps(text)
     loci = [
         {"locus_id": "ANTztf", "ra": 4., "dec": 2., "properties": {"ztf_object_id": "ZTF20aaaaaaa"}},
         {"locus_id": "ANTrubin", "ra": 5., "dec": 3.,
@@ -187,11 +208,12 @@ def test_native_antares_keeps_raw_loci_and_materializes_only_requested_survey(gr
         return iter(loci)
 
     monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(search=search))
-    program = f"objects from {origin} via antares\nwhere native {json.dumps(text)}"
+    program = f"objects from {origin} via antares\nwhere native {quoted}"
     execution = execute_dsl(program, graph=graph, continue_from=None)
-    assert calls == [json.loads(text)]
+    assert calls == [expected]
     receipt, = execution.staged.execution.steps[0].executions
     assert receipt.execution_provenance.params["native_text"] == text
+    assert receipt.execution_provenance.params["query"] == expected
     assert receipt.payload == tuple(loci)
     [portfolio] = execution.portfolios
     [record] = [record for record in portfolio.records if record.semantic_type.startswith("summary@")]
@@ -224,6 +246,15 @@ def test_native_antares_rejects_at_3000_before_survey_filtering(graph, monkeypat
 @pytest.mark.parametrize("broker,text,message", [
     ("antares", '{"query":{"match_all":{}},"size":10}', "Alertissimo owns paging"),
     ("antares", '{"query":{},"query":{"match_all":{}}}', "duplicate fields"),
+    ("antares", "{'query': {'match_all': {}}, 'size': 10}", "Alertissimo owns paging"),
+    ("antares", r""" {'query': {'term': {'tag': 1, "t\u0061g": 2}}} """, "duplicate fields"),
+    ("antares", "{'query': {'term': {'tag': 1e999}}}", "finite JSON"),
+    ("antares", "{'query': {'term': {'tag': NaN}}}", "finite JSON"),
+    ("antares", "{'query': {'term': {'tag': True}}}", "finite JSON"),
+    ("antares", "{'query': {'term': {'tag': None}}}", "finite JSON"),
+    ("antares", "{'query': {'term': {'tag': 'x',}}}", "finite JSON"),
+    ("antares", r"{'query': {'term': {'tag': '\x41'}}}", "finite JSON"),
+    ("antares", "{'query': {'term': {'tag': 'unfinished}}}", "finite JSON"),
     ("lasair", "objects.ncand > 3 LIMIT 10", "Alertissimo sets"),
     ("lasair", "objects.ncand > 3 -- comment", "without comments"),
     ("lasair", "SELECT objects.objectId FROM objects", "Alertissimo sets"),
@@ -242,6 +273,9 @@ def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, t
     ('where native "x" and topic "y"', "at most one"),
     ('where summary.position.ra > 1 and (native "x" and summary.position.ra < 5)', "top-level and"),
     ('where native "  "', "non-empty"),
+    ("where topic '  '", "non-empty"),
+    ("where native 'x' or summary.position.ra > 5", "top-level and"),
+    ("filter native 'x'", "only allowed in the initial where"),
     ('filter native "x"', "only allowed in the initial where"),
     ('with summary where topic "x"', "only allowed in the initial where"),
 ])

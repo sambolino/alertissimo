@@ -8,6 +8,7 @@ from importlib.resources import files
 from typing import Annotated, Literal, TypeAlias
 import json
 import math
+import re
 
 from lark import Lark, Token, Transformer, Tree, UnexpectedInput
 from lark.exceptions import VisitError
@@ -358,9 +359,14 @@ def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
                                    line=selection.meta.line, column=selection.meta.column)
     kind, quoted = selection.children
     try:
-        payload = json.loads(str(quoted))
+        if quoted.type == "SINGLE_QUOTED_STRING":
+            # Only the delimiter and backslash are escaped at this layer. Keep
+            # other backslashes for the broker's own query language.
+            payload = re.sub(r"\\(['\\])", r"\1", quoted[1:-1])
+        else:
+            payload = json.loads(str(quoted))
     except ValueError as exc:
-        raise ExpressionParseError("native or topic requires a valid double-quoted string",
+        raise ExpressionParseError("native or topic requires a valid quoted string",
                                    line=quoted.line, column=quoted.column) from exc
     if not payload.strip():
         raise ExpressionParseError("native or topic requires non-empty text",

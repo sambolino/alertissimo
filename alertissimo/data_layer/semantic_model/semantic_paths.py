@@ -77,7 +77,7 @@ def quantity_namespace_version(
     semantic_path: str, *, fink_possible: bool = True, lasair_lsst_possible: bool = True,
     classification_membership: bool = False, antares_lsst_possible: bool = True,
     antares_possible: bool = True, summary_membership: bool = False,
-    rubin_possible: bool = True,
+    rubin_possible: bool = True, fink_lsst_possible: bool = True,
 ) -> int:
     """Version that assigns meaning to a previously generic semantic path.
 
@@ -97,8 +97,16 @@ def quantity_namespace_version(
             or re.match(r"^forced_photometry\.[^.]+\.psf\.(?:flux|flags)(?:\.|$)", tail)
         ):
             return RUBIN_FORCED_IMAGE_VERSION
+    if noun == "crossmatch" and channel in {"", "*", "fink"}:
+        if producer == "legacy_survey_dr8" and tail in {"redshift.photometric", "redshift.photometric.error"}:
+            return FINK_RUBIN_PHOTOZ_VERSION
+        if (fink_lsst_possible and producer in {"", "*", "dsl"}
+                and tail in {"redshift", "redshift.error"}):
+            return FINK_RUBIN_PHOTOZ_VERSION
     rename = _output_rename(semantic_path)
-    if rename is not None and rename[1] in {PACKET_CATALOGUE_DISTANCE_VERSION, LASAIR_SHERLOCK_MATCH_VERSION}:
+    if rename is not None and rename[1] in {
+        PACKET_CATALOGUE_DISTANCE_VERSION, LASAIR_SHERLOCK_MATCH_VERSION, FINK_RUBIN_PHOTOZ_VERSION,
+    }:
         return rename[1]
     if canonical == "crossmatch.transient.classification.best.taxon":
         return LASAIR_SHERLOCK_MATCH_VERSION
@@ -212,6 +220,7 @@ PACKET_CATALOGUE_DISTANCE_VERSION = 34
 LASAIR_SHERLOCK_MATCH_VERSION = 35
 ALERCE_CATSHTM_CATALOGUE_VERSION = 36
 RUBIN_FORCED_IMAGE_VERSION = 39
+FINK_RUBIN_PHOTOZ_VERSION = 42
 _ALERCE_CATALOGUE_RENAMES = {"wise": "wise_allsky", "decals": "decals_dr5", "ukidss": "ukidss_dr10"}
 # Retired shared photometry leaves had a single mapped source: ANTARES/LSST.
 _ANTARES_PHOTOMETRY_RENAMES = {
@@ -248,6 +257,10 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
     producer, colon, channel = qualifier.partition(":")
     producer = producer if at and producer not in {"dsl", "*"} else None
     channel = channel if colon else None
+    if (noun == "crossmatch" and producer == "legacy_survey_dr8" and channel in (None, "*", "fink")
+            and tail in {"redshift", "redshift.error"}
+            and (workflow_version is None or workflow_version < FINK_RUBIN_PHOTOZ_VERSION)):
+        return head + ".redshift.photometric" + tail.removeprefix("redshift"), FINK_RUBIN_PHOTOZ_VERSION
     if (producer == "lsst" and noun == "summary"
         and re.match(r"^forced_photometry\.[^.]+\.psf\.flux\.mean(?:\.|$)", tail)
         and (workflow_version is None or workflow_version < RUBIN_FORCED_IMAGE_VERSION)):

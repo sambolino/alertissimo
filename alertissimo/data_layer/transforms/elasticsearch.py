@@ -12,6 +12,28 @@ _FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 _RANGE_OPERATOR = {"<": "lt", "<=": "lte", ">": "gt", ">=": "gte"}
 
 
+# Match a complete quoted token before falling back to a lone quote. Bare JSON
+# tokens and punctuation pass through to the same decoder used for strict JSON.
+_JSON_STRING = re.compile(r""" "(?:\\.|[^"\\])*" | '(?:\\.|[^'\\])*' | ["'] """, re.VERBOSE)
+_SINGLE_STRING_ESCAPE = re.compile(r'\\.|"')
+
+
+def _single_quoted_json(text: str) -> str:
+    def encode_token(match: re.Match[str]) -> str:
+        token = match[0]
+        if len(token) == 1:
+            raise ValueError("unterminated quoted string")
+        if token.startswith('"'):
+            return token
+
+        def escape(character: re.Match[str]) -> str:
+            return {r"\'": "'", '"': r'\"'}.get(character[0], character[0])
+
+        return '"' + _SINGLE_STRING_ESCAPE.sub(escape, token[1:-1]) + '"'
+
+    return _JSON_STRING.sub(encode_token, text)
+
+
 def antares_native_params(text: str) -> dict:
     """Decode exactly the search clause supported by the ANTARES iterator."""
     def unique_fields(items):
@@ -21,7 +43,10 @@ def antares_native_params(text: str) -> dict:
         return fields
 
     try:
-        query = json.loads(text, object_pairs_hook=unique_fields)
+        try:
+            query = json.loads(text, object_pairs_hook=unique_fields)
+        except json.JSONDecodeError:
+            query = json.loads(_single_quoted_json(text), object_pairs_hook=unique_fields)
         json.dumps(query, allow_nan=False)
     except (ValueError, RecursionError) as error:
         raise ValueError("ANTARES native queries require finite JSON without duplicate fields") from error

@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 41
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 42
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 41
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 42
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 41
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 42
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -849,7 +849,7 @@ def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_reject
              'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
     current = validate_dsl(query, continue_from=None)
     assert current.plan is not None
-    assert current.compilation.workflow.dsl_version == 41
+    assert current.compilation.workflow.dsl_version == 42
     old = query.replace('transient.classification.best.taxon = "snia"',
                         'classification.assessment.sherlock.class = "SN"')
     rejected = validate_dsl(old, continue_from=None)
@@ -873,7 +873,7 @@ def test_v38_rubin_forced_flux_predicates_require_recompilation(expression):
     result = validate_dsl(program, continue_from=None)
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 41
+    assert workflow.dsl_version == 42
     raw = workflow.model_dump(mode="json")
     raw["dsl_version"] = 38
     with pytest.raises(ValidationError, match="version 39; recompile"):
@@ -906,3 +906,32 @@ def test_v39_loads_with_valid_fixed_bands_and_refuses_out_of_domain_bands():
     condition["left"]["field_path"] = "photometry.y.psf.mag"
     with pytest.raises(ValidationError, match="version 40; recompile from its DSL text"):
         WorkflowIR.model_validate_json(json.dumps(raw))
+
+
+@pytest.mark.parametrize("old_field", ["redshift", "redshift.error"])
+def test_legacy_dr8_photoz_requires_the_v42_paths(old_field):
+    from alertissimo.api import validate_dsl
+
+    scope = "object 170587117485817955 from lsst via fink\nwith crossmatch from legacy_survey_dr8 via fink"
+    qualifier = "crossmatch@legacy_survey_dr8:fink"
+    new_field = old_field.replace("redshift", "redshift.photometric", 1)
+    current = validate_dsl(f"{scope}\nfilter {qualifier}.{new_field} < 1", continue_from=None)
+    assert current.is_runnable, current.lowering_error
+    assert current.compilation.workflow.dsl_version == 42
+
+    legacy = validate_dsl(f"{scope}\nfilter {qualifier}.{old_field} < 1", continue_from=None)
+    assert any(f"{qualifier}.{new_field}" in issue.message for issue in legacy.semantic.issues)
+    raw = current.compilation.workflow.model_dump(mode="json")
+    raw["dsl_version"] = 41
+    raw["steps"][1]["required_components"] = []
+    reference = raw["steps"][-1]["predicate"]["left"]
+    reference["field_path"] = old_field
+    with pytest.raises(ValidationError, match=r"version 42; recompile"):
+        WorkflowIR.model_validate(raw)
+
+    reference["producer"] = None
+    with pytest.raises(ValidationError, match=r"version 42; recompile"):
+        WorkflowIR.model_validate(raw)
+
+    reference["producer"] = "tns"
+    assert WorkflowIR.model_validate(raw).dsl_version == 41

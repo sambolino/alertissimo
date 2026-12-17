@@ -90,8 +90,8 @@ voice: NAME (":" NAME)?
 with_clause: "with"i requirement scoped_where?
 scoped_where: "where"i predicate_text
 
-// Newlines belong to a predicate only inside an open parenthesis.
-// Quoted strings are atomic, so their parentheses and # are ordinary characters.
+// Outside quoted strings, a predicate can span lines inside an open parenthesis.
+// Within a quoted token, newlines, parentheses and # are part of the text.
 predicate_text: (PREDICATE_CHUNK | predicate_group)+
 initial_predicate_text: (PREDICATE_CHUNK | predicate_group)+
 predicate_group: "(" (PREDICATE_CHUNK | predicate_group | _NL)* ")"
