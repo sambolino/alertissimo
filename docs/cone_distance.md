@@ -62,28 +62,28 @@ The brokers don't agree on where an object is. They hold different sets of detec
 
 ## 4. Examples
 
-Both examples come from the documentation capture of 12 December 2026, replayed on the current code. The positions and distances are in [`docs/evidence/cone-distance-2026-12-12.json`](evidence/cone-distance-2026-12-12.json). Lasair's distances will be added from the next capture: the position query Lasair needs for them was added after this capture was made.
+Both examples come from the documentation capture of 17 December 2026, replayed on the current code. The positions and distances are in [`docs/evidence/cone-distance-2026-12-17.json`](evidence/cone-distance-2026-12-17.json).
 
 **SN 2023ixf in M101**, cone of 10″ around RA 210.910674°, Dec +54.31165° (distances in arcseconds):
 
-| Object | ALeRCE | ANTARES | Fink |
-|---|---|---|---|
-| ZTF23aaklqou (SN 2023ixf) | 0.067 | 0.061 | 0.111 |
-| ZTF18aaksqum | 8.161 | 8.256 | not returned |
+| Object | ALeRCE | ANTARES | Fink | Lasair |
+|---|---|---|---|---|
+| ZTF23aaklqou (SN 2023ixf) | 0.067 | 0.061 | 0.111 | 0.007 |
+| ZTF18aaksqum | 8.161 | 8.256 | not returned | not returned |
 
-All three brokers place the supernova within about a tenth of an arcsecond of the centre. ALeRCE's and ANTARES's positions for it, both averages over its 111 detections, are 0.011″ apart. Fink's, which is one detection, is 0.155″ from both. The difference between two distances is never larger than the distance between the two positions, and can be much smaller, so comparing positions directly says more: here 0.006″ between the ALeRCE and ANTARES distances, 0.011″ between their positions.
+All four brokers place the supernova within about a tenth of an arcsecond of the centre. ALeRCE's and ANTARES's positions for it, both averages over its 111 detections, are 0.011″ apart. Lasair's average is 0.07″ from both. Fink's, which is one detection, is 0.155″ from ALeRCE's. The difference between two distances is never larger than the distance between the two positions, and can be much smaller, so comparing positions directly says more: here 0.006″ between the ALeRCE and ANTARES distances, 0.011″ between their positions.
 
-The second object lies about 8″ away. ALeRCE's and ANTARES's positions for it are 0.27″ apart, as expected for an object with two detections, while their distances differ by only 0.095″. Fink doesn't return it: both detections are from May 2018, before Fink began processing ZTF in late 2019.
+The second object lies about 8″ away. ALeRCE's and ANTARES's positions for it are 0.27″ apart, as expected for an object with two detections, while their distances differ by only 0.095″. Fink doesn't return it: both detections are from May 2018, before Fink began processing ZTF in late 2019. Lasair doesn't return it either.
 
 **3C 273**, cone of 5″ around RA 187.27791596°, Dec +2.05238857° (distances in arcseconds):
 
-| Object | ALeRCE | ANTARES | Detections (ALeRCE / ANTARES) |
-|---|---|---|---|
-| ZTF18acvgvir | 0.328 | 0.202 | 595 / not reported |
-| ZTF19aailyqo | 0.338 | not returned | 135 / — |
-| ZTF20aaywnna | 0.948 | 1.778 | 4 / 2 |
+| Object | ALeRCE | ANTARES | Lasair | Detections (ALeRCE / ANTARES) |
+|---|---|---|---|---|
+| ZTF18acvgvir | 0.329 | 0.203 | 0.386 | 598 / not reported |
+| ZTF19aailyqo | 0.338 | not returned | 0.274 | 135 / — |
+| ZTF20aaywnna | 0.948 | 1.778 | 0.833 | 4 / 2 |
 
-ZTF has three object IDs within an arcsecond of this bright quasar. For the best-observed one, ALeRCE's and ANTARES's positions are 0.13″ apart. For ZTF20aaywnna they are 0.84″ apart: ALeRCE averages four detections and ANTARES two, so they are not averaging the same data. The filter at 0.5″ in the second program of section 1 keeps ZTF18acvgvir on both brokers' positions, drops ZTF20aaywnna on both, and leaves ZTF19aailyqo unknown, because ANTARES didn't return it and its ANTARES distance doesn't exist. Whether ZTF20aaywnna's detections belong to the quasar is a separate question, which its light curve answers better than its position.
+ZTF has three object IDs within an arcsecond of this bright quasar. For the best-observed one, ALeRCE's and ANTARES's positions are 0.13″ apart. For ZTF20aaywnna they are 0.84″ apart: ALeRCE averages four detections and ANTARES two, so they are not averaging the same data. Lasair's position for it is 0.14″ from ALeRCE's and 0.97″ from ANTARES's. The filter at 0.5″ in the second program of section 1 keeps ZTF18acvgvir on both brokers' positions, drops ZTF20aaywnna on both, and leaves ZTF19aailyqo unknown, because ANTARES didn't return it and its ANTARES distance doesn't exist. Whether ZTF20aaywnna's detections belong to the quasar is a separate question, which its light curve answers better than its position.
 
 ## 5. Reading the distance against uncertainty
 
@@ -91,7 +91,7 @@ A distance on its own doesn't say whether an object is at the cone centre. It ha
 
 What the brokers report about their positions' uncertainty differs:
 
-- **ALeRCE** reports, for each object, the standard deviation of its detections' positions in right ascension and declination (`summary@ztf:alerce.position.ra.error` and `.dec.error`, in degrees, as ALeRCE documents them). This is the spread of the individual detections, not the uncertainty of the mean position, which is smaller by roughly the square root of the number of detections. For SN 2023ixf it is 40″ in right ascension and 23″ in declination over 111 detections, far more than the 0.16″ within which the three brokers' positions agree. Spreads like this are what a few outlying detections produce; Alertissimo passes them on as ALeRCE reports them.
+- **ALeRCE** reports, for each object, the standard deviation of its detections' positions in right ascension and declination (`summary@ztf:alerce.position.ra.error` and `.dec.error`, in degrees, as ALeRCE documents them). This is the spread of the individual detections, not the uncertainty of the mean position, which is smaller by roughly the square root of the number of detections. For SN 2023ixf it is 40″ in right ascension and 23″ in declination over 111 detections, far more than the 0.16″ within which the four brokers' positions agree. Spreads like this are what a few outlying detections produce; Alertissimo passes them on as ALeRCE reports them.
 - **ANTARES**, **Fink** and **Lasair** report no positional uncertainty for the objects in these examples.
 
 So in practice the most direct check is often the brokers themselves. When several brokers' positions agree to a small fraction of the radius being tested, as for SN 2023ixf, the position is not what limits the conclusion. When they disagree by a large part of it, as for ZTF20aaywnna, the conclusion depends on which broker's position is trusted, and that is worth knowing before acting on it.

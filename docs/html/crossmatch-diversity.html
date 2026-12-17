@@ -92,7 +92,7 @@
 <li><a href="#9-limitations">9. Limitations</a><ul>
 <li><a href="#catalogue-fields-not-mapped-yet">Catalogue fields not mapped yet</a></li>
 <li><a href="#catalogue-names-not-recognised-yet">Catalogue names not recognised yet</a></li>
-<li><a href="#failed-lookups">Failed lookups</a></li>
+<li><a href="#placeholder-text-kept-as-a-value">Placeholder text kept as a value</a></li>
 <li><a href="#other-gaps">Other gaps</a></li>
 </ul>
 </li>
@@ -107,7 +107,7 @@
 <h1 id="crossmatch-diversity">Crossmatch diversity<a class="headerlink" href="#crossmatch-diversity" title="Link to this section">#</a></h1>
 <p><em>What was already there? Catalogue crossmatches across brokers and surveys.</em></p>
 <p>When a survey reports a new point of light, the first and most useful question is what was at that position before. A galaxy suggests an explosion inside it. A catalogued star suggests the star itself flared. A known quasar suggests the black hole at its centre is active. A previous report means somebody has already seen it. Answering that question means comparing the position with <strong>catalogues</strong>, and that comparison is a <strong>crossmatch</strong>.</p>
-<p>All four brokers crossmatch, each against different catalogues, in different ways, reporting different details. This document shows what each broker/survey pair delivers, why the answers differ, and how Alertissimo lets you use all of them at once. Its examples run over the <a href="diversity.html#documentation-sets">documentation sets</a>: five ZTF objects and four Rubin objects, among them SN 2023ixf in M101, SN 2026gzf, AT 2026qhm and the quasar 3C 273. Results are from the 12 December 2026 capture unless stated otherwise.</p>
+<p>All four brokers crossmatch, each against different catalogues, in different ways, reporting different details. This document shows what each broker/survey pair delivers, why the answers differ, and how Alertissimo lets you use all of them at once. Its examples run over the <a href="diversity.html#documentation-sets">documentation sets</a>: five ZTF objects and four Rubin objects, among them SN 2023ixf in M101, SN 2026gzf, AT 2026qhm and the quasar 3C 273. Results are from the 17 December 2026 capture unless stated otherwise.</p>
 <h2 id="1-why-crossmatch-at-all">1. Why crossmatch at all<a class="headerlink" href="#1-why-crossmatch-at-all" title="Link to this section">#</a></h2>
 <p>For more than a century, astronomers have catalogued the sky: positions, brightnesses and colours of billions of stars and galaxies, measured by surveys such as Gaia, the Sloan Digital Sky Survey and Pan-STARRS. A catalogue is a snapshot of what the sky looked like when that survey observed it.</p>
 <p>A transient is a change against that snapshot. Placing the two side by side tells you much more than a bare position:</p>
@@ -168,12 +168,12 @@ The matching approach per pair, as declared in the provider recipes and mappings
 </tr>
 <tr>
 <td>ANTARES ZTF</td>
-<td>locus catalogue matches (Gaia DR3, Gaia variability, Bailer-Jones, AllWISE, 2MASS PSC, GSC) plus the ZTF packet neighbours</td>
+<td>locus catalogue matches (Gaia DR3, Gaia variability, Bailer-Jones, AllWISE, 2MASS PSC and XSC, GSC, RC3, SDSS galaxies and stars, TNS, XMM DR8) plus the ZTF packet neighbours</td>
 <td>per-catalogue radii</td>
 </tr>
 <tr>
 <td>ANTARES LSST</td>
-<td>locus catalogue matches (NED, MILLIQUAS, Gaia DR3, Gaia variability, AllWISE, GSC)</td>
+<td>locus catalogue matches (NED, MILLIQUAS, Gaia DR3, Gaia variability, AllWISE, 2MASS XSC, GSC, SDSS galaxies and stars, TNS)</td>
 <td>per-catalogue radii</td>
 </tr>
 </tbody>
@@ -906,14 +906,14 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
 
 <p>Three patterns stand out:</p>
 <ul>
-<li><strong>ALeRCE has the widest catalogue list</strong> (19 producers, identical on both surveys), but reports only the nearest source per catalogue and few fields for some of them.</li>
+<li><strong>ALeRCE has the widest catalogue list</strong> (30 producers, identical on both surveys), but reports only the nearest source per catalogue and few fields for some of them.</li>
 <li><strong>Lasair reports the richest record per match:</strong> identity, position, photometry, distance, the catalogue's own label and Sherlock's hypothesis about the transient. Sherlock's fields are shared across its catalogues, so its letters show what it can carry for whichever catalogue it matches.</li>
 <li><strong>Fink and ANTARES on ZTF repeat the ZTF packet's own neighbours</strong> (Pan-STARRS and Gaia DR1), while each adds its own catalogues: Fink mostly as labels, ANTARES with deep Gaia astrometry, AllWISE and 2MASS.</li>
 </ul>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
 Regenerate with <code>python scripts/diversity_tables.py</code>; the documentation test fails if the matrix drifts from the mappings. A cell lists depth letters for any mapped semantic path under that producer and pair. Lasair's <code>{producer}</code> template is expanded to every producer in its table-name map. Producers without a map entry fall back to <code>unknown</code> (not listed; see <a href="#9-limitations">chapter 9</a>).</p>
 </details><h3 id="41-sn-2023ixf-on-four-brokers">4.1 SN 2023ixf on four brokers<a class="headerlink" href="#41-sn-2023ixf-on-four-brokers" title="Link to this section">#</a></h3>
-<p>This is what each ZTF pair returned for SN 2023ixf in the 9 December 2026 capture, asked with the same kind of program:</p>
+<p>This is what each ZTF pair returned for SN 2023ixf in the 17 December 2026 capture, asked with the same kind of program:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
 <span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
 </code></pre></div>
@@ -929,13 +929,13 @@ Regenerate with <code>python scripts/diversity_tables.py</code>; the documentati
 <tbody>
 <tr>
 <td>ALeRCE ZTF</td>
-<td>5 catalogue matches</td>
-<td>a Hubble Source Catalog source 0.10″ away; Gaia DR1 and DR2 sources about 5.3″ away; unWISE and FIRST (radio) sources about 7.8″ away</td>
+<td>6 catalogue matches</td>
+<td>a Hubble Source Catalog source 0.10″ away; Gaia DR1 and DR2 sources and an XMM source about 5.0–5.3″ away; unWISE and FIRST (radio) sources about 7.8″ away</td>
 </tr>
 <tr>
 <td>Fink ZTF</td>
 <td>5 producers, repeated for each of 71 alerts</td>
-<td>SIMBAD: "Supernova"; TNS: "SN II"; a Pan-STARRS DR1 neighbour at about 4.1″; a Gaia DR1 neighbour at about 5.3″; a Mangrove host candidate with distances</td>
+<td>SIMBAD: "Supernova"; TNS: "SN II"; a Pan-STARRS DR1 neighbour at about 4″; a Gaia DR1 neighbour at about 5.3″; a Mangrove host candidate with distances</td>
 </tr>
 <tr>
 <td>Lasair ZTF</td>
@@ -944,21 +944,21 @@ Regenerate with <code>python scripts/diversity_tables.py</code>; the documentati
 </tr>
 <tr>
 <td>ANTARES ZTF</td>
-<td>2 producers, repeated for each of 26 alerts</td>
-<td>the same Pan-STARRS DR1 and Gaia DR1 neighbours as Fink, from the ZTF packet</td>
+<td>4 producers</td>
+<td>M101 as RC3's PGC 50063, 263″ away; TNS: 2023ixf at 0.06″; and, for each of 26 alerts, the same Pan-STARRS DR1 and Gaia DR1 neighbours as Fink, from the ZTF packet</td>
 </tr>
 </tbody>
 </table>
-</div><p>Each broker contributes something different. ALeRCE reports what lies inside a 10″ radius. Lasair alone recognises the host galaxy and puts the supernova 8.7 kiloparsecs from its centre. Fink alone brings SIMBAD's and Mangrove's view. The brokers that read the ZTF packet agree on its neighbours to the last digit.</p>
+</div><p>Each broker contributes something different. ALeRCE reports what lies inside a 10″ radius. Lasair and ANTARES both recognise the host galaxy, from different catalogues, and Lasair alone puts the supernova 8.7 kiloparsecs from its centre. Fink alone brings SIMBAD's and Mangrove's view. The brokers that read the ZTF packet agree on its neighbours to the last digit.</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-Values quoted from the evidence file (<code>sn2023ixf</code> programs):</p>
+Values quoted from the evidence file (<code>set_ztf</code> programs, object <code>ZTF23aaklqou</code>):</p>
 <ul>
-<li><strong>ALeRCE catsHTM:</strong> <code>hsc_v2</code> ID 11065530 at 0.100″; <code>gaia_dr1</code> G = 20.444 ± 0.024 at 5.278″, astrometric excess noise 13.9 mas (significance 82); <code>gaia_dr2</code> G = 20.696 at 5.299″, epoch 2015.5; <code>unwise</code> W1 = 16.677 ± 0.005 (AB) at 7.778″; <code>first</code> at 7.746″. Search radius 10″ on every record.</li>
-<li><strong>Fink packet and modules (71 alert rows):</strong> <code>panstarrs_dr1</code> ID 173172109125834198 at 4.01–4.22″, i = 21.512, z = 20.995, star/galaxy score 0.643, 38–39 PS1 sources inside 30″; <code>gaia_dr1</code> G = 20.444 at 5.26–5.47″; <code>simbad</code> "Supernova" (65 rows); <code>tns</code> "SN II" (taxon 2224); <code>mangrove</code> host SDSSJ140339.83+541856.8 with D_L = 11.128 Mpc and D_A = 11.089 Mpc.</li>
+<li><strong>ALeRCE catsHTM:</strong> <code>hsc_v2</code> ID 11065530 at 0.100″; <code>xmm_dr7</code> at 5.001″; <code>gaia_dr1</code> G = 20.444 ± 0.024 at 5.278″, astrometric excess noise 13.9 mas (significance 82); <code>gaia_dr2</code> G = 20.696 at 5.299″, epoch 2015.5; <code>unwise</code> W1 = 16.677 ± 0.005 (AB) at 7.778″; <code>first</code> at 7.746″. Search radius 10″ on every record.</li>
+<li><strong>Fink packet and modules (71 alert rows):</strong> <code>panstarrs_dr1</code> ID 173172109125834198 at 3.83–4.26″, i = 21.512, z = 20.995, star/galaxy score 0.643, 38–39 PS1 sources inside 30″; <code>gaia_dr1</code> G = 20.444 at 5.18–5.58″; <code>simbad</code> "SN" or "Supernova" (64 rows); <code>tns</code> "SN II" (taxon 2224) on 19 rows; <code>mangrove</code> host SDSSJ140339.83+541856.8 with D_L = 11.128 Mpc and D_A = 11.089 Mpc.</li>
 <li><strong>Lasair Sherlock:</strong> rank 1 MESSIER101 from table <code>NED D</code> (<code>ned_d</code>), 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).</li>
-<li><strong>ANTARES packet (26 alert rows):</strong> <code>panstarrs_dr1</code> ID 173172109125834198 at 4.13–4.15″, score 0.643; <code>gaia_dr1</code> G = 20.444 at 5.26″.</li>
+<li><strong>ANTARES:</strong> <code>rc3</code> PGC50063 at 263.4″; <code>tns</code> 2023ixf at 0.057″; packet <code>panstarrs_dr1</code> ID 173172109125834198 at 3.83–4.35″, score 0.643, and <code>gaia_dr1</code> G = 20.444 at 5.13–5.58″ (26 alert rows).</li>
 </ul>
-<p>Separations vary between rows because packet neighbours are computed from each alert's position, while ALeRCE uses the object's summary position.</p>
+<p>Separations vary between rows because packet neighbours are computed from each alert's position, while ALeRCE uses the object's summary position. On the other 52 Fink rows the TNS module reports "nan"; today that text is kept as the class (<a href="#9-limitations">chapter 9</a>).</p>
 </details><h3 id="42-the-ztf-set">4.2 The ZTF set<a class="headerlink" href="#42-the-ztf-set" title="Link to this section">#</a></h3>
 <p>Across the ZTF set, the brokers' views differ just as much. ALeRCE's nearest sources inside a 10″ radius and Lasair's top-ranked Sherlock match:</p>
 <div class="table-wrap"><table>
@@ -977,7 +977,7 @@ Values quoted from the evidence file (<code>sn2023ixf</code> programs):</p>
 </tr>
 <tr>
 <td>SN 2026gzf</td>
-<td>8 catalogues: Gaia DR2 0.09″, NED 0.17″ (z = 0.0345), SDSS DR10 "star" 0.20″, GALEX, WISE and others</td>
+<td>9 catalogues: Gaia DR2 0.09″, NED 0.17″ (z = 0.0345), SDSS DR10 "star" 0.20″, PTF 2.5″, GALEX, WISE and others</td>
 <td>a NED galaxy 0.19″ away, "NT"; TNS 2018mtl at 0.39″</td>
 </tr>
 <tr>
@@ -987,7 +987,7 @@ Values quoted from the evidence file (<code>sn2023ixf</code> programs):</p>
 </tr>
 <tr>
 <td>3C 273</td>
-<td>16 catalogues inside 1.3″, including XMM 0.14″, FIRST radio 0.71″, VSX 0.94″ and NED (z = 0.158), plus NVSS radio 6.3″</td>
+<td>17 catalogues inside 1.3″, including XMM 0.14″, FIRST radio 0.71″, VISTA VIKING 0.84″, VSX 0.94″ and NED (z = 0.158), plus NVSS radio 6.3″</td>
 <td>3C 273 itself, "AGN"; TNS 2019cgu at 0.5″</td>
 </tr>
 <tr>
@@ -997,12 +997,12 @@ Values quoted from the evidence file (<code>sn2023ixf</code> programs):</p>
 </tr>
 </tbody>
 </table>
-</div><p>Fink adds SIMBAD, TNS, Mangrove and the ZTF packet's Pan-STARRS and Gaia DR1 neighbours for the four objects it knows; it has no record of 3C 273. ANTARES repeats the packet neighbours.</p>
-<p>Two rows deserve a closer look. Lasair's TNS match for SN 2026gzf is 2018mtl, an earlier TNS report 0.39″ away, at the same galaxy nucleus. For 3C 273 it is 2019cgu, a report 0.5″ from the quasar. A TNS crossmatch finds whatever was registered at the position, which need not be the event you are looking at.</p>
+</div><p>Fink adds SIMBAD, TNS, Mangrove and the ZTF packet's Pan-STARRS and Gaia DR1 neighbours for the four objects it knows; it has no record of 3C 273. ANTARES repeats the packet neighbours and adds its own catalogue matches: a TNS report for every object, RC3's entry for M101 at SN 2023ixf, an SDSS star 0.14″ from SN 2026gzf, an SDSS galaxy 0.33″ from AT 2026ekf, the 2MASS extended source 5.2″ from AT 2026pab, and, for 3C 273, the X-ray source 3XMM J122906.7+020308 and a 2MASS extended source 1.4″ away.</p>
+<p>Two rows deserve a closer look. Lasair's TNS match for SN 2026gzf is 2018mtl, an earlier TNS report 0.39″ away, at the same galaxy nucleus; ANTARES reports both 2018mtl (0.42″) and 2026gzf (0.73″). For 3C 273 Lasair's is 2019cgu, a report 0.5″ from the quasar, and ANTARES's the same at 0.67″. A TNS crossmatch finds whatever was registered at the position, which need not be the event you are looking at.</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-Several of Lasair's Sherlock matches in this table come from catalogue views that Alertissimo doesn't name yet (<code>NED</code>, <code>2MASS/PS1</code>, <code>NED/SDSS/PS1</code>, <code>NED/SDSS/MILLIQUAS/GSC/GAIA</code> and others) and appear under the producer <code>unknown</code> with the native name in <code>provenance.producer.name</code> (<a href="#9-limitations">chapter 9</a>). Fink's packet Gaia DR1 neighbour is 57.7″ from SN 2026gzf and 21″ from AT 2026ekf; the ZTF packet records the nearest Gaia DR1 source whatever its distance. Evidence: <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-12-crossmatch.json"><code>2026-12-12-crossmatch.json</code></a>.</p>
+Lasair's Sherlock matches in this table all carry a named producer, including composite catalogue views such as <code>ned_sdss_ps1</code> (<code>NED/SDSS/PS1</code>) and <code>ned_sdss_milliquas_gaia</code>; the native name stays in <code>provenance.producer.name</code>. Fink's packet Gaia DR1 neighbour is 57.7″ from SN 2026gzf and 21″ from AT 2026ekf; the ZTF packet records the nearest Gaia DR1 source whatever its distance. Evidence: <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-17-crossmatch.json"><code>2026-12-17-crossmatch.json</code></a>.</p>
 </details><h3 id="43-the-rubin-set">4.3 The Rubin set<a class="headerlink" href="#43-the-rubin-set" title="Link to this section">#</a></h3>
-<p>AT 2026qhm is much fainter and much farther away, and the Rubin pairs differ even more. From the 9 December 2026 capture:</p>
+<p>AT 2026qhm is much fainter and much farther away, and the Rubin pairs differ even more. From the 17 December 2026 capture:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -1017,7 +1017,7 @@ Several of Lasair's Sherlock matches in this table come from catalogue views tha
 </tr>
 <tr>
 <td>Fink LSST</td>
-<td>its TNS designation, AT 2026qhm; every other catalogue module ran but found nothing</td>
+<td>its TNS designation, AT 2026qhm, and a Legacy Survey DR8 photometric redshift of 0.51 ± 0.09 for the source at the position; the other catalogue modules ran but found nothing</td>
 </tr>
 <tr>
 <td>Lasair LSST</td>
@@ -1029,10 +1029,10 @@ Several of Lasair's Sherlock matches in this table come from catalogue views tha
 </tr>
 </tbody>
 </table>
-</div><p>Only Lasair found a plausible host. Sherlock gives a <em>different hypothesis for each match</em>: if the galaxy is the host, the transient is a supernova; if the star is the source, it is a variable star. The ranking says the galaxy is more likely. This is why Alertissimo keeps the hypothesis on each match instead of one verdict per object (see <a href="#5-what-the-source-is-and-what-the-transient-would-be">chapter 5</a>).</p>
-<p>For the other Rubin objects, ALeRCE's nearest sources match its ZTF results for the same galaxies: SN 2026gzf has the same eight catalogues, with NED at 0.17″, and AT 2026pab the same nine, starting at 4.9″. AT 2026ekf has an SDSS DR10 galaxy 0.31″ away. Fink delivers Gaia DR3 variability flags, Legacy Survey DR8 photometric redshifts, Mangrove and TNS records for each source, and its TNS records give "SN Ia" for AT 2026ekf and "SN Ic-BL" for SN 2026gzf. Lasair's Rubin crossmatches for the whole set failed in the 12 December capture; the request has been fixed since, and the next capture will add them.</p>
+</div><p>Only Lasair names a plausible host. Sherlock gives a <em>different hypothesis for each match</em>: if the galaxy is the host, the transient is a supernova; if the star is the source, it is a variable star. The ranking says the galaxy is more likely. This is why Alertissimo keeps the hypothesis on each match instead of one verdict per object (see <a href="#5-what-the-source-is-and-what-the-transient-would-be">chapter 5</a>).</p>
+<p>For the other Rubin objects, ALeRCE's nearest sources match its ZTF results for the same galaxies: SN 2026gzf has the same nine catalogues, with NED at 0.17″, and AT 2026pab the same nine, starting at 4.9″. AT 2026ekf has an SDSS DR10 galaxy 0.31″ away. Fink delivers Gaia DR3 variability flags, Legacy Survey DR8 photometric redshifts, Mangrove and TNS records for each source, and its TNS records give "SN Ia" for AT 2026ekf and "SN Ic-BL" for SN 2026gzf. Lasair's Rubin crossmatches agree with its ZTF ones for the same galaxies: SN 2026gzf lies 0.17″ from the nucleus of SDSS J095942.88+002506.2 (Sherlock: "NT", a nuclear transient, as on ZTF), AT 2026ekf 0.30″ from an SDSS galaxy and AT 2026pab 5.1″ from the 2MASS and Pan-STARRS galaxy (both "SN"). ANTARES gives each Rubin object exactly the catalogue matches, to the last digit, that it gives the object's ZTF counterpart: SN 2026gzf the SDSS star and both TNS reports, AT 2026ekf the SDSS galaxy, AT 2026pab the 2MASS extended source.</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-Lasair rank 1: <code>desi</code> ID <code>10000,83170,4789</code>, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method <code>association</code>. Rank 2: <code>desi</code> ID <code>10000,83170,4758</code>, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag <code>"0"</code>, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See <a href="#9-limitations">chapter 9</a>.</p>
+Lasair rank 1: <code>desi</code> ID <code>10000,83170,4789</code>, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method <code>association</code>. Rank 2: <code>desi</code> ID <code>10000,83170,4758</code>, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Lasair's three other rank-1 Rubin matches come from catalogue views Alertissimo doesn't name yet on Rubin (<code>SDSS/DESI/PS1</code>, <code>NED/GAIA</code>, <code>PS1/2MASS</code>) and appear under <code>crossmatch@unknown:lasair</code> (<a href="#9-limitations">chapter 9</a>). The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag <code>"0"</code>, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See <a href="#9-limitations">chapter 9</a>.</p>
 </details><h2 id="5-what-the-source-is-and-what-the-transient-would-be">5. What the source is, and what the transient would be<a class="headerlink" href="#5-what-the-source-is-and-what-the-transient-would-be" title="Link to this section">#</a></h2>
 <p>A crossmatch record describes a <strong>catalogue source</strong>, not the transient. Two kinds of label can appear in it, and Alertissimo keeps them apart:</p>
 <ul>
@@ -1102,7 +1102,7 @@ Band domains are declared per producer in the ontology (<code>producer_domains</
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
 The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, is z ≈ 0.0018 (D_L/D_A = 1.00357); TNS gives z = 0.0008 for SN 2023ixf, consistent with M101's systemic velocity. At these distances peculiar velocities of a few hundred km/s are comparable to the Hubble flow, so redshift distances are unreliable; NED-D collects Cepheid and other redshift-independent distances. The Mangrove entry's designation (RA 210.91596°, Dec +54.31578°) places it 18.5″ from the supernova, likely an HII region or knot catalogued as a separate object. The Fink/LSST evidence is recorded in <a href="provider-field-coverage.html">provider field coverage</a> (production cone comparisons, 3 December 2026).</p>
 </details><h2 id="8-worked-examples">8. Worked examples<a class="headerlink" href="#8-worked-examples" title="Link to this section">#</a></h2>
-<p>Each program below is checked against Alertissimo when the documentation is built. Results are from the 12 December 2026 capture, except the cone search, from 9 December.</p>
+<p>Each program below is checked against Alertissimo when the documentation is built. Results are from the 17 December 2026 capture.</p>
 <h3 id="finding-the-object">Finding the object<a class="headerlink" href="#finding-the-object" title="Link to this section">#</a></h3>
 <p>A cone search around a position, through one broker:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
@@ -1173,17 +1173,16 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
 <p>Each is recorded in the pair's ledger with a reason.</p>
 <ul>
 <li><strong>Radio, X-ray and isophotal shapes.</strong> FIRST and NVSS fluxes, ROSAT count rates, XMM fluxes, hardness ratios and extent, and 2MASS XSC shapes wait for a shared representation for these measurements.</li>
-<li><strong>Twelve catsHTM catalogues</strong> advertised by ALeRCE's service (AKARI, CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SWIRE, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) haven't returned a row in any capture yet.</li>
+<li><strong>Two catsHTM catalogues</strong> advertised by ALeRCE's service, AKARI and SWIRE, haven't returned a row in any probe or capture, so their fields are not mapped. The other ten that were waiting (CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) were mapped from verified probes; PTF and VISTA VIKING appear in the 17 December capture.</li>
 <li><strong>Specialist detail</strong> (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.</li>
 </ul>
 <h3 id="catalogue-names-not-recognised-yet">Catalogue names not recognised yet<a class="headerlink" href="#catalogue-names-not-recognised-yet" title="Link to this section">#</a></h3>
-<p>Lasair's Sherlock names some catalogue views that Alertissimo doesn't map to a producer yet, such as <code>NED</code>, <code>2MASS XSC</code>, <code>Gaia DR2</code>, <code>GSC v2.3</code>, MILLIQUAS v5.2 and composite views such as <code>NED/SDSS/PS1</code>. Their matches appear under <code>crossmatch@unknown:lasair</code>, with the native name in <code>provenance.producer.name</code>, so a program that names the catalogue doesn't see them. ANTARES lists catalogues for these objects that it has no mapping for yet (RC3, TNS, SDSS stars and galaxies, 2MASS XSC, GALEX and XMM).</p>
-<h3 id="failed-lookups">Failed lookups<a class="headerlink" href="#failed-lookups" title="Link to this section">#</a></h3>
-<p>Fink/ZTF reports a failed SIMBAD lookup as "Fail" followed by an HTTP status, such as "Fail 400". Today that text is kept as the catalogue class; it should be unknown, as Fink/Rubin's plain <code>Fail</code> already is.</p>
+<p>On ZTF, every catalogue view Lasair's Sherlock names now maps to a producer, including composite views such as <code>NED/SDSS/PS1</code>. On Rubin, three views don't yet: <code>SDSS/DESI/PS1</code>, <code>NED/GAIA</code> and <code>PS1/2MASS</code> (the reverse of ZTF's <code>2MASS/PS1</code>). Their matches appear under <code>crossmatch@unknown:lasair</code>, with the native name in <code>provenance.producer.name</code>, so a program that names the catalogue doesn't see them. In the 17 December capture they are the rank-1 matches for SN 2026gzf, AT 2026ekf and AT 2026pab. ANTARES's RC3, TNS, SDSS, 2MASS XSC and XMM matches are mapped; its GALEX matches are not yet.</p>
+<h3 id="placeholder-text-kept-as-a-value">Placeholder text kept as a value<a class="headerlink" href="#placeholder-text-kept-as-a-value" title="Link to this section">#</a></h3>
+<p>Fink's TNS module reports "nan" for alerts without a TNS classification, and on Rubin its Mangrove module does the same for missing HyperLEDA and 2MASS identifiers. Today that text is kept as the value; it should be unknown, as SIMBAD's failed lookups ("Fail" and "Fail 400") already are. Fink's Legacy Survey DR8 redshift, which is photometric, is recorded as <code>redshift</code> rather than <code>redshift.photometric</code>.</p>
 <h3 id="other-gaps">Other gaps<a class="headerlink" href="#other-gaps" title="Link to this section">#</a></h3>
 <ul>
 <li><strong>Fink ZTF cone results use the representative alert position</strong> for <code>summary@alertissimo:fink.separation.total</code>. Cross-survey matching requires an object-level position, so Fink/ZTF remains deferred as a counterpart source.</li>
-<li><strong>Lasair's Rubin crossmatches over a set</strong> were fixed after the 12 December capture and are not in it.</li>
 </ul>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
 Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy with a mapped field, meaning genuinely unestablished, or specialist detail. The ledgers are <code>alertissimo/data_layer/providers/&lt;broker&gt;/&lt;survey&gt;/unmapped_fields.yaml</code>.</p>

@@ -1,6 +1,6 @@
 {
- "captured": "2026-12-12",
- "source": "documentation capture of 12 December 2026, replayed on main 866fda8",
+ "captured": "2026-12-17",
+ "source": "documentation capture of 17 December 2026 (capture_doc_examples.py at 866fda8), replayed on main",
  "cones": [
   {
    "target": "SN 2023ixf",
@@ -54,6 +54,14 @@
       "dec": 54.3116455,
       "separation_arcsec": 0.11061077607453865
      }
+    ],
+    "lasair": [
+     {
+      "object": "ZTF23aaklqou",
+      "ra": 210.91067121538464,
+      "dec": 54.31164906153846,
+      "separation_arcsec": 0.0067538522196733675
+     }
     ]
    }
   },
@@ -69,12 +77,12 @@
     "alerce": [
      {
       "object": "ZTF18acvgvir",
-      "ra": 187.27785223062008,
-      "dec": 2.052323291164274,
-      "ra_error_deg": 0.001140477046954318,
-      "dec_error_deg": 0.001139745459987135,
-      "detections": 595,
-      "separation_arcsec": 0.3283221960321164
+      "ra": 187.27785222140218,
+      "dec": 2.0523231474232118,
+      "ra_error_deg": 0.0011328685057246466,
+      "dec_error_deg": 0.001132141799710554,
+      "detections": 598,
+      "separation_arcsec": 0.3287159173293659
      },
      {
       "object": "ZTF19aailyqo",
@@ -98,9 +106,9 @@
     "antares": [
      {
       "object": "ZTF18acvgvir",
-      "ra": 187.27788072230695,
-      "dec": 2.0523448998433906,
-      "separation_arcsec": 0.20195919905741228
+      "ra": 187.277880596117,
+      "dec": 2.0523445503250173,
+      "separation_arcsec": 0.2032241301463381
      },
      {
       "object": "ZTF20aaywnna",
@@ -110,7 +118,27 @@
       "separation_arcsec": 1.7783280418238119
      }
     ],
-    "fink": []
+    "fink": [],
+    "lasair": [
+     {
+      "object": "ZTF19aailyqo",
+      "ra": 187.27786916595744,
+      "dec": 2.0523285021276596,
+      "separation_arcsec": 0.27405018200221143
+     },
+     {
+      "object": "ZTF18acvgvir",
+      "ra": 187.27784183333333,
+      "dec": 2.0523108666666667,
+      "separation_arcsec": 0.38648516661127863
+     },
+     {
+      "object": "ZTF20aaywnna",
+      "ra": 187.2779793,
+      "dec": 2.0526112000000003,
+      "separation_arcsec": 0.833234183240182
+     }
+    ]
    }
   }
  ]
