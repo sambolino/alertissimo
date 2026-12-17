@@ -1,0 +1,1097 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 0dcda07..65f8490 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -712,6 +712,16 @@ checklist and dated targeted-catalogue snapshot. The existing
+ [discovery guide](docs/discovery_integration.md) remains the implementation support
+ baseline. Neither a mapping nor an admitted plan is live acceptance.
+ 
++## Fink Rubin Legacy Survey DR8 photometric redshift (version 42)
++
++The Legacy Survey DR8 redshift and uncertainty are available at
++`crossmatch@legacy_survey_dr8:fink.redshift.photometric` and
++`crossmatch@legacy_survey_dr8:fink.redshift.photometric.error`.
++Saved predicates using the former paths require recompilation. A bare
++crossmatch redshift predicate also requires recompilation if its workflow
++can read Fink Rubin material. Completed receipts retain their original
++fields and native values.
++
+ ## Catalogue producer domains and Gaia source depth (version 17)
+ 
+ The existing ordered ontology/domain owner reads `producer_domains` beside the
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index a4c8947..90d8635 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -838,10 +838,10 @@ mappings:
+   crossmatch@tns:fink.redshift:
+   - sources#f:xm_tns_redshift
+   - conesearch#f:xm_tns_redshift
+-  crossmatch@legacy_survey_dr8:fink.redshift:
++  crossmatch@legacy_survey_dr8:fink.redshift.photometric:
+   - sources#f:xm_legacydr8_zphot
+   - conesearch#f:xm_legacydr8_zphot
+-  crossmatch@legacy_survey_dr8:fink.redshift.error:
++  crossmatch@legacy_survey_dr8:fink.redshift.photometric.error:
+   - sources#f:xm_legacydr8_e_zphot
+   - conesearch#f:xm_legacydr8_e_zphot
+   crossmatch@legacy_survey_dr8:fink.quality.photoz_flag:
+@@ -1192,16 +1192,22 @@ transforms:
+   crossmatch@4lac:fink.classification.assessment.catalogue.class:
+     sources#f:xm_x4lac_type: {skip_null: true}
+     conesearch#f:xm_x4lac_type: {skip_null: true}
++  classification@tns:fink.best.class:
++    sources#f:xm_tns_type: &rubin_tns_label
++      type: value_map
++      map: {"": null, Unknown: null, "nan": null}
++      skip_null: true
++    conesearch#f:xm_tns_type: *rubin_tns_label
+   crossmatch@tns:fink.classification.assessment.catalogue.class:
+-    sources#f:xm_tns_type: {skip_null: true}
+-    conesearch#f:xm_tns_type: {skip_null: true}
++    sources#f:xm_tns_type: *rubin_tns_label
++    conesearch#f:xm_tns_type: *rubin_tns_label
+   crossmatch@tns:fink.redshift:
+     sources#f:xm_tns_redshift: {skip_null: true}
+     conesearch#f:xm_tns_redshift: {skip_null: true}
+-  crossmatch@legacy_survey_dr8:fink.redshift:
++  crossmatch@legacy_survey_dr8:fink.redshift.photometric:
+     sources#f:xm_legacydr8_zphot: {skip_null: true}
+     conesearch#f:xm_legacydr8_zphot: {skip_null: true}
+-  crossmatch@legacy_survey_dr8:fink.redshift.error:
++  crossmatch@legacy_survey_dr8:fink.redshift.photometric.error:
+     sources#f:xm_legacydr8_e_zphot: {skip_null: true}
+     conesearch#f:xm_legacydr8_e_zphot: {skip_null: true}
+   crossmatch@legacy_survey_dr8:fink.quality.photoz_flag:
+@@ -1211,11 +1217,14 @@ transforms:
+     sources#f:xm_legacydr8_pstar: {skip_null: true}
+     conesearch#f:xm_legacydr8_pstar: {skip_null: true}
+   crossmatch@mangrove:fink.identity.twomass_id:
+-    sources#f:xm_mangrove_2MASS_name: {skip_null: true}
+-    conesearch#f:xm_mangrove_2MASS_name: {skip_null: true}
++    sources#f:xm_mangrove_2MASS_name: &mangrove_identifier
++      type: value_map
++      map: {"nan": null}
++      skip_null: true
++    conesearch#f:xm_mangrove_2MASS_name: *mangrove_identifier
+   crossmatch@mangrove:fink.identity.hyperleda_id:
+-    sources#f:xm_mangrove_HyperLEDA_name: {skip_null: true}
+-    conesearch#f:xm_mangrove_HyperLEDA_name: {skip_null: true}
++    sources#f:xm_mangrove_HyperLEDA_name: *mangrove_identifier
++    conesearch#f:xm_mangrove_HyperLEDA_name: *mangrove_identifier
+   crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
+     sources#f:xm_mangrove_lum_dist: &mangrove_positive_distance
+       type: positive_float
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index c185b33..d88cc7e 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -3395,14 +3395,7 @@ transforms:
+     statistics#key:key:
+       skip_null: true
+   classification@tns:fink.best.class:
+-    objects#d:tns:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-      skip_null: true
+-    sso#d:tns: &ztf_sso_tns_label
++    objects#d:tns: &ztf_tns_label
+       type: value_map
+       map:
+         ? ''
+@@ -3410,43 +3403,14 @@ transforms:
+         Unknown: null
+         nan: null
+       skip_null: true
+-    latests#d:tns:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-      skip_null: true
+-    anomaly#d:tns:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-      skip_null: true
++    sso#d:tns: *ztf_tns_label
++    latests#d:tns: *ztf_tns_label
++    anomaly#d:tns: *ztf_tns_label
+   crossmatch@tns:fink.classification.assessment.catalogue.class:
+-    objects#d:tns:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-      skip_null: true
+-    sso#d:tns: *ztf_sso_tns_label
+-    latests#d:tns:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-      skip_null: true
+-    anomaly#d:tns:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-      skip_null: true
++    objects#d:tns: *ztf_tns_label
++    sso#d:tns: *ztf_tns_label
++    latests#d:tns: *ztf_tns_label
++    anomaly#d:tns: *ztf_tns_label
+   crossmatch@gaia_dr3:fink.classification.assessment.variability.flag:
+     sso#d:gaiaVarFlag:
+       type: value_map
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+index c31b9a8..97cbc1e 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+@@ -921,9 +921,12 @@ transforms:
+         Gaia DR3: gaia_dr3
+         DESI Legacy Survey DR10: legacy_survey_dr10
+         DESI: desi
++        SDSS/DESI/PS1: sdss_desi_ps1
+         NED: ned
++        NED/GAIA: ned_gaia
+         2MASS XSC: twomass_xsc
+         2MASS/PS1: 2mass_ps1
++        PS1/2MASS: ps1_2mass
+         Gaia DR2: gaia_dr2
+         GSC v2.3: gsc_v2_3
+         Million Quasars (MILLIQUAS) Catalog v5.2: milliquas_v5_2
+diff --git a/alertissimo/data_layer/semantic_model/citations.yaml b/alertissimo/data_layer/semantic_model/citations.yaml
+index abdeac5..e0f0546 100644
+--- a/alertissimo/data_layer/semantic_model/citations.yaml
++++ b/alertissimo/data_layer/semantic_model/citations.yaml
+@@ -241,6 +241,10 @@ producers:
+     references:
+     - ned_service
+     - steer2017nedd
++  ned_gaia:
++    references:
++    - ned_service
++    - gaia2016mission
+   ned_sdss_milliquas_gaia:
+     references:
+     - ned_service
+@@ -265,6 +269,10 @@ producers:
+   panstarrs_dr1:
+     references:
+     - chambers2016panstarrs
++  ps1_2mass:
++    references:
++    - chambers2016panstarrs
++    - skrutskie2006twomass
+   ptf_photometric_catalogue:
+     references:
+     - ofek2012ptf_photometric
+@@ -288,6 +296,11 @@ producers:
+     - york2000sdss
+     - skrutskie2006twomass
+     - chambers2016panstarrs
++  sdss_desi_ps1:
++    references:
++    - york2000sdss
++    - dey2019legacy
++    - chambers2016panstarrs
+   sdss_dr10:
+     references:
+     - york2000sdss
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index 8a4e8dd..8c106c9 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -77,7 +77,7 @@ def quantity_namespace_version(
+     semantic_path: str, *, fink_possible: bool = True, lasair_lsst_possible: bool = True,
+     classification_membership: bool = False, antares_lsst_possible: bool = True,
+     antares_possible: bool = True, summary_membership: bool = False,
+-    rubin_possible: bool = True,
++    rubin_possible: bool = True, fink_lsst_possible: bool = True,
+ ) -> int:
+     """Version that assigns meaning to a previously generic semantic path.
+ 
+@@ -97,8 +97,16 @@ def quantity_namespace_version(
+             or re.match(r"^forced_photometry\.[^.]+\.psf\.(?:flux|flags)(?:\.|$)", tail)
+         ):
+             return RUBIN_FORCED_IMAGE_VERSION
++    if noun == "crossmatch" and channel in {"", "*", "fink"}:
++        if producer == "legacy_survey_dr8" and tail in {"redshift.photometric", "redshift.photometric.error"}:
++            return FINK_RUBIN_PHOTOZ_VERSION
++        if (fink_lsst_possible and producer in {"", "*", "dsl"}
++                and tail in {"redshift", "redshift.error"}):
++            return FINK_RUBIN_PHOTOZ_VERSION
+     rename = _output_rename(semantic_path)
+-    if rename is not None and rename[1] in {PACKET_CATALOGUE_DISTANCE_VERSION, LASAIR_SHERLOCK_MATCH_VERSION}:
++    if rename is not None and rename[1] in {
++        PACKET_CATALOGUE_DISTANCE_VERSION, LASAIR_SHERLOCK_MATCH_VERSION, FINK_RUBIN_PHOTOZ_VERSION,
++    }:
+         return rename[1]
+     if canonical == "crossmatch.transient.classification.best.taxon":
+         return LASAIR_SHERLOCK_MATCH_VERSION
+@@ -212,6 +220,7 @@ PACKET_CATALOGUE_DISTANCE_VERSION = 34
+ LASAIR_SHERLOCK_MATCH_VERSION = 35
+ ALERCE_CATSHTM_CATALOGUE_VERSION = 36
+ RUBIN_FORCED_IMAGE_VERSION = 39
++FINK_RUBIN_PHOTOZ_VERSION = 42
+ _ALERCE_CATALOGUE_RENAMES = {"wise": "wise_allsky", "decals": "decals_dr5", "ukidss": "ukidss_dr10"}
+ # Retired shared photometry leaves had a single mapped source: ANTARES/LSST.
+ _ANTARES_PHOTOMETRY_RENAMES = {
+@@ -248,6 +257,10 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
+     producer, colon, channel = qualifier.partition(":")
+     producer = producer if at and producer not in {"dsl", "*"} else None
+     channel = channel if colon else None
++    if (noun == "crossmatch" and producer == "legacy_survey_dr8" and channel in (None, "*", "fink")
++            and tail in {"redshift", "redshift.error"}
++            and (workflow_version is None or workflow_version < FINK_RUBIN_PHOTOZ_VERSION)):
++        return head + ".redshift.photometric" + tail.removeprefix("redshift"), FINK_RUBIN_PHOTOZ_VERSION
+     if (producer == "lsst" and noun == "summary"
+         and re.match(r"^forced_photometry\.[^.]+\.psf\.flux\.mean(?:\.|$)", tail)
+         and (workflow_version is None or workflow_version < RUBIN_FORCED_IMAGE_VERSION)):
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 8cd72ee..6d09c36 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
+ 
+ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph
+ from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, headline_reference
+-from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
++from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path, renamed_output_path
+ from alertissimo.orchestration.ir.predicates import cone_separation_reference
+ from alertissimo.orchestration.ir import (
+     BooleanPredicate,
+@@ -858,7 +858,6 @@ def _lower_requirement(
+ 
+     if noun == "crossmatch":
+         if clause.source:
+-            from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
+             if replacement := renamed_output_path(f"crossmatch@{clause.source.lower()}"):
+                 raise SurfaceLoweringError(
+                     f"crossmatch producer {clause.source!r} was renamed to {replacement.partition('@')[2]!r}",
+@@ -1256,8 +1255,11 @@ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph,
+             if (not reference.field_path or classification_derived_reference(reference)
+                 or reference.semantic_type == "lightcurve" and reference.producer == "alertissimo"):
+                 continue
+-            component = (reference if reference.semantic_type == "summary" or output_taxon_path(reference.ontology_path) else
+-                         reference.model_copy(update={"field_path": reference.field_path.split(".")[0]}))
++            component = reference
++            root = reference.field_path.split(".", 1)[0]
++            if (reference.semantic_type != "summary" and not output_taxon_path(reference.ontology_path)
++                    and renamed_output_path(f"{reference.qualified_record_type}.{root}") is None):
++                component = reference.model_copy(update={"field_path": root})
+             for owner_index in range(index - 1, population_start - 1, -1):
+                 owner = steps[owner_index]
+                 if not isinstance(owner, GetStep) or owner.op != "get_" + reference.semantic_type:
+@@ -1795,13 +1797,17 @@ def _lower_fragment_intent(
+         lasair_lsst_possible = not sources or any(
+             source.broker in (None, "lasair") and source.origin in (None, "lsst") for source in sources
+         )
++        fink_lsst_possible = any(
++            source.broker in (None, "fink") and source.origin in (None, "lsst")
++            and (source.broker == "fink" or source.origin == "lsst") for source in sources
++        )
+         antares_sources = [source for source in sources if source.broker in (None, "antares")]
+         origins = {source.origin for source in sources if source.origin}
+         namespace_version = max((quantity_namespace_version(
+             path, lasair_lsst_possible=lasair_lsst_possible, classification_membership=True,
+             antares_possible=not sources or bool(antares_sources),
+             antares_lsst_possible=not sources or any(source.origin in (None, "lsst") for source in antares_sources),
+-            rubin_possible=not origins or "lsst" in origins,
++            rubin_possible=not origins or "lsst" in origins, fink_lsst_possible=fink_lsst_possible,
+         ) for path in (
+             *(ref.qualified_record_type + "." + ref.field_path for ref in new_references),
+             *(key.expression for key in view.order_by or ()),
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index d6b9062..c657054 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -15,7 +15,7 @@ from typing import Annotated, Any, Literal
+ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
+ 
+ from alertissimo.data_layer.semantic_model.semantic_paths import (
+-    ALERCE_CATSHTM_CATALOGUE_VERSION, RUBIN_FORCED_IMAGE_VERSION,
++    ALERCE_CATSHTM_CATALOGUE_VERSION, FINK_RUBIN_PHOTOZ_VERSION, RUBIN_FORCED_IMAGE_VERSION,
+ )
+ 
+ from .predicates import Predicate, SemanticReference
+@@ -29,7 +29,7 @@ SUMMARY_RETRIEVAL_VERSION = 37
+ WITH_AND_COUNT_VERSION = 38
+ FIXED_BAND_VALIDATION_VERSION = 40
+ DELIVERY_LANGUAGE_VERSION = 41
+-CURRENT_DSL_VERSION = DELIVERY_LANGUAGE_VERSION
++CURRENT_DSL_VERSION = FINK_RUBIN_PHOTOZ_VERSION
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -1004,6 +1004,12 @@ class WorkflowIR(IRModel):
+         sources = [source for step in steps if isinstance(step, dict) for source in step.get("sources") or ()]
+         fink_possible = not sources or any(not isinstance(source, dict) or source.get("broker") in (None, "fink")
+                                            for source in sources)
++        fink_lsst_possible = any(
++            isinstance(source, dict) and source.get("broker") in (None, "fink")
++            and source.get("origin") in (None, "lsst")
++            and (source.get("broker") == "fink" or source.get("origin") == "lsst")
++            for source in sources
++        )
+         lasair_lsst_possible = not sources or any(
+             not isinstance(source, dict) or (
+                 source.get("broker") in (None, "lasair") and source.get("origin") in (None, "lsst")
+@@ -1023,9 +1029,9 @@ class WorkflowIR(IRModel):
+         )
+ 
+         def check(path, *, membership=False):
+-            if type(version) is int and version < ALERCE_CATSHTM_CATALOGUE_VERSION:
++            if type(version) is int and version < FINK_RUBIN_PHOTOZ_VERSION:
+                 rename = _output_rename(path, version)
+-                if rename is not None and rename[1] == ALERCE_CATSHTM_CATALOGUE_VERSION:
++                if rename is not None and rename[1] in {ALERCE_CATSHTM_CATALOGUE_VERSION, FINK_RUBIN_PHOTOZ_VERSION}:
+                     reject_renamed_output_path(path, workflow_version=version)
+             if retired_quantity_path(path):
+                 raise ValueError(
+@@ -1035,7 +1041,7 @@ class WorkflowIR(IRModel):
+                 path, fink_possible=fink_possible, lasair_lsst_possible=lasair_lsst_possible,
+                 classification_membership=membership, summary_membership=membership,
+                 antares_possible=antares_possible, antares_lsst_possible=antares_lsst_possible,
+-                rubin_possible=rubin_possible,
++                rubin_possible=rubin_possible, fink_lsst_possible=fink_lsst_possible,
+             )
+             if type(version) is int and version < required:
+                 raise ValueError(
+diff --git a/docs/diversity/crossmatch.md b/docs/diversity/crossmatch.md
+index 4a26237..5197389 100644
+--- a/docs/diversity/crossmatch.md
++++ b/docs/diversity/crossmatch.md
+@@ -107,16 +107,19 @@ The matrix below lists every catalogue producer that at least one pair can deliv
+ | `milliquas_v8` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `ned` | PZ | PZ |  |  | IPMZLH | IPMZLH |  | IPAMZL |
+ | `ned_d` |  |  |  |  | IPMZLH | IPMZLH |  |  |
++| `ned_gaia` |  |  |  |  |  | IPMZLH |  |  |
+ | `ned_sdss_milliquas_gaia` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `ned_sdss_milliquas_gsc_gaia` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `ned_sdss_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `nvss` | P | P |  |  |  |  |  |  |
+ | `panstarrs_dr1` |  |  | IML |  | IPMZLH | IPMZLH | IML |  |
++| `ps1_2mass` |  |  |  |  |  | IPMZLH |  |  |
+ | `ptf_photometric_catalogue` | PM | PM |  |  |  |  |  |  |
+ | `rc3` |  |  |  |  |  |  | IP |  |
+ | `rosat_fsc` | P | P |  |  |  |  |  |  |
+ | `sdss` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `sdss_2mass_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
++| `sdss_desi_ps1` |  |  |  |  |  | IPMZLH |  |  |
+ | `sdss_dr10` | PML | PML |  |  |  |  |  |  |
+ | `sdss_dr12` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `sdss_dr14_spectroscopic` | PM | PM |  |  |  |  |  |  |
+@@ -217,7 +220,7 @@ Only Lasair names a plausible host. Sherlock gives a *different hypothesis for e
+ For the other Rubin objects, ALeRCE's nearest sources match its ZTF results for the same galaxies: SN 2026gzf has the same nine catalogues, with NED at 0.17″, and AT 2026pab the same nine, starting at 4.9″. AT 2026ekf has an SDSS DR10 galaxy 0.31″ away. Fink delivers Gaia DR3 variability flags, Legacy Survey DR8 photometric redshifts, Mangrove and TNS records for each source, and its TNS records give "SN Ia" for AT 2026ekf and "SN Ic-BL" for SN 2026gzf. Lasair's Rubin crossmatches agree with its ZTF ones for the same galaxies: SN 2026gzf lies 0.17″ from the nucleus of SDSS J095942.88+002506.2 (Sherlock: "NT", a nuclear transient, as on ZTF), AT 2026ekf 0.30″ from an SDSS galaxy and AT 2026pab 5.1″ from the 2MASS and Pan-STARRS galaxy (both "SN"). ANTARES gives each Rubin object exactly the catalogue matches, to the last digit, that it gives the object's ZTF counterpart: SN 2026gzf the SDSS star and both TNS reports, AT 2026ekf the SDSS galaxy, AT 2026pab the 2MASS extended source.
+ 
+ > **For astronomers**
+-> Lasair rank 1: `desi` ID `10000,83170,4789`, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method `association`. Rank 2: `desi` ID `10000,83170,4758`, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Lasair's three other rank-1 Rubin matches come from catalogue views Alertissimo doesn't name yet on Rubin (`SDSS/DESI/PS1`, `NED/GAIA`, `PS1/2MASS`) and appear under `crossmatch@unknown:lasair` ([chapter 9](#9-limitations)). The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag `"0"`, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See [chapter 9](#9-limitations).
++> Lasair rank 1: `desi` ID `10000,83170,4789`, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method `association`. Rank 2: `desi` ID `10000,83170,4758`, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Lasair's other rank-1 Rubin views resolve to `ned_gaia` for SN 2026gzf, `sdss_desi_ps1` for AT 2026ekf and `ps1_2mass` for AT 2026pab ([chapter 9](#9-limitations)). The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag `"0"`, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See [chapter 9](#9-limitations).
+ 
+ ## 5. What the source is, and what the transient would be
+ 
+@@ -438,11 +441,7 @@ Each is recorded in the pair's ledger with a reason.
+ 
+ ### Catalogue names not recognised yet
+ 
+-On ZTF, every catalogue view Lasair's Sherlock names now maps to a producer, including composite views such as `NED/SDSS/PS1`. On Rubin, three views don't yet: `SDSS/DESI/PS1`, `NED/GAIA` and `PS1/2MASS` (the reverse of ZTF's `2MASS/PS1`). Their matches appear under `crossmatch@unknown:lasair`, with the native name in `provenance.producer.name`, so a program that names the catalogue doesn't see them. In the 17 December capture they are the rank-1 matches for SN 2026gzf, AT 2026ekf and AT 2026pab. ANTARES's RC3, TNS, SDSS, 2MASS XSC and XMM matches are mapped; its GALEX matches are not yet.
+-
+-### Placeholder text kept as a value
+-
+-Fink's TNS module reports "nan" for alerts without a TNS classification, and on Rubin its Mangrove module does the same for missing HyperLEDA and 2MASS identifiers. Today that text is kept as the value; it should be unknown, as SIMBAD's failed lookups ("Fail" and "Fail 400") already are. Fink's Legacy Survey DR8 redshift, which is photometric, is recorded as `redshift` rather than `redshift.photometric`.
++ANTARES's RC3, TNS, SDSS, 2MASS XSC and XMM matches are mapped. Its GALEX matches still lack a mapping.
+ 
+ ### Other gaps
+ 
+@@ -454,6 +453,8 @@ Fink's TNS module reports "nan" for alerts without a TNS classification, and on
+ > Normalization details from these captures:
+ >
+ > - Lasair: Sherlock's `NED D` and `NED_D` aliases resolve to `ned_d`, the redshift-independent distance catalogue, and `PS1` resolves to `panstarrs_dr1`. The native table spelling remains in `provenance.producer.name`. M101's unclassified filter `unk` is carried as `photometry.unbanded.band_label`, with its 8.31 mag value at `photometry.unbanded.mag`. TNS discovery dates are normalised only when Lasair's display date agrees with its same-row MJD within one second (SN 2023ixf: `2023-05-19T17:27:15+00:00`). On Rubin, Alertissimo sends one Sherlock request per object, because Lasair's Rubin endpoint accepts a single integer `objectId` ([request serializer](https://github.com/lsst-uk/lasair-lsst/blob/b4c59a59bfe736a7b1294899f2dad983c46da894/webserver/lasairapi/serializers.py#L207)).
++> - Lasair/Rubin: the native views `SDSS/DESI/PS1`, `NED/GAIA` and `PS1/2MASS` resolve to `sdss_desi_ps1`, `ned_gaia` and `ps1_2mass`. The native view spelling stays in `provenance.producer.name`.
++> - Fink: the TNS class `"nan"` is unknown on both surveys. On Rubin, the same placeholder leaves the Mangrove HyperLEDA and 2MASS identifiers unknown. Legacy Survey DR8's `zphot` and `e_zphot` map to `redshift.photometric` and `redshift.photometric.error` in DSL v42.
+ > - Fink/Rubin: a catalogue contributes a crossmatch record only when at least one mapped field has a value; SIMBAD's `Fail` and `nan` leave the catalogue class unknown, and raw values remain in the receipt.
+ > - ALeRCE catsHTM: the search is centred on the retrieving broker's own summary position, and when that is missing, on a single position the other summaries agree on; if they disagree, the call is skipped with `candidate_position_ambiguous` and the associations stay unknown. Every catsHTM catalogue with mapped positions and service separations must agree with the query centre to 0.01″; rows without verified geometry stay in the raw receipt. After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″ ([fresh capture](../../tests/fixtures/alerce/catshtm/xmm_repaired.json)). ALeRCE returns no XMM source ID. Unit-dependent values require a reviewed native unit label on the same row; WISE declination errors accept `arcsec` and the older `arcse`. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as `"11065530"`.
+ 
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index a99915e..5e49da4 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -66,6 +66,7 @@
+ <li><a href="#shared-photometry">Shared photometry</a></li>
+ <li><a href="#retired-code-and-compatibility">Retired code and compatibility</a></li>
+ <li><a href="#functional-priorities">Functional priorities</a></li>
++<li><a href="#fink-rubin-legacy-survey-dr8-photometric-redshift-version-42">Fink Rubin Legacy Survey DR8 photometric redshift (version 42)</a></li>
+ <li><a href="#catalogue-producer-domains-and-gaia-source-depth-version-17">Catalogue producer domains and Gaia source depth (version 17)</a></li>
+ <li><a href="#fink-classification-producer-split-version-26">Fink classification producer split (version 26)</a></li>
+ <li><a href="#matched-source-catalogue-labels-version-29">Matched-source catalogue labels (version 29)</a></li>
+@@ -774,6 +775,14 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+ checklist and dated targeted-catalogue snapshot. The existing
+ <a href="discovery-integration.html">discovery guide</a> remains the implementation support
+ baseline. Neither a mapping nor an admitted plan is live acceptance.</p>
++<h2 id="fink-rubin-legacy-survey-dr8-photometric-redshift-version-42">Fink Rubin Legacy Survey DR8 photometric redshift (version 42)<a class="headerlink" href="#fink-rubin-legacy-survey-dr8-photometric-redshift-version-42" title="Link to this section">#</a></h2>
++<p>The Legacy Survey DR8 redshift and uncertainty are available at
++<code>crossmatch@legacy_survey_dr8:fink.redshift.photometric</code> and
++<code>crossmatch@legacy_survey_dr8:fink.redshift.photometric.error</code>.
++Saved predicates using the former paths require recompilation. A bare
++crossmatch redshift predicate also requires recompilation if its workflow
++can read Fink Rubin material. Completed receipts retain their original
++fields and native values.</p>
+ <h2 id="catalogue-producer-domains-and-gaia-source-depth-version-17">Catalogue producer domains and Gaia source depth (version 17)<a class="headerlink" href="#catalogue-producer-domains-and-gaia-source-depth-version-17" title="Link to this section">#</a></h2>
+ <p>The existing ordered ontology/domain owner reads <code>producer_domains</code> beside the
+ survey <code>domains</code> on the photometry filter parameter. Crossmatch quantifiers use
+diff --git a/docs/html/crossmatch-diversity.html b/docs/html/crossmatch-diversity.html
+index 99e33d3..e298134 100644
+--- a/docs/html/crossmatch-diversity.html
++++ b/docs/html/crossmatch-diversity.html
+@@ -92,7 +92,6 @@
+ <li><a href="#9-limitations">9. Limitations</a><ul>
+ <li><a href="#catalogue-fields-not-mapped-yet">Catalogue fields not mapped yet</a></li>
+ <li><a href="#catalogue-names-not-recognised-yet">Catalogue names not recognised yet</a></li>
+-<li><a href="#placeholder-text-kept-as-a-value">Placeholder text kept as a value</a></li>
+ <li><a href="#other-gaps">Other gaps</a></li>
+ </ul>
+ </li>
+@@ -526,6 +525,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td></td>
+ </tr>
+ <tr>
++<td><code>ned_gaia</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td>IPMZLH</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>ned_sdss_milliquas_gaia</code></td>
+ <td></td>
+ <td></td>
+@@ -581,6 +591,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td></td>
+ </tr>
+ <tr>
++<td><code>ps1_2mass</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td>IPMZLH</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>ptf_photometric_catalogue</code></td>
+ <td>PM</td>
+ <td>PM</td>
+@@ -636,6 +657,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td></td>
+ </tr>
+ <tr>
++<td><code>sdss_desi_ps1</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td>IPMZLH</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>sdss_dr10</code></td>
+ <td>PML</td>
+ <td>PML</td>
+@@ -1032,7 +1064,7 @@ Lasair's Sherlock matches in this table all carry a named producer, including co
+ </div><p>Only Lasair names a plausible host. Sherlock gives a <em>different hypothesis for each match</em>: if the galaxy is the host, the transient is a supernova; if the star is the source, it is a variable star. The ranking says the galaxy is more likely. This is why Alertissimo keeps the hypothesis on each match instead of one verdict per object (see <a href="#5-what-the-source-is-and-what-the-transient-would-be">chapter 5</a>).</p>
+ <p>For the other Rubin objects, ALeRCE's nearest sources match its ZTF results for the same galaxies: SN 2026gzf has the same nine catalogues, with NED at 0.17″, and AT 2026pab the same nine, starting at 4.9″. AT 2026ekf has an SDSS DR10 galaxy 0.31″ away. Fink delivers Gaia DR3 variability flags, Legacy Survey DR8 photometric redshifts, Mangrove and TNS records for each source, and its TNS records give "SN Ia" for AT 2026ekf and "SN Ic-BL" for SN 2026gzf. Lasair's Rubin crossmatches agree with its ZTF ones for the same galaxies: SN 2026gzf lies 0.17″ from the nucleus of SDSS J095942.88+002506.2 (Sherlock: "NT", a nuclear transient, as on ZTF), AT 2026ekf 0.30″ from an SDSS galaxy and AT 2026pab 5.1″ from the 2MASS and Pan-STARRS galaxy (both "SN"). ANTARES gives each Rubin object exactly the catalogue matches, to the last digit, that it gives the object's ZTF counterpart: SN 2026gzf the SDSS star and both TNS reports, AT 2026ekf the SDSS galaxy, AT 2026pab the 2MASS extended source.</p>
+ <details class="callout for-astronomers"><summary>For astronomers</summary><p>
+-Lasair rank 1: <code>desi</code> ID <code>10000,83170,4789</code>, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method <code>association</code>. Rank 2: <code>desi</code> ID <code>10000,83170,4758</code>, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Lasair's three other rank-1 Rubin matches come from catalogue views Alertissimo doesn't name yet on Rubin (<code>SDSS/DESI/PS1</code>, <code>NED/GAIA</code>, <code>PS1/2MASS</code>) and appear under <code>crossmatch@unknown:lasair</code> (<a href="#9-limitations">chapter 9</a>). The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag <code>"0"</code>, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See <a href="#9-limitations">chapter 9</a>.</p>
++Lasair rank 1: <code>desi</code> ID <code>10000,83170,4789</code>, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method <code>association</code>. Rank 2: <code>desi</code> ID <code>10000,83170,4758</code>, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Lasair's other rank-1 Rubin views resolve to <code>ned_gaia</code> for SN 2026gzf, <code>sdss_desi_ps1</code> for AT 2026ekf and <code>ps1_2mass</code> for AT 2026pab (<a href="#9-limitations">chapter 9</a>). The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag <code>"0"</code>, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See <a href="#9-limitations">chapter 9</a>.</p>
+ </details><h2 id="5-what-the-source-is-and-what-the-transient-would-be">5. What the source is, and what the transient would be<a class="headerlink" href="#5-what-the-source-is-and-what-the-transient-would-be" title="Link to this section">#</a></h2>
+ <p>A crossmatch record describes a <strong>catalogue source</strong>, not the transient. Two kinds of label can appear in it, and Alertissimo keeps them apart:</p>
+ <ul>
+@@ -1177,9 +1209,7 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
+ <li><strong>Specialist detail</strong> (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.</li>
+ </ul>
+ <h3 id="catalogue-names-not-recognised-yet">Catalogue names not recognised yet<a class="headerlink" href="#catalogue-names-not-recognised-yet" title="Link to this section">#</a></h3>
+-<p>On ZTF, every catalogue view Lasair's Sherlock names now maps to a producer, including composite views such as <code>NED/SDSS/PS1</code>. On Rubin, three views don't yet: <code>SDSS/DESI/PS1</code>, <code>NED/GAIA</code> and <code>PS1/2MASS</code> (the reverse of ZTF's <code>2MASS/PS1</code>). Their matches appear under <code>crossmatch@unknown:lasair</code>, with the native name in <code>provenance.producer.name</code>, so a program that names the catalogue doesn't see them. In the 17 December capture they are the rank-1 matches for SN 2026gzf, AT 2026ekf and AT 2026pab. ANTARES's RC3, TNS, SDSS, 2MASS XSC and XMM matches are mapped; its GALEX matches are not yet.</p>
+-<h3 id="placeholder-text-kept-as-a-value">Placeholder text kept as a value<a class="headerlink" href="#placeholder-text-kept-as-a-value" title="Link to this section">#</a></h3>
+-<p>Fink's TNS module reports "nan" for alerts without a TNS classification, and on Rubin its Mangrove module does the same for missing HyperLEDA and 2MASS identifiers. Today that text is kept as the value; it should be unknown, as SIMBAD's failed lookups ("Fail" and "Fail 400") already are. Fink's Legacy Survey DR8 redshift, which is photometric, is recorded as <code>redshift</code> rather than <code>redshift.photometric</code>.</p>
++<p>ANTARES's RC3, TNS, SDSS, 2MASS XSC and XMM matches are mapped. Its GALEX matches still lack a mapping.</p>
+ <h3 id="other-gaps">Other gaps<a class="headerlink" href="#other-gaps" title="Link to this section">#</a></h3>
+ <ul>
+ <li><strong>Fink ZTF cone results use the representative alert position</strong> for <code>summary@alertissimo:fink.separation.total</code>. Cross-survey matching requires an object-level position, so Fink/ZTF remains deferred as a counterpart source.</li>
+@@ -1189,6 +1219,8 @@ Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy
+ <p>Normalization details from these captures:</p>
+ <ul>
+ <li>Lasair: Sherlock's <code>NED D</code> and <code>NED_D</code> aliases resolve to <code>ned_d</code>, the redshift-independent distance catalogue, and <code>PS1</code> resolves to <code>panstarrs_dr1</code>. The native table spelling remains in <code>provenance.producer.name</code>. M101's unclassified filter <code>unk</code> is carried as <code>photometry.unbanded.band_label</code>, with its 8.31 mag value at <code>photometry.unbanded.mag</code>. TNS discovery dates are normalised only when Lasair's display date agrees with its same-row MJD within one second (SN 2023ixf: <code>2023-05-19T17:27:15+00:00</code>). On Rubin, Alertissimo sends one Sherlock request per object, because Lasair's Rubin endpoint accepts a single integer <code>objectId</code> (<a href="https://github.com/lsst-uk/lasair-lsst/blob/b4c59a59bfe736a7b1294899f2dad983c46da894/webserver/lasairapi/serializers.py#L207">request serializer</a>).</li>
++<li>Lasair/Rubin: the native views <code>SDSS/DESI/PS1</code>, <code>NED/GAIA</code> and <code>PS1/2MASS</code> resolve to <code>sdss_desi_ps1</code>, <code>ned_gaia</code> and <code>ps1_2mass</code>. The native view spelling stays in <code>provenance.producer.name</code>.</li>
++<li>Fink: the TNS class <code>"nan"</code> is unknown on both surveys. On Rubin, the same placeholder leaves the Mangrove HyperLEDA and 2MASS identifiers unknown. Legacy Survey DR8's <code>zphot</code> and <code>e_zphot</code> map to <code>redshift.photometric</code> and <code>redshift.photometric.error</code> in DSL v42.</li>
+ <li>Fink/Rubin: a catalogue contributes a crossmatch record only when at least one mapped field has a value; SIMBAD's <code>Fail</code> and <code>nan</code> leave the catalogue class unknown, and raw values remain in the receipt.</li>
+ <li>ALeRCE catsHTM: the search is centred on the retrieving broker's own summary position, and when that is missing, on a single position the other summaries agree on; if they disagree, the call is skipped with <code>candidate_position_ambiguous</code> and the associations stay unknown. Every catsHTM catalogue with mapped positions and service separations must agree with the query centre to 0.01″; rows without verified geometry stay in the raw receipt. After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″ (<a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/catshtm/xmm_repaired.json">fresh capture</a>). ALeRCE returns no XMM source ID. Unit-dependent values require a reviewed native unit label on the same row; WISE declination errors accept <code>arcsec</code> and the older <code>arcse</code>. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as <code>"11065530"</code>.</li>
+ </ul>
+diff --git a/tests/test_antares_locus_summary.py b/tests/test_antares_locus_summary.py
+index e6f25a8..6b67342 100644
+--- a/tests/test_antares_locus_summary.py
++++ b/tests/test_antares_locus_summary.py
+@@ -261,7 +261,7 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
+     snapshot = first.to_dict()
+     child = execute_dsl(f"filter {NEW} > 0.1", executor=executor, continue_from=first)
+     assert len(child.portfolios) == 1
+-    assert child.workflow.dsl_version == 41
++    assert child.workflow.dsl_version == 42
+     assert calls == [("antares", "lsst", "cone_search")]
+     assert first.to_dict() == snapshot
+     assert not validate_dsl(f"filter {OLD} > 0.1", continue_from=first).is_valid
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 2f2d8d1..ac357f6 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -970,7 +970,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 41 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 42 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1155,7 +1155,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 41 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 42 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 7016dcc..25bab17 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -276,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 41
++    assert validation.compilation.workflow.dsl_version == 42
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 41 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 42 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -436,7 +436,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 41
++    assert WorkflowIR(steps=steps).dsl_version == 42
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_features.py b/tests/test_dsl_alerce_features.py
+index e4b293a..16b7df5 100644
+--- a/tests/test_dsl_alerce_features.py
++++ b/tests/test_dsl_alerce_features.py
+@@ -86,7 +86,7 @@ def test_feature_retrieval_uses_exact_version_and_replays_original_receipts(
+         "with summary.color.g-r.feature via alerce",
+         executor=executor, continue_from=None,
+     )
+-    assert result.workflow.dsl_version == 41
++    assert result.workflow.dsl_version == 42
+     assert executor.calls == [
+         (origin, "query_object", {"oid": oid}),
+         (origin, "query_features", {"oid": oid, **({"version": "27.9.0"} if origin == "lsst" else {})}),
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 5c83ded..87a650f 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 41
++    assert current.workflow.dsl_version == 42
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 7e74cc7..57cd3da 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 41
++    assert result.compilation.workflow.dsl_version == 42
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index fd2c7b6..ea6a68d 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 41
++    assert workflow.dsl_version == 42
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 41
++    assert workflow.dsl_version == 42
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index e4e96a7..5c90710 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 41
++    assert result.workflow.dsl_version == 42
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index 786b808..08d9df6 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -409,6 +409,48 @@ def test_reviewed_sherlock_catalogues_can_be_requested(graph, origin, oid, catal
+     assert validated.compilation.workflow.steps[-1].catalog == catalogue
+ 
+ 
++@pytest.mark.parametrize("oid,native,producer", [
++    ("170032917163016282", "SDSS/DESI/PS1", "sdss_desi_ps1"),
++    ("314003014107006318", "NED/GAIA", "ned_gaia"),
++    ("170503521580875964", "PS1/2MASS", "ps1_2mass"),
++])
++def test_rubin_sherlock_rank_one_resolves_composite_view(graph, oid, native, producer):
++    capture = Path(__file__).resolve().parents[1] / "docs/diversity/evidence/2026-12-17-crossmatch.json"
++    records = json.loads(capture.read_text())["objects"]["set_lsst"]["programs"]["lasair_crossmatch"]["records"]
++    # The archive is normalized. Reconstruct the provider fields exercised by this request.
++    fields, = [row["fields"] for row in records if row["object"] == oid and row["fields"].get("rank") == 1]
++    assert fields["provenance.producer.name"] == native
++    match = {"transient_object_id": oid, "catalogue_table_name": native,
++             "catalogue_object_id": fields["identity.object_id"], "rank": fields["rank"]}
++
++    class Replay:
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if endpoint == "sherlock_object":
++                assert params["objectId"] == oid
++                payload = {"crossmatches": [match]}
++            else:
++                assert endpoint == "object"
++                payload = {"diaObjectId": oid}
++            return ExecutionResult(payload, InternalExecutionProvenance(
++                InternalExecutionId(f"capture:{endpoint}"), broker, origin, endpoint, params=dict(params or {}),
++            ))
++
++    semantic_type = f"crossmatch@{producer}:lasair"
++    source = (f"object {oid} from lsst via lasair\nwith crossmatch from {producer} via lasair\n"
++              f"filter {semantic_type}.rank = 1")
++    execution = execute_dsl(source, graph=graph, executor=Replay(), continue_from=None)
++    portfolio, = execution.portfolios
++    record, = portfolio.records_of_type(semantic_type)
++    assert record.get("rank") == 1
++    assert record.get("identity.object_id") == fields["identity.object_id"]
++    assert record.get("provenance.producer.id") == producer
++    assert record.get("provenance.producer.name") == native
++    receipt, = [receipt for receipt in execution.staged.execution.steps[1].executions
++                if receipt.execution_provenance.endpoint == "sherlock_object"]
++    assert receipt.payload["crossmatches"][0]["catalogue_table_name"] == native
++    assert not sherlock_catalogue_findings("lsst", [receipt.payload])
++
++
+ def test_same_position_candidates_keep_receipt_ownership_even_after_empty_call(graph):
+     class SharedPosition(Executor):
+         def execute(self, broker, origin, endpoint, params=None, headers=None):
+@@ -831,7 +873,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
+                              graph=graph, continue_from=None)
+     assert execution.is_runnable
+     raw = execution.compilation.workflow.model_dump(mode="json")
+-    assert raw["dsl_version"] == 41
++    assert raw["dsl_version"] == 42
+     raw["dsl_version"] = 35
+     raw["steps"][-1]["catalog"] = old
+     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):
+diff --git a/tests/test_dsl_delivery.py b/tests/test_dsl_delivery.py
+index 1b0685d..ff03fbb 100644
+--- a/tests/test_dsl_delivery.py
++++ b/tests/test_dsl_delivery.py
+@@ -53,7 +53,7 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
+         assert "where topic requires monitor batch or monitor live" in str(result.lowering_error)
+     workflow = result.compilation.workflow
+     discovery, local = workflow.steps
+-    assert workflow.dsl_version == 41
++    assert workflow.dsl_version == 42
+     assert discovery.provider_selection.model_dump() == {"kind": kind, "text": text}
+     assert (discovery.sources[0].broker, discovery.sources[0].origin) == (broker, origin)
+     assert discovery.predicate is None
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index 0b8c50b..1f8ab07 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 41
++    assert result.workflow.dsl_version == 42
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+index d92b6e9..fa1e9d7 100644
+--- a/tests/test_dsl_fink_classifier_remodel.py
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -271,7 +271,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
+     executor = Executor()
+     result = execute_dsl(source, executor=executor, continue_from=None)
+     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
+-    assert result.workflow.dsl_version == 41
++    assert result.workflow.dsl_version == 42
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
+     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 153df8a..e4ec2fd 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 41 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 42 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index c99db53..7f3abbe 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 41
++    assert workflow.dsl_version == 42
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index d5488b5..bb3ea4c 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 41
++    assert result.workflow.dsl_version == 42
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 6faeb8b..2bc0687 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 41
++    assert workflow.dsl_version == 42
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 59fdda9..7a2268a 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 41
++    assert result.workflow.dsl_version == 42
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 2fce46c..a76655b 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 41
++    assert workflow.dsl_version == 42
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -240,7 +240,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 41
++    assert extended.dsl_version == 42
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -584,7 +584,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 41
++    assert result.workflow.dsl_version == 42
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index 19d1de1..6b427d9 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -317,6 +317,47 @@ def test_crossmatch_identity_service_sentinels_are_suppressed():
+     }
+ 
+ 
++
++@pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
++def test_rubin_crossmatch_placeholders_and_legacy_dr8_photoz(endpoint):
++    row = {
++        "r:diaObjectId": 170587117485817955,
++        "r:diaSourceId": 170587117485817955,
++        "f:xm_tns_fullname": "AT 2026qhm",
++        "f:xm_tns_type": "nan",
++        "f:xm_mangrove_2MASS_name": "nan",
++        "f:xm_mangrove_HyperLEDA_name": "nan",
++        "f:xm_legacydr8_zphot": 0.508,
++        "f:xm_legacydr8_e_zphot": 0.093,
++    }
++    labelled = {
++        **row, "r:diaSourceId": row["r:diaSourceId"] + 1,
++        "f:xm_tns_type": "SN Ia",
++        "f:xm_mangrove_2MASS_name": "00041900-0723373",
++        "f:xm_mangrove_HyperLEDA_name": "1186323",
++        "f:xm_legacydr8_zphot": None,
++        "f:xm_legacydr8_e_zphot": None,
++    }
++    execution = ExecutionResult([row, labelled], InternalExecutionProvenance(
++        InternalExecutionId("execution:rubin-crossmatch"), "fink", "lsst", endpoint,
++    ))
++    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
++
++    tns = {record.internal_source.payload_index: record for record in portfolio.records_of_type("crossmatch@tns:fink")}
++    assert tns[0].get("identity.object_id") == "AT 2026qhm"
++    assert tns[0].get("classification.assessment.catalogue.class") is None
++    assert tns[1].get("classification.assessment.catalogue.class") == "SN Ia"
++    candidate, = portfolio.records_of_type("classification@tns:fink")
++    assert candidate.get("best.class") == "SN Ia"
++
++    mangrove, = portfolio.records_of_type("crossmatch@mangrove:fink")
++    assert mangrove.get("identity.twomass_id") == "00041900-0723373"
++    assert mangrove.get("identity.hyperleda_id") == "1186323"
++    legacy, = portfolio.records_of_type("crossmatch@legacy_survey_dr8:fink")
++    assert dict(legacy.fields) == {"redshift.photometric": 0.508, "redshift.photometric.error": 0.093}
++    assert execution.payload == [row, labelled]
++
++
+ @pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
+ def test_empty_crossmatch_modules_create_no_records(endpoint):
+     null_fields = {
+@@ -474,7 +515,7 @@ def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch()
+         "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
+     )
+     result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
+-    assert result.workflow.dsl_version == 41
++    assert result.workflow.dsl_version == 42
+     assert len(result.portfolios) == 1
+ 
+ 
+diff --git a/tests/test_fink_ztf_authoritative_payloads.py b/tests/test_fink_ztf_authoritative_payloads.py
+index dda06d7..d487e38 100644
+--- a/tests/test_fink_ztf_authoritative_payloads.py
++++ b/tests/test_fink_ztf_authoritative_payloads.py
+@@ -511,3 +511,18 @@ def test_sso_nan_tns_labels_are_unknown_without_losing_native_labels():
+     match, = _records(labelled, "crossmatch@tns:fink")
+     assert candidate.get("best.class") == "SN Ia"
+     assert match.get("classification.assessment.catalogue.class") == "SN Ia"
++
++
++@pytest.mark.parametrize("endpoint", ["objects", "latests", "anomaly"])
++def test_nan_tns_stays_raw_on_ztf_discovery_and_lookup(endpoint):
++    row = {"i:objectId": "ZTF23aaklqou", "d:tns": "nan"}
++    portfolio = _build(endpoint, [row])
++    assert row["d:tns"] == "nan"
++    assert not _records(portfolio, "classification@tns:fink")
++    assert not _records(portfolio, "crossmatch@tns:fink")
++
++    labelled = _build(endpoint, [{**row, "d:tns": "SN II"}])
++    candidate, = _records(labelled, "classification@tns:fink")
++    match, = _records(labelled, "crossmatch@tns:fink")
++    assert candidate.get("best.class") == "SN II"
++    assert match.get("classification.assessment.catalogue.class") == "SN II"
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 3f381d5..6685dad 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 41
++    assert result.compilation.workflow.dsl_version == 42
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_fink_time.py b/tests/test_orchestration_fink_time.py
+index 9566916..008f010 100644
+--- a/tests/test_orchestration_fink_time.py
++++ b/tests/test_orchestration_fink_time.py
+@@ -338,7 +338,7 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
+     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
+     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
+     result = execute(anomaly_program(), graph, transport)
+-    assert result.workflow.dsl_version == 41
++    assert result.workflow.dsl_version == 42
+     assert [step.op for step in result.workflow.steps] == ["semantic_search"]
+     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
+     assert len(transport.calls) == 1
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index d8761ea..4922f0a 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 41
++    assert workflow.dsl_version == 42
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_lasair_classification.py b/tests/test_orchestration_lasair_classification.py
+index cc1f315..e0511d9 100644
+--- a/tests/test_orchestration_lasair_classification.py
++++ b/tests/test_orchestration_lasair_classification.py
+@@ -123,7 +123,7 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
+     executor = Executor("lsst")
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == ["object"]
+-    assert result.workflow.dsl_version == 41
++    assert result.workflow.dsl_version == 42
+     with pytest.raises(ValidationError, match="version 30; recompile"):
+         WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
+     legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index b84ead8..1c8c720 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 41
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 42
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 41
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 42
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 41
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 42
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -849,7 +849,7 @@ def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_reject
+              'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
+     current = validate_dsl(query, continue_from=None)
+     assert current.plan is not None
+-    assert current.compilation.workflow.dsl_version == 41
++    assert current.compilation.workflow.dsl_version == 42
+     old = query.replace('transient.classification.best.taxon = "snia"',
+                         'classification.assessment.sherlock.class = "SN"')
+     rejected = validate_dsl(old, continue_from=None)
+@@ -873,7 +873,7 @@ def test_v38_rubin_forced_flux_predicates_require_recompilation(expression):
+     result = validate_dsl(program, continue_from=None)
+     assert result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 41
++    assert workflow.dsl_version == 42
+     raw = workflow.model_dump(mode="json")
+     raw["dsl_version"] = 38
+     with pytest.raises(ValidationError, match="version 39; recompile"):
+@@ -906,3 +906,32 @@ def test_v39_loads_with_valid_fixed_bands_and_refuses_out_of_domain_bands():
+     condition["left"]["field_path"] = "photometry.y.psf.mag"
+     with pytest.raises(ValidationError, match="version 40; recompile from its DSL text"):
+         WorkflowIR.model_validate_json(json.dumps(raw))
++
++
++@pytest.mark.parametrize("old_field", ["redshift", "redshift.error"])
++def test_legacy_dr8_photoz_requires_the_v42_paths(old_field):
++    from alertissimo.api import validate_dsl
++
++    scope = "object 170587117485817955 from lsst via fink\nwith crossmatch from legacy_survey_dr8 via fink"
++    qualifier = "crossmatch@legacy_survey_dr8:fink"
++    new_field = old_field.replace("redshift", "redshift.photometric", 1)
++    current = validate_dsl(f"{scope}\nfilter {qualifier}.{new_field} < 1", continue_from=None)
++    assert current.is_runnable, current.lowering_error
++    assert current.compilation.workflow.dsl_version == 42
++
++    legacy = validate_dsl(f"{scope}\nfilter {qualifier}.{old_field} < 1", continue_from=None)
++    assert any(f"{qualifier}.{new_field}" in issue.message for issue in legacy.semantic.issues)
++    raw = current.compilation.workflow.model_dump(mode="json")
++    raw["dsl_version"] = 41
++    raw["steps"][1]["required_components"] = []
++    reference = raw["steps"][-1]["predicate"]["left"]
++    reference["field_path"] = old_field
++    with pytest.raises(ValidationError, match=r"version 42; recompile"):
++        WorkflowIR.model_validate(raw)
++
++    reference["producer"] = None
++    with pytest.raises(ValidationError, match=r"version 42; recompile"):
++        WorkflowIR.model_validate(raw)
++
++    reference["producer"] = "tns"
++    assert WorkflowIR.model_validate(raw).dsl_version == 41
