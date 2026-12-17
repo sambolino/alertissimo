@@ -22,7 +22,7 @@ from alertissimo.data_layer.transforms.astropy import angular_separation_arcsec 
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "cone_distance.md"
-EVIDENCE = ROOT / "docs" / "evidence" / "cone-distance-2026-12-12.json"
+EVIDENCE = ROOT / "docs" / "evidence" / "cone-distance-2026-12-17.json"
 BLOCK = re.compile(r"```dsl\n(?P<source>.*?)```", re.S)
 
 
@@ -55,7 +55,7 @@ def test_example_tables_match_the_evidence():
     text = DOC.read_text(encoding="utf-8")
     for cone in cones():
         for broker, rows in cone["brokers"].items():
-            column = {"alerce": "ALeRCE", "antares": "ANTARES", "fink": "Fink"}[broker]
+            column = {"alerce": "ALeRCE", "antares": "ANTARES", "fink": "Fink", "lasair": "Lasair"}[broker]
             for row in rows:
                 line = next(line for line in text.splitlines() if line.startswith(f"| {row['object']}"))
                 header = next(line for line in reversed(text[:text.index(line)].splitlines()) if line.startswith("| Object"))
@@ -81,6 +81,8 @@ def test_quoted_position_offsets_match_the_evidence():
         ("ZTF18aaksqum", "alerce", "antares"): "0.27″",
         ("ZTF18acvgvir", "alerce", "antares"): "0.13″",
         ("ZTF20aaywnna", "alerce", "antares"): "0.84″",
+        ("ZTF20aaywnna", "alerce", "lasair"): "0.14″",
+        ("ZTF20aaywnna", "antares", "lasair"): "0.97″",
     }
     for key, phrase in quoted.items():
         digits = len(phrase.rstrip("″").split(".")[1])
