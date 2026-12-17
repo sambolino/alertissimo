@@ -44,3 +44,12 @@ def test_batch_examples_use_the_monitor_runner_admission(graph):
         validation = validate_dsl(source, graph=graph, continue_from=None)
         assert validation.lowering_error.code == "monitor_batch_runner"
         assert _is_training_target(source, graph)
+
+
+def test_prompt_names_the_current_language_version():
+    import re
+
+    from alertissimo.nlp.prompt import NLP_TO_DSL_SYSTEM_PROMPT
+    from alertissimo.orchestration.ir.models import CURRENT_DSL_VERSION
+
+    assert re.findall(r"DSL v(\d+)", NLP_TO_DSL_SYSTEM_PROMPT) == [str(CURRENT_DSL_VERSION)]
