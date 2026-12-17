@@ -15,7 +15,8 @@ from typing import Any
 import streamlit as st
 from dotenv import load_dotenv
 
-from alertissimo.api import DSLExecutionResult, execute_dsl
+from alertissimo.api import DSLExecutionResult, IncrementalExecutionError, execute_dsl, validate_dsl
+from alertissimo.orchestration.results import apply_result_view
 from alertissimo.app_plot import load_lightcurve_document, render_object_portfolio
 from alertissimo.data_layer.execution import MissingEndpointCredentialError
 from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
@@ -34,13 +35,17 @@ from alertissimo.data_layer.runtime.capability_graph import (
     build_capability_graph,
 )
 from alertissimo.orchestration.ir import ConeSearchStep
+from alertissimo.orchestration.planner import PlanningError
 from alertissimo.orchestration.runtime import WorkflowExecutionError
 from alertissimo.ui_portfolios import (
     SEARCH_PORTFOLIOS,
+    classification_card_summary,
+    latest_magnitude,
     load_antares_ztf_cone_portfolios,
     load_ui_portfolio,
+    loaded_photometry_counts,
     portfolio_to_display,
-    records_by_family,
+    reported_detection_counts,
 )
 
 
@@ -50,25 +55,30 @@ from alertissimo.ui_portfolios import (
 load_dotenv(Path(__file__).parents[1] / ".env", override=False)
 
 
-@st.cache_data
 def load_demo_search_data() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Build searchable rows exclusively from frozen, normalized Portfolios."""
-    portfolios = load_demo_candidate_portfolios()
+    from scripts.build_ui_fixtures import corpus_fingerprint
+
+    return _load_demo_search_data(corpus_fingerprint())
+
+
+@st.cache_data
+def _load_demo_search_data(corpus_revision: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    portfolios = _load_demo_candidate_portfolios(corpus_revision)
     candidates = []
     for object_id, portfolio in portfolios.items():
         points = portfolio["lightCurve"]
         if not points:
             continue
-        classes = portfolio["classifications"]
-        leading = classes[0] if classes else {}
+        label, probability = classification_card_summary(portfolio)
         brokers = sorted({str(row["broker"]) for row in portfolio["provenance"] if row.get("broker")})
         candidates.append({
             "object_id": object_id, "survey": portfolio["survey"],
             "ra_deg": portfolio["coordinates"]["ra"], "dec_deg": portfolio["coordinates"]["dec"],
             "first_detection": points[0]["date"], "last_detection": points[-1]["date"],
-            "detections": len(points), "latest_mag": points[-1]["magnitude"],
-            "classification": leading.get("class", "No classification"),
-            "probability": leading.get("probability"), "brokers": brokers,
+            "detections": len(points), "latest_mag": latest_magnitude(portfolio),
+            "classification": label,
+            "probability": probability, "brokers": brokers,
             "status": "Frozen broker evidence",
         })
     candidates = [candidate for candidate in candidates if isinstance(candidate["ra_deg"], (int, float)) and isinstance(candidate["dec_deg"], (int, float))]
@@ -80,9 +90,16 @@ def load_demo_search_data() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     return candidates, presets
 
 
-@st.cache_data
 def load_demo_candidate_portfolios() -> dict[str, dict[str, Any]]:
-    """Load real Portfolio fixtures and project them only for the existing layout."""
+    """Project frozen Portfolios with every named classification output retained."""
+    from scripts.build_ui_fixtures import corpus_fingerprint
+
+    return _load_demo_candidate_portfolios(corpus_fingerprint())
+
+
+@st.cache_data
+def _load_demo_candidate_portfolios(corpus_revision: str) -> dict[str, dict[str, Any]]:
+    """Include the frozen corpus revision in the Streamlit cache key."""
     portfolios = {}
     for name in SEARCH_PORTFOLIOS:
         display = portfolio_to_display(load_ui_portfolio(name))
@@ -151,8 +168,11 @@ def render_selected_candidate(candidate: dict[str, Any]) -> None:
     with dsl_tab:
         render_dsl_entry(
             load_demo_search_data()[0],
-            title="Continue with DSL",
-            context=f'Continue the survey from {candidate["object_id"]}.',
+            title="Start a live investigation",
+            context=(
+                f'This Portfolio uses frozen evidence for {candidate["object_id"]}. '
+                "Enter a complete workflow to start a live investigation."
+            ),
             key="survey_dsl_after_search_result",
         )
 
@@ -163,25 +183,9 @@ def candidate_result_key(candidate: dict[str, Any]) -> str:
 
 
 def reported_detection_metric(display: dict[str, Any]) -> str:
-    """Format provider-labelled summary counts for a discovery card."""
+    """Format the latest dated provider counts without listing historical snapshots."""
 
-    reported: list[tuple[str, Any]] = []
-    seen: set[tuple[str, str]] = set()
-    for record in records_by_family(display, "summary"):
-        semantic_type = str(record.get("semantic_type", ""))
-        qualifier = semantic_type.partition("@")[2]
-        broker = qualifier.partition(":")[2] or "unknown provider"
-        fields = record.get("fields")
-        if not isinstance(fields, dict):
-            continue
-        count = fields.get("detection_count")
-        if count is None:
-            continue
-        key = (broker, str(count))
-        if key in seen:
-            continue
-        seen.add(key)
-        reported.append((broker, count))
+    reported = reported_detection_counts(display)
     if not reported:
         return "—"
     return " · ".join(f"{broker}: {count}" for broker, count in reported)
@@ -209,7 +213,7 @@ def render_cone_result_cards(
             metrics[1].metric("Latest mag", candidate["latest_mag"] or "—")
             probability = candidate.get("probability")
             metrics[2].metric(
-                "Leading class",
+                "Class labels",
                 candidate["classification"],
                 None if probability is None else f"{probability:.0%}",
             )
@@ -259,9 +263,8 @@ def render_live_portfolio_cards(
             st.divider()
         summary, action = st.columns((5, 1), vertical_alignment="center")
         lightcurve = display.get("lightCurve", [])
-        latest = lightcurve[-1].get("magnitude") if lightcurve else None
-        classifications = display.get("classifications", [])
-        leading = classifications[0] if classifications else {}
+        latest = latest_magnitude(display)
+        label, probability = classification_card_summary(display)
         brokers = [
             str(item.get("broker"))
             for item in display.get("brokerCoverage", [])
@@ -273,22 +276,28 @@ def render_live_portfolio_cards(
                 f"{display.get('survey', '—')} · "
                 f"{' · '.join(dict.fromkeys(brokers)) or 'broker evidence'}"
             )
+            loaded = loaded_photometry_counts(display)
+            if loaded:
+                st.caption("Loaded photometry by provider: " + " · ".join(
+                    f"{broker}: {count}" for broker, count in loaded
+                ))
             metrics = st.columns(3)
             metrics[0].metric(
                 "Reported detections",
                 reported_detection_metric(display),
                 help=(
-                    "Counts reported by provider summary records; — means the "
-                    "search response did not provide one."
+                    "Latest dated counts reported by each provider, not the number "
+                    "of loaded or filtered points. Conflicting counts at the latest "
+                    "time and undated counts are retained. Full history is in Provider "
+                    "summaries; — means no count was reported."
                 ),
             )
             metrics[1].metric(
                 "Latest mag", "—" if latest is None else f"{float(latest):.2f}"
             )
-            probability = leading.get("probability")
             metrics[2].metric(
-                "Leading class",
-                leading.get("class") or "—",
+                "Class labels",
+                label,
                 f"{float(probability):.0%}"
                 if isinstance(probability, (int, float))
                 else None,
@@ -493,6 +502,7 @@ def render_dsl_entry(
     results_state_key = f"{key}_cone_results"
     selection_state_key = f"{key}_cone_selected"
     execution_state_key = f"{key}_dsl_execution"
+    error_state_key = f"{key}_dsl_submission_errors"
     live_selection_state_key = f"{key}_live_portfolio_selected"
 
     st.subheader(title)
@@ -503,6 +513,12 @@ def render_dsl_entry(
             "Filter or enrich the portfolios above. Enter continuation clauses only; "
             "do not repeat `objects from ...`."
         )
+        st.caption(
+            "Filters select candidate objects using their recorded evidence. "
+            "They do not remove low-scoring detections from a surviving object. "
+            "Retrieval clauses can add measurements to the surviving objects. "
+            "Use Display measurements in the object view to hide individual detections."
+        )
     if context:
         st.caption(context)
     dsl_text, submitted = render_dsl_block_input(
@@ -511,48 +527,95 @@ def render_dsl_entry(
     )
 
     if submitted:
-        try:
-            with st.spinner("Executing DSL against broker services…"):
-                execution = execute_dsl(
-                    dsl_text,
-                    name=f"interactive DSL: {key}",
-                )
-        except DSLParseError as error:
-            st.error(f"DSL syntax error: {error}")
-            return
-        except SurfaceLoweringError as error:
-            st.error(f"DSL cannot be compiled: {error}")
-            return
-        except MissingEndpointCredentialError as error:
-            st.error(f"DSL requires a broker credential: {error}")
-            return
-        except WorkflowExecutionError as error:
-            st.error(f"A broker request failed: {error}")
-            return
-        except Exception as error:
-            st.error(f"Live DSL execution failed: {type(error).__name__}: {error}")
-            return
+        st.session_state[error_state_key] = []
 
-        st.session_state[execution_state_key] = execution
-        st.session_state.pop(results_state_key, None)
-        st.session_state.pop(selection_state_key, None)
-        st.session_state.pop(live_selection_state_key, None)
+        def reject(message: str) -> None:
+            st.session_state[error_state_key].append(message)
+
+        try:
+            graph = load_block_capability_graph()
+            validation = validate_dsl(
+                dsl_text, graph=graph, name=f"interactive DSL: {key}",
+                continue_from=continue_from,
+            )
+            if validation.semantic is not None:
+                for issue in validation.semantic.warnings:
+                    st.warning(f"{issue.code}: {issue.message}")
+            if validation.parse_error is not None:
+                reject(f"DSL syntax error: {validation.parse_error}")
+            elif not validation.is_valid:
+                if validation.semantic is not None:
+                    for issue in validation.semantic.errors:
+                        reject(f"{issue.code}: {issue.message}")
+                if not st.session_state[error_state_key]:
+                    reject("This DSL request failed validation.")
+            elif not validation.is_runnable:
+                reject(f"This workflow cannot currently run: {validation.lowering_error}")
+            else:
+                with st.spinner("Executing DSL against broker services…"):
+                    execution = execute_dsl(
+                        dsl_text,
+                        name=f"interactive DSL: {key}",
+                        graph=graph,
+                        continue_from=continue_from,
+                    )
+                # Invalidate old descendant views, but retain draft and nonce keys:
+                # clearing a nonce could replay a cached component submission.
+                # Failed validation/execution leaves the last successful view intact.
+                for state_key in list(st.session_state):
+                    if state_key.startswith(f"{key}_next_") and state_key.endswith((
+                        "_dsl_execution", "_live_portfolio_selected", "_cone_results", "_cone_selected",
+                        "_dsl_submission_errors",
+                    )):
+                        st.session_state.pop(state_key)
+                st.session_state[execution_state_key] = execution
+                st.session_state.pop(results_state_key, None)
+                st.session_state.pop(selection_state_key, None)
+                st.session_state.pop(live_selection_state_key, None)
+                st.session_state.pop(error_state_key, None)
+        except DSLParseError as error:
+            reject(f"DSL syntax error: {error}")
+        except SurfaceLoweringError as error:
+            reject(f"DSL cannot be compiled: {error}")
+        except PlanningError as error:
+            reject(f"This workflow cannot be planned: {error}")
+        except IncrementalExecutionError as error:
+            reject(f"This result cannot safely be continued: {error}")
+        except MissingEndpointCredentialError as error:
+            reject(f"DSL requires a broker credential: {error}")
+        except WorkflowExecutionError as error:
+            reject(f"A broker request failed: {error}")
+        except Exception as error:
+            reject(f"Live DSL execution failed: {type(error).__name__}: {error}")
+
+    submission_errors = st.session_state.get(error_state_key, ())
+    for message in submission_errors:
+        st.error(message)
 
     execution = st.session_state.get(execution_state_key)
     if execution is not None:
-        st.success(
-            f"Live DSL execution completed: {len(execution.portfolios)} semantic "
-            "portfolio(s) returned."
-        )
+        if submission_errors:
+            st.warning(
+                "The latest request was not applied. Showing the previous successful "
+                f"result: {len(execution.portfolios)} semantic portfolio(s)."
+            )
+        else:
+            st.success(
+                f"Live DSL execution completed: {len(execution.portfolios)} semantic "
+                "portfolio(s) returned."
+            )
         st.caption(
             "Results are normalized through the provider mappings. Raw broker payloads "
             "are not displayed."
         )
+        for step_run in execution.run.steps:
+            for warning in step_run.warnings:
+                st.warning(f"Supplementary data warning: {warning}")
         if not execution.portfolios:
             st.info("The live query completed successfully but returned no objects.")
             return
         displays = []
-        for portfolio in execution.portfolios:
+        for portfolio in apply_result_view(execution.portfolios, execution.view):
             display = load_lightcurve_document(portfolio_to_dict(portfolio))
             display["evidenceLabel"] = "live broker execution"
             displays.append(display)
@@ -565,7 +628,7 @@ def render_dsl_entry(
             st.divider()
             render_dsl_entry(
                 candidates,
-                title="Filter DSL query",
+                title="Continue this investigation",
                 context=(
                     "Example: `filter classification.best.probability >= 0.8`. "
                     "This is evaluated against the results above."

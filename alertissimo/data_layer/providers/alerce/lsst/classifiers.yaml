@@ -1,0 +1,127 @@
+# Reviewed classifier inventory; JSON is a YAML subset. No remote updates.
+{
+  "schema_version": 2,
+  "policy_id": "alerce-lsst-headline-v2",
+  "mapping_version": "elasticc-v1",
+  "broker": "alerce",
+  "origin": "lsst",
+  "sources": [
+    "https://science.alerce.online/alerce-pipeline/",
+    "tests/fixtures/alerce/lsst/query_probabilities.json",
+    "https://api-lsst.alerce.online/object_api/list_objects?oid=170587117485817955&survey=lsst&page_size=2",
+    "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+  ],
+  "headline": [
+    "stamp_classifier_rubin_beta_20260421"
+  ],
+  "classifiers": [
+    {
+      "producer": "sdss_dr10",
+      "citation_sources": [
+        "catshtm_crossmatch#SDSS/DR10.type.value"
+      ],
+      "kind": "reported",
+      "description": "SDSS DR10 PhotoObjAll matched-source type.",
+      "sentinels": [],
+      "vocabulary": [
+        {
+          "label": "galaxy",
+          "codes": [
+            1300
+          ],
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        },
+        {
+          "label": "star",
+          "codes": [
+            1200
+          ],
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        }
+      ]
+    },
+    {
+      "producer": "ukidss_dr10",
+      "citation_sources": [
+        "catshtm_crossmatch#UKIDSS.PSTAR.value"
+      ],
+      "kind": "score_only",
+      "description": "UKIDSS DR10 WFCAM merged matched-source probabilities.",
+      "sentinels": [],
+      "vocabulary": [
+        {
+          "label": "merged_star",
+          "codes": [
+            1200
+          ],
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        },
+        {
+          "label": "merged_galaxy",
+          "codes": [
+            1300
+          ],
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        },
+        {
+          "label": "merged_noise",
+          "codes": null,
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        }
+      ]
+    },
+    {
+      "producer": "stamp_classifier_rubin_beta_20260421",
+      "citation_sources": [
+        "query_probabilities#classifier_name",
+        "query_objects#classifier_name"
+      ],
+      "kind": "model",
+      "version_rule": "exact",
+      "basis": "model",
+      "allow_rank_one": true,
+      "versions": [
+        "2.0.2",
+        202
+      ],
+      "description": "Native classifier name: stamp_classifier_rubin_beta_20260421. Pinned ALeRCE Rubin stamp classifier. Only the explicitly reviewed endpoint-local version identifiers are eligible.",
+      "vocabulary": [
+        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+        {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
+        {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
+        {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "stamp_classifier_rubin_beta",
+      "kind": "model",
+      "description": "Native classifier name: stamp_classifier_rubin_beta. The reviewed vocabulary retains this classifier's own label domain; it is not a default headline and no cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/lsst/mappings.yaml",
+        "tests/fixtures/alerce/lsst/query_objects.json",
+        "tests/fixtures/alerce/lsst/query_probabilities.json"
+      ],
+      "citation_sources": [
+        "query_probabilities#classifier_name",
+        "query_objects#classifier_name"
+      ],
+      "vocabulary": [
+        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+        {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
+        {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
+        {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": []
+    }
+  ],
+  "note": "Pinned method. Version 202 is an explicitly reviewed endpoint-local identifier from query_probabilities; 2.0.2 is the list endpoint string. No numeric/string version conversion is inferred for other models. Both native versions remain distinguishable and conflicting/multiple selected versions abstain.",
+  "audit": {"listing": null, "probes": ["170587117485817955"]}
+}

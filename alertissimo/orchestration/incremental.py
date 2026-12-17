@@ -14,9 +14,12 @@ Step or its plan, continuation is refused rather than silently re-running provid
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+from alertissimo.data_layer.execution.models import OUTPUT_WARNING_PREFIXES
+from alertissimo.orchestration.ir import GetStep, MatchStep
 from alertissimo.orchestration.pipeline import (
     EndpointExecutor,
     StagedWorkflowResult,
@@ -56,7 +59,7 @@ class _ReplayCall:
     origin: str
     endpoint: str
     params: dict[str, Any]
-    execution: ExecutionResult
+    execution: ExecutionResult | None
 
 
 def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
@@ -70,57 +73,89 @@ def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
     """
 
     physical: list[_ReplayCall] = []
+    if not (len(previous.run.steps) == len(previous.bindings) == len(previous.execution.steps)):
+        raise IncrementalExecutionError("previous Steps, bindings, and results do not align")
     for step_run, binding, step_result in zip(
         previous.run.steps,
         previous.bindings,
         previous.execution.steps,
     ):
+        if step_result.step_index != step_run.step_index:
+            raise IncrementalExecutionError("previous Step result is not occurrence-aligned")
         plan_indexes = _execution_plan_indexes(step_run, step_result)
-        successful = dict(zip(plan_indexes, step_result.executions))
-        bound_calls = iter(binding.bound_calls)
-
-        for plan_index, plan in enumerate(step_run.endpoint_plans):
+        if any(index < 0 or index >= len(step_run.endpoint_plans) for index in plan_indexes):
+            raise IncrementalExecutionError("previous execution references an unavailable endpoint plan")
+        successful: dict[int, list[ExecutionResult]] = {}
+        for index, execution in zip(plan_indexes, step_result.executions):
+            successful.setdefault(index, []).append(execution)
+        pending = {index: iter(executions) for index, executions in successful.items()}
+        step = previous.run.step_at(step_run.step_index)
+        automatic = (isinstance(step, MatchStep) and bool(step.sources)
+                     or isinstance(step, GetStep) and step.evidence_for is not None
+                     or any(plan.discovery_evidence_from for plan in step_run.endpoint_plans))
+        automatic_pending = {index: list(executions) for index, executions in successful.items()}
+        if binding.plan_indexes:
+            bound_indexes = binding.plan_indexes
+        elif len(binding.bound_calls) == len(step_run.endpoint_plans):
+            bound_indexes = tuple(range(len(step_run.endpoint_plans)))
+        elif not binding.bound_calls:
+            bound_indexes = ()
+        else:
+            raise IncrementalExecutionError("previous fan-out bindings require plan index metadata")
+        if binding.step_index != step_run.step_index or len(bound_indexes) != len(binding.bound_calls):
+            raise IncrementalExecutionError("previous binding does not align with its Step and calls")
+        covered = set()
+        for plan_index, call in zip(bound_indexes, binding.bound_calls):
+            if plan_index < 0 or plan_index >= len(step_run.endpoint_plans):
+                raise IncrementalExecutionError("previous binding references an unavailable endpoint plan")
             if plan_index in step_run.vacuous_plan_indexes:
-                continue
-            try:
-                call = next(bound_calls)
-            except StopIteration as error:
-                raise IncrementalExecutionError(
-                    f"previous step_index {step_run.step_index} binding does not "
-                    "cover its non-vacuous endpoint plans"
-                ) from error
+                raise IncrementalExecutionError("previous vacuous plan unexpectedly has bound calls")
+            plan = step_run.endpoint_plans[plan_index]
+            covered.add(plan_index)
             if call.endpoint_plan != plan:
                 raise IncrementalExecutionError(
                     f"previous step_index {step_run.step_index} binding is not "
                     f"aligned at plan_index {plan_index}"
                 )
             if plan.execution_reuse_from is not None:
-                continue
-            try:
-                execution = successful[plan_index]
-            except KeyError as error:
-                raise IncrementalExecutionError(
-                    "previous physical plan has no successful execution at "
-                    f"step_index {step_run.step_index}, plan_index {plan_index}"
-                ) from error
-            physical.append(
-                _ReplayCall(
-                    broker=plan.broker,
-                    origin=plan.origin,
-                    endpoint=plan.endpoint,
-                    params=dict(call.params),
-                    execution=execution,
-                )
-            )
-
-        try:
-            next(bound_calls)
-        except StopIteration:
-            pass
-        else:
+                continue  # One binding can stand for an entire reused execution group.
+            if automatic:
+                # Failed automatic calls have no successful receipt. Match the
+                # successful ones by their retained bound arguments, never by
+                # shifting a later candidate's response into the missing slot.
+                matches = [item for item in automatic_pending.get(plan_index, ())
+                           if all(item.execution_provenance.params.get(name) == value
+                                  for name, value in call.params.items())]
+                if len(matches) > 1:
+                    raise IncrementalExecutionError("automatic evidence receipts are ambiguous")
+                execution = matches[0] if matches else None
+                if execution is not None:
+                    automatic_pending[plan_index] = [item for item in automatic_pending[plan_index]
+                                                     if item is not execution]
+            else:
+                try:
+                    execution = next(pending.get(plan_index, iter(())))
+                except StopIteration as error:
+                    raise IncrementalExecutionError(
+                        "previous physical call has no aligned successful execution at "
+                        f"step_index {step_run.step_index}, plan_index {plan_index}"
+                    ) from error
+            physical.append(_ReplayCall(
+                broker=plan.broker, origin=plan.origin, endpoint=plan.endpoint,
+                params=dict(call.params), execution=execution,
+            ))
+        expected = set(range(len(step_run.endpoint_plans))) - set(step_run.vacuous_plan_indexes)
+        if covered != expected:
             raise IncrementalExecutionError(
-                f"previous step_index {step_run.step_index} has extra bound calls"
+                f"previous step_index {step_run.step_index} binding does not cover its non-vacuous endpoint plans"
             )
+        for plan_index, remaining in pending.items():
+            if step_run.endpoint_plans[plan_index].execution_reuse_from is not None:
+                continue
+            if (bool(automatic_pending.get(plan_index)) if automatic else next(remaining, None) is not None):
+                raise IncrementalExecutionError(
+                    f"previous step_index {step_run.step_index} has extra successful executions at plan_index {plan_index}"
+                )
 
     return tuple(physical)
 
@@ -160,7 +195,25 @@ def _require_extension_prefix(
                 "new intent changes the previously executed physical plan at "
                 f"step_index {index}; start a fresh execution instead"
             )
-        if previous_step_run.warnings:
+        if any(plan.time_selection is not None for plan in previous_step_run.endpoint_plans):
+            binding = next((item for item in previous.bindings if item.step_index == index), None)
+            if binding is None or binding.reference_time != previous_step_run.time_reference:
+                raise IncrementalExecutionError(
+                    f"previous temporal reference is inconsistent at step_index {index}"
+                )
+        if any(not (warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith((
+                    "ambiguous_product:", "terminal_value_conflict:",
+                    "candidate_position_ambiguous:", "candidate_position_missing:",
+                    "candidate_survey_identity_missing:",
+                    )) or
+                    previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
+                    ((isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None)
+                     or isinstance(previous_steps[index], MatchStep) and bool(previous_steps[index].sources))
+                    and warning.startswith("evidence_unavailable:") or
+                    any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
+                    and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):
+            # Fixed caveats and abstention preserve the explicitly returned prefix.
+            # Other warnings still mean supplementary acquisition may be incomplete.
             raise IncrementalExecutionError(
                 "cannot safely continue a prior Step with incomplete supplementary "
                 f"execution at step_index {index}; start a fresh execution instead"
@@ -184,6 +237,10 @@ class _PrefixReplayExecutor:
     delegate: EndpointExecutor
     replayed: int = 0
 
+    @property
+    def policy(self):
+        return getattr(self.delegate, "policy", None)
+
     def execute(self, broker: str, origin: str, endpoint: str, params=None, headers=None):
         if self.replayed < len(self.previous_calls):
             previous = self.previous_calls[self.replayed]
@@ -199,6 +256,8 @@ class _PrefixReplayExecutor:
                     f"{_call_description(*actual_identity, actual_params)}"
                 )
             self.replayed += 1
+            if previous.execution is None:
+                raise RuntimeError("replayed unavailable automatic evidence; no provider retry")
             return previous.execution
 
         return self.delegate.execute(
@@ -224,22 +283,43 @@ def execute_incremental_workflow_run(
     executor: EndpointExecutor,
     *,
     validate_semantic_model: bool = True,
+    reference_time: datetime | None = None,
+    graph=None,
 ) -> StagedWorkflowResult:
     """Execute an extended planned workflow while replaying its prior call prefix.
 
-    Planning and normalization intentionally run again over the cumulative workflow
-    so the returned result is a complete immutable semantic snapshot. Physical
+    Planning runs over the cumulative workflow; the prior semantic prefix is
+    retained so stored headline policies and evidence IDs are not reinterpreted. Physical
     provider calls from ``previous`` are not repeated; after the exact old prefix
     has been replayed, only newly appended work is delegated to ``executor``.
     """
 
     _require_extension_prefix(previous, run)
+    prior_count = len(previous.run.steps)
+    run = run.model_copy(update={"steps": tuple(
+        step.model_copy(update={"warnings": previous.run.steps[index].warnings})
+        if index < prior_count else step for index, step in enumerate(run.steps)
+    )})
+    if any(step.latest_walk is not None for step in previous.run.steps):
+        return execute_staged_workflow_run(
+            run, registry, executor, validate_semantic_model=validate_semantic_model,
+            reference_time=reference_time, _prior_steps=previous.normalized.steps,
+            _preserved_execution=previous, _disable_walk=True,
+            **({"graph": graph} if graph is not None else {}),
+        )
     replay = _PrefixReplayExecutor(_physical_calls(previous), executor)
     staged = execute_staged_workflow_run(
         run,
         registry,
         replay,
         validate_semantic_model=validate_semantic_model,
+        reference_time=reference_time,
+        _reference_times={
+            binding.step_index: binding.reference_time
+            for binding in previous.bindings if binding.reference_time is not None
+        },
+        _prior_steps=previous.normalized.steps,
+        **({"graph": graph} if graph is not None else {}),
     )
     replay.require_complete_replay()
     return staged

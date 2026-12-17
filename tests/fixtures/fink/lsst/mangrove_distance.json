@@ -1,0 +1,17 @@
+{
+  "source": "Fink/LSST /api/v1/sources, SN 2025mbp, DiaObject 170028510695916335",
+  "scope": "Column projection of one public response row originally checked during PR #430",
+  "payload": [
+    {
+      "f:xm_mangrove_2MASS_name": "10062208+0109317",
+      "f:xm_mangrove_HyperLEDA_name": "1186323",
+      "f:xm_mangrove_ang_dist": 186.54881,
+      "f:xm_mangrove_lum_dist": 204.03029,
+      "f:xm_tns_fullname": "SN 2025mbp",
+      "f:xm_tns_redshift": 0.04616,
+      "r:diaObjectId": 170028510695916335,
+      "r:diaSourceId": 171312775577993404,
+      "r:midpointMjdTai": 61382.3418504758
+    }
+  ]
+}

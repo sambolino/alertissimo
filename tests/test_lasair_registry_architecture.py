@@ -6,8 +6,10 @@ import yaml
 REGISTRY = Path("alertissimo/data_layer/providers/lasair")
 ENDPOINT_KEYS = {
     "path", "method", "description", "headers", "params", "output",
-    "operation_types", "server_filters", "post_filter", "projection",
-    "enabled", "note", "notes",
+    "operation_types", "server_filters", "post_filter", "projection", "citations",
+    "enabled", "note", "notes", "transport",
+    "rate_limit", "rate_limit_source", "oldest_data_served", "oldest_data_served_source",
+    "stream_retention", "stream_retention_source",
 }
 FORBIDDEN_ENDPOINT_KEYS = {
     "provides", "output_type", "capabilities", "binding", "input",
@@ -29,14 +31,14 @@ def load(origin: str, filename: str) -> dict:
         return yaml.safe_load(stream)
 
 
-def test_endpoint_contracts_are_physical_rest_operations() -> None:
+def test_endpoint_contracts_are_physical_operations() -> None:
     expected = {
         "lsst": {
-            "object", "cone", "query", "sherlock_object", "sherlock_position",
+            "object", "cone", "query", "sherlock_object", "sherlock_position", "latest_image_links", "topic",
         },
         "ztf": {
             "object", "objects", "lightcurves", "cone", "query",
-            "sherlock_object", "sherlock_objects", "sherlock_position",
+            "sherlock_object", "sherlock_objects", "sherlock_position", "latest_image_links", "topic",
         },
     }
     expected_baseurl = {
@@ -56,11 +58,20 @@ def test_endpoint_contracts_are_physical_rest_operations() -> None:
         for name, endpoint in endpoints.items():
             assert set(endpoint) <= ENDPOINT_KEYS
             assert not set(endpoint) & FORBIDDEN_ENDPOINT_KEYS
-            assert endpoint["method"] == "POST"
-            assert endpoint["path"].startswith("/api/")
+            if name == "latest_image_links":
+                assert endpoint["method"] == "python"
+                assert endpoint["path"] == "alertissimo.data_layer.execution.transports.lasair_latest_image_links"
+                assert endpoint["transport"]["fixed_params"]["survey"] == origin
+            elif name == "topic":
+                assert endpoint["transport"]["kind"] == "kafka"
+                assert endpoint["transport"]["url"].endswith(":9092")
+                assert endpoint["stream_retention_source"].startswith("https://")
+            else:
+                assert endpoint["method"] == "POST"
+                assert endpoint["path"].startswith("/api/")
             assert endpoint["description"].strip()
             assert endpoint["output"]["type"]
-            assert all("@" not in operation for operation in endpoint["operation_types"])
+            assert all("@" not in operation for operation in endpoint.get("operation_types", []))
             for specification in endpoint.get("params", {}).values():
                 assert specification["description"].strip()
             for specification in endpoint.get("headers", {}).values():
@@ -78,6 +89,22 @@ def test_endpoint_contracts_are_physical_rest_operations() -> None:
                 ]
             else:
                 assert endpoint["projection"] == {"supports_columns": False}
+
+
+def test_recipe_owned_endpoints_retire_operation_tags() -> None:
+    migrated = {
+        "ztf": (
+            "object", "objects", "lightcurves", "cone",
+            "sherlock_object", "sherlock_objects",
+        ),
+        "lsst": ("object", "cone", "sherlock_object"),
+    }
+    for origin, names in migrated.items():
+        endpoints = load(origin, "endpoints.yaml")["endpoints"]
+        for name in names:
+            assert "operation_types" not in endpoints[name]
+        assert endpoints["query"]["operation_types"] == ["sql_query", "native_search"]
+        assert endpoints["sherlock_position"]["operation_types"] == ["context_lookup"]
 
 
 def test_mappings_use_minimal_payload_references() -> None:
@@ -146,15 +173,12 @@ def test_lsst_context_and_collection_mappings() -> None:
     ]
     assert "lightcurve@lsst:lasair.{filter}.points" not in mappings
     sherlock_classes = mappings[
-        "crossmatch@{producer}:lasair.classification.assessment.sherlock.class"
+        "crossmatch@{producer}:lasair.transient.classification.best.class"
     ]
     assert sherlock_classes == [
         "object#lasairData.sherlock.association_type",
-        "object#lasairData.sherlock.classification",
         "sherlock_position_crossmatches#association_type",
-        "sherlock_position_crossmatches#classification",
         "sherlock_object_crossmatches#association_type",
-        "sherlock_object_crossmatches#classification",
     ]
     for band in ("J", "H", "K"):
         for suffix, raw_suffix in (("mag", ""), ("mag.error", "Err")):
@@ -180,6 +204,7 @@ def test_ztf_context_collection_mappings_and_transforms() -> None:
     payloads = document["payloads"]
 
     assert set(mappings["classification@sherlock:lasair.best.class"]) == {
+        "query#classification",
         "object#sherlock.classification",
         "objects#sherlock.classification",
         "sherlock_position_classifications#_value.0",
@@ -187,6 +212,7 @@ def test_ztf_context_collection_mappings_and_transforms() -> None:
         "sherlock_object_classifications#_value.0",
     }
     assert set(mappings["classification@sherlock:lasair.best.description"]) == {
+        "query#description",
         "object#sherlock.description",
         "objects#sherlock.description",
         "sherlock_position_classifications#_value.1",
@@ -237,19 +263,19 @@ def test_ztf_context_collection_mappings_and_transforms() -> None:
         "object_partition": {"mode": "root_field", "field": "objectId"},
     }
     assert "lightcurve@ztf:lasair.{filter}.points" not in mappings
-    assert transforms["detection@ztf:lasair.time.mjd"]["candidates#jd"][
+    assert transforms["measurement@ztf:lasair.time.mjd"]["candidates#jd"][
         "type"
     ] == "jd_to_mjd"
-    assert transforms["detection@ztf:lasair.time.mjd"]["objects_candidates#jd"][
+    assert transforms["measurement@ztf:lasair.time.mjd"]["objects_candidates#jd"][
         "type"
     ] == "jd_to_mjd"
-    assert transforms["detection@ztf:lasair.photometry.{filter}"][
+    assert transforms["measurement@ztf:lasair.photometry.{filter}"][
         "candidates#fid"
     ]["type"] == "value_map"
-    assert transforms["detection@ztf:lasair.photometry.{filter}"][
+    assert transforms["measurement@ztf:lasair.photometry.{filter}"][
         "objects_candidates#fid"
     ]["type"] == "value_map"
-    assert transforms["detection@ztf:lasair.image_metrics.is_positive"][
+    assert transforms["measurement@ztf:lasair.image_metrics.is_positive"][
         "candidates#isdiffpos"
     ]["type"] == "value_map"
     producer_transforms = transforms[
@@ -259,3 +285,13 @@ def test_ztf_context_collection_mappings_and_transforms() -> None:
         producer_transforms[raw_ref]["default"] == "unknown"
         for raw_ref in mappings["crossmatch@{producer}:lasair.provenance.producer.id"]
     )
+
+
+def test_lasair_raw_field_ledgers_use_the_reviewed_reasons():
+    reasons = {
+        'bookkeeping', 'redundancy', 'unestablished meaning',
+        'specialist detail: kept raw, mapped on request',
+    }
+    for origin in ('ztf', 'lsst'):
+        ledger = load(origin, 'unmapped_fields.yaml')
+        assert {entry['reason'] for row in ledger['unmapped'] for entry in row.values()} == reasons

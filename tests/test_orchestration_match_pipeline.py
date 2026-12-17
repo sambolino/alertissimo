@@ -111,6 +111,17 @@ class _SingleSurveyMatchExecutor:
         )
 
 
+def _symmetric_match_edges(left, right):
+    for portfolio in (left, right):
+        assert sorted(edge.edge_type for edge in portfolio.edges) == [
+            "--derived_from-->", "--spatially_near--",
+        ]
+    [left_edge] = [edge for edge in left.edges if edge.edge_type == "--spatially_near--"]
+    [right_edge] = [edge for edge in right.edges if edge.edge_type == "--spatially_near--"]
+    assert left_edge.internal_edge_id == right_edge.internal_edge_id
+    return left_edge, right_edge
+
+
 def test_literal_multisurvey_dsl_executes_search_then_local_cross_survey_match():
     graph = build_capability_graph()
     workflow = compile_surface_to_ir(
@@ -168,14 +179,15 @@ def test_literal_multisurvey_dsl_executes_search_then_local_cross_survey_match()
         )
         for portfolio in search_view.portfolios
         for record in portfolio.records
-        if record.semantic_type.startswith("summary@")
+        if record.semantic_type in {"summary@lsst:alerce", "summary@ztf:alerce"}
     }
     assert positions == {
         "170000000000000001": (10.0, 20.0),
         "ZTF20match": (10.0001, 20.0),
         "ZTF20unmatched": (10.0008, 20.0),
     }
-    assert all(not portfolio.edges for portfolio in search_view.portfolios)
+    assert all([edge.edge_type for edge in portfolio.edges] == ["--derived_from-->"]
+               for portfolio in search_view.portfolios)
 
     finalized = finalize_local_semantics(staged.normalized)
     assert finalized.run.steps[1].state is StepRunState.SUCCEEDED
@@ -184,7 +196,7 @@ def test_literal_multisurvey_dsl_executes_search_then_local_cross_survey_match()
     # Historical Search output is untouched; the Match occurrence owns the
     # relationally filtered, adjacency-annotated semantic view.
     assert len(finalized.steps[0].portfolios) == 3
-    assert all(not portfolio.edges for portfolio in finalized.steps[0].portfolios)
+    assert finalized.steps[0].portfolios == search_view.portfolios
     match_view = finalized.steps[1]
     assert match_view.step_index == 1
     assert len(match_view.portfolios) == 2
@@ -192,14 +204,12 @@ def test_literal_multisurvey_dsl_executes_search_then_local_cross_survey_match()
         str(record.fields["identity.object_id"])
         for portfolio in match_view.portfolios
         for record in portfolio.records
-        if record.semantic_type.startswith("summary@")
+        if record.semantic_type in {"summary@lsst:alerce", "summary@ztf:alerce"}
     }
     assert matched_object_ids == {"170000000000000001", "ZTF20match"}
     left, right = match_view.portfolios
-    assert len(left.edges) == len(right.edges) == 1
-    assert left.edges[0].internal_edge_id == right.edges[0].internal_edge_id
-    assert left.edges[0].edge_type == right.edges[0].edge_type == "--spatially_near--"
-    assert left.edges[0].fields["angular_separation"] < 1.0
+    left_edge, _ = _symmetric_match_edges(left, right)
+    assert left_edge.fields["angular_separation"] < 1.0
     assert {
         execution.origin
         for portfolio in match_view.portfolios
@@ -249,24 +259,39 @@ def test_literal_single_survey_dsl_can_match_distinct_object_ids_locally():
 
     search_view = staged.normalized.steps[0]
     assert len(search_view.portfolios) == 2
-    assert all(not portfolio.edges for portfolio in search_view.portfolios)
+    assert all([edge.edge_type for edge in portfolio.edges] == ["--derived_from-->"]
+               for portfolio in search_view.portfolios)
 
     finalized = finalize_local_semantics(staged.normalized)
     assert finalized.run.steps[1].state is StepRunState.SUCCEEDED
     assert finalized.run.steps[1].execution_ids == ()
-    assert all(not portfolio.edges for portfolio in finalized.steps[0].portfolios)
+    assert finalized.steps[0].portfolios == search_view.portfolios
 
     match_view = finalized.steps[1]
     assert len(match_view.portfolios) == 2
     left, right = match_view.portfolios
-    assert len(left.edges) == len(right.edges) == 1
-    assert left.edges[0].internal_edge_id == right.edges[0].internal_edge_id
-    assert left.edges[0].edge_type == right.edges[0].edge_type == "--spatially_near--"
-    assert left.edges[0].target == right.internal_portfolio_id
-    assert right.edges[0].target == left.internal_portfolio_id
-    assert left.edges[0].fields["angular_separation"] < 1.0
+    left_edge, right_edge = _symmetric_match_edges(left, right)
+    assert left_edge.target == right.internal_portfolio_id
+    assert right_edge.target == left.internal_portfolio_id
+    assert left_edge.fields["angular_separation"] < 1.0
     assert {
         execution.origin
         for portfolio in match_view.portfolios
         for execution in portfolio.executions
     } == {"lsst"}
+
+
+def test_public_runnable_local_match_executes_with_the_expected_symmetric_relation():
+    from alertissimo.api import execute_dsl, validate_dsl
+    from alertissimo.orchestration.normalization import summary_object_identity
+    graph = build_capability_graph()
+    executor = _MultisurveyMatchExecutor()
+    validated = validate_dsl(DSL, graph=graph, continue_from=None)
+    assert validated.is_runnable, validated
+    assert executor.calls == []
+    result = execute_dsl(DSL, graph=graph, executor=executor, continue_from=None)
+    assert {summary_object_identity(p) for p in result.portfolios} == {
+        ("lsst", "170000000000000001"), ("ztf", "ZTF20match")}
+    assert len(executor.calls) == 2
+    left, right = result.portfolios
+    _symmetric_match_edges(left, right)

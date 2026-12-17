@@ -1,0 +1,14 @@
+{
+  "captured_on": "2026-12-08",
+  "source": "https://api.lsst.fink-portal.org/api/v1/sources?diaObjectId=170028510695916335",
+  "scope": "Identifiers and TNS fields from one classified source row in the live object history.",
+  "payload": [
+    {
+      "r:diaObjectId": 170028510695916335,
+      "r:diaSourceId": 171312775577993404,
+      "f:xm_tns_fullname": "SN 2025mbp",
+      "f:xm_tns_type": "SN Ia",
+      "f:xm_tns_redshift": 0.04616
+    }
+  ]
+}

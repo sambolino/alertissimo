@@ -5,6 +5,7 @@ from .executor import (
     EndpointPaginationError,
     ExecutionPolicyLimitError,
     MissingEndpointCredentialError,
+    ProviderLimitMismatchError,
     RegistryEndpointExecutor,
 )
 from .models import EndpointSpec, ExecutionResult, TransportResult
@@ -22,6 +23,7 @@ __all__ = (
     "EndpointPaginationError",
     "ExecutionPolicyLimitError",
     "MissingEndpointCredentialError",
+    "ProviderLimitMismatchError",
     "RegistryEndpointExecutor",
     "EndpointRegistry",
     "EndpointSpec",

@@ -4,6 +4,9 @@ IR supplies canonical semantic arguments, EndpointPlan supplies the selected
 endpoint plus any predicate realization already proven by the planner, EndpointSpec
 contains the physical contract, and BoundEndpointCall contains invocation params.
 The binder applies decisions; it does not reinterpret semantic predicates.
+Recipe plans provide explicit IR source paths; endpoint role assignments remain
+the fallback for plans from operations that have not migrated yet. Both paths use
+the same endpoint-owned physical encoders.
 
 Runtime values are an optional late-binding input for canonical roles whose values
 only become available after earlier workflow Steps have executed. They do not
@@ -18,16 +21,22 @@ only role resolution, conflicts, and endpoint-call construction.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from alertissimo.data_layer.execution.registry import EndpointRegistry
+from alertissimo.data_layer.transforms.temporal import resolve_time_context, utc_instant
 from alertissimo.data_layer.transforms.request import (
     RequestTransformError,
     UnsupportedRequestTransformError,
     apply_binding_adapter,
+    binding_roles,
     coerce_physical_type,
+    intersect_numeric_ranges,
+    time_context_declaration,
     transform_collection,
 )
+from alertissimo.data_layer.transforms.sql import conjoin_ordered_conditions
 from alertissimo.orchestration.ir.models import Step
 from alertissimo.orchestration.runtime.models import (
     EndpointPlan,
@@ -55,32 +64,12 @@ def _context(plan: EndpointPlan) -> str:
 
 
 def _binding_roles(declaration: Mapping[str, Any]) -> tuple[str, ...]:
-    """Return canonical roles feeding one physical parameter declaration."""
+    """Keep physical-contract failures in the binder's public error family."""
 
-    binding = declaration.get("binding") or {}
-    raw_roles = binding.get("roles")
-    if raw_roles is not None:
-        if (
-            not isinstance(raw_roles, list)
-            or not raw_roles
-            or any(not isinstance(role, str) or not role for role in raw_roles)
-            or len(set(raw_roles)) != len(raw_roles)
-        ):
-            raise ParameterBindingError(
-                "binding.roles must be a non-empty list of unique role names"
-            )
-        if declaration.get("bind") is not None:
-            raise ParameterBindingError(
-                "physical parameter declaration cannot use both bind and binding.roles"
-            )
-        return tuple(raw_roles)
-
-    role = declaration.get("bind")
-    if role is None:
-        return ()
-    if not isinstance(role, str) or not role:
-        raise ParameterBindingError("bind must be a non-empty role name")
-    return (role,)
+    try:
+        return binding_roles(declaration)
+    except RequestTransformError as error:
+        raise ParameterBindingError(str(error)) from error
 
 
 def _transform(
@@ -177,6 +166,7 @@ def _bind_declared_parameter(
     endpoint_plan: EndpointPlan,
     physical_name: str,
     target_ids_override: tuple[str, ...] | None,
+    reference_time: datetime | None = None,
 ) -> Any | None:
     """Resolve direct or adapter-backed canonical roles for one physical parameter."""
 
@@ -190,8 +180,34 @@ def _bind_declared_parameter(
         )
         for role in roles
     }
+    return _encode_parameter_values(
+        values, declaration, endpoint_plan=endpoint_plan, physical_name=physical_name,
+        reference_time=reference_time,
+    )
+
+
+def _encode_parameter_values(
+    values: Mapping[str, Any],
+    declaration: Mapping[str, Any],
+    *,
+    endpoint_plan: EndpointPlan,
+    physical_name: str,
+    reference_time: datetime | None = None,
+) -> Any | None:
+    """Use the same physical encoder for legacy and recipe-resolved values."""
+    roles = tuple(values)
     if any(value is None for value in values.values()):
         return None
+    if "time_context" in values:
+        context = values["time_context"]
+        try:
+            resolved = resolve_time_context(
+                context.model_dump() if hasattr(context, "model_dump") else context,
+                reference_time,
+            )
+        except (ValueError, OverflowError, TypeError) as error:
+            raise ParameterBindingError(f"cannot resolve time_context for {_context(endpoint_plan)}: {error}") from error
+        values = {**values, "time_context": resolved}
 
     binding = declaration.get("binding") or {}
     adapter_path = binding.get("adapter")
@@ -231,6 +247,87 @@ def _bind_declared_parameter(
     )
 
 
+def _recipe_field_value(step: Step, path: tuple[str, ...]) -> Any:
+    current: Any = step
+    if not path:
+        raise ParameterBindingError("recipe IR field path must not be empty")
+    for part in path:
+        if current is None:
+            return None
+        if part not in getattr(type(current), "model_fields", {}):
+            raise ParameterBindingError(f"invalid recipe IR field path {path!r}")
+        current = getattr(current, part)
+    return current
+
+
+def _bind_recipe_parameter(
+    step: Step,
+    declaration: Mapping[str, Any],
+    source: tuple[str, ...] | dict[str, tuple[str, ...]] | str,
+    supplied_runtime: Mapping[str, Any],
+    *,
+    endpoint_plan: EndpointPlan,
+    physical_name: str,
+    target_ids_override: tuple[str, ...] | None,
+    reference_time: datetime | None = None,
+) -> tuple[Any, tuple[str, ...]]:
+    if source == ("time_context",):
+        try:
+            declaration = time_context_declaration(declaration)
+        except RequestTransformError as error:
+            raise ParameterBindingError(str(error)) from error
+    roles = _binding_roles(declaration)
+    if isinstance(source, str):
+        if (
+            source != "target_id" or roles != (source,)
+            or endpoint_plan.candidate_input_from_plan is None
+        ):
+            raise ParameterBindingError("recipe runtime source requires a declared candidate dependency")
+        value = (
+            target_ids_override if target_ids_override is not None
+            else supplied_runtime.get(source)
+        )
+        return _encode_parameter_values(
+            {source: value}, declaration,
+            endpoint_plan=endpoint_plan, physical_name=physical_name,
+            reference_time=reference_time,
+        ), roles
+    if isinstance(source, dict):
+        if set(source) != set(roles) or not (declaration.get("binding") or {}).get("adapter"):
+            raise ParameterBindingError("recipe encoder inputs do not match the endpoint contract")
+        paths = source
+    else:
+        if len(roles) > 1:
+            raise ParameterBindingError("composite recipe encoding requires named inputs")
+        paths = {roles[0] if roles else physical_name: source}
+    values = {}
+    for role, path in paths.items():
+        if path in {("candidate", "summary", "position", "ra"), ("candidate", "summary", "position", "dec")}:
+            if roles != (path[-1],) or endpoint_plan.candidate_input_from is None:
+                raise ParameterBindingError("candidate position requires a matching role and candidate dependency")
+            values[role] = supplied_runtime.get(role)
+            continue
+        explicit = _recipe_field_value(step, path)
+        if path == ("target", "ids"):
+            if target_ids_override is not None:
+                values[role] = target_ids_override
+                continue
+            explicit = tuple(explicit) if explicit is not None else None
+        runtime = supplied_runtime.get(role)
+        if path == ("target", "ids") and isinstance(runtime, (list, tuple)):
+            runtime = tuple(runtime)
+        if role in supplied_runtime and explicit is not None and runtime != explicit:
+            raise UnsupportedParameterBindingError(
+                f"runtime binding for {_context(endpoint_plan)} role {role!r} "
+                "conflicts with its recipe IR source"
+            )
+        values[role] = runtime if role in supplied_runtime else explicit
+    return _encode_parameter_values(
+        values, declaration, endpoint_plan=endpoint_plan, physical_name=physical_name,
+        reference_time=reference_time,
+    ), tuple(paths)
+
+
 def bind_endpoint(
     step: Step,
     endpoint_plan: EndpointPlan,
@@ -238,6 +335,7 @@ def bind_endpoint(
     *,
     runtime_values: Mapping[str, Any] | None = None,
     _target_ids_override: tuple[str, ...] | None = None,
+    reference_time: datetime | None = None,
 ) -> BoundEndpointCall:
     """Bind one canonical Step to one resolved physical endpoint contract.
 
@@ -247,6 +345,10 @@ def bind_endpoint(
     they never mutate the Step or become a second representation of semantic intent.
     """
 
+    if reference_time is not None:
+        reference_time = utc_instant(reference_time)
+    elif getattr(step, "time_context", None) is not None:
+        reference_time = datetime.now(timezone.utc)
     spec = registry.resolve(
         endpoint_plan.broker, endpoint_plan.origin, endpoint_plan.endpoint
     )
@@ -267,6 +369,14 @@ def bind_endpoint(
         )
 
     supplied_runtime = dict(runtime_values or {})
+    if "time_context" in supplied_runtime:
+        raise UnsupportedParameterBindingError(
+            "time_context must come from WorkflowIR; supply reference_time to inject a clock"
+        )
+    if "semantic_predicate" in supplied_runtime:
+        raise UnsupportedParameterBindingError(
+            "semantic_predicate must come from the planned predicate realization"
+        )
     params: dict[str, Any] = {}
 
     for physical_name, value in endpoint_plan.request_params.items():
@@ -299,13 +409,26 @@ def bind_endpoint(
                     f"undeclared physical parameter {physical_name!r}"
                 )
             declaration = spec.params[physical_name] or {}
-            coerced = _coerce_physical_type(
-                value,
-                declaration,
-                endpoint_plan=endpoint_plan,
-                physical_name=physical_name,
-                role="semantic_predicate",
-            )
+            if (_binding_roles(declaration) == ("semantic_predicate",)
+                or (declaration.get("binding") or {}).get("adapter")
+                == "alertissimo.data_layer.transforms.request:object_mjd_range"):
+                if value is None:
+                    raise ParameterBindingError(
+                        f"semantic predicate literal is missing for {_context(endpoint_plan)} "
+                        f"physical parameter {physical_name!r}"
+                    )
+                coerced = _encode_parameter_values(
+                    {"semantic_predicate": value}, declaration,
+                    endpoint_plan=endpoint_plan, physical_name=physical_name,
+                )
+            else:
+                coerced = _coerce_physical_type(
+                    value,
+                    declaration,
+                    endpoint_plan=endpoint_plan,
+                    physical_name=physical_name,
+                    role="semantic_predicate",
+                )
             _set_param(
                 params,
                 physical_name,
@@ -314,22 +437,53 @@ def bind_endpoint(
             )
 
     declared_roles: list[str] = []
-    for physical_name, raw_declaration in spec.params.items():
+    recipe_sources = endpoint_plan.parameter_sources
+    parameter_names = spec.params if recipe_sources is None else recipe_sources
+    for physical_name in parameter_names:
+        if physical_name not in spec.params:
+            raise UnsupportedParameterBindingError(
+                f"recipe references undeclared physical parameter {physical_name!r}"
+            )
+        raw_declaration = spec.params[physical_name]
         declaration = raw_declaration or {}
-        roles = _binding_roles(declaration)
-        if not roles:
-            continue
+        if recipe_sources is None:
+            roles = _binding_roles(declaration)
+            if not roles:
+                continue
+            value = _bind_declared_parameter(
+                step, declaration, roles, supplied_runtime,
+                endpoint_plan=endpoint_plan, physical_name=physical_name,
+                target_ids_override=_target_ids_override,
+                reference_time=reference_time,
+            )
+        else:
+            value, roles = _bind_recipe_parameter(
+                step, declaration, recipe_sources[physical_name], supplied_runtime,
+                endpoint_plan=endpoint_plan, physical_name=physical_name,
+                target_ids_override=_target_ids_override,
+                reference_time=reference_time,
+            )
         declared_roles.extend(roles)
-        value = _bind_declared_parameter(
-            step,
-            declaration,
-            roles,
-            supplied_runtime,
-            endpoint_plan=endpoint_plan,
-            physical_name=physical_name,
-            target_ids_override=_target_ids_override,
-        )
         if value is not None:
+            if (realization is not None and physical_name in realization.params
+                and recipe_sources is not None and recipe_sources.get(physical_name) == ("time_context",)
+                and (time_context_declaration(declaration).get("binding") or {}).get("adapter")
+                == "alertissimo.data_layer.transforms.sql:time_window_condition"):
+                try:
+                    params[physical_name] = conjoin_ordered_conditions(params[physical_name], value)
+                except ValueError as error:
+                    raise ParameterBindingError(f"cannot conjoin SQL conditions for {_context(endpoint_plan)}: {error}") from error
+                continue
+            if (realization is not None and physical_name in realization.params
+                and recipe_sources is not None
+                and physical_name in recipe_sources
+                and (declaration.get("binding") or {}).get("adapter")
+                == "alertissimo.data_layer.transforms.request:object_mjd_range"):
+                try:
+                    params[physical_name] = intersect_numeric_ranges(params[physical_name], value)
+                except RequestTransformError as error:
+                    raise ParameterBindingError(f"cannot intersect range for {_context(endpoint_plan)}: {error}") from error
+                continue
             _set_param(
                 params,
                 physical_name,
@@ -356,7 +510,7 @@ def bind_endpoint(
             continue
         if physical_name in params or physical_name in spec.fixed_params:
             continue
-        if "default" in declaration:
+        if declaration.get("default") is not None:
             continue
         roles = _binding_roles(declaration)
         expected = roles[0] if len(roles) == 1 else roles or None
@@ -376,6 +530,7 @@ def bind_endpoint_calls(
     registry: EndpointRegistry,
     *,
     runtime_values: Mapping[str, Any] | None = None,
+    reference_time: datetime | None = None,
 ) -> tuple[BoundEndpointCall, ...]:
     """Bind one plan to one or more calls according to target cardinality.
 
@@ -385,6 +540,10 @@ def bind_endpoint_calls(
     be plural.
     """
 
+    if reference_time is not None:
+        reference_time = utc_instant(reference_time)
+    elif getattr(step, "time_context", None) is not None:
+        reference_time = datetime.now(timezone.utc)
     spec = registry.resolve(
         endpoint_plan.broker, endpoint_plan.origin, endpoint_plan.endpoint
     )
@@ -412,6 +571,7 @@ def bind_endpoint_calls(
                 endpoint_plan,
                 registry,
                 runtime_values=runtime_values,
+                reference_time=reference_time,
             ),
         )
 
@@ -427,6 +587,7 @@ def bind_endpoint_calls(
                 endpoint_plan,
                 registry,
                 runtime_values=runtime_values,
+                reference_time=reference_time,
             ),
         )
     if len(declarations) != 1:
@@ -455,13 +616,14 @@ def bind_endpoint_calls(
             registry,
             runtime_values=runtime_without_target,
             _target_ids_override=tuple(target_ids[index : index + chunk_size]),
+            reference_time=reference_time,
         )
         for index in range(0, len(target_ids), chunk_size)
     )
 
 
 def bind_workflow_run(
-    run: WorkflowRun, registry: EndpointRegistry
+    run: WorkflowRun, registry: EndpointRegistry, *, reference_time: datetime | None = None,
 ) -> tuple[StepBindingResult, ...]:
     """Bind every statically-bindable semantic Step occurrence.
 
@@ -469,6 +631,9 @@ def bind_workflow_run(
     because their runtime role values do not exist until earlier Steps have executed
     and normalized. This helper intentionally remains the all-upfront static path.
     """
+
+    if reference_time is not None:
+        reference_time = utc_instant(reference_time)
 
     for step_run in run.steps:
         if step_run.state != StepRunState.PLANNED:
@@ -482,8 +647,11 @@ def bind_workflow_run(
         calls = []
         plan_indexes = []
         step = run.step_at(step_run.step_index)
+        step_reference = None
+        if getattr(step, "time_context", None) is not None:
+            step_reference = reference_time if reference_time is not None else datetime.now(timezone.utc)
         for plan_index, plan in enumerate(step_run.endpoint_plans):
-            bound = bind_endpoint_calls(step, plan, registry)
+            bound = bind_endpoint_calls(step, plan, registry, reference_time=step_reference)
             calls.extend(bound)
             plan_indexes.extend([plan_index] * len(bound))
         results.append(
@@ -491,6 +659,7 @@ def bind_workflow_run(
                 step_index=step_run.step_index,
                 bound_calls=tuple(calls),
                 plan_indexes=tuple(plan_indexes),
+                reference_time=step_reference,
             )
         )
     return tuple(results)

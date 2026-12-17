@@ -6,12 +6,11 @@ transport_defaults:
   kind: python
   module: alerce.core
   client: Alerce
-  fixed_params:
-    survey: lsst
 endpoint_contract_note: Physical endpoint contracts only; semantic bindings and planner
   capabilities are intentionally excluded.
 endpoints:
   query_objects:
+    citations: [none]
     enabled: true
     audit:
       status: authoritative_capture
@@ -74,13 +73,25 @@ endpoints:
         required: false
         description: Physical probability parameter accepted by query_objects.
       firstmjd:
-        type: number
+        type: array
         required: false
-        description: Physical firstmjd parameter accepted by query_objects.
+        description: Inclusive object first-detection MJD range, [minimum] or [minimum, maximum], in TAI (copied from midpointMjdTai by ALeRCE ingestion).
+        bind: time_context
+        binding:
+          adapter: alertissimo.data_layer.transforms.request:object_mjd_range
+          adapter_options:
+            field: first
+            time_scale: tai
       lastmjd:
-        type: number
+        type: array
         required: false
-        description: Physical lastmjd parameter accepted by query_objects.
+        description: Inclusive object last-detection MJD range, [minimum] or [minimum, maximum], in TAI (copied from midpointMjdTai by ALeRCE ingestion); not an alert-window filter.
+        bind: time_context
+        binding:
+          adapter: alertissimo.data_layer.transforms.request:object_mjd_range
+          adapter_options:
+            field: last
+            time_scale: tai
       ra:
         type: number
         required: false
@@ -108,7 +119,8 @@ endpoints:
         type: integer
         required: false
         role: pagination
-        description: Physical page_size parameter accepted by query_objects.
+        auto_page_size_max: 200
+        description: Rubin object_api/list_objects accepted 200 and rejected 201 with HTTP 422 naming page_size on 2026-12-13.
       count:
         type: boolean
         required: false
@@ -131,9 +143,6 @@ endpoints:
       type: array
       item: object_summary
     operation_types:
-    - object_search
-    - cone_search
-    - classification_filter
     - object_summary
     server_filters:
     - classifier
@@ -154,6 +163,7 @@ endpoints:
     - order_mode
     post_filter: true
   query_object:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -200,12 +210,12 @@ endpoints:
       type: object
       item: object_summary
     operation_types:
-    - object_lookup
     - object_summary
     server_filters:
     - oid
     post_filter: true
   query_detections:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -258,6 +268,7 @@ endpoints:
     - oid
     post_filter: true
   query_non_detections:
+    citations: [none]
     enabled: true
     audit:
       status: empty
@@ -312,6 +323,7 @@ endpoints:
     - oid
     post_filter: true
   query_forced_photometry:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -360,12 +372,12 @@ endpoints:
       item: forced_photometry
     operation_types:
     - object_history
-    - forced_photometry
     - lightcurve_component
     server_filters:
     - oid
     post_filter: true
   query_lightcurve:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -415,64 +427,44 @@ endpoints:
       item: lightcurve_bundle
     operation_types:
     - object_history
-    - lightcurve
     server_filters:
     - oid
     post_filter: true
   query_magstats:
-    enabled: false
+    citations: [none]
+    enabled: true
     audit:
-      status: known_unsupported
-      selected_oid:
+      status: ok
+      selected_oid: '170587117485817955'
       documented_models:
       - magstats
-      documented_field_count: 26
-      observed_top_field_count: 0
-      observed_flat_field_count: 0
-      note: Multisurvey query_magstats not implemented in current ALeRCE client/backend.
+      observed_top_field_count: 82
+      observed_flat_field_count: 82
+      observed_row_count: 1
+    path: /magstat_api/magstats
+    method: GET
+    description: Rubin DiaObject photometric statistics snapshot.
     transport:
-      kind: python
-      module: alerce.core
-      client: Alerce
-      method: query_magstats
+      kind: rest
+      url: https://api-lsst.alerce.online/magstat_api/magstats
       fixed_params:
-        survey: lsst
+        survey_id: lsst
     params:
       oid:
         type: integer
         required: true
-        description: Physical oid parameter accepted by query_magstats.
-      format:
-        type: string
-        default: json
-        enum:
-        - json
-        - pandas
-        - votable
-        - csv
-        role: output_format
-        description: Physical format parameter accepted by query_magstats.
-      index:
-        type: string
-        required: false
-        role: client_formatting
-        description: Physical index parameter accepted by query_magstats.
-      sort:
-        type: string
-        required: false
-        role: client_formatting
-        description: Physical sort parameter accepted by query_magstats.
+        bind: target_id
+        description: Rubin object identifier.
     output:
       type: array
-      item: magnitude_statistics
-    disabled_reason: ALeRCE 2.3.1 multisurvey query_magstats raises NotImplementedError; no active payload mapping is registered.
+      item: photometric_statistics
     operation_types:
-    - magnitude_statistics
     - object_summary
     server_filters:
     - oid
     post_filter: true
   query_probabilities:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -494,6 +486,7 @@ endpoints:
         type: integer
         required: true
         description: Physical oid parameter accepted by query_probabilities.
+        bind: target_id
       format:
         type: string
         default: json
@@ -517,66 +510,42 @@ endpoints:
     output:
       type: array
       item: classification_probability
-    operation_types:
-    - classification_lookup
-    - object_classification
     server_filters:
     - oid
     post_filter: true
   query_features:
-    enabled: false
-    audit:
-      status: known_unsupported
-      selected_oid:
-      documented_models: []
-      documented_field_count: 0
-      observed_top_field_count: 0
-      observed_flat_field_count: 0
-      note: Multisurvey query_features not implemented in current ALeRCE client/backend.
+    citations: [none]
+    enabled: true
+    path: /features_api/features
+    method: GET
+    description: Return feature-step rows for one Rubin object and a declared extractor version.
     transport:
-      kind: python
-      module: alerce.core
-      client: Alerce
-      method: query_features
+      kind: rest
+      url: https://api-lsst.alerce.online/features_api/features
       fixed_params:
-        survey: lsst
+        survey_id: lsst
     params:
       oid:
         type: integer
         required: true
-        description: Physical oid parameter accepted by query_features.
-      format:
+        bind: target_id
+        description: Rubin object identifier.
+      version:
         type: string
-        default: json
-        enum:
-        - json
-        - pandas
-        - votable
-        - csv
-        role: output_format
-        description: Physical format parameter accepted by query_features.
-      index:
-        type: string
-        required: false
-        role: client_formatting
-        description: Physical index parameter accepted by query_features.
-      sort:
-        type: string
-        required: false
-        role: client_formatting
-        description: Physical sort parameter accepted by query_features.
+        required: true
+        description: Exact extractor version to request from the Rubin feature service.
     output:
       type: array
-      item: feature
-    disabled_reason: Multisurvey query_features not implemented in current ALeRCE
-      client/backend.
+      item: feature_row
     operation_types:
     - feature_lookup
     - object_features
     server_filters:
     - oid
+    - version
     post_filter: true
   query_feature:
+    citations: [none]
     enabled: false
     audit:
       status: known_unsupported
@@ -629,6 +598,7 @@ endpoints:
     - name
     post_filter: true
   query_classifiers:
+    citations: [none]
     enabled: false
     audit:
       status: known_unsupported
@@ -666,6 +636,7 @@ endpoints:
     server_filters: []
     post_filter: true
   query_classes:
+    citations: [none]
     enabled: false
     audit:
       status: known_unsupported
@@ -704,7 +675,32 @@ endpoints:
     - class_vocabulary
     server_filters: []
     post_filter: true
+  get_stamps_array:
+    citations: [none]
+    description: Retrieve science, template and difference image arrays for the latest detection of one object.
+    transport:
+      kind: python
+      module: alertissimo.data_layer.execution.transports
+      client: null
+      method: alerce_latest_stamp_arrays
+      fixed_params: {survey: lsst, source_field: measurement_id}
+    params:
+      oid:
+        type: integer
+        required: true
+        bind: target_id
+        description: Survey object identifier for the source history and the selected stamps.
+    output:
+      type: object
+      item: cutout_bundle
+      required_matrices:
+      - science
+      - template
+      - difference
+    server_filters: [oid]
+    post_filter: false
   get_stamps:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -725,6 +721,7 @@ endpoints:
         type: integer
         required: true
         description: Physical oid parameter accepted by get_stamps.
+        bind: target_id
       candid:
         type: integer
         required: false
@@ -748,14 +745,12 @@ endpoints:
     output:
       type: object
       item: stamp_triplet
-    operation_types:
-    - data_product_lookup
-    - cutout
     server_filters:
     - oid
     - candid
     post_filter: true
   get_avro:
+    citations: [none]
     enabled: false
     audit:
       status: empty
@@ -800,17 +795,144 @@ endpoints:
     - oid
     - candid
     post_filter: true
+  catshtm_crossmatch:
+    citations: [catshtm_python, catshtm_matlab]
+    enabled: true
+    description: Nearest source per catalogue at the candidate position. Default recipe
+      radius 10 arcsec. No object identity or release is invented. Raw service JSON
+      retains field units.
+    transport:
+      kind: python
+      module: alertissimo.data_layer.execution.transports
+      client: null
+      method: client_raw_json
+      fixed_params:
+        survey: lsst
+        client_module: alerce.core
+        client_name: Alerce
+        client_method: catshtm_crossmatch
+        # This service has no survey argument; exclude the client's general defaults.
+        request_parameters: [ra, dec, radius, catalog_name, format]
+        parameter_value_maps:
+          catalog_name:
+            all: all
+            twomass_psc: 2MASS
+            twomass_xsc: 2MASSxsc
+            gaia_dr1: GAIA/DR1
+            gaia_dr2: GAIA/DR2
+            sdss_dr10: SDSS/DR10
+            ned: NEDz
+            vsx: AAVSO_VSX
+            ucac4: UCAC4
+            hsc_v2: HSCv2
+            rosat_fsc: ROSATfsc
+            xmm_dr7: XMM
+            first: FIRST
+            nvss: NVSS
+            wise_allsky: WISE
+            unwise: unWISE
+            decals_dr5: DECaLS
+            ukidss_dr10: UKIDSS
+            apass: APASS
+            galex_dr6plus7: GALEX
+            skymapper: SkyMapper
+            crts_periodic_variables: CRTS_per_var
+            cosmos: Cosmos
+            iphas_dr2: IPHAS
+            spitzer_irac_gc: IRACgc
+            spitzer_sage: SAGE
+            ptf_photometric_catalogue: PTFpc
+            sdss_dr14_spectroscopic: SpecSDSS
+            vista_viking: VISTAviking
+            vst_atlas_dr3: VSTatlas
+            vst_kids_dr3: VSTkids
+        response_key_from: catalog_name
+    params:
+      ra:
+        type: number
+        required: true
+        bind: ra
+        unit: deg
+        description: Candidate summary right ascension in degrees.
+      dec:
+        type: number
+        required: true
+        bind: dec
+        unit: deg
+        description: Candidate summary declination in degrees.
+      radius:
+        type: number
+        required: true
+        bind: radius
+        unit: arcsec
+        description: Nearest-source search radius in arcseconds; recipe declares 10.
+      catalog_name:
+        type: string
+        required: false
+        default: all
+        description: Canonical catalogue selector translated to the native client name.
+        enum:
+        - all
+        - twomass_psc
+        - twomass_xsc
+        - gaia_dr1
+        - gaia_dr2
+        - sdss_dr10
+        - ned
+        - vsx
+        - ucac4
+        - hsc_v2
+        - rosat_fsc
+        - xmm_dr7
+        - first
+        - nvss
+        - wise_allsky
+        - unwise
+        - decals_dr5
+        - ukidss_dr10
+        - apass
+        - galex_dr6plus7
+        - skymapper
+        - crts_periodic_variables
+        - cosmos
+        - iphas_dr2
+        - spitzer_irac_gc
+        - spitzer_sage
+        - ptf_photometric_catalogue
+        - sdss_dr14_spectroscopic
+        - vista_viking
+        - vst_atlas_dr3
+        - vst_kids_dr3
+      format:
+        type: string
+        default: json
+        enum:
+        - json
+        required: false
+        role: output_format
+        description: Preserve physical JSON before the client table/unit conversion.
+    output:
+      type: array
+    post_filter: false
+    server_filters:
+    - ra
+    - dec
+    - radius
+    - catalog_name
   catshtm_conesearch:
+    citations: [catshtm_python, catshtm_matlab]
     enabled: true
     audit:
       status: empty_in_sampling
-      note: catsHTM call was attempted with the sample position but returned empty/no
+      note: Conesearch returns all nearby sources, not associations; no recipe uses it. The call was attempted but returned empty/no
         fields.
     transport:
       kind: python
       module: alerce.core
       client: Alerce
       method: catshtm_conesearch
+      fixed_params:
+        survey: lsst
     params:
       ra:
         type: number
@@ -858,62 +980,9 @@ endpoints:
     - radius
     - catalog_name
     post_filter: true
-  catshtm_crossmatch:
-    enabled: true
-    audit:
-      status: empty_in_sampling
-      note: catsHTM call was attempted with the sample position but returned empty/no
-        fields.
-    transport:
-      kind: python
-      module: alerce.core
-      client: Alerce
-      method: catshtm_crossmatch
-    params:
-      ra:
-        type: number
-        required: true
-        unit: deg
-        description: Physical ra parameter accepted by catshtm_crossmatch.
-      dec:
-        type: number
-        required: true
-        unit: deg
-        description: Physical dec parameter accepted by catshtm_crossmatch.
-      radius:
-        type: number
-        required: true
-        unit: arcsec
-        description: Physical radius parameter accepted by catshtm_crossmatch.
-      catalog_name:
-        type: string
-        required: false
-        default: all
-        description: Physical catalog_name parameter accepted by catshtm_crossmatch.
-      format:
-        type: string
-        required: false
-        default: pandas
-        enum:
-        - pandas
-        - votable
-        role: output_format
-        description: Physical format parameter accepted by catshtm_crossmatch.
-    output:
-      type: object
-      item: catalog_crossmatch_rows
-    note: catsHTM calls are not survey-specific in the ALeRCE client; included here
-      for planner visibility.
-    operation_types:
-    - catalog_crossmatch
-    - external_enrichment
-    server_filters:
-    - ra
-    - dec
-    - radius
-    - catalog_name
-    post_filter: true
+
   catshtm_redshift:
+    citations: [catshtm_python, catshtm_matlab, ned]
     enabled: true
     audit:
       status: empty_in_sampling
@@ -924,6 +993,8 @@ endpoints:
       module: alerce.core
       client: Alerce
       method: catshtm_redshift
+      fixed_params:
+        survey: lsst
     params:
       ra:
         type: number

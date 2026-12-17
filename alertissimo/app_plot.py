@@ -14,6 +14,7 @@ from st_aggrid import AgGrid, GridOptionsBuilder
 from alertissimo.ui_portfolios import (
     DEFAULT_PORTFOLIO,
     load_ui_portfolio,
+    loaded_photometry_counts,
     portfolio_to_display,
     records_by_family,
 )
@@ -36,7 +37,7 @@ FALLBACK_COLORS = ["#00b8d4", "#00b85c", "#ff4081", "#651fff"]
 
 SEMANTIC_RECORD_FAMILIES = (
     "summary",
-    "detection",
+    "measurement",
     "crossmatch",
     "lightcurve",
     "spectrum",
@@ -69,7 +70,8 @@ def load_lightcurve_document(data: Any) -> dict[str, Any]:
 def lightcurve_dataframe(data: dict[str, Any]) -> tuple[pd.DataFrame, int]:
     """Normalize valid measurements and return their frame and rejected count."""
     frame = pd.DataFrame(data["lightCurve"])
-    required = {"date", "band", "magnitude"}
+    required = {"date", "band"}
+    required.add("value" if "value" in frame else "magnitude")
     missing = required.difference(frame.columns)
     if missing:
         raise ValueError(
@@ -78,19 +80,53 @@ def lightcurve_dataframe(data: dict[str, Any]) -> tuple[pd.DataFrame, int]:
 
     frame = frame.copy()
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce", utc=True)
-    frame["magnitude"] = pd.to_numeric(frame["magnitude"], errors="coerce")
-    if "magnitudeError" not in frame:
-        frame["magnitudeError"] = 0.0
-    frame["magnitudeError"] = (
-        pd.to_numeric(frame["magnitudeError"], errors="coerce").fillna(0).clip(lower=0)
+    if "quantity" not in frame:
+        frame["quantity"] = "mag"
+    if "measurement_kind" not in frame:
+        frame["measurement_kind"] = "ordinary"
+    if "is_upper_limit" not in frame:
+        frame["is_upper_limit"] = False
+    frame["value"] = pd.to_numeric(frame.get("value", frame.get("magnitude")), errors="coerce")
+    frame["error"] = pd.to_numeric(
+        frame.get("error", frame.get("magnitudeError", pd.Series(index=frame.index, dtype=float))),
+        errors="coerce",
     )
+    frame.loc[frame["error"] < 0, "error"] = float("nan")
+    frame["magnitude"] = frame["value"].where(frame["quantity"] == "mag")
+    frame["magnitudeError"] = frame["error"].where(frame["quantity"] == "mag")
     frame["band"] = frame["band"].astype("string").fillna("unknown")
 
     initial_count = len(frame)
-    frame = frame.dropna(subset=["date", "magnitude"]).sort_values("date")
+    frame = frame.dropna(subset=["date", "value"]).sort_values("date", kind="stable")
     frame["magnitudeLow"] = frame["magnitude"] - frame["magnitudeError"]
     frame["magnitudeHigh"] = frame["magnitude"] + frame["magnitudeError"]
+    frame["valueLow"] = frame["value"] - frame["error"]
+    frame["valueHigh"] = frame["value"] + frame["error"]
     return frame, initial_count - len(frame)
+
+
+def filter_photometry_frame(
+    frame: pd.DataFrame,
+    *,
+    bands: list[str],
+    brokers: list[str] | None = None,
+    min_real_bogus: float | None = None,
+    include_missing: bool = False,
+) -> pd.DataFrame:
+    """Select displayed measurements without modifying Portfolio evidence."""
+    keep = frame["band"].astype(str).isin(bands)
+    if brokers is not None:
+        keep &= frame["broker"].fillna("unknown").astype(str).isin(brokers)
+    if min_real_bogus is not None:
+        scores = pd.to_numeric(
+            frame.get("real_bogus", pd.Series(index=frame.index, dtype=float)),
+            errors="coerce",
+        )
+        quality = scores.ge(min_real_bogus)
+        if include_missing:
+            quality |= scores.isna()
+        keep &= quality
+    return frame.loc[keep].copy()
 
 
 def band_scale(frame: pd.DataFrame) -> alt.Scale:
@@ -132,6 +168,16 @@ def lightcurve_chart(
     selection_name: str | None = None,
 ) -> alt.Chart | alt.LayerChart:
     """Create the interactive chart used by the Streamlit page."""
+    quantities = frame["quantity"].unique() if "quantity" in frame else ["mag"]
+    if len(quantities) != 1:
+        raise ValueError("lightcurve_chart requires exactly one quantity")
+    quantity = quantities[0]
+    frame = frame.copy()
+    frame["display_kind"] = frame.get("measurement_kind", "ordinary")
+    if "is_upper_limit" in frame:
+        frame.loc[frame["is_upper_limit"], "display_kind"] = "upper limit"
+    value_column = "value" if "value" in frame else "magnitude"
+    error_column = "error" if "error" in frame else "magnitudeError"
     if band_counts is None:
         band_counts = frame["band"].astype(str).value_counts().to_dict()
     count_label_expr = "datum.label"
@@ -170,31 +216,42 @@ def lightcurve_chart(
         ),
     )
     y_axis = alt.Y(
-        "magnitude:Q",
-        title="sci mag",
-        scale=alt.Scale(zero=False, reverse=True, padding=20),
+        f"{value_column}:Q",
+        title="Magnitude" if quantity == "mag" else "Flux",
+        scale=alt.Scale(zero=False, reverse=quantity == "mag", padding=20),
     )
 
     base = alt.Chart(frame)
-    error_bars = base.mark_rule(strokeWidth=1.25).encode(
+    error_bars = base.transform_filter(f"isValid(datum.{error_column}) && datum.display_kind !== 'upper limit'").mark_rule(strokeWidth=1.25).encode(
         x=x_axis,
         y=alt.Y(
-            "magnitudeLow:Q",
-            scale=alt.Scale(zero=False, reverse=True, padding=20),
+            "valueLow:Q" if "valueLow" in frame else "magnitudeLow:Q",
+            scale=alt.Scale(zero=False, reverse=quantity == "mag", padding=20),
         ),
-        y2="magnitudeHigh:Q",
+        y2="valueHigh:Q" if "valueHigh" in frame else "magnitudeHigh:Q",
         color=color,
     )
 
-    points = base.mark_circle(size=95, cursor="pointer" if selection_name is not None else None).encode(
+    points = base.mark_point(filled=True, size=95, cursor="pointer" if selection_name is not None else None).encode(
         x=x_axis,
         y=y_axis,
         color=color,
+        shape=alt.Shape("display_kind:N", title="Measurement", scale=alt.Scale(
+            domain=["ordinary", "forced", "upper limit"], range=["circle", "square", "triangle-down"],
+        )),
         tooltip=[
             alt.Tooltip("date:T", title="Time (UTC)", format="%d/%m/%Y %H:%M:%S"),
-            alt.Tooltip("magnitude:Q", title="sci mag", format=".2f"),
-            alt.Tooltip("magnitudeError:Q", title="Error", format=".2f"),
+            alt.Tooltip(f"{value_column}:Q", title="Magnitude" if quantity == "mag" else "Flux", format=".5g"),
+            alt.Tooltip(f"{error_column}:Q", title="Error", format=".5g"),
+            alt.Tooltip("measurement_kind:N", title="Kind"),
+            alt.Tooltip("is_upper_limit:N", title="Upper limit"),
             alt.Tooltip("band:N", title="Filter"),
+            *([
+                alt.Tooltip("broker:N", title="Broker"),
+                alt.Tooltip("origin:N", title="Survey"),
+                alt.Tooltip("record_id:N", title="Record"),
+                alt.Tooltip("real_bogus:Q", title="Real/bogus", format=".6f"),
+            ] if "broker" in frame else []),
         ],
     )
 
@@ -236,14 +293,17 @@ def format_utc(value: pd.Timestamp) -> str:
     return value.strftime("%Y-%m-%d %H:%M UTC")
 
 
-def render_lightcurve_table(data: dict[str, Any], *, key: str = "lightcurve_table") -> None:
-    """Render the original light-curve data in a sortable, paginated grid."""
-    table = pd.DataFrame(data["lightCurve"])
+def render_lightcurve_table(
+    data: dict[str, Any], *, key: str = "lightcurve_table", frame: pd.DataFrame | None = None,
+) -> None:
+    """Render the selected light-curve measurements in a sortable grid."""
+    table = pd.DataFrame(data["lightCurve"]) if frame is None else frame
     # ``details`` is the complete SemanticRecord field mapping used by the
     # click interaction; it is intentionally not a grid column because Arrow
     # tables cannot hash nested dictionaries.
     table = table[[column for column in (
-        "date", "mjd", "band", "magnitude", "magnitudeError", "record_id"
+        "date", "mjd", "broker", "origin", "endpoint", "band", "quantity", "measurement_kind",
+        "value", "error", "is_upper_limit", "real_bogus", "record_id"
     ) if column in table]]
     st.subheader("Light curve data")
 
@@ -262,6 +322,12 @@ def render_lightcurve_table(data: dict[str, Any], *, key: str = "lightcurve_tabl
     )
     grid.configure_column("date", header_name="UTC date", minWidth=190, flex=2)
     grid.configure_column("mjd", header_name="MJD", minWidth=145, flex=1)
+    for column, label in (
+        ("broker", "Broker"), ("origin", "Survey"), ("endpoint", "Endpoint"),
+        ("real_bogus", "Real/bogus"),
+    ):
+        if column in table:
+            grid.configure_column(column, header_name=label, minWidth=120, flex=1)
     grid.configure_column(
         "band",
         header_name="Band",
@@ -270,10 +336,10 @@ def render_lightcurve_table(data: dict[str, Any], *, key: str = "lightcurve_tabl
         headerClass="ag-right-aligned-header",
         cellClass="ag-right-aligned-cell",
     )
-    grid.configure_column("magnitude", header_name="Magnitude", minWidth=130, flex=1)
+    grid.configure_column("value", header_name="Value", minWidth=130, flex=1)
     grid.configure_column(
-        "magnitudeError",
-        header_name="Magnitude error",
+        "error",
+        header_name="Uncertainty",
         minWidth=160,
         flex=1,
     )
@@ -314,7 +380,12 @@ def selected_chart_point(event: Any, selection_name: str) -> str | None:
 def render_detection_details(data: dict[str, Any], detection: pd.Series) -> None:
     """Render the individual detection represented by a selected chart point."""
     st.markdown("#### Detection details")
-    st.caption("Individual `detection` SemanticRecord selected from the light curve.")
+    record_id = detection.get("record_id")
+    record = next((item for item in records_by_family(data, "measurement") if item.get("record_id") == record_id), None)
+    if record is not None:
+        render_record_evidence(data, record)
+        return
+    st.caption("Individual `measurement` SemanticRecord selected from the light curve.")
     details = {
         "time.datetime": format_utc(detection["date"]),
         "time.mjd": float(detection["mjd"]),
@@ -332,6 +403,26 @@ def render_detection_details(data: dict[str, Any], detection: pd.Series) -> None
     if isinstance(extra, dict):
         details.update(extra)
     st.json(details, expanded=True)
+
+
+def render_record_evidence(data: dict[str, Any], record: dict[str, Any]) -> None:
+    """Show the exact normalized fields and their record-linked execution source."""
+    st.caption(f"{record['semantic_type']} · {record['record_id']}")
+    source = record.get("internal_source")
+    execution_id = source.get("internal_execution_id") if isinstance(source, dict) else None
+    execution = next((
+        item for item in data.get("executions", [])
+        if execution_id is not None and item.get("internal_execution_id") == execution_id
+    ), None)
+    if execution is not None:
+        st.caption(
+            f"Broker: {execution.get('broker', '—')} · Survey: {execution.get('origin', '—')} · "
+            f"Endpoint: {execution.get('endpoint', '—')}"
+        )
+    st.markdown("**Normalized fields**")
+    st.json(record["fields"], expanded=True)
+    st.markdown("**Record source and execution provenance**")
+    st.json({"internal_source": source, "execution": execution}, expanded=False)
 
 
 def _rows(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
@@ -378,7 +469,7 @@ def semantic_record_index(data: dict[str, Any]) -> list[dict[str, Any]]:
         "summary": data.get("summary", {}),
     })
     for index, detection in enumerate(_rows(data, "lightCurve"), start=1):
-        add("detection", f"detection:demo:{index}", detection)
+        add("measurement", f"detection:demo:{index}", detection)
     if data.get("lightCurve"):
         add("lightcurve", "lightcurve:demo:local", {
             "point_count": len(_rows(data, "lightCurve")),
@@ -432,7 +523,7 @@ def render_semantic_record_browser(data: dict[str, Any], *, widget_key: str) -> 
     )
     selected = next(record for record in grouped if record["record_id"] == selected_id)
     st.markdown(f"**{selected['semantic_type']}** · `{selected['record_id']}`")
-    st.json(selected["fields"], expanded=False)
+    render_record_evidence(data, selected)
 
 
 def summary_table_rows(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -517,44 +608,86 @@ def render_overview(data: dict[str, Any], frame: pd.DataFrame) -> None:
     st.markdown("#### Quick photometry readout")
     summary = data.get("summary", {})
     st.write(
-        f"{len(frame)} displayed detection points from {summary.get('firstDetection', '—')} "
+        f"{len(frame)} displayed photometric values from {summary.get('firstDetection', '—')} "
         f"to {summary.get('lastDetection', '—')}. Brightest local point: "
         f"{summary.get('brightestMagnitude', '—')} mag."
     )
 
 
 def render_photometry(data: dict[str, Any], frame: pd.DataFrame, rejected_count: int, widget_key: str) -> None:
-    """Render the existing interactive light-curve view and measurement table."""
+    """Use one measurement selection for the plot, table, and inspector."""
     st.markdown("#### Light curve")
-    detection_col, upper_col, forced_col, band_col = st.columns(4)
-    detection_col.metric("Plotted points", len(frame))
-    record_counts = data.get("record_counts", {})
-    upper_col.metric("Non-detections", record_counts.get("non_detection", "—"))
-    forced_col.metric("Forced photometry", record_counts.get("forced_photometry", "—"))
-    band_col.metric("Observed bands", len(frame["band"].unique()))
-
-    image_col, chart_col = st.columns([1, 5], gap="large")
-    with image_col:
-        st.image(DEFAULT_IMAGE_PATH, caption="Object image", use_container_width=True)
-    with chart_col:
-        observed_bands = list(dict.fromkeys(frame["band"].astype(str)))
-        configured_bands = list(data.get("filters", {}))
-        bands = [band for band in configured_bands if band in observed_bands]
-        bands.extend(band for band in observed_bands if band not in bands)
-        band_counts = frame["band"].astype(str).value_counts().to_dict()
-        st.markdown('<div class="filter-title">Filter</div>', unsafe_allow_html=True)
-        selected_bands = st.pills(
-            "Filter",
-            options=bands,
-            default=bands,
-            selection_mode="multi",
-            key=f"band_filter_{widget_key}",
-            label_visibility="collapsed",
+    loaded = loaded_photometry_counts(data)
+    if loaded:
+        st.caption("Loaded photometry by provider: " + " · ".join(
+            f"{broker}: {count}" for broker, count in loaded
+        ))
+        st.caption("Provider records can include the same observation reported by different brokers.")
+    st.caption(
+        "DSL filters keep candidate objects when their evidence matches; they do not "
+        "remove individual detections. The display controls below select measurements "
+        "locally, without provider calls. The full evidence remains in Semantic Records."
+    )
+    st.markdown("##### Display measurements")
+    observed_bands = list(dict.fromkeys(frame["band"].astype(str)))
+    configured_bands = list(data.get("filters", {}))
+    bands = [band for band in configured_bands if band in observed_bands]
+    bands.extend(band for band in observed_bands if band not in bands)
+    selected_bands = st.pills(
+        "Bands", options=bands, default=bands, selection_mode="multi",
+        key=f"band_filter_{widget_key}",
+    )
+    selected_brokers = None
+    if "broker" in frame:
+        brokers = sorted(frame["broker"].fillna("unknown").astype(str).unique())
+        selected_brokers = st.multiselect(
+            "Brokers", brokers, default=brokers, key=f"broker_filter_{widget_key}",
         )
-        filtered_frame = frame[frame["band"].astype(str).isin(selected_bands)].copy()
-        filtered_frame["_point_id"] = filtered_frame.index.astype(str)
+    apply_quality = st.checkbox(
+        "Apply real/bogus threshold to displayed measurements",
+        key=f"quality_filter_{widget_key}",
+    )
+    threshold = st.number_input(
+        "Minimum real/bogus (inclusive)", min_value=0.0, max_value=1.0,
+        value=0.999, step=0.001, format="%.6f", disabled=not apply_quality,
+        key=f"quality_threshold_{widget_key}",
+    )
+    include_missing = st.checkbox(
+        "Also show measurements with a missing real/bogus score",
+        value=False, disabled=not apply_quality, key=f"quality_missing_{widget_key}",
+    )
+    if apply_quality:
+        st.caption(
+            "The threshold uses each record's normalized real/bogus value. "
+            "A blank value is missing, not zero. Broker scores are not recalibrated."
+        )
+    quantities = list(dict.fromkeys(frame["quantity"]))
+    quantity = st.selectbox("Quantity", quantities,
+                            index=quantities.index("mag") if "mag" in quantities else 0,
+                            key=f"quantity_filter_{widget_key}")
+    filtered_frame = filter_photometry_frame(
+        frame[frame["quantity"] == quantity], bands=selected_bands, brokers=selected_brokers,
+        min_real_bogus=threshold if apply_quality else None,
+        include_missing=include_missing,
+    )
+    filtered_frame["_point_id"] = filtered_frame.index.astype(str)
+    st.caption(f"Showing {len(filtered_frame)} of {len(frame)} loaded valid measurements.")
+    if "broker" in filtered_frame and not filtered_frame.empty:
+        visible_counts = filtered_frame["broker"].fillna("unknown").value_counts().sort_index()
+        st.caption("Shown photometry by provider: " + " · ".join(
+            f"{broker}: {count}" for broker, count in visible_counts.items()
+        ))
+    detection_col, upper_col, forced_col, band_col = st.columns(4)
+    detection_col.metric("Shown points", len(filtered_frame))
+    upper_col.metric("Loaded upper-limit points", int(frame["is_upper_limit"].sum()))
+    forced_col.metric("Loaded forced points", int((frame["measurement_kind"] == "forced").sum()))
+    band_col.metric("Shown bands", len(filtered_frame["band"].unique()))
+
+    chart_col = st.container()
+    with chart_col:
+        band_counts = filtered_frame["band"].astype(str).value_counts().to_dict()
         if filtered_frame.empty:
-            st.info("Select at least one band to display the light curve.")
+            st.info("No measurements match the display controls. Adjust the bands, brokers, or quality threshold.")
         else:
             selection_name = f"detection_point_{widget_key}"
             event = st.altair_chart(
@@ -574,27 +707,93 @@ def render_photometry(data: dict[str, Any], frame: pd.DataFrame, rejected_count:
                 render_detection_details(data, selected)
             else:
                 st.caption("Click a detection point to inspect its SemanticRecord.")
-    st.caption("Magnitude axes are inverted: a lower magnitude means a brighter source.")
+    st.caption("Magnitude axes are inverted: a lower magnitude means a brighter source." if quantity == "mag"
+               else "Flux increases upward; flux values are not converted to magnitudes.")
+    st.caption("Squares indicate forced measurements; downward triangles indicate upper limits.")
     st.caption("Counts and plotted measurements come from normalized semantic records.")
     if rejected_count:
         st.warning(f"Skipped {rejected_count} invalid measurement(s).")
-    render_lightcurve_table(data, key=f"lightcurve_table_{widget_key}")
+    render_lightcurve_table(data, key=f"lightcurve_table_{widget_key}", frame=filtered_frame)
+    visible_ids = dict.fromkeys(filtered_frame.get("record_id", ()))
+    records = {record["record_id"]: record for record in records_by_family(data, "measurement")}
+    detections = [records[record_id] for record_id in visible_ids if record_id in records]
+    if detections:
+        with st.expander("Inspect shown detection records"):
+            by_id = {record["record_id"]: record for record in detections}
+            selected_id = st.selectbox(
+                "Detection record", list(by_id),
+                format_func=lambda record_id: (
+                    f"{by_id[record_id]['semantic_type']} · "
+                    f"MJD {by_id[record_id]['fields'].get('time.mjd', '—')} · {record_id}"
+                ),
+                key=f"detection_inspector_{widget_key}",
+            )
+            render_record_evidence(data, by_id[selected_id])
 
 
-def render_classification(data: dict[str, Any]) -> None:
+def classification_table_rows(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Keep each display output tied to its original assertion and quantity kind."""
+    columns = {
+        "broker": "Broker", "producer": "Producer", "version": "Version",
+        "output": "Output", "class": "Class", "probability": "Probability",
+        "taxon": "Taxon", "scope": "Scope", "basis": "Basis",
+        "candidate_status": "Candidate status", "status": "Headline status",
+        "policy": "Policy", "mapping_version": "Mapping version",
+        "policy_digest": "Policy digest", "error": "Normalization error",
+        "selected_record_ids": "Selected native records",
+        "score": "Score", "rank": "Rank", "model": "Model name", "method": "Method",
+        "target": "Target", "value": "Value", "description": "Description",
+        "other_values": "Other outputs", "observation_mjd": "Observation MJD",
+        "source_id": "Source ID", "assertion_mjd": "Assertion MJD",
+        "produced_mjd": "Produced MJD", "assertion_datetime": "Assertion datetime",
+        "retrieved_at": "Retrieved at", "origin": "Survey", "endpoint": "Endpoint",
+        "record_id": "Record ID",
+    }
+    assertions = _rows(data, "classifications")
+    mandatory = {"broker", "producer", "version", "output", "class", "probability", "score", "rank"}
+    visible = [key for key in columns if key in mandatory or any(
+        row.get(key) is not None and row.get(key) != {} and row.get(key) != "" for row in assertions
+    )]
+    return [{columns[key]: row.get(key) for key in visible} for row in assertions]
+
+
+def render_classification(data: dict[str, Any], *, widget_key: str = "classification") -> None:
     """Render per-broker model outputs without pretending disagreement is resolved."""
     st.markdown("#### Classification evidence")
-    classifications = pd.DataFrame(_rows(data, "classifications"))
-    if classifications.empty:
+    rows = classification_table_rows(data)
+    if not rows:
         st.info("No classification evidence is available.")
         return
+    errors = {str(row.get("Normalization error")) for row in rows if row.get("Normalization error")}
+    if errors:
+        st.error("Classification normalization: " + ", ".join(sorted(errors)))
     st.dataframe(
-        classifications.rename(columns={"broker": "Broker", "model": "Model", "class": "Class", "probability": "Probability", "computedAt": "Computed at"}),
+        arrow_safe_dataframe(rows),
         use_container_width=True,
         hide_index=True,
-        column_config={"Probability": st.column_config.ProgressColumn(min_value=0, max_value=1, format="%.0%")},
+        column_config={
+            "Probability": st.column_config.NumberColumn(help="Reported probability for this output."),
+            "Score": st.column_config.NumberColumn(help="Reported score in its original scale; no probability conversion."),
+        },
     )
-    st.warning("Demo interpretation: broker classifications are consistent with an extragalactic transient, but they are not identical and should not be merged automatically.")
+    st.caption(
+        "Headline rows show each broker’s selected native label and reviewed candidate taxonomy codes. "
+        "Native alternatives, versions and repeated assertions remain visible; no cross-broker winner is selected. "
+        "Probabilities and scores keep their original meanings. Empty cells are unreported values."
+    )
+    st.caption(
+        "Observation epochs, assertion production times and retrieval times are distinct. "
+        "Available times are shown separately; missing times are not inferred."
+    )
+    records = records_by_family(data, "classification")
+    if records:
+        by_id = {record["record_id"]: record for record in records}
+        selected = st.selectbox(
+            "Inspect classification record", list(by_id),
+            format_func=lambda record_id: f"{by_id[record_id]['semantic_type']} · {record_id}",
+            key=f"classification_inspector_{widget_key}",
+        )
+        render_record_evidence(data, by_id[selected])
 
 
 def render_context(data: dict[str, Any]) -> None:
@@ -666,9 +865,11 @@ def render_object_portfolio(data: dict[str, Any], *, widget_key: str = "single")
     if not data.get("lightCurve"):
         object_name = data.get("diaObjectId") or "Object"
         st.subheader(f"{object_name} — object portfolio")
-        st.caption(f"{evidence_label} · summary-level Portfolio")
-        st.info("This cone result contains a summary record only; no light-curve endpoint was captured for this locus.")
-        summary, records, provenance = st.tabs(["Summary", "Semantic Records", "Provenance"])
+        st.caption(f"{evidence_label} · Portfolio without loaded photometry")
+        st.info("This Portfolio has no loaded light-curve measurements.")
+        summary, classification, records, provenance = st.tabs([
+            "Summary", "Classifications", "Semantic Records", "Provenance",
+        ])
         with summary:
             st.markdown("#### Identity and sky position")
             st.write(f"**Survey:** {data.get('survey', '—')}")
@@ -684,6 +885,8 @@ def render_object_portfolio(data: dict[str, Any], *, widget_key: str = "single")
             else:
                 st.write("**RA / Dec:** —")
             render_summary_records(data)
+        with classification:
+            render_classification(data, widget_key=widget_key)
         with records:
             render_semantic_record_browser(data, widget_key=widget_key)
         with provenance:
@@ -699,8 +902,9 @@ def render_object_portfolio(data: dict[str, Any], *, widget_key: str = "single")
     first, last, brightest, count = st.columns(4)
     first.metric("First measurement", format_utc(frame.iloc[0]["date"]))
     last.metric("Last measurement", format_utc(frame.iloc[-1]["date"]))
-    brightest.metric("Brightest", f'{frame["magnitude"].min():.2f} mag')
-    count.metric("Displayed points", len(frame))
+    magnitudes = frame.loc[(frame["quantity"] == "mag") & ~frame["is_upper_limit"], "value"]
+    brightest.metric("Brightest", f'{magnitudes.min():.2f} mag' if not magnitudes.empty else "—")
+    count.metric("Loaded points", len(frame))
     summary, photometry, classification, crossmatches, spectra, products, records, provenance = st.tabs([
         "Summary", "Detections & light curve", "Classifications", "Crossmatches", "Spectra",
         "Data products", "Semantic Records", "Provenance",
@@ -711,7 +915,7 @@ def render_object_portfolio(data: dict[str, Any], *, widget_key: str = "single")
         st.caption("Hybrid view: this portfolio's lightcurve together with its detection SemanticRecords.")
         render_photometry(data, frame, rejected_count, widget_key)
     with classification:
-        render_classification(data)
+        render_classification(data, widget_key=widget_key)
     with crossmatches:
         render_context(data)
     with spectra:

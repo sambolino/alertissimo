@@ -12,8 +12,7 @@ DEC = -6.0205001
 RADIUS_ARCSEC = 5.0
 LASAIR_SUMMARY_PARAMS = {
     "selected": (
-        "objects.objectId,objects.ramean,objects.decmean,objects.ncand,"
-        "objects.jdmin,objects.jdmax"
+        "objects.objectId,objects.ramean,objects.decmean,objects.jdmax"
     ),
     "tables": "objects",
     "limit": 100,
@@ -24,7 +23,7 @@ FIRST_PASS = f"""objects from ztf via lasair
 inside ({RA}, {DEC}, {RADIUS_ARCSEC}arcsec)
 with lightcurve via fink
 """
-CONTINUATION = """filter detection@ztf:fink.quality.real_bogus >= 0.8
+CONTINUATION = """filter measurement@ztf:fink.quality.real_bogus >= 0.8
 with lightcurve via lasair
 """
 

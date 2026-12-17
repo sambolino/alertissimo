@@ -1,5 +1,8 @@
 """Tests for the read-only orchestration-to-registry capability bridge."""
 
+from dataclasses import replace
+from datetime import timedelta
+
 from alertissimo.orchestration.ir import TargetSelector
 import pytest
 
@@ -28,6 +31,7 @@ from alertissimo.orchestration.ir.models import (
     SemanticSearchStep,
     Source,
     SqlQueryStep,
+    TimeContext,
     WorkflowIR,
 )
 from alertissimo.orchestration.validation import (
@@ -37,7 +41,7 @@ from alertissimo.orchestration.validation import (
 )
 
 
-def test_cone_and_sql_require_their_registered_operations():
+def test_cone_uses_recipes_and_untranslated_sql_defers():
     graph = build_capability_graph()
     cone = ConeSearchStep(
         semantic_type="summary", ra=1, dec=2, radius=3,
@@ -47,21 +51,30 @@ def test_cone_and_sql_require_their_registered_operations():
         semantic_type="summary", query="SELECT objectId",
         sources=[Source(broker="lasair", origin="ztf")],
     )
-    assert {op for item in candidate_capabilities(cone, graph)
-            for op in item.operation_types} >= {"cone_search"}
-    assert {op for item in candidate_capabilities(sql, graph)
-            for op in item.operation_types} >= {"sql_query"}
+    result = validate_step_capabilities(cone, graph)
+    assert result.status == "supported"
+    assert {item.endpoint for item in result.candidates} == {"cone"}
+    recipe, = result.source_results[0].recipes
+    assert recipe.op == "cone_search"
+    assert [call.endpoint for call in recipe.calls] == ["cone", "query"]
+    assert result.candidates[0].operation_types == ()
+    assert validate_step_capabilities(sql, graph).status == "deferred"
+    assert candidate_capabilities(sql, graph) == ()
 
 
-def test_semantic_search_checks_record_family_and_real_alerce_lsst_source():
+@pytest.mark.parametrize("mode", [None, "detection", "first", "last"])
+def test_semantic_search_checks_record_family_and_real_alerce_lsst_source(mode):
     graph = build_capability_graph()
     supported = SemanticSearchStep(
-        semantic_type="summary", criteria={"untranslated": True},
+        semantic_type="summary",
         sources=[Source(broker="alerce", origin="lsst")],
+        time_context=TimeContext(mode=mode, window=timedelta(days=1), relative_to="now") if mode else None,
     )
     unsupported = supported.model_copy(update={"semantic_type": "spectrum"})
     assert validate_step_capabilities(supported, graph).status == "supported"
     assert validate_step_capabilities(unsupported, graph).status == "unsupported"
+    untranslated = supported.model_copy(update={"criteria": {"untranslated": True}})
+    assert validate_step_capabilities(untranslated, graph).status == "deferred"
 
 
 def test_each_explicit_source_must_be_supported():
@@ -72,7 +85,7 @@ def test_each_explicit_source_must_be_supported():
     )
     result = validate_step_capabilities(step, graph)
     assert result.status == "unsupported"
-    assert [item.status for item in result.source_results] == ["supported", "unsupported"]
+    assert [item.status for item in result.source_results] == ["deferred", "unsupported"]
 
 
 def test_full_lightcurve_does_not_accept_a_component_only_endpoint():
@@ -119,45 +132,46 @@ def test_alerce_lsst_classification_retrieval_is_supported():
     assert classification.status == "supported"
 
 
-def test_lasair_ztf_classification_uses_generic_semantic_endpoints():
+def test_lasair_ztf_classification_uses_targeted_semantic_recipes():
     classification = validate_step_capabilities(
         GetClassificationStep(sources=[Source(broker="lasair", origin="ztf")]),
         build_capability_graph(),
     )
     assert classification.status == "supported"
-    assert {item.endpoint for item in classification.candidates} >= {
-        "object", "objects", "sherlock_position", "sherlock_objects",
-    }
+    assert {item.endpoint for item in classification.candidates} == {"objects"}
     assert all(
-        {"object_lookup", "context_lookup"}.intersection(item.operation_types)
+        "target_id" in item.binding_roles
         for item in classification.candidates
     )
 
 
-@pytest.mark.parametrize("step_type", [GetClassificationStep, GetCrossmatchStep])
-def test_lasair_sherlock_candidates_respect_target_cardinality(step_type):
+@pytest.mark.parametrize("origin,primary,associations", [
+    ("ztf", "objects", "sherlock_objects"),
+    ("lsst", "object", "sherlock_object"),
+])
+@pytest.mark.parametrize("target_count", [1, 2])
+def test_lasair_crossmatch_candidates_keep_the_full_recipe_at_each_cardinality(
+    origin, primary, associations, target_count,
+):
     graph = build_capability_graph()
-    ztf_source = [Source(broker="lasair", origin="ztf")]
-    scalar = validate_step_capabilities(
-        step_type(target=TargetSelector(ids=["A"], kind="object"), sources=ztf_source), graph
+    ids = ["A", "B"] if origin == "ztf" else ["313761042336317573", "313761042336317574"]
+    step = GetCrossmatchStep(
+        target=TargetSelector(ids=ids[:target_count], kind="object"),
+        sources=[Source(broker="lasair", origin=origin)],
     )
-    many = validate_step_capabilities(
-        step_type(target=TargetSelector(ids=["A", "B"], kind="object"), sources=ztf_source), graph
-    )
-    assert "sherlock_object" in {item.endpoint for item in scalar.candidates}
-    assert "sherlock_object" not in {item.endpoint for item in many.candidates}
-    assert {"objects", "sherlock_objects"} <= {
-        item.endpoint for item in many.candidates
-    }
-
-    lsst_many = validate_step_capabilities(
-        step_type(
-            target=TargetSelector(ids=["313761042336317573", "313761042336317574"], kind="object"),
-            sources=[Source(broker="lasair", origin="lsst")],
-        ),
-        graph,
-    )
-    assert {item.endpoint for item in lsst_many.candidates} == {"sherlock_object"}
+    result = validate_step_capabilities(step, graph)
+    assert result.status == "supported"
+    assert {item.endpoint for item in result.candidates} == {primary}
+    assert candidate_capabilities(step, graph) == result.candidates
+    source_result, = result.source_results
+    recipe, = source_result.recipes
+    assert recipe.op == "get_crossmatch"
+    assert [call.endpoint for call in recipe.calls] == [primary, associations]
+    assert all(call.required for call in recipe.calls)
+    # Batching describes physical calls, not competing semantic candidates.
+    sherlock = next(item for item in graph.endpoints_for("lasair", origin)
+                    if item.endpoint == associations)
+    assert sherlock.collection_binding_roles == (("target_id",) if origin == "ztf" else ())
 
 
 def test_lasair_sherlock_compiled_binding_roles():
@@ -172,7 +186,7 @@ def test_lasair_sherlock_compiled_binding_roles():
     assert capabilities[("ztf", "sherlock_objects")].binding_roles == ("target_id",)
     assert capabilities[("ztf", "sherlock_objects")].collection_binding_roles == ("target_id",)
     assert capabilities[("lsst", "sherlock_object")].binding_roles == ("target_id",)
-    assert capabilities[("lsst", "sherlock_object")].collection_binding_roles == ("target_id",)
+    assert capabilities[("lsst", "sherlock_object")].collection_binding_roles == ()
 
 
 def test_classification_retrieval_requires_semantic_capability():
@@ -196,8 +210,16 @@ def test_other_retrieval_rules_use_explicit_and_semantic_registry_evidence():
         GetCrossmatchStep(sources=[Source(broker="lasair", origin="ztf")]), graph
     )
     assert forced.status == crossmatch.status == "supported"
-    assert all("forced_photometry" in item.operation_types for item in forced.candidates)
-    assert any("context_lookup" in item.operation_types for item in crossmatch.candidates)
+    assert {item.endpoint for item in forced.candidates} == {"query_forced_photometry"}
+    recipe, = forced.source_results[0].recipes
+    assert recipe.op == "get_forced_photometry"
+    assert recipe.calls[0].endpoint == "query_forced_photometry"
+    assert {item.endpoint for item in crossmatch.candidates} == {"objects"}
+    recipe, = crossmatch.source_results[0].recipes
+    assert recipe.op == "get_crossmatch"
+    assert [call.endpoint for call in recipe.calls] == ["objects", "sherlock_objects"]
+    assert all(call.required for call in recipe.calls)
+    assert all(item.operation_types == () for item in crossmatch.candidates)
 
 
 def test_known_and_missing_data_products_report_cleanly():
@@ -207,6 +229,7 @@ def test_known_and_missing_data_products_report_cleanly():
     )
     spectrum = validate_step_capabilities(GetSpectrumStep(), graph)
     assert cutout.status == "supported"
+    assert {item.endpoint for item in cutout.candidates} == {"cutouts_array"}
     assert spectrum.status == "unsupported"
     assert "no compatible" in spectrum.source_results[0].reason
 
@@ -282,14 +305,31 @@ def test_multi_target_prefers_collection_but_allows_singular_fanout():
     assert {item.endpoint for item in fanned_out.candidates} == {"query_lightcurve"}
 
 
-def test_singular_endpoints_remain_supported_through_physical_fanout():
+def test_product_response_evidence_is_required_before_physical_fanout():
     graph = build_capability_graph()
     one = GetCutoutStep(target=TargetSelector(ids=["A"], kind="object"), sources=[Source(broker="fink", origin="ztf")])
     many = GetCutoutStep(target=TargetSelector(ids=["A", "B"], kind="object"), sources=one.sources)
-    assert validate_step_capabilities(one, graph).status == "supported"
-    result = validate_step_capabilities(many, graph)
-    assert result.status == "supported"
-    assert {item.endpoint for item in result.candidates} == {"cutouts"}
+    for step in (one, many):
+        result = validate_step_capabilities(step, graph)
+        assert result.status == "supported"
+        endpoint, = result.candidates
+        assert endpoint.endpoint == "cutouts_array"
+        assert endpoint.output_type == "object"
+        assert endpoint.output_format_params == ()
+
+    # Neither several target IDs nor mapped product fields can establish an
+    # unverified response shape or a dynamically selected image format.
+    for change in ({"output_type": "data_product"}, {"output_format_params": ("output-format",)}):
+        unverified = replace(graph, endpoint_capabilities=tuple(
+            replace(endpoint, **change)
+            if (endpoint.broker, endpoint.origin, endpoint.endpoint) == ("fink", "ztf", "cutouts_array")
+            else endpoint for endpoint in graph.endpoint_capabilities
+        ))
+        for step in (one, many):
+            result = validate_step_capabilities(step, unverified)
+            assert result.status == "deferred"
+            assert result.candidates == ()
+            assert "response shape/mode" in result.source_results[0].reason
 
     singular_product = EndpointCapability(
         "test", "ztf", "product", "/product", "GET",
@@ -348,3 +388,18 @@ def test_multi_target_spectrum_retains_semantic_absence_reason():
     result = validate_step_capabilities(GetSpectrumStep(target=TargetSelector(ids=["A", "B"], kind="object")), build_capability_graph())
     assert result.status == "unsupported"
     assert result.source_results[0].reason == "no compatible registered endpoint capability found"
+
+
+def test_missing_temporal_context_defers_only_a_family_the_recipe_can_produce():
+    graph = build_capability_graph()
+    graph = replace(graph, recipe_capabilities=tuple(
+        recipe for recipe in graph.recipe_capabilities
+        if (recipe.broker, recipe.origin, recipe.op) != ("alerce", "lsst", "semantic_search")
+        or recipe.time_selection is not None
+    ))
+    summary = SemanticSearchStep(semantic_type="summary", sources=[Source(broker="alerce", origin="lsst")])
+    result = validate_step_capabilities(summary, graph)
+    assert result.status == "deferred"
+    assert "matching time_context mode" in result.source_results[0].reason
+    absent = validate_step_capabilities(summary.model_copy(update={"semantic_type": "spectrum"}), graph)
+    assert absent.status == "unsupported" and absent.candidates == ()

@@ -95,10 +95,10 @@ def test_planner_keeps_one_ir_step_with_two_physical_plans():
     assert [plan.endpoint for plan in plans] == ["cone", "query"]
     assert [plan.required for plan in plans] == [True, False]
     assert plans[1].candidate_input_from_plan.plan_index == 0
+    assert plans[1].parameter_sources == {"conditions": "target_id"}
     assert plans[1].request_params == {
         "selected": (
-            "objects.objectId,objects.ramean,objects.decmean,objects.ncand,"
-            "objects.jdmin,objects.jdmax"
+            "objects.objectId,objects.ramean,objects.decmean,objects.jdmax"
         ),
         "tables": "objects",
         "limit": 100,
@@ -148,10 +148,12 @@ def test_staged_cone_query_consolidates_rich_summary_fields():
         for record in staged.normalized.steps[0].portfolios[0].records
         if record.semantic_type == "summary@ztf:lasair"
     ]
-    assert any(fields.get("detection_count") == 35 for fields in summary_fields)
+    assert all("detection_count" not in fields for fields in summary_fields)
     assert any(fields.get("position.ra") == 124.87996115142856 for fields in summary_fields)
-    assert any("time.first_mjd" in fields for fields in summary_fields)
+    assert all("time.first_mjd" not in fields for fields in summary_fields)
     assert any("time.last_mjd" in fields for fields in summary_fields)
+    receipt = staged.execution.steps[0].executions[1]
+    assert receipt.payload[0]["ncand"] == 35 and "jdmin" in receipt.payload[0]
 
 
 def test_failed_summary_query_preserves_thin_cone_results_with_warning():

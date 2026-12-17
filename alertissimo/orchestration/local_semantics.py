@@ -4,14 +4,17 @@ from __future__ import annotations
 
 from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
 from alertissimo.orchestration.derivation import derive_step_portfolios
-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, MatchStep
+from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, ExportStep, MatchStep, LightcurveStep, NotifyStep
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import (
     StepPortfolioResult,
     WorkflowPortfolioResult,
     consolidate_portfolios,
+    summary_object_identity,
+    apply_classification_selection,
 )
 from alertissimo.orchestration.runtime import StepRunState
+from alertissimo.orchestration.normalization.selection import apply_deferred_search_selection
 
 
 class LocalSemanticExecutionError(ValueError):
@@ -63,6 +66,11 @@ def _rematerialize_provider_step(
 ) -> None:
     """Rebuild one provider Step snapshot from its now-finalized semantic input."""
 
+    if (any(plan.discovery_evidence_from for plan in step_run.endpoint_plans)
+        and steps[step_index].materialized_portfolios is not None):
+        # Initial evidence was already composed and masked from its receipts by
+        # normalization; rebuilding it from partial calls would erase unknowns.
+        return
     reference = step_run.material_input_from
     if reference is None or not step_run.endpoint_plans:
         return
@@ -82,11 +90,29 @@ def _rematerialize_provider_step(
         step_index=step_index,
         executions=current.executions,
     )
+    if any(isinstance(path, tuple) and path[:1] == ("candidate",)
+           for plan in step_run.endpoint_plans for path in (plan.parameter_sources or {}).values()):
+        # Normalization already attached positional receipts, including empty
+        # calls, to their owners. Preserve that alignment as the source narrows.
+        surviving = {summary_object_identity(p) for p in source.portfolios} - {None}
+        steps[step_index] = StepPortfolioResult(
+            step_index=step_index, executions=current.executions,
+            materialized_portfolios=consolidate_portfolios(source.portfolios + tuple(
+                p for p in current.portfolios if summary_object_identity(p) in surviving)),
+        )
+        return
+    # The finalized source owns candidate membership for fresh calls as well as
+    # reused calls. Execution evidence remains complete and occurrence-local.
+    surviving = {summary_object_identity(portfolio) for portfolio in source.portfolios} - {None}
+    incoming = tuple(
+        portfolio for portfolio in own.portfolios
+        if summary_object_identity(portfolio) in surviving
+    )
     steps[step_index] = StepPortfolioResult(
         step_index=step_index,
         executions=current.executions,
         materialized_portfolios=consolidate_portfolios(
-            source.portfolios + own.portfolios
+            source.portfolios + incoming
         ),
     )
 
@@ -100,6 +126,10 @@ def _apply_confirmation(
 ) -> None:
     """Apply quorum to Confirm's own provider evidence without losing audit ownership."""
 
+    if (any(plan.discovery_evidence_from for plan in step_run.endpoint_plans)
+        and steps[step_index].materialized_portfolios is not None):
+        # The receipt-aware normalization owner has already resolved this quorum.
+        return
     reference = step_run.material_input_from
     if reference is None or reference.step_index >= step_index:
         raise LocalSemanticExecutionError(
@@ -124,10 +154,12 @@ def _apply_confirmation(
 
 def finalize_local_semantics(
     result: WorkflowPortfolioResult,
+    *, preserved_step_count: int = 0,
 ) -> WorkflowPortfolioResult:
     """Finalize local operations and semantic material lineage in workflow order.
 
-    Filter/Match remain execution-free local candidate operations. Derive is an
+    Filter and local-only Match remain execution-free candidate operations.
+    External Match owns cone-acquisition receipts before local positional matching. Derive is an
     execution-free material transform that owns a new occurrence-aligned Portfolio
     snapshot while leaving its input Step unchanged. Confirm is a hybrid semantic
     Step: its real provider executions are already normalized, then the local
@@ -141,6 +173,10 @@ def finalize_local_semantics(
 
     for step_index, step in enumerate(run.workflow.steps):
         step_run = run.steps[step_index]
+        if step_index < preserved_step_count:
+            if isinstance(step, (DeriveStep, MatchStep)):
+                run = _mark_succeeded(run, step_index)
+            continue
 
         if isinstance(step, ConfirmStep):
             if step_run.state is not StepRunState.SUCCEEDED:
@@ -153,7 +189,27 @@ def finalize_local_semantics(
                 step_run=step_run,
                 steps=steps,
             )
+            steps[step_index] = apply_deferred_search_selection(
+                run.workflow, steps[step_index],
+                {index: view for index, view in enumerate(steps[:step_index])}, run.steps,
+            )
             continue
+
+        if isinstance(step, LightcurveStep) and steps[step_index].materialized_portfolios is not None:
+            run = _mark_succeeded(run, step_index)
+            continue
+
+        if isinstance(step, (ExportStep, NotifyStep)):
+            reference = step_run.material_input_from
+            if reference is None or reference.step_index >= step_index:
+                raise LocalSemanticExecutionError(f"{step.op} step_index {step_index} requires earlier material")
+            steps[step_index] = StepPortfolioResult(
+                step_index=step_index, executions=(), materialized_portfolios=steps[reference.step_index].portfolios,
+            )
+            continue
+
+        if isinstance(step, MatchStep) and step.sources and steps[step_index].materialized_portfolios is not None:
+            continue  # Receipt-aware normalization resolves this before downstream Filters.
 
         if not isinstance(step, (DeriveStep, MatchStep)):
             _rematerialize_provider_step(
@@ -161,9 +217,11 @@ def finalize_local_semantics(
                 step_run=step_run,
                 steps=steps,
             )
+            steps[step_index] = apply_classification_selection(step, steps[step_index])
             continue
 
-        if step_run.state is not StepRunState.PLANNED:
+        expected = StepRunState.SUCCEEDED if isinstance(step, MatchStep) and step.sources else StepRunState.PLANNED
+        if step_run.state is not expected:
             raise LocalSemanticExecutionError(
                 f"local semantic step_index {step_index} must be planned before execution"
             )
@@ -193,6 +251,7 @@ def finalize_local_semantics(
                 step,
                 source,
                 step_index=step_index,
+                counterparts=steps[step_index] if step.sources else None,
             )
 
         run = _mark_succeeded(run, step_index)

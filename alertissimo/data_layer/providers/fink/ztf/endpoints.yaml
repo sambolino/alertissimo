@@ -3,6 +3,11 @@ origin: ztf
 baseurl: https://api.ztf.fink-portal.org
 endpoints:
   objects:
+    data_availability: "Database updated daily after the observing night"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    oldest_data_served: "2019-11-01 (documented start of the Fink ZTF archive)"
+    oldest_data_served_source: "https://fink-broker.org/news/2020-11-11-science-portal/"
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/objects
     method: GET
     description: Retrieve object data from the Fink/ZTF database based on their name
@@ -51,9 +56,7 @@ endpoints:
       type: array
       item: alert_row
     operation_types:
-    - object_lookup
     - object_history
-    - lightcurve
     server_filters:
     - objectId
     - withupperlim
@@ -64,6 +67,11 @@ endpoints:
       supports_columns: true
       param: columns
   conesearch:
+    data_availability: "Database updated daily after the observing night"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    oldest_data_served: "2019-11-01 (documented start of the Fink ZTF archive)"
+    oldest_data_served_source: "https://fink-broker.org/news/2020-11-11-science-portal/"
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/conesearch
     method: GET
     description: Retrieve object data from the Fink/ZTF database based on their coordinates
@@ -123,10 +131,11 @@ endpoints:
         default: json
         description: Output format
     output:
+      warnings:
+        - "provider_truncation_possible: fink/ztf/conesearch; Fink limits cone-scan alert rows per HEALPix pixel (n=10000 sent) before grouping and spatial filtering, without an overflow flag; the result may be incomplete."
       type: array
       item: alert_row
     operation_types:
-    - spatial_search
     - alert_search
     server_filters:
     - ra
@@ -141,6 +150,9 @@ endpoints:
       supports_columns: true
       param: columns
   latests:
+    data_availability: "Database updated daily after the observing night"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/latests
     method: GET
     description: Retrieve object data from the Fink/ZTF database based on their Fink derived class
@@ -165,15 +177,26 @@ endpoints:
         type: integer
         default: 100
         description: Last N alerts to transfer between stopping date and starting date.
+        role: result_limit
       startdate:
         required: false
         type: string
         default: '2019-11-01 00:00:00'
         description: Starting date in UTC (iso, jd, or MJD).
+        bind: time_context
+        binding:
+          adapter: alertissimo.data_layer.transforms.temporal:time_bound
+          # The class index scans decimal JD row-key prefixes. Overfetch at
+          # both edges; the temporal recipe rechecks the exact closed window.
+          adapter_options: {bound: start, encoding: utc_iso, padding_seconds: 10800}
       stopdate:
         required: false
         type: string
         description: Stopping date in UTC (iso, jd, or MJD). If omitted, Fink uses the current time.
+        bind: time_context
+        binding:
+          adapter: alertissimo.data_layer.transforms.temporal:time_bound
+          adapter_options: {bound: end, encoding: utc_iso, padding_seconds: 10800}
       color:
         required: false
         type: boolean
@@ -194,13 +217,10 @@ endpoints:
         - votable
         default: json
         description: Output format
+        role: output_format
     output:
       type: array
       item: alert_row
-    operation_types:
-    - class_tag_search
-    - latest_alert_search
-    - alert_search
     server_filters:
     - class
     - trend
@@ -213,6 +233,9 @@ endpoints:
       supports_columns: true
       param: columns
   anomaly:
+    data_availability: "Database updated daily after the observing night"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/anomaly
     method: GET
     description: Retrieve alerts tagged as anomaly from the Fink/ZTF database
@@ -223,16 +246,25 @@ endpoints:
         required: false
         type: integer
         default: 10
+        role: result_limit
         description: Last N alerts to transfer between stop and start date (going from most recent to older alerts).
       start_date:
         required: false
         type: string
         default: '2019-11-01'
-        description: '[Optional] Start date in UTC YYYY-MM-DD.'
+        description: First included UTC calendar day (YYYY-MM-DD).
+        bind: time_context
+        binding:
+          adapter: alertissimo.data_layer.transforms.temporal:time_bound
+          adapter_options: {bound: start, encoding: utc_date}
       stop_date:
         required: false
         type: string
-        description: '[Optional] Stop date in UTC YYYY-MM-DD. If omitted, Fink uses the current date.'
+        description: Last included UTC calendar day (YYYY-MM-DD).
+        bind: time_context
+        binding:
+          adapter: alertissimo.data_layer.transforms.temporal:time_bound
+          adapter_options: {bound: end, encoding: utc_date}
       columns:
         required: false
         type: string
@@ -248,6 +280,7 @@ endpoints:
         - votable
         default: json
         description: Output format
+        role: output_format
     output:
       type: array
       item: alert_row
@@ -263,6 +296,7 @@ endpoints:
       supports_columns: true
       param: columns
   cutouts:
+    citations: [none]
     path: /api/v1/cutouts
     method: GET
     description: Retrieve cutout data from the Fink/ZTF datalake
@@ -273,6 +307,7 @@ endpoints:
         required: true
         type: string
         description: ZTF Object ID
+        bind: target_id
       kind:
         required: false
         type: string
@@ -292,6 +327,7 @@ endpoints:
         - array
         default: PNG
         description: PNG[default], FITS, array
+        role: output_format
       candid:
         required: false
         type: string
@@ -332,14 +368,7 @@ endpoints:
     output:
       type: data_product
       item: cutout
-    notes: '- output-format=PNG or FITS returns URL to image
-
-      - output-format=array returns 2D array as shown
-
-      '
-    operation_types:
-    - data_product_lookup
-    - cutout
+    notes: PNG and FITS modes return file bytes. Array mode returns a JSON object with named stamp arrays; kind=All returns all three.
     server_filters:
     - objectId
     - kind
@@ -347,7 +376,47 @@ endpoints:
     post_filter: false
     projection:
       supports_columns: false
+  cutouts_array:
+    citations: [none]
+    path: /api/v1/cutouts
+    method: GET
+    description: Verified JSON mode of the existing cutouts route; all three raw image stamps for the latest archived alert of one object.
+    transport:
+      kind: rest
+      fixed_params:
+        kind: All
+        output-format: array
+    params:
+      objectId:
+        required: true
+        type: string
+        bind: target_id
+        description: ZTF object identifier; each request belongs to this object.
+      kind:
+        required: false
+        type: string
+        enum: [All]
+        description: Fixed bundle of Science, Template and Difference stamps.
+      output-format:
+        required: false
+        type: string
+        enum: [array]
+        description: Fixed JSON object containing the three raw image matrices.
+    output:
+      type: object
+      item: cutout_bundle
+      required_matrices:
+      - b:cutoutScience_stampData
+      - b:cutoutTemplate_stampData
+      - b:cutoutDifference_stampData
+    server_filters: [objectId, kind]
+    post_filter: false
+    projection:
+      supports_columns: false
   sso:
+    data_availability: "Database updated daily after the observing night"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [fink_science, cds_xmatch, miriade, shg1g2]
     path: /api/v1/sso
     method: GET
     description: Retrieve Solar System data from the Fink/ZTF database based on their ID
@@ -410,6 +479,7 @@ endpoints:
       supports_columns: true
       param: columns
   statistics:
+    citations: [none]
     path: /api/v1/statistics
     method: GET
     description: Get statistics about Fink and the ZTF alert stream
@@ -458,6 +528,7 @@ endpoints:
       supports_columns: true
       param: columns
   resolver:
+    citations: [simbad, ssodnet, tns]
     path: /api/v1/resolver
     method: GET
     description: Explore existing names for a given object

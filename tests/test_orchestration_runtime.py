@@ -184,7 +184,7 @@ def _candidate_portfolio(execution: ExecutionResult, object_id: str) -> Portfoli
 
 
 def _install_origin_routing_normalization(monkeypatch):
-    def fake_normalize(execution, *, validate_semantic_model=True):
+    def fake_normalize(execution, *, validate_semantic_model=True, diagnostics=None):
         del validate_semantic_model
         return tuple(
             _candidate_portfolio(execution, object_id)

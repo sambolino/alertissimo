@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
 import os
+import re
 from time import perf_counter
 from typing import Any, Callable, Mapping
 
@@ -11,24 +13,36 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 
 from .ids import new_internal_execution_id
 from .models import EndpointSpec, ExecutionResult, TransportResult
-from .policy import ExecutionPolicy, load_execution_policy
+from .policy import EndpointPaginationError, ExecutionPolicy, ExecutionPolicyLimitError, load_execution_policy
 from .registry import EndpointRegistry
-from .transports import PythonClientTransport, RestTransport
+from .transports import PythonClientTransport, RestTransport, http_error_detail
 
 
 class MissingEndpointCredentialError(RuntimeError):
     """A required physical endpoint credential could not be resolved."""
 
 
-class EndpointPaginationError(RuntimeError):
-    """A declared page-based endpoint could not be exhausted safely."""
-
-
-class ExecutionPolicyLimitError(EndpointPaginationError):
-    """A physical execution reached a configured operational safety limit."""
+class ProviderLimitMismatchError(EndpointPaginationError):
+    """The provider rejected the declared physical page-size contract."""
 
 
 class RegistryEndpointExecutor:
+    @staticmethod
+    def _check_required_matrices(spec: EndpointSpec, result: TransportResult) -> None:
+        """Guard opt-in JSON image products without modifying their pixels."""
+        if not spec.required_matrices:
+            return
+        context = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
+        if not isinstance(result.payload, Mapping):
+            raise ValueError(f"{context}: required matrices need a JSON object response")
+        for name in spec.required_matrices:
+            matrix = result.payload.get(name)
+            if (not isinstance(matrix, (list, tuple)) or not matrix
+                or not isinstance(matrix[0], (list, tuple)) or not matrix[0]
+                or any(not isinstance(row, (list, tuple)) or len(row) != len(matrix[0]) for row in matrix)
+                or any(value is not None and type(value) not in (int, float) for row in matrix for value in row)):
+                raise ValueError(f"{context}: missing or malformed required matrix {name!r}")
+
     def __init__(
         self,
         registry: EndpointRegistry | None = None,
@@ -37,13 +51,13 @@ class RegistryEndpointExecutor:
         policy: ExecutionPolicy | None = None,
     ) -> None:
         self.registry = registry or EndpointRegistry()
+        self.policy = policy or load_execution_policy()
         self.transports = {
             "rest": RestTransport(),
-            "python_client": PythonClientTransport(),
+            "python_client": PythonClientTransport(self.policy),
             **dict(transports or {}),
         }
         self.execution_id_factory = execution_id_factory
-        self.policy = policy or load_execution_policy()
 
     @staticmethod
     def _validated_params(
@@ -57,7 +71,7 @@ class RegistryEndpointExecutor:
             contract = contract or {}
             if name not in validated and "default" in contract:
                 validated[name] = contract["default"]
-            if contract.get("required") is True and name not in validated:
+            if contract.get("required") is True and name not in validated and name not in spec.fixed_params:
                 raise ValueError(f"missing required endpoint parameter: {name}")
         # Fixed values are executor-owned and are deliberately applied last.
         validated.update(spec.fixed_params)
@@ -110,6 +124,55 @@ class RegistryEndpointExecutor:
             return None
         return "page", "page_size" if "page_size" in pagination else None
 
+    @staticmethod
+    def _offset_parameters(spec: EndpointSpec) -> tuple[str, str] | None:
+        pagination = {
+            name for name, contract in spec.params.items()
+            if (contract or {}).get("role") == "pagination"
+        }
+        if not pagination.intersection({"offset", "limit"}):
+            return None
+        if not {"offset", "limit"} <= pagination or "page" in pagination:
+            raise EndpointPaginationError(
+                "offset pagination requires a declared limit/offset pair without page pagination"
+            )
+        return "offset", "limit"
+
+    @staticmethod
+    def _offset_controls(
+        spec: EndpointSpec, params: Mapping[str, Any], *, explicit_offset: bool,
+    ) -> tuple[int, int] | None:
+        names = RegistryEndpointExecutor._offset_parameters(spec)
+        if names is None or explicit_offset:
+            return None
+        offset_name, limit_name = names
+        offset, limit = params.get(offset_name, 0), params.get(limit_name)
+        if type(offset) is not int or offset < 0 or type(limit) is not int or limit <= 0:
+            raise EndpointPaginationError("offset must be a non-negative integer and limit a positive integer")
+        # Some APIs silently clamp a requested page according to account class.
+        # A shorter page could then look exhausted. The declaration records a
+        # universally safe auto-paging size, not a false absolute API maximum.
+        ceiling = (spec.params[limit_name] or {}).get("auto_page_size_max")
+        if ceiling is not None:
+            if type(ceiling) is not int or ceiling <= 0:
+                raise EndpointPaginationError("auto_page_size_max must be a positive integer")
+            if limit > ceiling:
+                raise EndpointPaginationError(
+                    f"automatic offset pagination requires {limit_name} <= "
+                    f"auto_page_size_max={ceiling}; the provider may clamp larger pages. "
+                    "Use a safe page size, or select an explicit offset for one bounded response."
+                )
+        return offset, limit
+
+    @staticmethod
+    def automatic_page_size(spec: EndpointSpec, name: str, default: int) -> int:
+        contract = spec.params[name]
+        size = contract.get("auto_page_size", default)
+        ceiling = contract.get("auto_page_size_max", size)
+        if type(size) is not int or size <= 0 or type(ceiling) is not int or ceiling <= 0:
+            raise EndpointPaginationError("automatic page size and ceiling must be positive integers")
+        return min(size, ceiling)
+
     def _auto_paginated_params(
         self,
         spec: EndpointSpec,
@@ -132,22 +195,24 @@ class RegistryEndpointExecutor:
         if caller_supplied_page or page_parameters is None:
             return prepared
         _, page_size_param = page_parameters
-        if page_size_param is None or page_size_param in prepared:
+        if page_size_param is None:
             return prepared
-
-        contract = spec.params.get(page_size_param) or {}
-        auto_page_size = contract.get(
-            "auto_page_size", self.policy.default_auto_page_size
-        )
-        if isinstance(auto_page_size, bool):
-            raise EndpointPaginationError("auto_page_size must be a positive integer")
-        try:
-            auto_page_size = int(auto_page_size)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise EndpointPaginationError("auto_page_size must be a positive integer") from exc
-        if auto_page_size <= 0:
-            raise EndpointPaginationError("auto_page_size must be a positive integer")
-        prepared[page_size_param] = auto_page_size
+        if page_size_param in prepared:
+            size = prepared[page_size_param]
+            ceiling = spec.params[page_size_param].get("auto_page_size_max")
+            if type(size) is not int or size <= 0:
+                raise EndpointPaginationError(f"{page_size_param} must be a positive integer")
+            if ceiling is not None and (type(ceiling) is not int or ceiling <= 0):
+                raise EndpointPaginationError("auto_page_size_max must be a positive integer")
+            if ceiling is not None and size > ceiling:
+                raise EndpointPaginationError(
+                    f"automatic pagination requires {page_size_param} <= "
+                    f"auto_page_size_max={ceiling}. Use a safe page size or select an explicit page."
+                )
+        else:
+            prepared[page_size_param] = self.automatic_page_size(
+                spec, page_size_param, self.policy.default_auto_page_size,
+            )
         return prepared
 
     @staticmethod
@@ -157,11 +222,38 @@ class RegistryEndpointExecutor:
         params: Mapping[str, Any],
         headers: Mapping[str, str] | None,
     ) -> TransportResult:
-        result = (
-            transport.execute(spec, params, headers)
-            if headers is not None
-            else transport.execute(spec, params)
-        )
+        try:
+            result = (
+                transport.execute(spec, params, headers)
+                if headers is not None
+                else transport.execute(spec, params)
+            )
+        except Exception as error:
+            limits = {
+                name: ceiling for name, contract in spec.params.items()
+                if name in params and (ceiling := (contract or {}).get("auto_page_size_max")) is not None
+            }
+            lasair_query = spec.broker == "lasair" and spec.endpoint == "query"
+            if not limits and not lasair_query:
+                raise
+            status, detail = http_error_detail(error)
+            if lasair_query and status == 400:
+                try:
+                    payload = json.loads(detail)
+                except json.JSONDecodeError:
+                    payload = None
+                if isinstance(payload, dict) and isinstance(payload.get("error"), str):
+                    # Lasair can echo the SQL, including LIMIT, in its query error.
+                    raise ValueError(f"Lasair rejected the query (HTTP 400): {payload['error']}") from error
+            if status is not None and 400 <= status < 500 and status != 429:
+                for name, ceiling in limits.items():
+                    if re.search(rf"\b{re.escape(name)}\b", detail):
+                        route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
+                        raise ProviderLimitMismatchError(
+                            f"provider_limit_mismatch: {route} returned HTTP {status} for "
+                            f"{name}={params[name]} (declared maximum {ceiling})."
+                        ) from error
+            raise
         if not isinstance(result, TransportResult):
             raise TypeError("endpoint transports must return TransportResult")
         return result
@@ -198,9 +290,68 @@ class RegistryEndpointExecutor:
             "automatic pagination reached configured execution-policy limit "
             f"max_auto_pages={self.policy.max_auto_pages} for "
             f"{spec.broker}/{spec.origin}/{spec.endpoint}; policy source: "
-            f"{self.policy.source_path}. Refine the query or deliberately change "
+            f"{self.policy.source_path}. Please narrow your search or deliberately change "
             "the physical execution policy; results are not silently truncated."
         )
+
+    @staticmethod
+    def _json_result_limit(
+        spec: EndpointSpec, params: Mapping[str, Any],
+    ) -> tuple[str, int] | None:
+        """Read an opt-in ceiling for a non-paginated JSON array response.
+
+        This detects saturation only. Fewer returned rows do not by themselves
+        prove population completeness: provider-side grouping and post-filters
+        still need separate admission evidence. Explicit raw export modes retain
+        their physical one-response behavior and have no row-count guarantee.
+        """
+        names = [
+            name for name, contract in spec.params.items()
+            if (contract or {}).get("role") == "result_limit"
+        ]
+        if not names:
+            return None
+        if (
+            len(names) != 1 or RegistryEndpointExecutor._page_parameters(spec)
+            or RegistryEndpointExecutor._offset_parameters(spec)
+        ):
+            raise EndpointPaginationError(
+                "result_limit requires one ceiling on a non-paginated JSON array"
+            )
+        name, = names
+        value = params.get(name)
+        if isinstance(value, str) and value.isascii() and value.isdecimal():
+            value = int(value)
+        if type(value) is not int or value <= 0:
+            raise EndpointPaginationError(f"result_limit parameter {name!r} must be a positive integer")
+        if any(
+            (contract or {}).get("role") == "output_format"
+            and params.get(parameter) != "json"
+            for parameter, contract in spec.params.items()
+        ):
+            return None
+        return name, value
+
+    @staticmethod
+    def _check_result_limit(
+        spec: EndpointSpec, result: TransportResult, limit: tuple[str, int] | None,
+    ) -> None:
+        if limit is None:
+            return
+        context = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
+        if not isinstance(result.payload, list):
+            raise EndpointPaginationError(
+                f"cannot verify result_limit for {context}: expected a JSON array"
+            )
+        name, ceiling = limit
+        if len(result.payload) >= ceiling:
+            raise EndpointPaginationError(
+                f"incomplete result from {context}: returned {len(result.payload)} rows "
+                f"at the physical ceiling {name}={ceiling}; completeness cannot be "
+                "established. Please narrow your search by shortening the time window "
+                "or tightening the query. No successful "
+                "partial result is returned."
+            )
 
     def _execute_with_pagination(
         self,
@@ -329,6 +480,42 @@ class RegistryEndpointExecutor:
 
         return first
 
+    def _execute_with_offsets(
+        self, transport: Any, spec: EndpointSpec, params: Mapping[str, Any],
+        headers: Mapping[str, str] | None, controls: tuple[int, int],
+    ) -> TransportResult:
+        """Exhaust a declared JSON-array offset query as one logical execution.
+
+        Stable ordering and a consistent provider population remain caller/query
+        obligations. Offset mechanics alone do not provide snapshot isolation.
+        """
+        offset, limit = controls
+        results: list[TransportResult] = []
+        merged: list[Any] = []
+        while True:
+            if len(results) >= self.policy.max_auto_pages:
+                raise self._policy_limit_error(spec)
+            page_params = {**params, "offset": offset}
+            result = self._call_transport(transport, spec, page_params, headers)
+            payload = result.payload
+            if not isinstance(payload, list):
+                raise EndpointPaginationError(
+                    f"offset pagination expected a JSON array for "
+                    f"{spec.broker}/{spec.origin}/{spec.endpoint} at offset {offset}"
+                )
+            if len(payload) > limit:
+                raise EndpointPaginationError("offset response exceeded the requested limit")
+            if payload and any(payload == prior.payload for prior in results):
+                raise EndpointPaginationError(f"offset pagination repeated page content at offset {offset}")
+            results.append(result)
+            merged.extend(payload)
+            if len(payload) < limit:
+                return self._merge_transport_results(
+                    results[0], result, payload=merged,
+                    raw_size_bytes=self._summed_raw_size(results),
+                )
+            offset += limit
+
     def execute(
         self,
         broker: str,
@@ -346,18 +533,28 @@ class RegistryEndpointExecutor:
             validated,
             caller_supplied_page=caller_supplied_page,
         )
+        explicit_offset = "offset" in supplied or "offset" in spec.fixed_params
+        offset_controls = self._offset_controls(spec, validated, explicit_offset=explicit_offset)
+        result_limit = self._json_result_limit(spec, validated)
         resolved_headers = self._resolved_headers(spec, headers)
         execution_id = self.execution_id_factory()
         started = datetime.now(timezone.utc)
         timer = perf_counter()
         transport = self.transports[spec.transport_kind]
-        transport_result = self._execute_with_pagination(
-            transport,
-            spec,
-            validated,
-            resolved_headers,
-            caller_supplied_page=caller_supplied_page,
-        )
+        if offset_controls is not None:
+            transport_result = self._execute_with_offsets(
+                transport, spec, validated, resolved_headers, offset_controls,
+            )
+        else:
+            transport_result = self._execute_with_pagination(
+                transport,
+                spec,
+                validated,
+                resolved_headers,
+                caller_supplied_page=caller_supplied_page,
+            )
+        self._check_result_limit(spec, transport_result, result_limit)
+        self._check_required_matrices(spec, transport_result)
         elapsed_ms = (perf_counter() - timer) * 1000
         finished = datetime.now(timezone.utc)
         provenance = InternalExecutionProvenance(

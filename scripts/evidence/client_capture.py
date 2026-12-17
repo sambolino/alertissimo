@@ -61,8 +61,20 @@ def jsonable(value: Any) -> Any:
             return jsonable(value.to_dict(orient="records"))
         except TypeError:
             return jsonable(value.to_dict())
+    if hasattr(value, "unit") and hasattr(value, "value"):
+        # astropy Quantity/Angle: item() returns another Quantity, so keep the number and its unit.
+        return {"value": jsonable(value.value), "unit": str(value.unit)}
+    if hasattr(value, "ra") and hasattr(value, "dec") and hasattr(value, "frame"):
+        # astropy SkyCoord
+        return {"ra": jsonable(value.ra), "dec": jsonable(value.dec), "frame": str(value.frame.name)}
+    if hasattr(value, "tolist"):
+        listed = value.tolist()
+        if not isinstance(listed, type(value)):
+            return jsonable(listed)
     if hasattr(value, "item"):
-        return jsonable(value.item())
+        item = value.item()
+        if not isinstance(item, type(value)):
+            return jsonable(item)
     if hasattr(value, "__dict__"):
         return {
             k: jsonable(v)

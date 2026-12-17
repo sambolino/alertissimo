@@ -5,7 +5,51 @@ transport_defaults:
   kind: rest
   request_encoding: form
 endpoints:
+  topic:
+    citations: [none]
+    description: Consume a saved Lasair filter as discovery triggers.
+    transport:
+      kind: kafka
+      url: lasair-lsst-kafka_pub.lsst.ac.uk:9092
+    stream_retention: "Approximately 7 days"
+    stream_retention_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/alert-streams.html"
+    output:
+      type: object
+      item: filter_trigger
+    projection: {supports_columns: false}
+
+  latest_image_links:
+    citations: [none]
+    path: alertissimo.data_layer.execution.transports.lasair_latest_image_links
+    method: python
+    description: Retrieve verified cutout links for the latest detection of one LSST object.
+    transport:
+      kind: python
+      fixed_params:
+        survey: lsst
+        archive_urls:
+          - https://lasair.lsst.ac.uk/fits/
+          - https://lasair-lsst.lsst.ac.uk/fits/
+          - https://api.lasair.lsst.ac.uk/fits/
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+    params:
+      objectId:
+        type: string
+        required: true
+        bind: target_id
+        description: Survey object identifier for the source history and its latest cutouts.
+    output:
+      type: object
+      item: cutout_links
+    server_filters: [objectId]
+    post_filter: false
+    projection: {supports_columns: false}
+
   object:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+    citations: [sherlock, tns]
     path: /api/object/
     method: POST
     description: Retrieve one Rubin/LSST diaObject and its optional Lasair context.
@@ -30,15 +74,15 @@ endpoints:
         description: Include Lasair-added Sherlock, TNS, annotation, and image-url context.
     output:
       type: object
-    operation_types:
-    - object_lookup
-    - lightcurve_lookup
     server_filters:
     - objectId
     - lasair_added
     projection:
       supports_columns: false
   cone:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+    citations: [none]
     path: /api/cone/
     method: POST
     description: Search LSST diaObjects around a sky position. The live service returns an object wrapper whose keys depend
@@ -74,8 +118,6 @@ endpoints:
         description: 'Cone request type: nearest, all, or count.'
     output:
       type: object
-    operation_types:
-    - cone_search
     server_filters:
     - ra
     - dec
@@ -84,6 +126,9 @@ endpoints:
     projection:
       supports_columns: false
   query:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+    citations: [none]
     path: /api/query/
     method: POST
     description: Run a physical SQL-like query over Lasair LSST tables.
@@ -100,21 +145,41 @@ endpoints:
       conditions:
         required: true
         type: string
+        bind: target_id
+        binding:
+          collection: adapter
+          max_items: 100
+          adapter: alertissimo.data_layer.transforms.sql:string_membership_condition
+          adapter_options:
+            column: objects.diaObjectId
+            value_pattern: '^\d+$'
+          time_context:
+            adapter: alertissimo.data_layer.transforms.sql:time_window_condition
+            adapter_options:
+              first_column: objects.firstDiaSourceMjdTai
+              last_column: objects.lastDiaSourceMjdTai
+              subtract: 0
+              order_by: objects.diaObjectId
+              time_scale: tai
         description: SQL WHERE criteria without the WHERE keyword.
       limit:
         required: false
         type: integer
         default: 1000
-        description: Maximum number of records to return.
+        role: pagination
+        auto_page_size_max: 1000
+        description: Safe automatic page size of 1000, the documented Lasair query default (Lasair API 4.1.0, reviewed 2026-12-13). Account-specific limits can be higher.
       offset:
         required: false
         type: integer
         default: 0
+        role: pagination
         description: Offset of the first returned record.
     output:
       type: array
     operation_types:
     - sql_query
+    - native_search
     server_filters:
     - selected
     - tables
@@ -125,18 +190,19 @@ endpoints:
       supports_columns: true
       param: selected
   sherlock_object:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+    citations: [sherlock]
     path: /api/sherlock/object/
     method: POST
-    description: Retrieve Sherlock context for one or more comma-separated LSST diaObjectIds.
+    description: Retrieve Sherlock context for one LSST diaObjectId per request.
     headers: *id001
     params:
       objectId:
         required: true
         type: string
         bind: target_id
-        binding:
-          collection: csv
-        description: One or more comma-separated LSST diaObjectIds.
+        description: A single integer diaObjectId, sent as text in the form body.
       lite:
         required: false
         type: boolean
@@ -144,14 +210,15 @@ endpoints:
         description: Return lite Sherlock context when true.
     output:
       type: object
-    operation_types:
-    - context_lookup
     server_filters:
     - objectId
     - lite
     projection:
       supports_columns: false
   sherlock_position:
+    rate_limit: "100 calls per hour per standard API account"
+    rate_limit_source: "https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html"
+    citations: [sherlock]
     path: /api/sherlock/position/
     method: POST
     description: Retrieve Sherlock context at an LSST sky position.

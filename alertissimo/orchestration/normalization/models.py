@@ -275,6 +275,32 @@ class WorkflowPortfolioResult:
     run: WorkflowRun
     steps: tuple[StepPortfolioResult, ...]
 
+    def found_by(self, portfolio: Portfolio) -> tuple[str, ...]:
+        """Brokers whose root discovery executions returned this exact survey/ID."""
+        from alertissimo.orchestration.ir import SearchStep, LookupStep
+        identity = summary_object_identity(portfolio)
+        if identity is None:
+            return ()
+        for index, step in enumerate(self.run.workflow.steps):
+            if not isinstance(step, (SearchStep, LookupStep)):
+                continue
+            owner = self.run.steps[index]
+            indexes = owner.execution_plan_indexes or tuple(range(len(owner.execution_ids)))
+            root_ids = {
+                execution_id for execution_id, plan_index in zip(owner.execution_ids, indexes)
+                if plan_index < len(owner.endpoint_plans)
+                and owner.endpoint_plans[plan_index].candidate_input_from_plan is None
+            }
+            return tuple(sorted({
+                execution.broker
+                for group in self.steps[index].executions if group.execution_id in root_ids
+                for candidate in group.portfolios if summary_object_identity(candidate) == identity
+                for execution in candidate.executions
+                if execution.internal_execution_id.value == group.execution_id
+                and execution.origin == identity[0]
+            }))
+        return ()
+
 
 __all__ = [
     "ExecutionPortfolioResult",

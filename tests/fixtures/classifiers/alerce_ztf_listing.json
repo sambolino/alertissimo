@@ -1,0 +1,234 @@
+{
+  "source": "https://api.alerce.online/ztf/v1/classifiers",
+  "captured_at": "2026-12-01T02:55:20.447136+00:00",
+  "payload": [
+    {
+      "classifier_name": "lc_classifier_transient",
+      "classifier_version": "hierarchical_random_forest_1.0.0",
+      "classes": [
+        "SNIa",
+        "SNIbc",
+        "SNII",
+        "SLSN"
+      ]
+    },
+    {
+      "classifier_name": "lc_classifier_stochastic",
+      "classifier_version": "hierarchical_random_forest_1.0.0",
+      "classes": [
+        "QSO",
+        "AGN",
+        "Blazar",
+        "CV/Nova",
+        "YSO"
+      ]
+    },
+    {
+      "classifier_name": "lc_classifier_periodic",
+      "classifier_version": "hierarchical_random_forest_1.0.0",
+      "classes": [
+        "LPV",
+        "E",
+        "DSCT",
+        "RRL",
+        "CEP",
+        "Periodic-Other"
+      ]
+    },
+    {
+      "classifier_name": "LC_classifier_ATAT_forced_phot(beta)",
+      "classifier_version": "beta",
+      "classes": [
+        "SNIa",
+        "SNIbc",
+        "SNIIb",
+        "SNII",
+        "SNIIn",
+        "SLSN",
+        "TDE",
+        "Microlensing",
+        "QSO",
+        "AGN",
+        "Blazar",
+        "YSO",
+        "CV/Nova",
+        "LPV",
+        "EA",
+        "EB/EW",
+        "Periodic-Other",
+        "RSCVn",
+        "CEP",
+        "RRLab",
+        "RRLc",
+        "DSCT"
+      ]
+    },
+    {
+      "classifier_name": "LC_classifier_BHRF_forced_phot(beta)",
+      "classifier_version": "beta",
+      "classes": [
+        "SNIa",
+        "SNIbc",
+        "SNIIb",
+        "SNII",
+        "SNIIn",
+        "SLSN",
+        "TDE",
+        "Microlensing",
+        "QSO",
+        "AGN",
+        "Blazar",
+        "YSO",
+        "CV/Nova",
+        "LPV",
+        "EA",
+        "EB/EW",
+        "Periodic-Other",
+        "RSCVn",
+        "CEP",
+        "RRLab",
+        "RRLc",
+        "DSCT"
+      ]
+    },
+    {
+      "classifier_name": "lc_classifier",
+      "classifier_version": "hierarchical_random_forest_1.0.0",
+      "classes": [
+        "SNIa",
+        "SNIbc",
+        "SNII",
+        "SLSN",
+        "QSO",
+        "AGN",
+        "Blazar",
+        "CV/Nova",
+        "YSO",
+        "LPV",
+        "E",
+        "DSCT",
+        "RRL",
+        "CEP",
+        "Periodic-Other"
+      ]
+    },
+    {
+      "classifier_name": "lc_classifier_top",
+      "classifier_version": "hierarchical_random_forest_1.0.0",
+      "classes": [
+        "Transient",
+        "Stochastic",
+        "Periodic"
+      ]
+    },
+    {
+      "classifier_name": "stamp_classifier",
+      "classifier_version": "stamp_classifier_1.0.0",
+      "classes": [
+        "SN",
+        "AGN",
+        "VS",
+        "asteroid",
+        "bogus"
+      ]
+    },
+    {
+      "classifier_name": "stamp_classifier",
+      "classifier_version": "stamp_classifier_1.0.4",
+      "classes": [
+        "SN",
+        "AGN",
+        "VS",
+        "asteroid",
+        "bogus"
+      ]
+    },
+    {
+      "classifier_name": "lc_classifier_BHRF_forced_phot",
+      "classifier_version": "2.1.0",
+      "classes": [
+        "SNIa",
+        "SESN",
+        "SNII",
+        "SNIIn",
+        "SLSN",
+        "TDE",
+        "Microlensing",
+        "QSO",
+        "AGN",
+        "Blazar",
+        "YSO",
+        "CV/Nova",
+        "LPV",
+        "EA",
+        "EB/EW",
+        "Periodic-Other",
+        "RSCVn",
+        "CEP",
+        "RRLab",
+        "RRLc",
+        "DSCT"
+      ]
+    },
+    {
+      "classifier_name": "lc_classifier_BHRF_forced_phot_top",
+      "classifier_version": "2.1.0",
+      "classes": [
+        "Transient",
+        "Stochastic",
+        "Periodic"
+      ]
+    },
+    {
+      "classifier_name": "lc_classifier_BHRF_forced_phot_periodic",
+      "classifier_version": "2.1.0",
+      "classes": [
+        "LPV",
+        "EA",
+        "EB/EW",
+        "Periodic-Other",
+        "RSCVn",
+        "CEP",
+        "RRLab",
+        "RRLc",
+        "DSCT"
+      ]
+    },
+    {
+      "classifier_name": "lc_classifier_BHRF_forced_phot_stochastic",
+      "classifier_version": "2.1.0",
+      "classes": [
+        "Microlensing",
+        "QSO",
+        "AGN",
+        "Blazar",
+        "YSO",
+        "CV/Nova"
+      ]
+    },
+    {
+      "classifier_name": "lc_classifier_BHRF_forced_phot_transient",
+      "classifier_version": "2.1.0",
+      "classes": [
+        "SNIa",
+        "SESN",
+        "SNII",
+        "SNIIn",
+        "SLSN",
+        "TDE"
+      ]
+    },
+    {
+      "classifier_name": "stamp_classifier_2025_beta",
+      "classifier_version": "beta",
+      "classes": [
+        "SN",
+        "AGN",
+        "VS",
+        "asteroid",
+        "bogus",
+        "satellite"
+      ]
+    }
+  ]
+}

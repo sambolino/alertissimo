@@ -30,6 +30,11 @@ payloads:
     path: .
     object_partition:
       mode: single
+  cutouts_array:
+    endpoint: cutouts_array
+    path: .
+    object_partition:
+      mode: single
   sso:
     endpoint: sso
     path: '[]'
@@ -45,138 +50,143 @@ payloads:
     endpoint: resolver
     path: '[]'
 mappings:
-  detection@ztf:fink.position.ra:
+  measurement@ztf:fink.position.ra:
   - objects#i:ra
   - conesearch#i:ra
   - latests#i:ra
   - sso#i:ra
   - anomaly#i:ra
-  detection@ztf:fink.position.dec:
+  measurement@ztf:fink.position.dec:
   - objects#i:dec
   - conesearch#i:dec
   - latests#i:dec
   - sso#i:dec
   - anomaly#i:dec
-  detection@ztf:fink.position.image_x:
+  measurement@ztf:fink.position.image_x:
   - objects#i:xpos
   - sso#i:xpos
   - anomaly#i:xpos
   - latests#i:xpos
-  detection@ztf:fink.position.image_y:
+  measurement@ztf:fink.position.image_y:
   - objects#i:ypos
   - sso#i:ypos
   - anomaly#i:ypos
   - latests#i:ypos
-  detection@ztf:fink.position.distance_to_edge:
+  measurement@ztf:fink.position.distance_to_edge:
   - objects#i:mindtoedge
   - anomaly#i:mindtoedge
-  detection@ztf:fink.separation.from_search_center:
-  - conesearch#v:separation_degree
-  detection@ztf:fink.photometry.{filter}:
+  measurement@ztf:fink.photometry.{filter}:
   - objects#i:fid
   - conesearch#i:fid
   - latests#i:fid
   - sso#i:fid
   - anomaly#i:fid
-  detection@ztf:fink.photometry.{filter}.psf.mag:
+  measurement@ztf:fink.photometry.{filter}.psf.mag:
   - objects#i:magpsf
   - conesearch#i:magpsf
   - latests#i:magpsf
   - sso#i:magpsf
   - anomaly#i:magpsf
-  detection@ztf:fink.photometry.{filter}.psf.mag.error:
+  measurement@ztf:fink.photometry.{filter}.psf.mag.error:
   - objects#i:sigmapsf
   - conesearch#i:sigmapsf
   - sso#i:sigmapsf
   - latests#i:sigmapsf
   - anomaly#i:sigmapsf
-  detection@ztf:fink.time.mjd:
+  measurement@ztf:fink.time.mjd:
   - objects#i:jd
   - conesearch#i:jd
   - latests#i:jd
   - sso#i:jd
   - anomaly#i:jd
-  detection@ztf:fink.photometry.{filter}.limit.mag:
+  measurement@ztf:fink.photometry.{filter}.limit.mag:
   - objects#i:diffmaglim
   - sso#i:diffmaglim
   - latests#i:diffmaglim
   - anomaly#i:diffmaglim
-  detection@ztf:fink.photometry.{filter}.limit.mag_offset_from_limit:
+  measurement@ztf:fink.photometry.{filter}.limit.mag_offset_from_limit:
   - objects#i:magfromlim
   - anomaly#i:magfromlim
-  detection@ztf:fink.calibration.{filter}.zero_point:
+  measurement@ztf:fink.calibration.{filter}.zero_point:
   - objects#i:magzpsci
   - sso#i:magzpsci
   - latests#i:magzpsci
   - anomaly#i:magzpsci
-  detection@ztf:fink.calibration.{filter}.zero_point_rms:
+  measurement@ztf:fink.calibration.{filter}.zero_point_rms:
   - objects#i:magzpscirms
   - anomaly#i:magzpscirms
-  detection@ztf:fink.calibration.{filter}.zero_point_uncertainty:
+  measurement@ztf:fink.calibration.{filter}.zero_point_uncertainty:
   - objects#i:magzpsciunc
   - anomaly#i:magzpsciunc
-  detection@ztf:fink.time.exposure:
+  measurement@ztf:fink.time.exposure:
   - objects#i:exptime
   - anomaly#i:exptime
-  detection@ztf:fink.photometry.{filter}.aperture.mag:
+  measurement@ztf:fink.photometry.{filter}.aperture.mag:
   - objects#i:magap
   - anomaly#i:magap
-  detection@ztf:fink.photometry.{filter}.aperture.large.mag:
+  measurement@ztf:fink.photometry.{filter}.aperture.large.mag:
   - objects#i:magapbig
   - anomaly#i:magapbig
-  detection@ztf:fink.photometry.{filter}.aperture.mag.error:
+  measurement@ztf:fink.photometry.{filter}.aperture.mag.error:
   - objects#i:sigmagap
   - anomaly#i:sigmagap
-  detection@ztf:fink.photometry.{filter}.aperture.large.mag.error:
+  measurement@ztf:fink.photometry.{filter}.aperture.large.mag.error:
   - objects#i:sigmagapbig
   - anomaly#i:sigmagapbig
-  detection@ztf:fink.photometry.{filter}.mag_minus_psf:
+  measurement@ztf:fink.photometry.{filter}.mag_minus_psf:
   - objects#i:magdiff
   - anomaly#i:magdiff
-  detection@ztf:fink.quality.real_bogus:
+  measurement@ztf:fink.quality.real_bogus:
   - objects#i:drb
   - conesearch#i:drb
   - sso#i:drb
   - latests#i:drb
   - anomaly#i:drb
-  detection@ztf:fink.quality.rf_real_bogus:
+  measurement@ztf:fink.quality.rf_real_bogus:
   - objects#i:rb
   - sso#i:rb
   - latests#i:rb
   - anomaly#i:rb
-  detection@ztf:fink.photometry.{filter}.psf.fit_chi2:
+  measurement@ztf:fink.photometry.{filter}.psf.fit_chi2:
   - objects#i:chipsf
   - sso#i:chipsf
   - latests#i:chipsf
   - anomaly#i:chipsf
-  detection@ztf:fink.image_metrics.fwhm:
+  measurement@ztf:fink.image_metrics.fwhm:
   - objects#i:fwhm
   - anomaly#i:fwhm
-  detection@ztf:fink.image_metrics.elongation:
+  measurement@ztf:fink.image_metrics.elongation:
   - objects#i:elong
   - anomaly#i:elong
-  detection@ztf:fink.image_metrics.aimage:
+  measurement@ztf:fink.image_metrics.aimage:
   - objects#i:aimage
   - anomaly#i:aimage
-  detection@ztf:fink.image_metrics.bimage:
+  measurement@ztf:fink.image_metrics.bimage:
   - objects#i:bimage
   - anomaly#i:bimage
-  detection@ztf:fink.image_metrics.aimage_ratio:
+  measurement@ztf:fink.image_metrics.aimage_ratio:
   - objects#i:aimagerat
   - anomaly#i:aimagerat
-  detection@ztf:fink.image_metrics.bimage_ratio:
+  measurement@ztf:fink.image_metrics.bimage_ratio:
   - objects#i:bimagerat
   - anomaly#i:bimagerat
-  detection@ztf:fink.reference_image.nearest_source.image_metrics.fit_chi:
+  # ZTF candidate distnr is in pixels; angular separation stays in arcsec.
+  measurement@ztf:fink.reference_image.nearest_source.pixel_distance:
+  - objects#i:distnr
+  - conesearch#i:distnr
+  - latests#i:distnr
+  - anomaly#i:distnr
+  - sso#i:distnr
+  measurement@ztf:fink.reference_image.nearest_source.image_metrics.fit_chi:
   - objects#i:chinr
   - anomaly#i:chinr
-  detection@ztf:fink.reference_image.nearest_source.image_metrics.sharpness:
+  measurement@ztf:fink.reference_image.nearest_source.image_metrics.sharpness:
   - objects#i:sharpnr
   - anomaly#i:sharpnr
-  detection@ztf:fink.quality.real_bogus.version:
+  measurement@ztf:fink.quality.real_bogus.version:
   - objects#i:drbversion
   - anomaly#i:drbversion
-  detection@ztf:fink.quality.rf_real_bogus.version:
+  measurement@ztf:fink.quality.rf_real_bogus.version:
   - objects#i:rbversion
   - anomaly#i:rbversion
   summary@ztf:fink.identity.object_id:
@@ -185,84 +195,84 @@ mappings:
   - latests#i:objectId
   - sso#i:objectId
   - anomaly#i:objectId
-  detection@ztf:fink.identity.field_id:
+  measurement@ztf:fink.identity.field_id:
   - objects#i:field
   - sso#i:field
   - latests#i:field
   - anomaly#i:field
-  detection@ztf:fink.identity.night_id:
+  measurement@ztf:fink.identity.night_id:
   - objects#i:nid
   - sso#i:nid
   - latests#i:nid
   - anomaly#i:nid
-  detection@ztf:fink.provenance.producer.program_id:
+  measurement@ztf:fink.provenance.producer.program_id:
   - objects#i:programid
   - anomaly#i:programid
-  detection@ztf:fink.provenance.producer.program_pi:
+  measurement@ztf:fink.provenance.producer.program_pi:
   - objects#i:programpi
   - anomaly#i:programpi
-  detection@ztf:fink.provenance.channel.name:
+  measurement@ztf:fink.provenance.channel.name:
   - objects#i:publisher
   - sso#i:publisher
   - latests#i:publisher
   - anomaly#i:publisher
-  detection@ztf:fink.provenance.channel.version:
+  measurement@ztf:fink.provenance.channel.version:
   - objects#i:fink_broker_version
   - anomaly#i:fink_broker_version
-  detection@ztf:fink.provenance.producer.schema_version:
+  measurement@ztf:fink.provenance.producer.schema_version:
   - objects#i:schemavsn
   - anomaly#i:schemavsn
-  detection@ztf:fink.provenance.producer.pipeline_id:
+  measurement@ztf:fink.provenance.producer.pipeline_id:
   - objects#i:pid
   - anomaly#i:pid
-  detection@ztf:fink.provenance.producer.reference_image_id:
+  measurement@ztf:fink.provenance.producer.reference_image_id:
   - objects#i:rfid
   - anomaly#i:rfid
-  detection@ztf:fink.provenance.producer.diffim_filename:
+  measurement@ztf:fink.provenance.producer.diffim_filename:
   - objects#i:pdiffimfilename
   - anomaly#i:pdiffimfilename
-  detection@ztf:fink.provenance.producer.too_flag:
+  measurement@ztf:fink.provenance.producer.too_flag:
   - objects#i:tooflag
   - sso#i:tooflag
   - latests#i:tooflag
   - anomaly#i:tooflag
-  detection@ztf:fink.provenance.producer.rcid:
+  measurement@ztf:fink.provenance.producer.rcid:
   - objects#i:rcid
   - sso#i:rcid
   - latests#i:rcid
   - anomaly#i:rcid
-  detection@ztf:fink.image_metrics.is_positive:
+  measurement@ztf:fink.image_metrics.is_positive:
   - objects#i:isdiffpos
   - sso#i:isdiffpos
   - latests#i:isdiffpos
   - anomaly#i:isdiffpos
-  detection@ztf:fink.photometry.{filter}.upper_limit:
+  measurement@ztf:fink.photometry.{filter}.upper_limit:
   - objects#d:tag
-  detection@ztf:fink.image_metrics.nbad_pixels:
+  measurement@ztf:fink.image_metrics.nbad_pixels:
   - objects#i:nbad
   - anomaly#i:nbad
-  detection@ztf:fink.image_metrics.nneg_pixels:
+  measurement@ztf:fink.image_metrics.nneg_pixels:
   - objects#i:nneg
   - anomaly#i:nneg
-  detection@ztf:fink.image_metrics.pixel_sum_ratio:
+  measurement@ztf:fink.image_metrics.pixel_sum_ratio:
   - objects#i:sumrat
   - anomaly#i:sumrat
-  detection@ztf:fink.image_metrics.scorr:
+  measurement@ztf:fink.image_metrics.scorr:
   - objects#i:scorr
   - anomaly#i:scorr
-  detection@ztf:fink.image_metrics.ssnrms:
+  measurement@ztf:fink.image_metrics.ssnrms:
   - objects#i:ssnrms
   - anomaly#i:ssnrms
-  detection@ztf:fink.image_metrics.dsnrms:
+  measurement@ztf:fink.image_metrics.dsnrms:
   - objects#i:dsnrms
   - anomaly#i:dsnrms
-  detection@ztf:fink.image_metrics.dsdiff:
+  measurement@ztf:fink.image_metrics.dsdiff:
   - objects#i:dsdiff
   - anomaly#i:dsdiff
-  detection@ztf:fink.image_metrics.seeratio:
+  measurement@ztf:fink.image_metrics.seeratio:
   - objects#i:seeratio
   - anomaly#i:seeratio
-  detection@ztf:fink.image_metrics.sky_background:
+  measurement@ztf:fink.image_metrics.sky_background:
   - objects#i:sky
   - anomaly#i:sky
   summary@ztf:fink.detection_count:
@@ -277,58 +287,64 @@ mappings:
   - sso#i:jdstarthist
   - latests#i:jdstarthist
   - anomaly#i:jdstarthist
+  summary@ztf:fink.provenance.position_basis:
+  - conesearch#i:ra
+  summary@ztf:fink.position.ra:
+  - conesearch#i:ra
+  summary@ztf:fink.position.dec:
+  - conesearch#i:dec
   summary@ztf:fink.time.last_mjd:
   - objects#i:jdendhist
   - sso#i:jdendhist
   - latests#i:jdendhist
   - anomaly#i:jdendhist
-  detection@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag:
+  measurement@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag:
   - objects#i:magnr
   - sso#i:magnr
   - latests#i:magnr
   - anomaly#i:magnr
-  detection@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag.error:
+  measurement@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag.error:
   - objects#i:sigmagnr
   - sso#i:sigmagnr
   - latests#i:sigmagnr
   - anomaly#i:sigmagnr
-  detection@ztf:fink.reference_image.nearest_source.position.ra:
+  measurement@ztf:fink.reference_image.nearest_source.position.ra:
   - objects#i:ranr
   - anomaly#i:ranr
-  detection@ztf:fink.reference_image.nearest_source.position.dec:
+  measurement@ztf:fink.reference_image.nearest_source.position.dec:
   - objects#i:decnr
   - anomaly#i:decnr
-  detection@ztf:fink.reference_image.time.first_mjd:
+  measurement@ztf:fink.reference_image.time.first_mjd:
   - objects#i:jdstartref
   - anomaly#i:jdstartref
-  detection@ztf:fink.reference_image.time.last_mjd:
+  measurement@ztf:fink.reference_image.time.last_mjd:
   - objects#i:jdendref
   - anomaly#i:jdendref
-  detection@ztf:fink.reference_image.nframes:
+  measurement@ztf:fink.reference_image.nframes:
   - objects#i:nframesref
   - anomaly#i:nframesref
   summary@ztf:fink.coverage_count:
   - objects#i:ncovhist
   - anomaly#i:ncovhist
-  detection@ztf:fink.calibration.{filter}.color_coefficient:
+  measurement@ztf:fink.calibration.{filter}.color_coefficient:
   - objects#i:clrcoeff
   - anomaly#i:clrcoeff
-  detection@ztf:fink.calibration.{filter}.color_coefficient_uncertainty:
+  measurement@ztf:fink.calibration.{filter}.color_coefficient_uncertainty:
   - objects#i:clrcounc
   - anomaly#i:clrcounc
-  detection@ztf:fink.calibration.nmatches:
+  measurement@ztf:fink.calibration.nmatches:
   - objects#i:nmatches
   - anomaly#i:nmatches
-  detection@ztf:fink.calibration.color_median:
+  measurement@ztf:fink.calibration.color_median:
   - objects#i:clrmed
   - anomaly#i:clrmed
-  detection@ztf:fink.calibration.color_rms:
+  measurement@ztf:fink.calibration.color_rms:
   - objects#i:clrrms
   - anomaly#i:clrrms
-  detection@ztf:fink.calibration.{filter}.zero_point_covariance:
+  measurement@ztf:fink.calibration.{filter}.zero_point_covariance:
   - objects#i:zpclrcov
   - anomaly#i:zpclrcov
-  detection@ztf:fink.calibration.zp_median:
+  measurement@ztf:fink.calibration.zp_median:
   - objects#i:zpmed
   - anomaly#i:zpmed
   summary@ztf:fink.time.first_detection:
@@ -354,7 +370,7 @@ mappings:
   lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate:
   - objects#v:rate
   - latests#v:rate
-  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error:
+  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
   - objects#v:sigma(rate)
   - latests#v:sigma(rate)
   classification@fink.best.class:
@@ -363,74 +379,76 @@ mappings:
   - sso#v:classification
   - anomaly#v:classification
   - conesearch#d:classification
-  classification@fink.assessment.rf_snia_vs_nonia.probability:
+  classification@random_forest_snia:fink.contest.SNIa.nonIa.probability:
   - objects#d:rf_snia_vs_nonia
   - sso#d:rf_snia_vs_nonia
   - latests#d:rf_snia_vs_nonia
   - anomaly#d:rf_snia_vs_nonia
-  classification@fink.assessment.sn_vs_all.probability:
+  classification@snn:fink.contest.supernova.all.probability:
   - objects#d:snn_sn_vs_all
   - sso#d:snn_sn_vs_all
   - latests#d:snn_sn_vs_all
   - anomaly#d:snn_sn_vs_all
-  classification@fink.assessment.snn_snia_vs_nonia.probability:
+  classification@snn:fink.contest.SNIa.nonIa.probability:
   - objects#d:snn_snia_vs_nonia
   - sso#d:snn_snia_vs_nonia
   - latests#d:snn_snia_vs_nonia
   - anomaly#d:snn_snia_vs_nonia
-  classification@fink.assessment.kn_vs_nonkn.probability:
+  classification@kilonova:fink.contest.kilonova.nonKilonova.probability:
   - objects#d:rf_kn_vs_nonkn
   - sso#d:rf_kn_vs_nonkn
   - latests#d:rf_kn_vs_nonkn
   - anomaly#d:rf_kn_vs_nonkn
-  classification@fink.assessment.microlensing.score:
+  classification@microlensing:fink.assessment.microlensing.score:
   - objects#d:mulens
   - sso#d:mulens
   - latests#d:mulens
   - anomaly#d:mulens
-  classification@fink.assessment.slsn.score:
+  classification@superluminous:fink.assessment.SLSN.score:
   - objects#d:slsn_score
   - sso#d:slsn_score
   - latests#d:slsn_score
   - anomaly#d:slsn_score
-  classification@fink.assessment.anomaly.score:
+  classification@anomaly_detection:fink.assessment.anomaly.flag:
+  - anomaly#i:objectId
+  classification@anomaly_detection:fink.assessment.anomaly.score:
   - sso#d:anomaly_score
   - latests#d:anomaly_score
   - anomaly#d:anomaly_score
-  classification@fink.assessment.transient.value:
+  summary@ztf:fink.feature.is_transient:
   - sso#d:is_transient
   - latests#d:is_transient
   - anomaly#d:is_transient
-  detection@ztf:fink.solar_system.roid:
+  measurement@ztf:fink.solar_system.roid:
   - objects#d:roid
   - sso#d:roid
   - latests#d:roid
   - anomaly#d:roid
-  detection@ztf:fink.solar_system.mpc_match.separation.total:
+  measurement@ztf:fink.solar_system.mpc_match.separation.total:
   - objects#i:ssdistnr
   - sso#i:ssdistnr
   - latests#i:ssdistnr
   - anomaly#i:ssdistnr
-  detection@ztf:fink.solar_system.iau_name:
+  measurement@ztf:fink.solar_system.iau_name:
   - sso#sso_name
-  detection@ztf:fink.solar_system.iau_number:
+  measurement@ztf:fink.solar_system.iau_number:
   - sso#sso_number
-  detection@ztf:fink.satellite.tracklet_id:
+  measurement@ztf:fink.satellite.tracklet_id:
   - objects#d:tracklet
   - sso#d:tracklet
   - latests#d:tracklet
   - anomaly#d:tracklet
-  crossmatch@simbad:fink.classification.best.class:
+  crossmatch@simbad:fink.classification.assessment.catalogue.class:
   - objects#d:cdsxmatch
   - conesearch#d:cdsxmatch
   - sso#d:cdsxmatch
   - latests#d:cdsxmatch
   - anomaly#d:cdsxmatch
-  crossmatch@gcvs:fink.classification.best.class:
+  crossmatch@gcvs:fink.classification.assessment.catalogue.class:
   - sso#d:gcvs
   - latests#d:gcvs
   - anomaly#d:gcvs
-  crossmatch@vsx:fink.classification.best.class:
+  crossmatch@vsx:fink.classification.assessment.catalogue.class:
   - sso#d:vsx
   - latests#d:vsx
   - anomaly#d:vsx
@@ -438,15 +456,19 @@ mappings:
   - sso#d:spicy_id
   - latests#d:spicy_id
   - anomaly#d:spicy_id
-  crossmatch@spicy:fink.classification.best.class:
+  crossmatch@spicy:fink.classification.assessment.catalogue.class:
   - sso#d:spicy_class
   - latests#d:spicy_class
   - anomaly#d:spicy_class
   crossmatch@3hsp:fink.identity.object_id:
+  # The ID-targeted objects API scans the same main table without dropping this column.
+  - objects#d:x3hsp
   - sso#d:x3hsp
   - latests#d:x3hsp
   - anomaly#d:x3hsp
   crossmatch@4lac:fink.identity.object_id:
+  # The ID-targeted objects API scans the same main table without dropping this column.
+  - objects#d:x4lac
   - sso#d:x4lac
   - latests#d:x4lac
   - anomaly#d:x4lac
@@ -460,17 +482,26 @@ mappings:
   - sso#d:mangrove_HyperLEDA_name
   - latests#d:mangrove_HyperLEDA_name
   - anomaly#d:mangrove_HyperLEDA_name
-  crossmatch@mangrove:fink.separation.total:
+  crossmatch@mangrove:fink.distance.estimate.cosmological.angular_diameter:
   - objects#d:mangrove_ang_dist
   - sso#d:mangrove_ang_dist
   - latests#d:mangrove_ang_dist
   - anomaly#d:mangrove_ang_dist
-  crossmatch@mangrove:fink.luminosity_distance:
+  crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
   - objects#d:mangrove_lum_dist
   - sso#d:mangrove_lum_dist
   - latests#d:mangrove_lum_dist
   - anomaly#d:mangrove_lum_dist
-  crossmatch@panstarrs:fink.match_count:
+  crossmatch@mangrove:fink.distance.estimate.cosmological.unit:
+  - objects#d:mangrove_lum_dist
+  - sso#d:mangrove_lum_dist
+  - latests#d:mangrove_lum_dist
+  - anomaly#d:mangrove_lum_dist
+  - objects#d:mangrove_ang_dist
+  - sso#d:mangrove_ang_dist
+  - latests#d:mangrove_ang_dist
+  - anomaly#d:mangrove_ang_dist
+  crossmatch@panstarrs_dr1:fink.match_count:
   - objects#i:nmtchps
   - sso#i:nmtchps
   - latests#i:nmtchps
@@ -485,12 +516,12 @@ mappings:
   - sso#i:candid
   - latests#i:candid
   - anomaly#i:candid
-  lightcurve@fink.feature_vector_points.g.value:
+  lightcurve@fink.feature_vector_points.g:
   - objects#d:lc_features_g
   - sso#d:lc_features_g
   - latests#d:lc_features_g
   - anomaly#d:lc_features_g
-  lightcurve@fink.feature_vector_points.r.value:
+  lightcurve@fink.feature_vector_points.r:
   - objects#d:lc_features_r
   - sso#d:lc_features_r
   - latests#d:lc_features_r
@@ -499,26 +530,29 @@ mappings:
   - cutouts#b:cutoutScience_stampData
   - cutouts#b:cutoutTemplate_stampData
   - cutouts#b:cutoutDifference_stampData
-  classification@sextractor:fink.assessment.star_galaxy.score:
+  - cutouts_array#b:cutoutScience_stampData
+  - cutouts_array#b:cutoutTemplate_stampData
+  - cutouts_array#b:cutoutDifference_stampData
+  classification@sextractor:fink.contest.star.galaxy.score:
   - objects#i:classtar
   - sso#i:classtar
   - latests#i:classtar
   - anomaly#i:classtar
-  detection@ztf:fink.identity.source_id:
+  measurement@ztf:fink.identity.source_id:
   - objects#i:candid
   - conesearch#i:candid
   - sso#i:candid
   - latests#i:candid
   - anomaly#i:candid
-  detection@ztf:fink.provenance.channel.science_version:
+  measurement@ztf:fink.provenance.channel.science_version:
   - objects#i:fink_science_version
   - anomaly#i:fink_science_version
-  detection@ztf:fink.solar_system.mpc_match.identity.object_id:
+  measurement@ztf:fink.solar_system.mpc_match.identity.object_id:
   - objects#i:ssnamenr
   - sso#i:ssnamenr
   - latests#i:ssnamenr
   - anomaly#i:ssnamenr
-  detection@ztf:fink.solar_system.mpc_magnitude:
+  measurement@ztf:fink.solar_system.mpc_magnitude:
   - objects#i:ssmagnr
   - sso#i:ssmagnr
   - latests#i:ssmagnr
@@ -532,7 +566,7 @@ mappings:
   lightcurve@fink.color_points.color.g-r.rate:
   - objects#v:rate(g-r)
   - latests#v:rate(g-r)
-  lightcurve@fink.color_points.color.g-r.rate_error:
+  lightcurve@fink.color_points.color.g-r.rate.error:
   - objects#v:sigma(rate(g-r))
   - latests#v:sigma(rate(g-r))
   survey@fink.exposure_count:
@@ -545,37 +579,37 @@ mappings:
   - statistics#basic:sci
   survey@fink.snapshot_key:
   - statistics#key:key
-  crossmatch@panstarrs:fink.identity.object_id:
+  crossmatch@panstarrs_dr1:fink.identity.object_id:
   - objects#i:objectidps1
   - sso#i:objectidps1
   - latests#i:objectidps1
   - anomaly#i:objectidps1
-  crossmatch@panstarrs:fink.separation.total:
+  crossmatch@panstarrs_dr1:fink.separation.total:
   - objects#i:distpsnr1
   - sso#i:distpsnr1
   - latests#i:distpsnr1
   - anomaly#i:distpsnr1
-  crossmatch@panstarrs:fink.photometry.g.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.g.psf.mag:
   - objects#i:sgmag1
   - sso#i:sgmag1
   - latests#i:sgmag1
   - anomaly#i:sgmag1
-  crossmatch@panstarrs:fink.photometry.r.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.r.psf.mag:
   - objects#i:srmag1
   - sso#i:srmag1
   - latests#i:srmag1
   - anomaly#i:srmag1
-  crossmatch@panstarrs:fink.photometry.i.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.i.psf.mag:
   - objects#i:simag1
   - sso#i:simag1
   - latests#i:simag1
   - anomaly#i:simag1
-  crossmatch@panstarrs:fink.photometry.z.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.z.psf.mag:
   - objects#i:szmag1
   - sso#i:szmag1
   - latests#i:szmag1
   - anomaly#i:szmag1
-  crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score:
+  crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy.score:
   - objects#i:sgscore1
   - sso#i:sgscore1
   - latests#i:sgscore1
@@ -583,7 +617,12 @@ mappings:
   lightcurve@fink.magnitude_rate_points.photometry.{filter}:
   - objects#i:fid
   - latests#i:fid
-  crossmatch@tns:fink.classification.best.class:
+  classification@tns:fink.best.class:
+  - objects#d:tns
+  - sso#d:tns
+  - latests#d:tns
+  - anomaly#d:tns
+  crossmatch@tns:fink.classification.assessment.catalogue.class:
   - objects#d:tns
   - sso#d:tns
   - latests#d:tns
@@ -593,7 +632,7 @@ mappings:
   - latests#d:gaiaVarFlag
   - anomaly#d:gaiaVarFlag
   # Separate VizieR I/358/vclassre query; it is not the I/355 Gaia DR3 row.
-  crossmatch@gaia_variability:fink.classification.assessment.variability.class:
+  crossmatch@gaia_dr3_variability:fink.classification.assessment.catalogue.class:
   - sso#d:gaiaClass
   - latests#d:gaiaClass
   - anomaly#d:gaiaClass
@@ -602,6 +641,14 @@ mappings:
   - sso#i:neargaia
   - latests#i:neargaia
   - anomaly#i:neargaia
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax:
+  - sso#d:Plx
+  - latests#d:Plx
+  - anomaly#d:Plx
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax.error:
+  - sso#d:e_Plx
+  - latests#d:e_Plx
+  - anomaly#d:e_Plx
   crossmatch@gaia_dr3:fink.identity.object_id:
   - sso#d:DR3Name
   - latests#d:DR3Name
@@ -740,27 +787,27 @@ mappings:
   - statistics#class:simbad_tot
   survey@fink.selection.simbad_extragalactic_host.record_count:
   - statistics#class:simbad_gal
-  classification@fink.assessment.blazar_extreme_state_cdf_quantile.value:
+  summary@ztf:fink.feature.blazar_stats_cdf_quantile:
   - objects#d:blazar_stats_cdf_quantile
   - sso#d:blazar_stats_cdf_quantile
   - latests#d:blazar_stats_cdf_quantile
   - anomaly#d:blazar_stats_cdf_quantile
-  classification@fink.assessment.blazar_extreme_state_instantness_low.value:
+  summary@ztf:fink.feature.blazar_stats_instantness_low:
   - objects#d:blazar_stats_instantness_low
   - sso#d:blazar_stats_instantness_low
   - latests#d:blazar_stats_instantness_low
   - anomaly#d:blazar_stats_instantness_low
-  classification@fink.assessment.blazar_extreme_state_robustness_low.value:
+  summary@ztf:fink.feature.blazar_stats_robustness_low:
   - objects#d:blazar_stats_robustness_low
   - sso#d:blazar_stats_robustness_low
   - latests#d:blazar_stats_robustness_low
   - anomaly#d:blazar_stats_robustness_low
-  classification@fink.assessment.blazar_extreme_state_instantness_high.value:
+  summary@ztf:fink.feature.blazar_stats_instantness_high:
   - objects#d:blazar_stats_instantness_high
   - sso#d:blazar_stats_instantness_high
   - latests#d:blazar_stats_instantness_high
   - anomaly#d:blazar_stats_instantness_high
-  classification@fink.assessment.blazar_extreme_state_robustness_high.value:
+  summary@ztf:fink.feature.blazar_stats_robustness_high:
   - objects#d:blazar_stats_robustness_high
   - sso#d:blazar_stats_robustness_high
   - latests#d:blazar_stats_robustness_high
@@ -841,7 +888,115 @@ mappings:
   - objects#i:candid
   lightcurve@ztf:fink.points.provenance.channel.science_version:
   - objects#i:fink_science_version
+  # Independent Fink science module; never a fallback for query-time v:rate.
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}:
+  - objects#i:fid
+  - sso#i:fid
+  - latests#i:fid
+  - anomaly#i:fid
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate:
+  - objects#d:mag_rate
+  - sso#d:mag_rate
+  - latests#d:mag_rate
+  - anomaly#d:mag_rate
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
+  - objects#d:sigma_rate
+  - sso#d:sigma_rate
+  - latests#d:sigma_rate
+  - anomaly#d:sigma_rate
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile:
+  - objects#d:lower_rate
+  - sso#d:lower_rate
+  - latests#d:lower_rate
+  - anomaly#d:lower_rate
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile:
+  - objects#d:upper_rate
+  - sso#d:upper_rate
+  - latests#d:upper_rate
+  - anomaly#d:upper_rate
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.mjd:
+  - objects#i:jd
+  - sso#i:jd
+  - latests#i:jd
+  - anomaly#i:jd
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.delta:
+  - objects#d:delta_time
+  - sso#d:delta_time
+  - latests#d:delta_time
+  - anomaly#d:delta_time
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.from_upper_limit:
+  - objects#d:from_upper
+  - sso#d:from_upper
+  - latests#d:from_upper
+  - anomaly#d:from_upper
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.identity.source_id:
+  - objects#i:candid
+  - sso#i:candid
+  - latests#i:candid
+  - anomaly#i:candid
+  summary@ztf:fink.provenance.channel.science_version:
+  - objects#i:fink_science_version
+  - anomaly#i:fink_science_version
+  summary@ztf:fink.provenance.channel.version:
+  - objects#i:fink_broker_version
+  - anomaly#i:fink_broker_version
 transforms:
+  summary@ztf:fink.provenance.position_basis:
+    conesearch#i:ra: {type: value_map, map: {}, default: representative_detection}
+  classification@anomaly_detection:fink.assessment.anomaly.flag:
+    anomaly#i:objectId:
+      type: value_map
+      map: {}
+      default: true
+      skip_null: true
+      skip_empty: true
+      note: Membership in the anomaly endpoint's tagged-alert stream. Other routes leave the flag unknown.
+  crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
+    objects#d:mangrove_lum_dist: &mangrove_positive_distance
+      type: positive_float
+      skip_null: true
+      note: Luminosity distance of the matched Mangrove galaxy, in Mpc.
+    sso#d:mangrove_lum_dist: *mangrove_positive_distance
+    latests#d:mangrove_lum_dist: *mangrove_positive_distance
+    anomaly#d:mangrove_lum_dist: *mangrove_positive_distance
+  crossmatch@mangrove:fink.distance.estimate.cosmological.angular_diameter:
+    objects#d:mangrove_ang_dist:
+      type: positive_float
+      skip_null: true
+      note: Angular-diameter distance of the matched Mangrove galaxy, in Mpc. This is a cosmological distance.
+    sso#d:mangrove_ang_dist: *mangrove_positive_distance
+    latests#d:mangrove_ang_dist: *mangrove_positive_distance
+    anomaly#d:mangrove_ang_dist: *mangrove_positive_distance
+  crossmatch@mangrove:fink.distance.estimate.cosmological.unit:
+    objects#d:mangrove_lum_dist: &mangrove_distance_unit
+      type: positive_float
+      default: Mpc
+      skip_null: true
+    sso#d:mangrove_lum_dist: *mangrove_distance_unit
+    latests#d:mangrove_lum_dist: *mangrove_distance_unit
+    anomaly#d:mangrove_lum_dist: *mangrove_distance_unit
+    objects#d:mangrove_ang_dist: *mangrove_distance_unit
+    sso#d:mangrove_ang_dist: *mangrove_distance_unit
+    latests#d:mangrove_ang_dist: *mangrove_distance_unit
+    anomaly#d:mangrove_ang_dist: *mangrove_distance_unit
+  data_product@ztf:fink.payload:
+    cutouts#b:cutoutScience_stampData: {object_key: science}
+    cutouts#b:cutoutTemplate_stampData: {object_key: template}
+    cutouts#b:cutoutDifference_stampData: {object_key: difference}
+    cutouts_array#b:cutoutScience_stampData: {object_key: science}
+    cutouts_array#b:cutoutTemplate_stampData: {object_key: template}
+    cutouts_array#b:cutoutDifference_stampData: {object_key: difference}
+  measurement@ztf:fink.reference_image.nearest_source.pixel_distance:
+    objects#i:distnr:
+      skip_null: true
+    conesearch#i:distnr:
+      skip_null: true
+    latests#i:distnr:
+      skip_null: true
+    anomaly#i:distnr:
+      skip_null: true
+    sso#i:distnr:
+      skip_null: true
   survey@fink.filter_counts:
     statistics#basic:n_g:
       type: to_int
@@ -1344,12 +1499,11 @@ transforms:
     statistics#class:simbad_gal:
       type: to_int
       skip_null: true
-  classification@fink.assessment.blazar_extreme_state_cdf_quantile.value:
+  summary@ztf:fink.feature.blazar_stats_cdf_quantile:
     objects#d:blazar_stats_cdf_quantile:
       type: value_map
       map: &blazar_cdf_unavailable
         -1: null
-        -1.0: null
       skip_null: true
     sso#d:blazar_stats_cdf_quantile:
       type: value_map
@@ -1363,107 +1517,91 @@ transforms:
       type: value_map
       map: *blazar_cdf_unavailable
       skip_null: true
-  classification@fink.assessment.blazar_extreme_state_instantness_low.value:
+  summary@ztf:fink.feature.blazar_stats_instantness_low:
     objects#d:blazar_stats_instantness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     sso#d:blazar_stats_instantness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     latests#d:blazar_stats_instantness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     anomaly#d:blazar_stats_instantness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
-  classification@fink.assessment.blazar_extreme_state_robustness_low.value:
+  summary@ztf:fink.feature.blazar_stats_robustness_low:
     objects#d:blazar_stats_robustness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     sso#d:blazar_stats_robustness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     latests#d:blazar_stats_robustness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     anomaly#d:blazar_stats_robustness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
-  classification@fink.assessment.blazar_extreme_state_instantness_high.value:
+  summary@ztf:fink.feature.blazar_stats_instantness_high:
     objects#d:blazar_stats_instantness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     sso#d:blazar_stats_instantness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     latests#d:blazar_stats_instantness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     anomaly#d:blazar_stats_instantness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
-  classification@fink.assessment.blazar_extreme_state_robustness_high.value:
+  summary@ztf:fink.feature.blazar_stats_robustness_high:
     objects#d:blazar_stats_robustness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     sso#d:blazar_stats_robustness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     latests#d:blazar_stats_robustness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     anomaly#d:blazar_stats_robustness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
-  detection@ztf:fink.photometry.{filter}:
+  measurement@ztf:fink.photometry.{filter}:
     objects#i:fid:
       type: value_map
       map:
@@ -1542,7 +1680,7 @@ transforms:
         '3': i
       default: null
       skip_null: true
-  detection@ztf:fink.time.mjd:
+  measurement@ztf:fink.time.mjd:
     objects#i:jd:
       type: jd_to_mjd
       skip_null: true
@@ -1587,26 +1725,21 @@ transforms:
     anomaly#i:jdendhist:
       type: jd_to_mjd
       skip_null: true
-  detection@ztf:fink.reference_image.time.first_mjd:
+  measurement@ztf:fink.reference_image.time.first_mjd:
     objects#i:jdstartref:
       type: jd_to_mjd
       skip_null: true
     anomaly#i:jdstartref:
       type: jd_to_mjd
       skip_null: true
-  detection@ztf:fink.reference_image.time.last_mjd:
+  measurement@ztf:fink.reference_image.time.last_mjd:
     objects#i:jdendref:
       type: jd_to_mjd
       skip_null: true
     anomaly#i:jdendref:
       type: jd_to_mjd
       skip_null: true
-  detection@ztf:fink.separation.from_search_center:
-    conesearch#v:separation_degree:
-      type: scale
-      factor: 3600
-      skip_null: true
-  classification@sextractor:fink.assessment.star_galaxy.score:
+  classification@sextractor:fink.contest.star.galaxy.score:
     objects#i:classtar:
       skip_null: true
     sso#i:classtar:
@@ -1634,7 +1767,7 @@ transforms:
         ? ''
         : null
       skip_null: true
-  detection@ztf:fink.identity.source_id:
+  measurement@ztf:fink.identity.source_id:
     objects#i:candid:
       type: value_map
       map:
@@ -1660,7 +1793,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  detection@ztf:fink.solar_system.mpc_match.identity.object_id:
+  measurement@ztf:fink.solar_system.mpc_match.identity.object_id:
     objects#i:ssnamenr:
       type: value_map
       map:
@@ -1693,7 +1826,7 @@ transforms:
         'null': null
         Unknown: null
       skip_null: true
-  detection@ztf:fink.solar_system.mpc_match.separation.total:
+  measurement@ztf:fink.solar_system.mpc_match.separation.total:
     objects#i:ssdistnr:
       type: value_map
       map:
@@ -1714,7 +1847,7 @@ transforms:
       map:
         -999: null
       skip_null: true
-  detection@ztf:fink.solar_system.mpc_magnitude:
+  measurement@ztf:fink.solar_system.mpc_magnitude:
     objects#i:ssmagnr:
       type: value_map
       map:
@@ -1735,7 +1868,7 @@ transforms:
       map:
         -999: null
       skip_null: true
-  detection@ztf:fink.satellite.tracklet_id:
+  measurement@ztf:fink.satellite.tracklet_id:
     objects#d:tracklet:
       type: value_map
       map:
@@ -1760,44 +1893,23 @@ transforms:
         ? ''
         : null
       skip_null: true
-  crossmatch@simbad:fink.classification.best.class:
-    objects#d:cdsxmatch:
+  crossmatch@simbad:fink.classification.assessment.catalogue.class:
+    objects#d:cdsxmatch: &simbad_class
+      requires_match:
+        field: d:cdsxmatch
+        pattern: '(?s)(?!Fail(?:[ \t]+[1-5][0-9]{2})?\Z).*'
       type: value_map
       map:
         Unknown: null
         ? ''
         : null
       skip_null: true
-    conesearch#d:cdsxmatch:
-      type: value_map
-      map:
-        Unknown: null
-        ? ''
-        : null
-      skip_null: true
-    sso#d:cdsxmatch:
-      type: value_map
-      map:
-        Unknown: null
-        Fail: null
-        ? ''
-        : null
-      skip_null: true
-    latests#d:cdsxmatch:
-      type: value_map
-      map:
-        Unknown: null
-        ? ''
-        : null
-      skip_null: true
-    anomaly#d:cdsxmatch:
-      type: value_map
-      map:
-        Unknown: null
-        ? ''
-        : null
-      skip_null: true
-  crossmatch@gcvs:fink.classification.best.class:
+      note: SIMBAD service failures are Fail or Fail followed by an HTTP status. The receipt preserves the native value.
+    conesearch#d:cdsxmatch: *simbad_class
+    sso#d:cdsxmatch: *simbad_class
+    latests#d:cdsxmatch: *simbad_class
+    anomaly#d:cdsxmatch: *simbad_class
+  crossmatch@gcvs:fink.classification.assessment.catalogue.class:
     sso#d:gcvs:
       type: value_map
       map:
@@ -1831,7 +1943,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@vsx:fink.classification.best.class:
+  crossmatch@vsx:fink.classification.assessment.catalogue.class:
     sso#d:vsx:
       type: value_map
       map:
@@ -1900,7 +2012,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@spicy:fink.classification.best.class:
+  crossmatch@spicy:fink.classification.assessment.catalogue.class:
     sso#d:spicy_class:
       type: value_map
       map:
@@ -1935,6 +2047,17 @@ transforms:
         -1: null
       skip_null: true
   crossmatch@3hsp:fink.identity.object_id:
+    objects#d:x3hsp:
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
+        nan: null
+        None: null
+        -999: null
+        -1: null
+      skip_null: true
     sso#d:x3hsp:
       type: value_map
       map:
@@ -1969,6 +2092,17 @@ transforms:
         -1: null
       skip_null: true
   crossmatch@4lac:fink.identity.object_id:
+    objects#d:x4lac:
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
+        nan: null
+        None: null
+        -999: null
+        -1: null
+      skip_null: true
     sso#d:x4lac:
       type: value_map
       map:
@@ -2092,97 +2226,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@mangrove:fink.separation.total:
-    objects#d:mangrove_ang_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    sso#d:mangrove_ang_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    latests#d:mangrove_ang_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    anomaly#d:mangrove_ang_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-  crossmatch@mangrove:fink.luminosity_distance:
-    objects#d:mangrove_lum_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    sso#d:mangrove_lum_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    latests#d:mangrove_lum_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    anomaly#d:mangrove_lum_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-  crossmatch@panstarrs:fink.match_count:
+  crossmatch@panstarrs_dr1:fink.match_count:
     objects#i:nmtchps:
       type: value_map
       map:
@@ -2227,7 +2271,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.identity.object_id:
+  crossmatch@panstarrs_dr1:fink.identity.object_id:
     objects#i:objectidps1:
       type: value_map
       map:
@@ -2272,7 +2316,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.separation.total:
+  crossmatch@panstarrs_dr1:fink.separation.total:
     objects#i:distpsnr1:
       type: value_map
       map:
@@ -2317,7 +2361,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.photometry.g.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.g.psf.mag:
     objects#i:sgmag1:
       type: value_map
       map:
@@ -2362,7 +2406,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.photometry.r.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.r.psf.mag:
     objects#i:srmag1:
       type: value_map
       map:
@@ -2407,7 +2451,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.photometry.i.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.i.psf.mag:
     objects#i:simag1:
       type: value_map
       map:
@@ -2452,7 +2496,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.photometry.z.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.z.psf.mag:
     objects#i:szmag1:
       type: value_map
       map:
@@ -2497,7 +2541,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score:
+  crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy.score:
     objects#i:sgscore1:
       type: value_map
       map:
@@ -2542,112 +2586,132 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  classification@fink.assessment.rf_snia_vs_nonia.probability:
+  classification@random_forest_snia:fink.contest.SNIa.nonIa.probability:
     objects#d:rf_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     sso#d:rf_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     latests#d:rf_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     anomaly#d:rf_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
-  classification@fink.assessment.sn_vs_all.probability:
+  classification@snn:fink.contest.supernova.all.probability:
     objects#d:snn_sn_vs_all:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     sso#d:snn_sn_vs_all:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     latests#d:snn_sn_vs_all:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     anomaly#d:snn_sn_vs_all:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
-  classification@fink.assessment.snn_snia_vs_nonia.probability:
+  classification@snn:fink.contest.SNIa.nonIa.probability:
     objects#d:snn_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     sso#d:snn_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     latests#d:snn_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     anomaly#d:snn_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
-  classification@fink.assessment.kn_vs_nonkn.probability:
+  classification@kilonova:fink.contest.kilonova.nonKilonova.probability:
     objects#d:rf_kn_vs_nonkn:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     sso#d:rf_kn_vs_nonkn:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     latests#d:rf_kn_vs_nonkn:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     anomaly#d:rf_kn_vs_nonkn:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
-  classification@fink.assessment.microlensing.score:
+  classification@microlensing:fink.assessment.microlensing.score:
     objects#d:mulens:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     sso#d:mulens:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     latests#d:mulens:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     anomaly#d:mulens:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
-  classification@fink.assessment.slsn.score:
+  classification@superluminous:fink.assessment.SLSN.score:
     objects#d:slsn_score:
       type: value_map
       map:
@@ -2668,23 +2732,30 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.anomaly.score:
-    sso#d:anomaly_score:
+  classification@anomaly_detection:fink.assessment.anomaly.score:
+    sso#d:anomaly_score: &fink_anomaly_score
       type: value_map
       map:
-        -1: null
+        0.0: null
       skip_null: true
-    latests#d:anomaly_score:
-      type: value_map
-      map:
-        -1: null
-      skip_null: true
-    anomaly#d:anomaly_score:
-      type: value_map
-      map:
-        -1: null
-      skip_null: true
-  classification@fink.assessment.transient.value:
+      note: >-
+        Native signed score. Lower values are more anomalous.
+        Fink Science 5.9.0, 8.14.0 and 8.15.0 emit 0.0 for missing band inputs.
+        The API object lookup matched all 18 frozen SSO zeros by alert ID. Each has one detection and comes from one of those releases.
+        The HBase archive also defaults a missing score column to 0.0.
+        The current pinned processor fills two masked bands with NaN despite its older docstring. The object API writes NaN as JSON null.
+        The reviewed processors and archive do not designate -1 as a score sentinel.
+        https://github.com/astrolabsoftware/fink-science/blob/d48b1625ed14a2d452fd6f4f1ef8bd38353209e9/fink_science/anomaly_detection/processor.py#L125-L162
+        https://github.com/astrolabsoftware/fink-science/blob/3bf08c8389026a0d1f3cb93e22c5e132e8551de0/fink_science/ztf/anomaly_detection/processor.py#L135-L207
+        https://github.com/astrolabsoftware/fink-science/blob/3a50cd55b09ac680a1a5818cd3e96fab717b4c0b/fink_science/ztf/anomaly_detection/processor.py#L135-L207
+        https://github.com/astrolabsoftware/fink-broker/blob/322b79f1356f4b152d438cb77c521bf06d478c84/fink_broker/ztf/hbase_utils.py#L56-L61
+        https://github.com/astrolabsoftware/fink-broker/blob/322b79f1356f4b152d438cb77c521bf06d478c84/fink_broker/ztf/hbase_utils.py#L470-L483
+        https://github.com/astrolabsoftware/fink-science/blob/4587f2feeafe868bdca6877a979caad1fb191539/fink_science/ztf/anomaly_detection/processor.py#L125-L146
+        https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/utils/utils.py#L150-L153
+        https://api.ztf.fink-portal.org/api/v1/schema
+    latests#d:anomaly_score: *fink_anomaly_score
+    anomaly#d:anomaly_score: *fink_anomaly_score
+  summary@ztf:fink.feature.is_transient:
     sso#d:is_transient:
       type: value_map
       map:
@@ -2700,7 +2771,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  detection@ztf:fink.position.ra:
+  measurement@ztf:fink.position.ra:
     objects#i:ra:
       skip_null: true
     conesearch#i:ra:
@@ -2711,7 +2782,7 @@ transforms:
       skip_null: true
     anomaly#i:ra:
       skip_null: true
-  detection@ztf:fink.position.dec:
+  measurement@ztf:fink.position.dec:
     objects#i:dec:
       skip_null: true
     conesearch#i:dec:
@@ -2722,7 +2793,7 @@ transforms:
       skip_null: true
     anomaly#i:dec:
       skip_null: true
-  detection@ztf:fink.position.image_x:
+  measurement@ztf:fink.position.image_x:
     objects#i:xpos:
       skip_null: true
     sso#i:xpos:
@@ -2731,7 +2802,7 @@ transforms:
       skip_null: true
     latests#i:xpos:
       skip_null: true
-  detection@ztf:fink.position.image_y:
+  measurement@ztf:fink.position.image_y:
     objects#i:ypos:
       skip_null: true
     sso#i:ypos:
@@ -2740,12 +2811,12 @@ transforms:
       skip_null: true
     latests#i:ypos:
       skip_null: true
-  detection@ztf:fink.position.distance_to_edge:
+  measurement@ztf:fink.position.distance_to_edge:
     objects#i:mindtoedge:
       skip_null: true
     anomaly#i:mindtoedge:
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.psf.mag:
+  measurement@ztf:fink.photometry.{filter}.psf.mag:
     objects#i:magpsf:
       skip_null: true
     conesearch#i:magpsf:
@@ -2756,7 +2827,7 @@ transforms:
       skip_null: true
     anomaly#i:magpsf:
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.psf.mag.error:
+  measurement@ztf:fink.photometry.{filter}.psf.mag.error:
     objects#i:sigmapsf:
       skip_null: true
     conesearch#i:sigmapsf:
@@ -2767,7 +2838,7 @@ transforms:
       skip_null: true
     anomaly#i:sigmapsf:
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.limit.mag:
+  measurement@ztf:fink.photometry.{filter}.limit.mag:
     objects#i:diffmaglim:
       skip_null: true
     sso#i:diffmaglim:
@@ -2776,12 +2847,12 @@ transforms:
       skip_null: true
     anomaly#i:diffmaglim:
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.limit.mag_offset_from_limit:
+  measurement@ztf:fink.photometry.{filter}.limit.mag_offset_from_limit:
     objects#i:magfromlim:
       skip_null: true
     anomaly#i:magfromlim:
       skip_null: true
-  detection@ztf:fink.calibration.{filter}.zero_point:
+  measurement@ztf:fink.calibration.{filter}.zero_point:
     objects#i:magzpsci:
       skip_null: true
     sso#i:magzpsci:
@@ -2790,47 +2861,47 @@ transforms:
       skip_null: true
     anomaly#i:magzpsci:
       skip_null: true
-  detection@ztf:fink.calibration.{filter}.zero_point_rms:
+  measurement@ztf:fink.calibration.{filter}.zero_point_rms:
     objects#i:magzpscirms:
       skip_null: true
     anomaly#i:magzpscirms:
       skip_null: true
-  detection@ztf:fink.calibration.{filter}.zero_point_uncertainty:
+  measurement@ztf:fink.calibration.{filter}.zero_point_uncertainty:
     objects#i:magzpsciunc:
       skip_null: true
     anomaly#i:magzpsciunc:
       skip_null: true
-  detection@ztf:fink.time.exposure:
+  measurement@ztf:fink.time.exposure:
     objects#i:exptime:
       skip_null: true
     anomaly#i:exptime:
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.aperture.mag:
+  measurement@ztf:fink.photometry.{filter}.aperture.mag:
     objects#i:magap:
       skip_null: true
     anomaly#i:magap:
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.aperture.large.mag:
+  measurement@ztf:fink.photometry.{filter}.aperture.large.mag:
     objects#i:magapbig:
       skip_null: true
     anomaly#i:magapbig:
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.aperture.mag.error:
+  measurement@ztf:fink.photometry.{filter}.aperture.mag.error:
     objects#i:sigmagap:
       skip_null: true
     anomaly#i:sigmagap:
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.aperture.large.mag.error:
+  measurement@ztf:fink.photometry.{filter}.aperture.large.mag.error:
     objects#i:sigmagapbig:
       skip_null: true
     anomaly#i:sigmagapbig:
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.mag_minus_psf:
+  measurement@ztf:fink.photometry.{filter}.mag_minus_psf:
     objects#i:magdiff:
       skip_null: true
     anomaly#i:magdiff:
       skip_null: true
-  detection@ztf:fink.quality.real_bogus:
+  measurement@ztf:fink.quality.real_bogus:
     objects#i:drb:
       skip_null: true
     conesearch#i:drb:
@@ -2841,7 +2912,7 @@ transforms:
       skip_null: true
     anomaly#i:drb:
       skip_null: true
-  detection@ztf:fink.quality.rf_real_bogus:
+  measurement@ztf:fink.quality.rf_real_bogus:
     objects#i:rb:
       skip_null: true
     sso#i:rb:
@@ -2850,7 +2921,7 @@ transforms:
       skip_null: true
     anomaly#i:rb:
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.psf.fit_chi2:
+  measurement@ztf:fink.photometry.{filter}.psf.fit_chi2:
     objects#i:chipsf:
       skip_null: true
     sso#i:chipsf:
@@ -2859,52 +2930,52 @@ transforms:
       skip_null: true
     anomaly#i:chipsf:
       skip_null: true
-  detection@ztf:fink.image_metrics.fwhm:
+  measurement@ztf:fink.image_metrics.fwhm:
     objects#i:fwhm:
       skip_null: true
     anomaly#i:fwhm:
       skip_null: true
-  detection@ztf:fink.image_metrics.elongation:
+  measurement@ztf:fink.image_metrics.elongation:
     objects#i:elong:
       skip_null: true
     anomaly#i:elong:
       skip_null: true
-  detection@ztf:fink.image_metrics.aimage:
+  measurement@ztf:fink.image_metrics.aimage:
     objects#i:aimage:
       skip_null: true
     anomaly#i:aimage:
       skip_null: true
-  detection@ztf:fink.image_metrics.bimage:
+  measurement@ztf:fink.image_metrics.bimage:
     objects#i:bimage:
       skip_null: true
     anomaly#i:bimage:
       skip_null: true
-  detection@ztf:fink.image_metrics.aimage_ratio:
+  measurement@ztf:fink.image_metrics.aimage_ratio:
     objects#i:aimagerat:
       skip_null: true
     anomaly#i:aimagerat:
       skip_null: true
-  detection@ztf:fink.image_metrics.bimage_ratio:
+  measurement@ztf:fink.image_metrics.bimage_ratio:
     objects#i:bimagerat:
       skip_null: true
     anomaly#i:bimagerat:
       skip_null: true
-  detection@ztf:fink.reference_image.nearest_source.image_metrics.fit_chi:
+  measurement@ztf:fink.reference_image.nearest_source.image_metrics.fit_chi:
     objects#i:chinr:
       skip_null: true
     anomaly#i:chinr:
       skip_null: true
-  detection@ztf:fink.reference_image.nearest_source.image_metrics.sharpness:
+  measurement@ztf:fink.reference_image.nearest_source.image_metrics.sharpness:
     objects#i:sharpnr:
       skip_null: true
     anomaly#i:sharpnr:
       skip_null: true
-  detection@ztf:fink.quality.real_bogus.version:
+  measurement@ztf:fink.quality.real_bogus.version:
     objects#i:drbversion:
       skip_null: true
     anomaly#i:drbversion:
       skip_null: true
-  detection@ztf:fink.quality.rf_real_bogus.version:
+  measurement@ztf:fink.quality.rf_real_bogus.version:
     objects#i:rbversion:
       skip_null: true
     anomaly#i:rbversion:
@@ -2920,7 +2991,7 @@ transforms:
       skip_null: true
     anomaly#i:objectId:
       skip_null: true
-  detection@ztf:fink.identity.field_id:
+  measurement@ztf:fink.identity.field_id:
     objects#i:field:
       skip_null: true
     sso#i:field:
@@ -2929,7 +3000,7 @@ transforms:
       skip_null: true
     anomaly#i:field:
       skip_null: true
-  detection@ztf:fink.identity.night_id:
+  measurement@ztf:fink.identity.night_id:
     objects#i:nid:
       skip_null: true
     sso#i:nid:
@@ -2938,17 +3009,17 @@ transforms:
       skip_null: true
     anomaly#i:nid:
       skip_null: true
-  detection@ztf:fink.provenance.producer.program_id:
+  measurement@ztf:fink.provenance.producer.program_id:
     objects#i:programid:
       skip_null: true
     anomaly#i:programid:
       skip_null: true
-  detection@ztf:fink.provenance.producer.program_pi:
+  measurement@ztf:fink.provenance.producer.program_pi:
     objects#i:programpi:
       skip_null: true
     anomaly#i:programpi:
       skip_null: true
-  detection@ztf:fink.provenance.channel.name:
+  measurement@ztf:fink.provenance.channel.name:
     objects#i:publisher:
       skip_null: true
     sso#i:publisher:
@@ -2957,32 +3028,32 @@ transforms:
       skip_null: true
     anomaly#i:publisher:
       skip_null: true
-  detection@ztf:fink.provenance.channel.version:
+  measurement@ztf:fink.provenance.channel.version:
     objects#i:fink_broker_version:
       skip_null: true
     anomaly#i:fink_broker_version:
       skip_null: true
-  detection@ztf:fink.provenance.producer.schema_version:
+  measurement@ztf:fink.provenance.producer.schema_version:
     objects#i:schemavsn:
       skip_null: true
     anomaly#i:schemavsn:
       skip_null: true
-  detection@ztf:fink.provenance.producer.pipeline_id:
+  measurement@ztf:fink.provenance.producer.pipeline_id:
     objects#i:pid:
       skip_null: true
     anomaly#i:pid:
       skip_null: true
-  detection@ztf:fink.provenance.producer.reference_image_id:
+  measurement@ztf:fink.provenance.producer.reference_image_id:
     objects#i:rfid:
       skip_null: true
     anomaly#i:rfid:
       skip_null: true
-  detection@ztf:fink.provenance.producer.diffim_filename:
+  measurement@ztf:fink.provenance.producer.diffim_filename:
     objects#i:pdiffimfilename:
       skip_null: true
     anomaly#i:pdiffimfilename:
       skip_null: true
-  detection@ztf:fink.provenance.producer.too_flag:
+  measurement@ztf:fink.provenance.producer.too_flag:
     objects#i:tooflag:
       skip_null: true
     sso#i:tooflag:
@@ -2991,7 +3062,7 @@ transforms:
       skip_null: true
     anomaly#i:tooflag:
       skip_null: true
-  detection@ztf:fink.provenance.producer.rcid:
+  measurement@ztf:fink.provenance.producer.rcid:
     objects#i:rcid:
       skip_null: true
     sso#i:rcid:
@@ -3000,7 +3071,7 @@ transforms:
       skip_null: true
     anomaly#i:rcid:
       skip_null: true
-  detection@ztf:fink.image_metrics.is_positive:
+  measurement@ztf:fink.image_metrics.is_positive:
     objects#i:isdiffpos:
       type: value_map
       map:
@@ -3037,7 +3108,7 @@ transforms:
         '0': false
       default: null
       skip_null: true
-  detection@ztf:fink.photometry.{filter}.upper_limit:
+  measurement@ztf:fink.photometry.{filter}.upper_limit:
     objects#d:tag:
       type: value_map
       map:
@@ -3045,47 +3116,47 @@ transforms:
         valid: false
       default: null
       skip_null: true
-  detection@ztf:fink.image_metrics.nbad_pixels:
+  measurement@ztf:fink.image_metrics.nbad_pixels:
     objects#i:nbad:
       skip_null: true
     anomaly#i:nbad:
       skip_null: true
-  detection@ztf:fink.image_metrics.nneg_pixels:
+  measurement@ztf:fink.image_metrics.nneg_pixels:
     objects#i:nneg:
       skip_null: true
     anomaly#i:nneg:
       skip_null: true
-  detection@ztf:fink.image_metrics.pixel_sum_ratio:
+  measurement@ztf:fink.image_metrics.pixel_sum_ratio:
     objects#i:sumrat:
       skip_null: true
     anomaly#i:sumrat:
       skip_null: true
-  detection@ztf:fink.image_metrics.scorr:
+  measurement@ztf:fink.image_metrics.scorr:
     objects#i:scorr:
       skip_null: true
     anomaly#i:scorr:
       skip_null: true
-  detection@ztf:fink.image_metrics.ssnrms:
+  measurement@ztf:fink.image_metrics.ssnrms:
     objects#i:ssnrms:
       skip_null: true
     anomaly#i:ssnrms:
       skip_null: true
-  detection@ztf:fink.image_metrics.dsnrms:
+  measurement@ztf:fink.image_metrics.dsnrms:
     objects#i:dsnrms:
       skip_null: true
     anomaly#i:dsnrms:
       skip_null: true
-  detection@ztf:fink.image_metrics.dsdiff:
+  measurement@ztf:fink.image_metrics.dsdiff:
     objects#i:dsdiff:
       skip_null: true
     anomaly#i:dsdiff:
       skip_null: true
-  detection@ztf:fink.image_metrics.seeratio:
+  measurement@ztf:fink.image_metrics.seeratio:
     objects#i:seeratio:
       skip_null: true
     anomaly#i:seeratio:
       skip_null: true
-  detection@ztf:fink.image_metrics.sky_background:
+  measurement@ztf:fink.image_metrics.sky_background:
     objects#i:sky:
       skip_null: true
     anomaly#i:sky:
@@ -3101,7 +3172,7 @@ transforms:
       skip_null: true
     anomaly#i:ndethist:
       skip_null: true
-  detection@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag:
+  measurement@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag:
     objects#i:magnr:
       skip_null: true
     sso#i:magnr:
@@ -3110,7 +3181,7 @@ transforms:
       skip_null: true
     anomaly#i:magnr:
       skip_null: true
-  detection@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag.error:
+  measurement@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag.error:
     objects#i:sigmagnr:
       skip_null: true
     sso#i:sigmagnr:
@@ -3119,17 +3190,17 @@ transforms:
       skip_null: true
     anomaly#i:sigmagnr:
       skip_null: true
-  detection@ztf:fink.reference_image.nearest_source.position.ra:
+  measurement@ztf:fink.reference_image.nearest_source.position.ra:
     objects#i:ranr:
       skip_null: true
     anomaly#i:ranr:
       skip_null: true
-  detection@ztf:fink.reference_image.nearest_source.position.dec:
+  measurement@ztf:fink.reference_image.nearest_source.position.dec:
     objects#i:decnr:
       skip_null: true
     anomaly#i:decnr:
       skip_null: true
-  detection@ztf:fink.reference_image.nframes:
+  measurement@ztf:fink.reference_image.nframes:
     objects#i:nframesref:
       skip_null: true
     anomaly#i:nframesref:
@@ -3139,37 +3210,37 @@ transforms:
       skip_null: true
     anomaly#i:ncovhist:
       skip_null: true
-  detection@ztf:fink.calibration.{filter}.color_coefficient:
+  measurement@ztf:fink.calibration.{filter}.color_coefficient:
     objects#i:clrcoeff:
       skip_null: true
     anomaly#i:clrcoeff:
       skip_null: true
-  detection@ztf:fink.calibration.{filter}.color_coefficient_uncertainty:
+  measurement@ztf:fink.calibration.{filter}.color_coefficient_uncertainty:
     objects#i:clrcounc:
       skip_null: true
     anomaly#i:clrcounc:
       skip_null: true
-  detection@ztf:fink.calibration.nmatches:
+  measurement@ztf:fink.calibration.nmatches:
     objects#i:nmatches:
       skip_null: true
     anomaly#i:nmatches:
       skip_null: true
-  detection@ztf:fink.calibration.color_median:
+  measurement@ztf:fink.calibration.color_median:
     objects#i:clrmed:
       skip_null: true
     anomaly#i:clrmed:
       skip_null: true
-  detection@ztf:fink.calibration.color_rms:
+  measurement@ztf:fink.calibration.color_rms:
     objects#i:clrrms:
       skip_null: true
     anomaly#i:clrrms:
       skip_null: true
-  detection@ztf:fink.calibration.{filter}.zero_point_covariance:
+  measurement@ztf:fink.calibration.{filter}.zero_point_covariance:
     objects#i:zpclrcov:
       skip_null: true
     anomaly#i:zpclrcov:
       skip_null: true
-  detection@ztf:fink.calibration.zp_median:
+  measurement@ztf:fink.calibration.zp_median:
     objects#i:zpmed:
       skip_null: true
     anomaly#i:zpmed:
@@ -3215,12 +3286,12 @@ transforms:
       skip_null: true
     latests#v:rate:
       skip_null: true
-  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error:
+  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
     objects#v:sigma(rate):
       skip_null: true
     latests#v:sigma(rate):
       skip_null: true
-  detection@ztf:fink.solar_system.roid:
+  measurement@ztf:fink.solar_system.roid:
     objects#d:roid:
       skip_null: true
     sso#d:roid:
@@ -3229,14 +3300,14 @@ transforms:
       skip_null: true
     anomaly#d:roid:
       skip_null: true
-  detection@ztf:fink.solar_system.iau_name:
+  measurement@ztf:fink.solar_system.iau_name:
     sso#sso_name:
       skip_null: true
-  detection@ztf:fink.solar_system.iau_number:
+  measurement@ztf:fink.solar_system.iau_number:
     sso#sso_number:
       type: to_int
       skip_null: true
-  lightcurve@fink.feature_vector_points.g.value:
+  lightcurve@fink.feature_vector_points.g:
     objects#d:lc_features_g:
       type: array_decode
       skip_null: true
@@ -3253,7 +3324,7 @@ transforms:
       type: array_decode
       skip_null: true
       skip_empty: true
-  lightcurve@fink.feature_vector_points.r.value:
+  lightcurve@fink.feature_vector_points.r:
     objects#d:lc_features_r:
       type: array_decode
       skip_null: true
@@ -3279,7 +3350,7 @@ transforms:
       type: jd_to_mjd
     anomaly#i:jd:
       type: jd_to_mjd
-  detection@ztf:fink.provenance.channel.science_version:
+  measurement@ztf:fink.provenance.channel.science_version:
     objects#i:fink_science_version:
       skip_null: true
     anomaly#i:fink_science_version:
@@ -3299,7 +3370,7 @@ transforms:
       skip_null: true
     latests#v:rate(g-r):
       skip_null: true
-  lightcurve@fink.color_points.color.g-r.rate_error:
+  lightcurve@fink.color_points.color.g-r.rate.error:
     objects#v:sigma(rate(g-r)):
       skip_null: true
     latests#v:sigma(rate(g-r)):
@@ -3323,7 +3394,7 @@ transforms:
   survey@fink.snapshot_key:
     statistics#key:key:
       skip_null: true
-  crossmatch@tns:fink.classification.best.class:
+  classification@tns:fink.best.class:
     objects#d:tns:
       type: value_map
       map:
@@ -3331,13 +3402,37 @@ transforms:
         : null
         Unknown: null
       skip_null: true
-    sso#d:tns:
+    sso#d:tns: &ztf_sso_tns_label
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
+        nan: null
+      skip_null: true
+    latests#d:tns:
       type: value_map
       map:
         ? ''
         : null
         Unknown: null
       skip_null: true
+    anomaly#d:tns:
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
+      skip_null: true
+  crossmatch@tns:fink.classification.assessment.catalogue.class:
+    objects#d:tns:
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
+      skip_null: true
+    sso#d:tns: *ztf_sso_tns_label
     latests#d:tns:
       type: value_map
       map:
@@ -3381,7 +3476,7 @@ transforms:
       default: null
       skip_null: true
   # VizieR I/358/vclassre variability classification is a distinct catalog query.
-  crossmatch@gaia_variability:fink.classification.assessment.variability.class:
+  crossmatch@gaia_dr3_variability:fink.classification.assessment.catalogue.class:
     sso#d:gaiaClass:
       type: value_map
       map:
@@ -3461,6 +3556,23 @@ transforms:
         -999: null
         -1: null
       skip_null: true
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax:
+    sso#d:Plx: &gaia_dr3_parallax
+      requires_match: &gaia_dr3_designation
+        field: d:DR3Name
+        pattern: 'Gaia DR3 [1-9][0-9]{0,18}'
+      skip_null: true
+      note: Signed Gaia DR3 parallax in mas. A valid same-row designation is required because Fink can archive a default zero without a match.
+    latests#d:Plx: *gaia_dr3_parallax
+    anomaly#d:Plx: *gaia_dr3_parallax
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax.error:
+    sso#d:e_Plx: &gaia_dr3_parallax_error
+      requires_match: *gaia_dr3_designation
+      type: positive_float
+      skip_null: true
+      note: Positive Gaia DR3 parallax standard error in mas. Missing or default zero uncertainty stays unknown.
+    latests#d:e_Plx: *gaia_dr3_parallax_error
+    anomaly#d:e_Plx: *gaia_dr3_parallax_error
   crossmatch@gaia_dr3:fink.identity.object_id:
     sso#d:DR3Name:
       type: value_map
@@ -3688,3 +3800,220 @@ transforms:
   lightcurve@ztf:fink.points.provenance.channel.science_version:
     objects#i:fink_science_version:
       skip_null: true
+  # d:delta_time is positive elapsed days; ontology time.delta is earlier minus primary.
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}:
+    objects#i:fid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
+    sso#i:fid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
+    latests#i:fid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
+    anomaly#i:fid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate:
+    objects#d:mag_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    sso#d:mag_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    latests#d:mag_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    anomaly#d:mag_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
+    objects#d:sigma_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    sso#d:sigma_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    latests#d:sigma_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    anomaly#d:sigma_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile:
+    objects#d:lower_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    sso#d:lower_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    latests#d:lower_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    anomaly#d:lower_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile:
+    objects#d:upper_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    sso#d:upper_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    latests#d:upper_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    anomaly#d:upper_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.mjd:
+    objects#i:jd:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: jd_to_mjd
+    sso#i:jd:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: jd_to_mjd
+    latests#i:jd:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: jd_to_mjd
+    anomaly#i:jd:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: jd_to_mjd
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.delta:
+    objects#d:delta_time:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: scale
+      factor: -1
+    sso#d:delta_time:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: scale
+      factor: -1
+    latests#d:delta_time:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: scale
+      factor: -1
+    anomaly#d:delta_time:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: scale
+      factor: -1
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.from_upper_limit:
+    objects#d:from_upper:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"true": true, "false": false, "nan": null, "None": null}
+    sso#d:from_upper:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"true": true, "false": false, "nan": null, "None": null}
+    latests#d:from_upper:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"true": true, "false": false, "nan": null, "None": null}
+    anomaly#d:from_upper:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"true": true, "false": false, "nan": null, "None": null}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.identity.source_id:
+    objects#i:candid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {-1: null}
+    sso#i:candid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {-1: null}
+    latests#i:candid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {-1: null}
+    anomaly#i:candid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {-1: null}
+
+  summary@ztf:fink.provenance.channel.science_version:
+    objects#i:fink_science_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.
+    anomaly#i:fink_science_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.
+  summary@ztf:fink.provenance.channel.version:
+    objects#i:fink_broker_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.
+    anomaly#i:fink_broker_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.

@@ -1,260 +1,13 @@
 # ============================================================================
-# SEMANTICS RECIPE
+# ALERTISSIMO DOMAIN ONTOLOGY
 # ============================================================================
-# This file defines a level-aware semantic model for heterogeneous astronomical
-# transient data. The aim is to provide a common language in which detections,
-# summaries, classifications, light curves, crossmatches, provenance, and
-# record-to-record links can be described without adopting the native vocabulary
-# of any one broker, survey, catalog, or transport format.
-#
-# The model is intentionally readable. A semantic path should be useful to a
-# human scientist, to a mapping file, and to code that must normalize data from
-# heterogeneous streams. The same notation is also intended to support higher
-# level DSL expressions, but the semantic catalog is not itself the query
-# language. It defines the vocabulary and structural rules on which such a
-# language can rely.
-#
-# This is an ordered YAML-like domain-specific notation, not ordinary YAML.
-# Repeated directives such as level, $ref, and $refs are meaningful. Their
-# order and scope must be preserved by the parser. A standard YAML parser that
-# overwrites duplicate keys is therefore not sufficient.
-#
-#
-# ---------------------------------------------------------------------------
-# CORE ELEMENTS
-# ---------------------------------------------------------------------------
-#
-# 1. Semantic containers
-#
-#   <container>
-#       Instantiable, path-bearing semantic grouping. Its name is preserved
-#       when composed into another structure.
-#
-#       Example:
-#
-#           <detection>:
-#             $ref: <photometry>(L1)
-#
-#       allows paths such as:
-#
-#           detection.photometry.g.psf.flux
-#
-#       The container name is part of the meaning. It should not be introduced
-#       merely to mirror a storage layout or a broker payload section.
-#
-#
-# 2. Fields
-#
-#   [field]
-#       Resolvable value-bearing semantic element. A field may be a leaf or may
-#       contain nested fields.
-#
-#       Examples:
-#
-#           [ra]
-#           [object_id]
-#           [flux]
-#           [probability]
-#
-#       A field name should describe the value, not its accidental source name.
-#       Source names that cannot yet be normalized may be carried by dynamic
-#       fields or by mapping metadata.
-#
-#
-# 3. Parameterized containers and dynamic fields
-#
-#   <{parameter}>
-#       Runtime-resolved, path-bearing semantic container. Used when the
-#       substituted value forms a namespace with fields or subcontainers below
-#       it.
-#
-#       Example:
-#
-#           <photometry>:
-#             <{filter}>:
-#               <psf>:
-#                 [flux]
-#
-#       allows:
-#
-#           photometry.g.psf.flux
-#           photometry.r.psf.flux
-#
-#       Parameterized containers are appropriate for filters, named
-#       classification outputs, color pairs, or other runtime values that behave
-#       as semantic namespaces.
-#
-#   [{field}]
-#       Dynamic resolvable extension field or terminal runtime field. Used for
-#       producer-, broker-, catalog-, or method-specific values not yet
-#       represented in the stable vocabulary. It may also represent a parameter
-#       that terminates the path rather than carrying descendants.
-#
-#       Dynamic fields are escape hatches. They should not replace a stable
-#       reusable concept once that concept is clear.
-#
-#
-# 4. Internal projections and reusable traits
-#
-#   <_name>
-#       Non-instantiable field projection or reusable trait. An underscored
-#       element never appears as a semantic path component.
-#
-#       A projection can import the contents of a semantic container without
-#       importing the container name itself:
-#
-#           <forced_photometry>:
-#             $ref: <_photometry>
-#
-#       allows:
-#
-#           forced_photometry.g.psf.flux
-#
-#       not:
-#
-#           forced_photometry.photometry.g.psf.flux
-#
-#       A trait can also be declared explicitly:
-#
-#           <_classification_core>:
-#             [class]
-#             [probability]
-#
-#           <classification>:
-#             <best>:
-#               $ref: <_classification_core>
-#
-#       allows:
-#
-#           classification.best.class
-#           classification.best.probability
-#
-#       The underscored trait name is never propagated into the path.
-#
-#
-# 4b. Edge carriers
-#
-#   --edge--
-#       Abstract or concrete connection carrier between semantic records. Edges
-#       are not dot-path containers and do not appear as children of the noun
-#       data tree. They belong to the connection plane.
-#
-#       Examples:
-#
-#           detection@vidojevica --followup_of--> detection@lsst:fink
-#           detection@lsst:fink --association-- detection@lvk:gcn
-#
-#       The arrow, or lack of arrow, is part of the edge name. Direction is
-#       therefore explicit in the carrier symbol itself:
-#
-#           --followup_of-->     directional
-#           --association--      nondirectional
-#
-#       Edge carriers may have their own fields such as score, basis,
-#       time_delta, request_id, or provenance. These fields describe the
-#       connection assertion itself, not the subject record and not the target
-#       record.
-#
-#   $is: --edge--
-#       Declares that a concrete edge carrier is a kind of the abstract edge
-#       carrier. This is edge-plane inheritance, not noun-plane composition.
-#       It does not create dot-path segments and does not propagate fields into
-#       the subject or target records.
-#
-#   $edges:
-#       Declares the allowed edge participation of the enclosing record. If the
-#       declared edge is abstract, any concrete edge whose $is chain resolves to
-#       that abstract edge is allowed.
-#
-#
-# ---------------------------------------------------------------------------
-# REFERENCES, CARDINALITY, AND OPTIONALITY
-# ---------------------------------------------------------------------------
-#
-# 5. Single references
-#
-#   $ref: <container>
-#       Allows one instance of an instantiable semantic container to appear in
-#       the current structure. The referenced container name remains in the
-#       path.
-#
-#   $ref: <container>(Ln)
-#       Allows fields of the referenced container that are valid at the selected
-#       level. Level selection is recursive and field-based. Ancestor containers
-#       needed to reach selected fields are retained as path scaffolding; sibling
-#       fields whose levels do not match are not selected.
-#
-#       Example:
-#
-#           <summary>:
-#             $ref: <photometry>(L0)
-#
-#       may allow both:
-#
-#           summary.photometry.g.magnitude_rate
-#           summary.photometry.g.psf.mean
-#
-#       while not implying L1 detection measurements such as:
-#
-#           summary.photometry.g.psf.fit_chi2
-#
-#   $ref: <_container>
-#       Imports only the referenced contents. The underscored source is not
-#       instantiable and does not add a path component.
-#
-#   Important:
-#       A reference is permissive, not mandatory. It declares that the enclosing
-#       structure may carry semantically compatible fields from the referenced
-#       concept. It does not require every record instance to contain all fields
-#       made available by the reference, and it does not require a normalizer to
-#       materialize absent fields. Presence, absence, reduction, and storage are
-#       runtime matters.
-#
-#
-# 6. Repeated references
-#
-#   $refs: <container>
-#       Declares that the current structure may collect zero or more instances
-#       of the referenced semantic entity.
-#
-#       Example:
-#
-#           <portfolio>:
-#             $refs: <summary>
-#             $refs: <detection>
-#             $refs: <crossmatch>
-#
-#       $refs defines semantic cardinality. It does not pluralize the semantic
-#       noun and does not expose runtime array indexes in semantic paths.
-#
-#       Repeated instances may have the same semantic path:
-#
-#           portfolio.detection@lsst:fink
-#           portfolio.detection@lsst:fink
-#           portfolio.detection@lsst:fink
-#
-#       The path identifies the kind of record and its semantic qualification,
-#       not necessarily one concrete instance. Implementations may use internal
-#       record identifiers, array positions, database keys, or object anchors to
-#       connect concrete instances. Such identifiers are storage details and are
-#       not part of the public semantic path grammar.
-#
-#
-# 7. Intrinsically multi-valued fields
-#
-#   type: array
-#       Used when a single field value is intrinsically a list or array. This is
-#       distinct from repeated semantic entities declared with $refs.
-#
-#       Examples:
-#
-#           cutouts.science
-#           lightcurve.points
-#
-#
-# ---------------------------------------------------------------------------
-# LEVELS
-# ---------------------------------------------------------------------------
+# Generic notation and composition rules are specified in metamodel.md.
+# This is ordered YAML-like notation, not ordinary YAML. Repeated directives,
+# declaration order, and scope are meaningful; do not overwrite duplicate keys.
+# This file supplies the astronomy vocabulary, level profile, Portfolio root,
+# record families, and concrete field and edge declarations.
+#
+# DOMAIN CONVENTIONS (preserved from the original semantics recipe)
 #
 # 8. Semantic levels
 #
@@ -319,9 +72,9 @@
 #
 #   is an L7 survey/selection threshold on that L1 quantity. Likewise:
 #
-#       portfolio.survey@lsst:alertissimo.threshold.redshift.value
+#       portfolio.survey@lsst:alertissimo.threshold.redshift
 #
-#   is an L7 redshift cut, while ordinary redshift.value remains an ordinary
+#   is an L7 redshift cut, while ordinary redshift remains an ordinary
 #   redshift value in summary, detection, crossmatch, spectrum, or resolver
 #   contexts. Do not add L7 to a base container merely because the quantity may
 #   be thresholded or aggregated by a survey record.
@@ -341,9 +94,6 @@
 #   ambiguous meaning.
 #
 #
-# ---------------------------------------------------------------------------
-# PORTFOLIO RECORDS AND STRUCTURAL CONTEXT
-# ---------------------------------------------------------------------------
 #
 # 9. Portfolio root
 #
@@ -351,10 +101,10 @@
 #   records rather than forcing all information into a single object tree.
 #   Object-level identity and aggregate projections belong in <summary>.
 #
-#   Current first-level record types are:
+#   Concrete first-level record types (including enrichment descendants) are:
 #
 #       summary
-#       detection
+#       measurement
 #       crossmatch
 #       lightcurve
 #       color_magnitude
@@ -368,9 +118,10 @@
 #   by $refs and runtime representation, not by plural path names.
 #
 #
-# 10. Generic detection
 #
-#   <detection> is the generic atomic observational, alert, or event record.
+# 10. Generic measurement
+#
+#   <measurement> is the generic record for an individually represented observational result.
 #   Optical alerts, radio detections, X-ray and gamma-ray notices, Solar System
 #   detections, GW notices, and neutrino events should not require separate
 #   first-level portfolio branches merely because their producers or messengers
@@ -378,29 +129,30 @@
 #
 #   The producer/channel qualifier may strongly suggest the expected profile:
 #
-#       portfolio.detection@lsst:fink
-#       portfolio.detection@lvk:gcn
-#       portfolio.detection@icecube:gcn
+#       portfolio.measurement@lsst:fink
+#       portfolio.measurement@lvk:gcn
+#       portfolio.measurement@icecube:gcn
 #
 #   but the formal semantic content is expressed by the branches present inside
-#   the detection:
+#   the measurement:
 #
-#       detection.photometry...
-#       detection.localization...
-#       detection.gravitational_wave...
-#       detection.neutrino...
-#       detection.radio...
-#       detection.xray...
-#       detection.gamma_ray...
-#       detection.solar_system...
+#       measurement.photometry...
+#       measurement.localization...
+#       measurement.gravitational_wave...
+#       measurement.neutrino...
+#       measurement.radio...
+#       measurement.xray...
+#       measurement.gamma_ray...
+#       measurement.solar_system...
 #
-#   A reference from <detection> to a phenomenon-specific container allows that
-#   content; it does not imply that every detection carries it.
+#   A reference from <measurement> to a phenomenon-specific container allows that
+#   content; it does not imply that every measurement carries it.
 #
-#   The optional detection.type field is a controlled high-level hint used for
+#   The optional measurement.type field is a controlled high-level hint used for
 #   filtering and validation. It does not replace the structural branches: a
-#   record with detection.type = radio should still express radio-specific
-#   content under detection.radio where such data are available.
+#   record with measurement.type = radio should still express radio-specific
+#   content under measurement.radio where such data are available.
+#
 #
 #
 #
@@ -412,15 +164,15 @@
 #   such as localization.position.ra and obscure the distinction between a point
 #   estimate and an uncertainty/probability region.
 #
-#       detection@icecube:gcn.position.ra
-#       detection@icecube:gcn.localization.radius_90
-#       detection@lvk:gcn.localization.skymap
+#       measurement@icecube:gcn.position.ra
+#       measurement@icecube:gcn.localization.radius_90
+#       measurement@lvk:gcn.localization.skymap
 #
 #   pointing describes the telescope, spacecraft, or detector orientation. It is
 #   not the same as the source position or event localization.
 #
-#       detection@swift:gcn.pointing.ra
-#       detection@swift:gcn.pointing.roll
+#       measurement@swift:gcn.pointing.ra
+#       measurement@swift:gcn.pointing.roll
 #
 #   spectra and data products are first-level payload-bearing records when the
 #   payload is not an atomic detection/report. A reduced one-dimensional
@@ -431,32 +183,16 @@
 #
 #       portfolio.spectrum@gemini:archive.data_product.uri
 #       portfolio.data_product@gemini:archive.format
-#       portfolio.spectrum@gemini:archive --followup_of--> portfolio.detection@lsst:fink
-#       portfolio.data_product@gemini:archive --followup_of--> portfolio.detection@lsst:fink
+#       portfolio.spectrum@gemini:archive --followup_of--> portfolio.measurement@lsst:fink
+#       portfolio.data_product@gemini:archive --followup_of--> portfolio.measurement@lsst:fink
 #       portfolio.spectrum@gemini:archive --derived_from--> portfolio.data_product@gemini:archive
 #
 #   Use the most semantic record available. If an archive result is an atomic
-#   observation/report, use detection. If it is a time series, use lightcurve.
+#   observation/report, use measurement. If it is a time series, use lightcurve.
 #   If it is a wavelength-series product, use spectrum. If it is primarily a
 #   file, image, table, cube, or archive artifact, use data_product. If it is a
 #   reduced external catalog/enrichment row, use crossmatch.
 #
-#
-# 11. Structural context carries meaning
-#
-#   Do not repeat information already expressed by the enclosing hierarchy.
-#
-#       detection.forced_photometry.g.psf.flux
-#
-#   means forced photometry on the science/detection side, while:
-#
-#       detection.reference.forced_photometry.g.psf.flux
-#
-#   means forced photometry on the reference/template image.
-#
-#   Fields such as science_flux and template_flux are therefore unnecessary in
-#   the semantic vocabulary. The reusable container supplies the measurement
-#   concept; the parent structure supplies the role.
 #
 #
 # 12. Classification structure
@@ -466,7 +202,7 @@
 #
 #       portfolio.classification...                 portfolio object
 #       portfolio.crossmatch....classification...   matched catalog object
-#       portfolio.detection....classification...    detection, where applicable
+#       portfolio.measurement....classification...    detection, where applicable
 #
 #   A classification record may carry a selected result and a set of named
 #   assessment outputs:
@@ -482,265 +218,6 @@
 #   rather than forced into a taxonomy before normalization.
 #
 #
-# ---------------------------------------------------------------------------
-# PRODUCER AND DELIVERY QUALIFIERS
-# ---------------------------------------------------------------------------
-#
-# 13. Qualifier grammar
-#
-#   First-level semantic records may be qualified as:
-#
-#       <record>@<producer>:<channel>
-#
-#   @producer
-#       Identifies who created the addressed record or datum. A producer may be
-#       a survey, catalog, broker science module, classifier, instrument,
-#       workflow, or internal Alertissimo module.
-#
-#   :channel
-#       Identifies the broker, archive, API, service, cache, or other route
-#       through which the record was received. It is delivery/audit information,
-#       not a claim of scientific authorship.
-#
-#   Examples:
-#
-#       portfolio.summary@lsst.identity.object_id
-#       portfolio.detection@lsst:lasair.photometry.g.psf.flux
-#       portfolio.lightcurve@ztf:fink.points.photometry.r.psf.mag
-#       portfolio.crossmatch@gaia:fink.identity.object_id
-#       portfolio.classification@fink.best.class
-#
-#   The producer is the producer of the addressed value, not necessarily the
-#   producer of the original alert packet. A single broker payload may therefore
-#   split into several semantic records:
-#
-#       detection@lsst:fink          LSST detection delivered through Fink
-#       classification@fink          Fink classification product
-#       crossmatch@gaia:fink         Gaia catalog match exposed by Fink
-#
-#   If Fink classification is delivered through another system, for example
-#   AMPEL, the path may be:
-#
-#       classification@fink:ampel
-#
-#   If AMPEL computes its own classification, the producer changes:
-#
-#       classification@ampel
-#
-#
-# 14. Qualifier scope
-#
-#   In ordinary composition, @producer and :channel appear on first-level records
-#   composed directly into their structural parent, normally <portfolio>. The
-#   qualifier is inherited by nested fields of that record.
-#
-#   Valid:
-#
-#       portfolio.detection@lsst:lasair.position.ra
-#       portfolio.lightcurve@alertissimo.points.photometry.r.psf.mag
-#       portfolio.crossmatch@gaia:fink.astrometric_solution.parallax
-#
-#   Invalid as ordinary field qualification:
-#
-#       portfolio.detection.photometry.g@lsst.psf.flux
-#       portfolio.lightcurve.points.photometry.r@ztf.psf.mag
-#
-#   Edge participants are the exception. A connection may point to another
-#   semantic record by using the record type with its qualifier:
-#
-#       portfolio.detection@vidojevica --followup_of--> portfolio.detection@lsst:fink
-#       portfolio.detection@lsst:fink --association-- portfolio.detection@lvk:gcn
-#
-#   This is a reference to an existing record in the same portfolio, not a nested
-#   copy of that record and not a second first-level record. Edge expressions are
-#   connection-plane expressions, not ordinary dot-path field qualification.
-#
-#
-# 15. Optional channel
-#
-#   :channel is optional. If omitted, the delivery route is direct, unspecified,
-#   irrelevant to the semantic operation, or identical to the producer and not
-#   required for audit.
-#
-#   More detailed method, version, schema, timing, or payload information belongs
-#   in <provenance>, not in the main semantic path.
-#
-#
-# ---------------------------------------------------------------------------
-# PROVENANCE
-# ---------------------------------------------------------------------------
-#
-# 16. Provenance as immediate context
-#
-#   <provenance> describes the immediately enclosing record or assertion. This
-#   rule is important because provenance can appear at several depths:
-#
-#       detection.provenance
-#           provenance of the detection record
-#
-#       edge.provenance
-#           provenance of a connection assertion
-#
-#       target_record.provenance
-#           provenance of a related record after resolving an edge target
-#
-#   The canonical provenance roles are producer and channel. These mirror the
-#   @producer:channel qualifier but may carry additional typed metadata:
-#
-#       provenance.producer.type
-#       provenance.producer.name
-#       provenance.producer.version
-#       provenance.producer.detector_status.status
-#       provenance.channel.type
-#       provenance.channel.name
-#
-#   Detector status belongs to the producer side when it describes the reporting
-#   instrument or detector at the time of the enclosing record. It should not be
-#   confused with the channel that delivered the record.
-#
-#   Synonyms such as broker, publisher, origin, survey, mediator, and delivery
-#   may be useful in DSL/NLP parsing, but the semantic model should normalize
-#   them to producer or channel rather than adding parallel canonical branches.
-#
-#
-# ---------------------------------------------------------------------------
-# EDGE PLANE
-# ---------------------------------------------------------------------------
-#
-# 17. Edges as connection carriers
-#
-#   Dot paths describe contained data. Edges describe connections between
-#   semantic records. The edge plane is separate from the noun/data plane:
-#
-#       portfolio.detection@lsst:fink.photometry.g.psf.flux
-#           contained data field
-#
-#       portfolio.detection@vidojevica --followup_of--> portfolio.detection@lsst:fink
-#           directed connection between records
-#
-#       portfolio.detection@lsst:fink --association-- portfolio.detection@lvk:gcn
-#           nondirectional connection between records
-#
-#   Edge carrier symbols are meaningful. A symbol with an arrow is directional;
-#   a symbol without an arrow is nondirectional. No additional direction field is
-#   needed in the edge definition.
-#
-#   The abstract edge carrier is:
-#
-#       --edge--
-#
-#   Concrete edge carriers declare:
-#
-#       $is: --edge--
-#
-#   This means that the concrete edge inherits the abstract edge's edge-scoped
-#   fields, constraints, and metadata. It is not equivalent to $ref in the noun
-#   model. Inherited edge fields belong to the edge instance itself and must not
-#   be exposed as dot-path children of either participating record.
-#
-#   A record declares possible edge participation with $edges:
-#
-#       <detection>:
-#         $edges:
-#           --edge-- <detection>@{producer}:{channel}
-#
-#   If the named edge carrier is abstract, any concrete edge whose $is chain
-#   resolves to that carrier is allowed. Thus a detection can participate in
-#   --association--, --confirmation--, --followup_of-->, --revision_of-->, or
-#   another registered edge type derived from --edge--, while the target
-#   constraint still says that the other participant is a detection record.
-#
-#   Edge instances may carry scores, basis text, timing windows, provenance, and
-#   edge-type-specific fields. Spatial, temporal, photometric, localization, or
-#   radio quantities used as evidence should remain in their proper semantic
-#   containers when they are measured data. The edge records the connection
-#   assertion and its supporting metadata; it does not absorb all evidence into a
-#   generic relation object.
-#
-#   Revisions are modeled as edge-plane connections for now. Use --revision_of-->
-#   to link an update, correction, or retraction to the record it supersedes,
-#   rather than introducing a separate revision container in the noun/data plane.
-#
-#
-# ---------------------------------------------------------------------------
-# DATA PATH FORMATION
-# ---------------------------------------------------------------------------
-#
-# 18. Concrete paths
-#
-#   Concrete paths are formed from:
-#
-#       - structural hierarchy
-#       - first-level producer/channel qualification
-#       - instantiable semantic containers
-#       - parameter substitution
-#       - resolvable fields
-#
-#   Examples:
-#
-#       portfolio.summary@lsst.identity.object_id
-#       portfolio.summary@lsst.photometry.g.psf.mean
-#       portfolio.detection@lsst:lasair.position.ra
-#       portfolio.detection@lvk:gcn.localization.skymap
-#       portfolio.detection@fermi_gbm:gcn.gamma_ray.duration_t90
-#       portfolio.detection@swift_xrt:gcn.xray.flux
-#       portfolio.detection@lsst:lasair.photometry.g.aperture.flux
-#       portfolio.detection@lsst:lasair.reference.nearest_source.separation.total
-#       portfolio.detection@lsst:lasair.reference.forced_photometry.g.psf.flux
-#       portfolio.lightcurve@ztf:fink.points.photometry.r.psf.mag
-#       portfolio.spectrum@gemini:archive.feature.si_ii_6355.velocity
-#       portfolio.data_product@gemini:archive.uri
-#       portfolio.crossmatch@gaia:fink.identity.object_id
-#       portfolio.classification@fink.assessment.snia_vs_nonia.probability
-#       portfolio.survey@lsst:alertissimo.raw_alerts
-#       portfolio.survey@lsst:alertissimo.threshold.quality.signal_to_noise
-#       portfolio.survey@lsst:alertissimo.aggregate.separation.median
-#
-#   Connection-plane example:
-#
-#       portfolio.detection@vidojevica --followup_of--> portfolio.detection@lsst:fink
-#
-#
-# ---------------------------------------------------------------------------
-# IMPLEMENTATION NOTES
-# ---------------------------------------------------------------------------
-#
-# 19. Parser requirements
-#
-#   A parser or Codex-generated implementation should:
-#
-#       - preserve declaration order
-#       - preserve repeated level, $ref, and $refs directives
-#       - treat levels as scoped metadata, not YAML keys to be overwritten
-#       - apply level selection recursively down to fields
-#       - keep singular semantic nouns in public paths
-#       - avoid runtime array indexes in semantic paths
-#       - treat dynamic fields as last-resort extension points
-#       - track dynamic [{field}] usage and promote repeated concepts into the
-#         stable vocabulary through a controlled process
-#       - normalize source aliases to canonical enum values where a controlled
-#         vocabulary exists, while warning on unknown extension values
-#       - reject or warn against accidental interpretation by ordinary YAML
-#         loaders that would overwrite repeated keys
-#       - expose an effective-level view for each resolved field
-#       - provide an explain-path command showing how a semantic path was formed
-#       - resolve edge participants through implementation data structures, not
-#         through visible semantic-path contortions
-#
-#
-# 20. Scope
-#
-#   This specification does not define:
-#
-#       - broker-specific field mappings
-#       - query syntax or transformation logic
-#       - execution semantics
-#       - runtime storage representation
-#       - selector, reducer, or freshness operators
-#       - internal record identifiers
-#
-#   It defines the semantic vocabulary, structural composition rules, level
-#   metadata, cardinality, provenance qualification, and edge grammar.
 #
 # ---------------------------------------------------------------------------
 # CODEX-STYLE SHORT IMPLEMENTATION RECIPE
@@ -769,7 +246,7 @@
 #   are formats or encodings, not record classes.
 #
 #   Do not fake producers to encode rank or array position. Multiple Pan-STARRS
-#   candidates are repeated crossmatch@panstarrs:fink records with rank or
+#   candidates are repeated crossmatch@panstarrs_dr1:fink records with rank or
 #   internal instance identifiers, not crossmatch@panstarrs_2:fink unless a
 #   source truly is a distinct producer.
 #
@@ -802,15 +279,15 @@ levels:
 <position>:
   level: L0, L1
   unit: deg
-  description: "Equatorial coordinates J2000"
+  description: "ICRS equatorial coordinates, with epoch given by astrometric_solution.epoch where available"
   [ra]:
     description: "Right ascension"
+    [error]:
+      description: "Right ascension uncertainty σ(α cos δ)"
   [dec]:
     description: "Declination"
-  [ra_error]:
-    description: "Right ascension error"
-  [dec_error]:
-    description: "Declination error"
+    [error]:
+      description: "Declination error"
   [ra_dec_covariance]:
     description: "Covariance between right ascension and declination"
     unit: deg2
@@ -818,20 +295,26 @@ levels:
   [image_x]:
     description: "X position in image"
     unit: pixels
+    [error]:
+      description: "X-position uncertainty"
+      unit: pixels
   [image_y]:
     description: "Y position in image"
     unit: pixels
-  [image_x_error]:
-    description: "X-position uncertainty"
-    unit: pixels
-  [image_y_error]:
-    description: "Y-position uncertainty"
-    unit: pixels
+    [error]:
+      description: "Y-position uncertainty"
+      unit: pixels
   [distance_to_edge]:
     description: "Distance to nearest image edge"
     unit: pixels
   <galactic>:
     description: "Galactic coordinates of the represented position"
+    [longitude]:
+      unit: deg
+    [latitude]:
+      unit: deg
+  <ecliptic>:
+    description: "Ecliptic coordinates of the represented position"
     [longitude]:
       unit: deg
     [latitude]:
@@ -1058,9 +541,6 @@ levels:
   [east]:
     description: "East-west angular component (negative = west)"
     unit: arcsec
-  [from_search_center]:
-    description: "Angular separation from a query, cone-search, or alert-search center"
-    unit: arcsec
 
   level: L6
   [reference]:
@@ -1083,13 +563,11 @@ levels:
   [maximum]:
     description: "Maximum separation over a survey, stream, sample, or matching run"
     unit: arcsec
-<distance>:
+[distance]:
   level: L0, L1, L2, L6, L8
   description: "Distance estimate, distance modulus, or distance-related catalog/service value"
 
-  [value]:
-    description: "Distance value"
-    type: float
+  type: float
 
   [error]:
     description: "Distance uncertainty"
@@ -1116,22 +594,67 @@ levels:
   <estimate>:
     description: "Named distance estimate where several distance estimates are carried in one record"
 
-    <{method}>:
-      [value]:
-        description: "Distance value"
+    <cosmological>:
+      description: "Distances and angular scale for a cosmological model"
+      [luminosity]:
+        description: "Luminosity distance"
         type: float
+      [comoving_radial]:
+        description: "Radial comoving distance"
+        type: float
+      [comoving_transverse]:
+        description: "Transverse comoving distance"
+        type: float
+      [angular_diameter]:
+        description: "Angular-diameter distance"
+        type: float
+      [unit]:
+        description: "Unit of the cosmological distances"
+        enum: [pc, kpc, Mpc, Gpc, ly, unknown]
+      [scale]:
+        description: "Physical length per angular interval"
+        type: float
+        [unit]:
+          description: "Angular-scale unit"
+          enum: [pc_per_arcsec, kpc_per_arcsec, unknown]
+      <cosmology>:
+        description: "Parameters of the cosmological model"
+        [hubble_constant]:
+          description: "Present-day cosmic expansion rate"
+          unit: km/s/Mpc
+        [omega_matter]:
+          description: "Matter density relative to the critical density"
+        [omega_lambda]:
+          description: "Cosmological-constant density relative to the critical density"
+
+    [{method}]:
+      description: "Distance value"
+      type: float
+
+      [unit]:
+        description: "Unit of this distance estimate and its bounds"
+        enum: [pc, kpc, Mpc, Gpc, ly, unknown]
+      [lower]:
+        description: "Lower bound of the distance estimate"
+      [upper]:
+        description: "Upper bound of the distance estimate"
 
       [modulus]:
         description: "Distance modulus"
         type: float
+        unit: mag
+
+        [error]:
+          description: "Distance-modulus uncertainty"
+          unit: mag
 
       [scale]:
         description: "Angular scale associated with this distance"
         type: float
 
-      [scale_unit]:
-        description: "Angular-scale unit"
-        enum: [pc_per_arcsec, kpc_per_arcsec, unknown]
+        [unit]:
+          description: "Angular-scale unit"
+          enum: [pc_per_arcsec, kpc_per_arcsec, unknown]
 
       [source]:
         description: "Catalog, service, paper, model, or provider source for this estimate"
@@ -1144,13 +667,17 @@ levels:
 
   [{field}]:
     description: "Distance-specific additional field"
-<redshift>:
+[redshift]:
   level: L0, L1, L2, L6, L8
   description: "Redshift measurement, adopted value, or redshift-related catalog/service value"
-  [value]:
-    description: "Redshift value"
   [error]:
     description: "Redshift uncertainty"
+  [photometric]:
+    description: "Photometric redshift, independent of a separately delivered redshift"
+    type: float
+    [error]:
+      description: "Uncertainty of the photometric redshift"
+      type: float
   [type]:
     description: "Measurement type or technique"
     enum: [spec, photo, host, inferred, unknown]
@@ -1165,13 +692,95 @@ levels:
     range: [0, 1]
   [{field}]:
     description: "Redshift-specific additional field"
+<kinematics>:
+  description: "Motion of a source"
+  [radial_velocity]:
+    description: "Line-of-sight velocity in the heliocentric reference frame"
+    unit: km/s
+    [error]:
+      description: "Radial-velocity uncertainty"
+      unit: km/s
+
+<morphology>:
+  description: "Shape and structural character of a source"
+  [type]:
+    description: "Native morphological type or code"
+
 <photometry>:
   description: "Photometric measurements"
+  <unbanded>:
+    description: "Photometry without an established bandpass"
+    [mag]:
+      description: "Magnitude without an established bandpass"
+      unit: mag
+    [band_label]:
+      description: "Native band label, when supplied without an established filter identity"
+    [magnitude_system]:
+      description: "Magnitude system of the unbanded measurement, when established"
   <{filter}>:
     level: L1, L6
     description: "Bandpass filter"
+    domains:
+      ztf: [g, r, i]
+      lsst: [u, g, r, i, z, y]
+    producer_domains:
+      gaia_dr3: [G, BP, RP, Grvs]
+      gaia_dr3_variability: []
+      bailer_jones_edr3: []
+      allwise: [W1, W2, W3, W4]
+      twomass_psc: [J, H, K]
+      twomass_xsc: [J, H, K]
+      gaia_dr1: [G]
+      gaia_dr2: [G, BP, RP]
+      sdss_dr10: [u, g, r, i, z]
+      sdss_gals: [u, g, r, i, z]
+      sdss_stars: [u, g, r, i, z]
+      rc3: []
+      vsx: []
+      ucac4: []
+      hsc_v2: []
+      rosat_fsc: []
+      xmm_dr7: []
+      xmm_dr8: []
+      crts_periodic_variables: []
+      cosmos: [u, B, V, g, r, i, z, Ks, F814W, NB816]
+      iphas_dr2: [r, i, Ha]
+      spitzer_irac_gc: [IRAC1, IRAC2, IRAC3, IRAC4]
+      spitzer_sage: [IRAC1, IRAC2, IRAC3, IRAC4, J, H, K]
+      ptf_photometric_catalogue: [R_PTF]
+      sdss_dr14_spectroscopic: [u, g, r, i, z]
+      vista_viking: [Z, Y, J, H, Ks]
+      vst_atlas_dr3: [u, g, r, i, z]
+      vst_kids_dr3: [u, g, r, i]
+      first: []
+      nvss: []
+      wise_allsky: [W1, W2, W3, W4]
+      unwise: [W1, W2]
+      decals_dr5: [g, r, z, W1, W2, W3, W4]
+      ukidss_dr10: []
+      apass: [B, V, g, r, i]
+      galex_dr6plus7: [FUV, NUV]
+      skymapper: []
+      gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]
+      milliquas: [B, R]
+      ned: [U, B, V, R, I, J, H, K, L]
+    <variability>:
+      description: "Variability information for this photometric band"
+      [flag]:
+        description: "Native variability flag for this photometric band"
+    [extinction]:
+      description: "Band extinction in magnitudes"
+      unit: mag
+      [lower]:
+        description: "Lower bound of the band extinction"
+        unit: mag
+      [upper]:
+        description: "Upper bound of the band extinction"
+        unit: mag
+      [method]:
+        description: "Method used to estimate the band extinction"
     [upper_limit]:
-      description: "True if the photometric value represents an upper limit or non-detection"
+      description: "True if the band's primary photometric measurement represents an upper limit or non-detection"
       type: boolean
     [mag]:
       description: "Generic calibrated magnitude"
@@ -1185,53 +794,17 @@ levels:
         [error]:
           description: "Uncertainty of the corrected magnitude under the producer's default correction assumption"
           unit: mag
-        [extended_component_error]:
-          description: "Uncertainty of the corrected magnitude assuming a contribution from an extended component"
-          unit: mag
+        [extended_component]:
+          [error]:
+            description: "Uncertainty of the corrected magnitude assuming a contribution from an extended component"
+            unit: mag
       level: L0, L4
-      [mean]:
-        description: "Mean of the magnitude time series"
-        unit: mag
-      [half_amplitude]:
-        description: "Half the peak-to-peak magnitude range of the time series"
-        unit: mag
-      [maximum_deviation_from_median]:
-        description: "Maximum absolute deviation from the median of the magnitude time series"
-        unit: mag
-      [median_absolute_deviation]:
-        description: "Median absolute deviation of the magnitude time series"
-        unit: mag
-      [chi2]:
-        description: "Chi-square statistic of the magnitude time series"
-      [excess_kurtosis]:
-        description: "Excess kurtosis of the magnitude time series"
-      [eta_e]:
-        description: "Eta-e variability statistic of the magnitude time series"
-      [cusum]:
-        description: "Cumulative-sum variability statistic of the magnitude time series"
-      [anderson_darling_normal]:
-        description: "Anderson-Darling normality statistic of the magnitude time series"
-      [beyond_1_std]:
-        description: "Fraction of the magnitude time series beyond one standard deviation"
-      [beyond_2_std]:
-        description: "Fraction of the magnitude time series beyond two standard deviations"
-      [maximum_slope]:
-        description: "Maximum time-ordered slope of the magnitude time series"
-        unit: mag/day
-      [duration]:
-        description: "Duration of the magnitude time series"
-        unit: days
-      [linear_fit_slope]:
-        description: "Slope of a linear fit to the magnitude time series versus time"
-        unit: mag/day
-      [linear_fit_reduced_chi2]:
-        description: "Reduced chi-square of a linear fit to the magnitude time series versus time"
       [rate]:
         description: "Rate of change of magnitude"
         unit: mag/day
-      [rate_error]:
-        description: "Uncertainty of the magnitude-change rate"
-        unit: mag/day
+        [error]:
+          description: "Uncertainty of the magnitude-change rate"
+          unit: mag/day
       [rate_lower_percentile]:
         description: "Lower percentile of the sampled magnitude-rate distribution"
         unit: mag/day
@@ -1240,26 +813,26 @@ levels:
         unit: mag/day
     [flux]:
       description: "Generic calibrated photometric flux quantity"
+      [native]:
+        description: "Photometric flux in the source's native instrumental units"
+        [error]:
+          description: "Uncertainty of the native instrumental flux"
+        [unit]:
+          description: "Instrumental unit of the native flux and its uncertainty"
+          enum: [electron_per_second, dn]
+        [method]:
+          description: "Measurement or aggregation method for the native flux"
       [error]:
         description: "Uncertainty of the calibrated photometric flux quantity"
       level: L0, L4
-      [chi2]:
-        description: "Chi-square statistic of the flux time series"
-      [excess_kurtosis]:
-        description: "Excess kurtosis of the flux time series"
-      [eta_e]:
-        description: "Eta-e variability statistic of the flux time series"
-      [cusum]:
-        description: "Cumulative-sum variability statistic of the flux time series"
-      [anderson_darling_normal]:
-        description: "Anderson-Darling normality statistic of the flux time series"
-      [coefficient_of_variation]:
-        description: "Ratio of the flux time-series standard deviation to its mean"
     [mag_minus_psf]:
       description: "Standard-aperture magnitude minus PSF-fit magnitude"
       unit: mag
     <aperture>:
       description: "Photometry measured by integrating flux within a provider-defined aperture"
+      [upper_limit]:
+        description: "True if this aperture measurement represents a brightness upper limit"
+        type: boolean
       [flux]:
         description: "Aperture flux density"
         unit: nJy
@@ -1279,7 +852,7 @@ levels:
           unit: mag
           [error]:
             description: "Large-aperture magnitude uncertainty"
-            unit:` mag
+            unit: mag
       <flags>:
         description: "Flags affecting the aperture-flux measurement"
         [failed]:
@@ -1307,12 +880,13 @@ levels:
         [error]:
           description: "PSF-fit flux-density uncertainty"
           unit: nJy
+          [mean]:
+            level: L0
+            description: "Mean of the uncertainties of the individual PSF-flux measurements"
+            unit: nJy
         level: L0
         [scatter_chi2]:
           description: "Chi-square statistic for the scatter of PSF flux around its weighted mean"
-        [error_mean]:
-          description: "Mean of the uncertainties of the individual PSF-flux measurements"
-          unit: nJy
         [linear_intercept]:
           description: "Y-intercept of a linear model fitted to PSF flux as a function of time"
           unit: nJy
@@ -1331,9 +905,9 @@ levels:
         [mean]:
           description: "Weighted mean PSF flux"
           unit: nJy
-        [mean_error]:
-          description: "Uncertainty (standard error) of the aggregate weighted mean PSF flux"
-          unit: nJy
+          [error]:
+            description: "Uncertainty (standard error) of the aggregate weighted mean PSF flux"
+            unit: nJy
         [minimum]:
           description: "Minimum PSF flux"
           unit: nJy
@@ -1374,11 +948,46 @@ levels:
           [error]:
             description: "Uncertainty of the corrected magnitude under the producer's default correction assumption"
             unit: mag
-          [extended_component_error]:
-            description: "Uncertainty of the corrected magnitude assuming a contribution from an extended component"
-            unit: mag
+          [extended_component]:
+            [error]:
+              description: "Uncertainty of the corrected magnitude assuming a contribution from an extended component"
+              unit: mag
+        level: L0
+        [mean]:
+          description: "Mean PSF-fit magnitude in this band"
+          unit: mag
+        [median]:
+          description: "Median PSF-fit magnitude in this band"
+          unit: mag
+        [minimum]:
+          description: "Numerically smallest PSF-fit magnitude in this band"
+          unit: mag
+        [maximum]:
+          description: "Numerically largest PSF-fit magnitude in this band"
+          unit: mag
+        [sigma]:
+          description: "Standard deviation of PSF-fit magnitudes in this band under the producer's convention"
+          unit: mag
+        [first]:
+          description: "First PSF-fit magnitude in time in this band"
+          unit: mag
+          [mjd]:
+            description: "Epoch of the band's first PSF-fit magnitude, in the survey time scale"
+            unit: mjd
+        [last]:
+          description: "Last PSF-fit magnitude in time in this band"
+          unit: mag
+          [mjd]:
+            description: "Epoch of the band's last PSF-fit magnitude, in the survey time scale"
+            unit: mjd
+        [measurement_count]:
+          description: "Number of PSF-fit magnitudes contributing to these statistics in this band"
+          type: integer
       [fit_chi2]:
         description: "Chi-square statistic of the PSF fit"
+      [reduced_chi2]:
+        description: "Chi-square per degree of freedom of the PSF fit"
+        unit: dimensionless
       [fit_log_likelihood]:
         description: "Log-likelihood of the PSF fit"
       [fit_ndata]:
@@ -1398,11 +1007,15 @@ levels:
           description: "True if no usable pixels were available for the PSF-flux measurement"
           type: boolean
 <forced_photometry>:
+  description: "Forced photometry on the difference image when no image qualifier is present"
   $ref: <_photometry>
 
 <quality>:
   level: L1, L2, L5, L6
   description: "Trust, significance, reliability, and usability metrics"
+  [flux_excess_factor]:
+    description: "Ratio comparing combined-passband flux with reference-passband flux, for photometric consistency assessment"
+    unit: dimensionless
   [real_bogus]:
     description: "Deep learning real/bogus score"
     type: float
@@ -1550,11 +1163,11 @@ levels:
       unit: deg
     [chi2]:
     [flux_difference]:
-    [flux_difference_error]:
+      [error]:
     [length]:
       unit: pixels
     [mean_flux]:
-    [mean_flux_error]:
+      [error]:
     [ndata]:
       type: integer
   <trail>:
@@ -1567,25 +1180,25 @@ levels:
       type: boolean
     [angle]:
       unit: deg
-    [angle_error]:
-      unit: deg
+      [error]:
+        unit: deg
     [chi2]:
     [length]:
       unit: pixels
-    [length_error]:
-      unit: pixels
+      [error]:
+        unit: pixels
     [flux]:
-    [flux_error]:
+      [error]:
     [ndata]:
       type: integer
     [ra]:
       unit: deg
-    [ra_error]:
-      unit: deg
+      [error]:
+        unit: deg
     [dec]:
       unit: deg
-    [dec_error]:
-      unit: deg
+      [error]:
+        unit: deg
     [flag_edge]:
       type: boolean
 
@@ -1651,6 +1264,17 @@ levels:
   description: "Color measurements"
   <{filter1-filter2}>:
     description: "Difference in magnitudes between filters"
+    [reddening]:
+      description: "Color reddening in magnitudes"
+      unit: mag
+      [lower]:
+        description: "Lower bound of the color reddening"
+        unit: mag
+      [upper]:
+        description: "Upper bound of the color reddening"
+        unit: mag
+      [method]:
+        description: "Method used to estimate the color reddening"
     [diff]:
       description: "mag diff"
       unit: mag
@@ -1660,11 +1284,13 @@ levels:
     [rate]:
       description: "mag diff change rate"
       unit: mag/day
-    [rate_error]:
-      description: "mag diff change rate error"
-      unit: mag/day
+      [error]:
+        description: "mag diff change rate error"
+        unit: mag/day
 
 <_classification_core>:
+  [taxon]:
+    description: "Reviewed taxonomy code set describing this output's target or reported type; not physical confirmation"
   [class]:
     description: "Class label, where applicable"
   [value]:
@@ -1686,17 +1312,82 @@ levels:
     description: "Classification-specific additional field"
 
 <classification>:
+  $is: <enrichment>
   level: L5, L6
   description: "Classification, annotation, or taxonomic interpretation"
 
   <best>:
     description: "Selected or preferred classification result"
     $ref: <_classification_core>
+    [native_class]:
+      description: "Unchanged native label selected for this record or by the reviewed headline policy"
+    [status]:
+      description: "Explicit native or headline interpretation outcome, including missing, conflict, unsupported_version and error"
+    [error_code]:
+      description: "Explicit normalization error; unmapped_label reports vocabulary drift"
+    [scope]:
+      description: "Candidate or catalogue association scope"
+    [basis]:
+      description: "Model, contextual or broker composite assessment"
+    [candidate_status]:
+      description: "Candidate/reported/unknown status, never promoted to confirmed"
+    [subtype]:
+      description: "Reviewed native subtype, if explicitly supported"
+    [source_method]:
+      description: "Selected native producer"
+    [source_version]:
+      description: "Reported native version; missing stays null; agreeing label_contract versions use a sorted tuple of _key string forms"
+    [source_output]:
+      description: "Selected native output path"
+    [native_probability]:
+      description: "Reported probability, kept separate from score"
+    [native_score]:
+      description: "Reported score on its original scale"
+    [policy]:
+      description: "Classifier interpretation policy ID"
+    [mapping_version]:
+      description: "Reviewed vocabulary revision"
+    [policy_digest]:
+      description: "Scoped classifier-entry and used-taxonomy content hash; headlines also include their ordered headline list"
+    [evidence_digest]:
+      description: "Native evidence fingerprint used to preserve immutable interpretations"
+    [broker]:
+      description: "Delivering broker"
+    [survey]:
+      description: "Delivery survey; does not establish classifier input survey"
+    [object_id]:
+      description: "Candidate object identity"
+    [input_record_ids]:
+      description: "Native classification input record IDs"
+    [considered_record_ids]:
+      description: "Considered native record IDs"
+    [eligible_record_ids]:
+      description: "Eligible native record IDs"
+    [selected_record_ids]:
+      description: "Selected native record IDs"
+    [observation_mjd]:
+      description: "Exactly linked observation epoch, not production time"
 
   <assessment>:
     description: "Named classification output, score, probability, label, or broker-provided classification field"
     <{output}>:
       $ref: <_classification_core>
+
+  <contest>:
+    description: "Binary classification questions and native two-pole scores"
+    <{positive}>:
+      description: "Positive side named by the producer's reviewed contest vocabulary"
+      [taxon]:
+        description: "Reviewed taxonomy code set for the positive target of a delivered contest"
+      <{reference}>:
+        description: "Reference side: vocabulary within minus positive; carries no copied taxon codes"
+        [probability]:
+          description: "Conditional probability of the positive side within the declared domain"
+          type: float
+          range: [0, 1]
+        [score]:
+          description: "Native score for the two-pole question, without implied probability calibration"
+          type: float
 
   $ref: <provenance>
 
@@ -1704,24 +1395,98 @@ levels:
 <astrometric_solution>:
   level: L6
   description: "Astrometric solution of a catalog object"
+  <error_ellipse>:
+    description: "Position uncertainty ellipse"
+    [semi_major_axis]:
+      description: "Semi-major axis of the one-sigma position uncertainty ellipse"
+      unit: arcsec
+    [semi_minor_axis]:
+      description: "Semi-minor axis of the one-sigma position uncertainty ellipse"
+      unit: arcsec
+    [position_angle]:
+      description: "Position angle of the major axis, in degrees East of North"
+      unit: deg
   [parallax]:
     unit: mas
-  [parallax_error]:
-    unit: mas
-  [proper_motion_ra]:
-    unit: mas/yr
-  [proper_motion_dec]:
-    unit: mas/yr
-  [proper_motion_ra_error]:
-    unit: mas/yr
-  [proper_motion_dec_error]:
-    unit: mas/yr
+    [error]:
+      unit: mas
+  <proper_motion>:
+    [ra]:
+      description: "Proper motion in right ascension μ_α* = dα/dt cos δ"
+      level: L6
+      unit: mas/yr
+      [error]:
+        unit: mas/yr
+    [dec]:
+      level: L6
+      unit: mas/yr
+      [error]:
+        unit: mas/yr
   [epoch]:
     description: "Reference epoch of astrometric solution"
   [ruwe]:
-    description: "Gaia RUWE or equivalent astrometric quality metric"
+    description: "Renormalized unit-weight error of the astrometric solution"
+    unit: dimensionless
+  [excess_noise]:
+    description: "Additional angular noise required by the astrometric fit"
+    unit: mas
+    [significance]:
+      description: "Significance of the additional astrometric noise"
+      unit: dimensionless
+  [goodness_of_fit]:
+    description: "Goodness-of-fit statistic of the astrometric solution"
+    unit: dimensionless
+  [maximum_5d_error_axis]:
+    description: "Longest principal axis of the five-dimensional astrometric error ellipsoid"
+    unit: mas
+  <image_fit>:
+    description: "Image-profile fit diagnostics relevant to the astrometric solution"
+    [multi_peak_fraction]:
+      description: "Fraction of image windows showing multiple peaks"
+      unit: dimensionless
+      range: [0, 1]
+    [harmonic_amplitude]:
+      description: "Harmonic amplitude of the image-profile fit diagnostic"
+      unit: dimensionless
   [{field}]:
     description: "Catalog-specific astrometric solution fields"
+
+<stellar_parameters>:
+  level: L6
+  description: "Physical parameters of a stellar source"
+  [effective_temperature]:
+    description: "Stellar effective temperature"
+    unit: K
+    [lower]:
+      description: "Lower bound of the effective temperature"
+      unit: K
+    [upper]:
+      description: "Upper bound of the effective temperature"
+      unit: K
+    [method]:
+      description: "Method used to estimate the effective temperature"
+  [log_surface_gravity]:
+    description: "Base-ten logarithm of stellar surface gravity in cm/s²"
+    unit: dex
+    [lower]:
+      description: "Lower bound of the logarithmic surface gravity"
+      unit: dex
+    [upper]:
+      description: "Upper bound of the logarithmic surface gravity"
+      unit: dex
+    [method]:
+      description: "Method used to estimate the logarithmic surface gravity"
+  [metallicity]:
+    description: "Logarithmic stellar metal abundance relative to the reference solar abundance"
+    unit: dex
+    [lower]:
+      description: "Lower bound of the stellar metallicity"
+      unit: dex
+    [upper]:
+      description: "Upper bound of the stellar metallicity"
+      unit: dex
+    [method]:
+      description: "Method used to estimate the stellar metallicity"
 
 <solar_system>:
   level: L2
@@ -1847,8 +1612,8 @@ levels:
     description: "Neutrino alert stream, selection, or event class"
   [energy]:
     description: "Reported neutrino energy or energy proxy"
-  [energy_error]:
-    description: "Uncertainty of reported neutrino energy or energy proxy"
+    [error]:
+      description: "Uncertainty of reported neutrino energy or energy proxy"
   [signalness]:
     description: "Probability-like score that the event is astrophysical rather than atmospheric/background, where reported"
     type: float
@@ -1876,9 +1641,9 @@ levels:
   [flux_density]:
     description: "Radio flux density"
     unit: Jy
-  [flux_density_error]:
-    description: "Uncertainty of radio flux density"
-    unit: Jy
+    [error]:
+      description: "Uncertainty of radio flux density"
+      unit: Jy
   [beam_major]:
     description: "Major axis of the effective or synthesized beam"
     unit: arcsec
@@ -1912,27 +1677,26 @@ levels:
     unit: keV
 
   [flux]:
-  [flux_error]:
-  [flux_unit]:
-    enum: [ph/cm2/s, erg/cm2/s]
+    [error]:
+    [unit]:
+      enum: [ph/cm2/s, erg/cm2/s]
 
   [limiting_flux]:
   [limiting_flux_sigma]:
 
   [flux_density]:
-  [flux_density_error]:
-  [flux_density_unit]:
+    [error]:
+    [unit]:
 
   [fluence]:
-  [fluence_error]:
+    [error]:
 
   [count_rate]:
   [background_count_rate]:
   [signal_to_noise]:
   [false_alarm_rate]:
 
-  <hardness_ratio>:
-    [value]:
+  [hardness_ratio]:
     [error]:
     [soft_energy_min]:
       unit: keV
@@ -1947,17 +1711,17 @@ levels:
     [best_fit_model]:
       enum: [power_law, cutoff_power_law, band]
     [amplitude]:
-    [amplitude_error]:
+      [error]:
     [pivot_energy]:
       unit: keV
     [alpha]:
-    [alpha_error]:
+      [error]:
     [beta]:
-    [beta_error]:
+      [error]:
     [epeak]:
       unit: keV
-    [epeak_error]:
-      unit: keV
+      [error]:
+        unit: keV
 
 <gamma_ray>:
   level: L2
@@ -1965,10 +1729,10 @@ levels:
 
   [duration_t90]:
     unit: sec
-  [duration_t90_error]:
+    [error]:
   [duration_t50]:
     unit: sec
-  [duration_t50_error]:
+    [error]:
   [trigger_id]:
 
 <xray>:
@@ -1980,6 +1744,10 @@ levels:
   [upper_limit]:
   [pileup_fraction]:
 
+
+<enrichment>:
+  abstract: true
+  description: "Additional scientific or contextual product retained as a whole"
 
 <_data_product_core>:
   [type]:
@@ -2018,6 +1786,7 @@ levels:
   [{field}]:
     description: "Data-product-specific additional field"
 <data_product>:
+  $is: <enrichment>
   level: L3, L6
   description: "Instrumental, archive, or file-level data product associated with the portfolio"
   $ref: <_data_product_core>
@@ -2026,10 +1795,11 @@ levels:
   $ref: <pointing>
   $ref: <provenance>
   $edges:
-    --edge-- <detection>@{producer}:{channel}
+    --edge-- <measurement>@{producer}:{channel}
     --edge-- <spectrum>@{producer}:{channel}
 
 <spectrum>:
+  $is: <enrichment>
   level: L3, L6
   description: "Science-ready spectroscopic or wavelength-series product associated with a transient, source, or event"
   $ref: <identity>(L1, L6)
@@ -2069,9 +1839,9 @@ levels:
     [flux_density]:
       description: "Spectral flux-density array"
       type: array
-    [flux_density_error]:
-      description: "Uncertainty array for spectral flux density"
-      type: array
+      [error]:
+        description: "Uncertainty array for spectral flux density"
+        type: array
     [inverse_variance]:
       description: "Inverse-variance array"
       type: array
@@ -2100,7 +1870,7 @@ levels:
         unit: km/s
       [significance]:
   $edges:
-    --edge-- <detection>@{producer}:{channel}
+    --edge-- <measurement>@{producer}:{channel}
     --edge-- <crossmatch>@{producer}:{channel}
     --edge-- <data_product>@{producer}:{channel}
   [{field}]:
@@ -2131,29 +1901,60 @@ levels:
   [is_solar_system]:
     description: "Whether the object is identified or flagged as a Solar System object"
     type: boolean
+  [is_anomalous]:
+    description: "Whether the producer flagged the object as an outlier"
+    type: boolean
+  [anomaly_mask_passed]:
+    description: "Whether the object passed the masking cuts of the anomaly filter"
+    type: boolean
   [{field}]:
     description: "Additional object-level flag"
 
 <summary>:
   level: L0
-  description: "Object-level aggregate summaries"
+  description: "Object-level aggregate summaries. Cone discovery can add a summary@alertissimo:<broker> with the great-circle separation in arcseconds from that broker's summary position to the ICRS cone centre. Its derived_from edge identifies the position used. The separation describes geometry and can be interpreted with the originating position's uncertainty."
+  $ref: <separation>
   $ref: <time>(L0)
   $ref: <identity>(L0)
   $ref: <position>(L0)
   $ref: <photometry>(L0)
   $ref: <forced_photometry>(L0)
+  $ref: <science_image>(L0)
   $ref: <flags>(L0)
   $ref: <provenance>
+  <photometry>:
+    <{filter}>:
+      <feature>:
+        description: "Native feature of this photometric band; extractor and version are provenance"
+        [{name}]:
+          description: "Native feature value; units and conventions are specified by its mapping"
+  <color>:
+    <{filter1-filter2}>:
+      <feature>:
+        description: "Native feature of this photometric band pair; extractor and version are provenance"
+        [{name}]:
+          description: "Native feature value; units and conventions are specified by its mapping"
+  <feature>:
+    description: "Native multi-band feature; extractor and version are provenance"
+    [{name}]:
+      description: "Native feature value; units and conventions are specified by its mapping"
   $edges:
     --canonical_for--> <summary>@{producer}:{channel}
   [detection_count]:
     description: "Total number of detections for this object"
+    type: integer
+  [alert_count]:
+    description: "Producer-reported number of alerts represented in this summary"
     type: integer
   [coverage_count]:
     description: "Number of times position fell on a relevant field or detector"
     type: integer
   [{field}]:
     description: "Origin- or mediator-specific aggregate field"
+
+<science_image>:
+  description: "Science (visit) image information"
+  $ref: <forced_photometry> # forced measurement at the source position on the science image
 
 <reference_image>:
   level: L1
@@ -2172,11 +1973,15 @@ levels:
     $ref: <provenance> # description of the catalog
     $ref: <position>(L1)
     $ref: <separation>
+    [pixel_distance]:
+      description: "Distance to the nearest reference-catalog source in image pixels; not an angular separation"
+      unit: pixels
     $ref: <photometry>(L1) # magnitude of the source
     $ref: <image_metrics> # e.g. DAOPhot chi and sharpness of the nearest source
     $ref: <astrometric_solution>
 
 <crossmatch>:
+  $is: <enrichment>
   level: L6
   description: "External catalog, archive, service, or enrichment record associated with the portfolio or one of its records"
   $ref: <identity>
@@ -2187,18 +1992,29 @@ levels:
   $ref: <photometry>
   $ref: <color>
   $ref: <classification>
+  <time>:
+    [discovery_date]:
+      description: "Discovery date reported by the matched catalogue or service"
+      unit: datetime
   $ref: <quality>(L6)
   $ref: <provenance>
   $ref: <astrometric_solution>
+  $ref: <stellar_parameters>
+  $ref: <kinematics>
+  $ref: <morphology>
+  <transient>:
+    description: "Hypothesis about the transient implied by associating it with this source"
+    $ref: <classification>
+  [search_radius]:
+    description: "Angular radius of the search rule that produced this match"
+    unit: arcsec
+    type: float
   [rank]:
     description: "Rank of this match among multiple candidate matches from the same external source"
     type: integer
   [match_count]:
     description: "Number of candidate matches or matched records reported by the source"
     type: integer
-  [luminosity_distance]:
-    description: "Legacy shortcut for catalog-provided luminosity distance associated with the matched object; prefer distance.value or distance.estimate.* for new mappings"
-    unit: Mpc
   [{field}]:
     description: "Catalog-specific additional fields"
 
@@ -2216,6 +2032,7 @@ levels:
 <_forced_photometry_point>:
   $ref: <_time_series_point>
   $ref: <forced_photometry>(L1)
+  $ref: <calibration>(L1)
 
 <_magnitude_rate_point>:
   $ref: <_time_series_point>
@@ -2226,10 +2043,9 @@ levels:
   
 <_feature_vector_point>:
   $ref: <_time_series_point>
-  <{filter}>:
-    [value]:
-      description: "Feature-vector value for this filter"
-  
+  [{filter}]:
+    description: "Feature-vector value for this filter"
+
 <_color_point>:
   $ref: <_time_series_point>
   $ref: <color>(L1)
@@ -2238,6 +2054,7 @@ levels:
 # point model is intentionally generic enough for a possible future rename to
 # <time_series> without changing the semantic content of the point types.
 <lightcurve>:
+  $is: <enrichment>
   level: L4
   description: "Photometric and photometry-derived time-series data"
   $ref: <provenance>
@@ -2282,6 +2099,7 @@ levels:
   $ref: <photometry>(L1, L6)
 
 <color_magnitude>:
+  $is: <enrichment>
   description: "Non-temporal relation pairing a color measurement with a photometric magnitude; may be supplied directly by a producer or derived locally"
   $ref: <provenance>
   <points>:
@@ -2295,6 +2113,7 @@ levels:
   $ref: <color>(L1, L6)
 
 <color_color>:
+  $is: <enrichment>
   description: "Non-temporal relation pairing two color measurements; may be supplied directly by a producer or derived locally"
   $ref: <provenance>
   <points>:
@@ -2390,7 +2209,7 @@ levels:
   <selection>:
     level: L7
     description: "Named selection, cut set, stream filter, or sample definition"
-    <{selection}>:
+    [{selection}]:
       [description]:
       [record_count]:
         type: integer
@@ -2398,7 +2217,6 @@ levels:
         description: "Semantic path or concept targeted by the selection"
       [operator]:
         enum: [lt, lte, gt, gte, eq, between, outside, in, not_in]
-      [value]:
       [lower]:
       [upper]:
       [basis]:
@@ -2423,7 +2241,7 @@ levels:
   [external_name]:
     description: "Object name in external catalog"
   [redshift]:
-    description: "Redshift if available in the resolver response; use redshift.value where structured redshift metadata is available"
+    description: "Redshift if available in the resolver response; use redshift where structured redshift metadata is available"
   [reference_count]:
     description: "Number of references"
     type: integer
@@ -2545,10 +2363,10 @@ levels:
   [superseded_fields]:
     description: "Fields changed or superseded by this revision"
 
-<detection>:
-  description: "Single detection, observation, alert, or event record"
+<measurement>:
+  description: "Individual observational result, including detections, limits, forced measurements, and event reports"
   [type]:
-    description: "Canonical high-level detection or messenger type"
+    description: "Canonical high-level measurement or messenger type"
     enum: [optical, infrared, ultraviolet, xray, gamma_ray, radio, solar_system, gravitational_wave, neutrino, satellite, multimessenger, other]
 
   # Generic record structure
@@ -2565,6 +2383,7 @@ levels:
   $ref: <forced_photometry>(L1)
   $ref: <image_metrics>
   $ref: <reference_image>
+  $ref: <science_image>(L1)
   $ref: <calibration>
   $ref: <color>
 
@@ -2583,22 +2402,16 @@ levels:
 
   # Connection layer
   $edges:
-    --edge-- <detection>@{producer}:{channel}
+    --edge-- <measurement>@{producer}:{channel}
 
   [{field}]:
-    description: "Detection-specific additional field"
+    description: "Measurement-specific additional field"
 
 
 <portfolio>:
   $refs: <summary>@{producer}:{channel}
-  $refs: <detection>@{producer}:{channel}
-  $refs: <crossmatch>@{producer}:{channel}
-  $refs: <lightcurve>@{producer}:{channel}
-  $refs: <color_magnitude>@{producer}:{channel}
-  $refs: <color_color>@{producer}:{channel}
-  $refs: <spectrum>@{producer}:{channel}
-  $refs: <data_product>@{producer}:{channel}
-  $refs: <classification>@{producer}:{channel}
+  $refs: <measurement>@{producer}:{channel}
+  $refs: <enrichment>@{producer}:{channel}
   $refs: <survey>@{producer}:{channel}
   $edges:
     --association-- <portfolio>

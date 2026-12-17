@@ -97,7 +97,7 @@ def _summary_ids(step_view):
         str(record.fields["identity.object_id"])
         for portfolio in step_view.portfolios
         for record in portfolio.records
-        if record.semantic_type.startswith("summary@")
+        if record.semantic_type == "summary@ztf:alerce"
     }
 
 
@@ -156,13 +156,13 @@ def test_downstream_get_binds_only_match_survivors_and_inherits_match_material()
     downstream_view = finalized.steps[2]
     assert _summary_ids(downstream_view) == {"ZTF20matcha", "ZTF20matchb"}
     assert len(downstream_view.portfolios) == 2
-    assert all(len(portfolio.edges) == 1 for portfolio in downstream_view.portfolios)
-    assert {
-        portfolio.edges[0].internal_edge_id
-        for portfolio in downstream_view.portfolios
-    } == {
-        finalized.steps[1].portfolios[0].edges[0].internal_edge_id
-    }
+    expected_edges = {portfolio.internal_portfolio_id: portfolio.edges
+                      for portfolio in finalized.steps[1].portfolios}
+    for portfolio in downstream_view.portfolios:
+        assert sorted(edge.edge_type for edge in portfolio.edges) == [
+            "--derived_from-->", "--spatially_near--",
+        ]
+        assert portfolio.edges == expected_edges[portfolio.internal_portfolio_id]
     # Step-2 physical ownership remains its one Fink execution, not the inherited
     # ALeRCE Search execution or the local Match occurrence.
     assert len(downstream_view.executions) == 1

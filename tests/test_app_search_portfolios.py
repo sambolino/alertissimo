@@ -19,9 +19,12 @@ from alertissimo.app_search import (
 )
 from alertissimo.app_plot import summary_table_rows
 from alertissimo.dsl.blocks import BlockRequirement, render_block_dsl
+from alertissimo.dsl import parse_surface_script
 from alertissimo.orchestration.ir import ConeSearchStep
-from alertissimo.ui_portfolios import portfolio_to_display, records_by_family
+from alertissimo.orchestration.results import ResultViewSpec
+from alertissimo.ui_portfolios import load_ui_portfolio, portfolio_to_display, records_by_family
 import alertissimo.app_search as app_search
+import scripts.build_ui_fixtures as fixture_builder
 
 
 def serialized_summary_portfolio(*records):
@@ -126,6 +129,51 @@ def test_missing_reported_detection_count_is_not_rendered_as_zero():
     assert summary_table_rows(display)[0]["Reported detections"] == "—"
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_reported_metric_selects_latest_snapshot_instead_of_largest_count(reverse):
+    records = [
+        ("summary@ztf:lasair", {"identity.object_id": "ZTF-test", "detection_count": 35, "time.last_mjd": 60003}),
+        ("summary@ztf:fink", {"identity.object_id": "ZTF-test", "detection_count": 44, "time.last_mjd": 60001}),
+        ("summary@ztf:fink", {"identity.object_id": "ZTF-test", "detection_count": 30, "time.last_mjd": 60002}),
+        ("summary@ztf:fink", {"identity.object_id": "ZTF-test", "detection_count": 27, "time.last_mjd": 60003}),
+    ]
+    if reverse:
+        records.reverse()
+    display = portfolio_to_display(serialized_summary_portfolio(*records))
+
+    assert set(reported_detection_metric(display).split(" · ")) == {"lasair: 35", "fink: 27"}
+    assert len(records_by_family(display, "summary")) == 4
+    assert len(summary_table_rows(display)) == 4
+
+
+def test_reported_metric_retains_latest_epoch_conflicts_and_undated_evidence():
+    display = portfolio_to_display(serialized_summary_portfolio(
+        ("summary@ztf:fink", {"identity.object_id": "ZTF-test", "detection_count": 1, "time.last_mjd": 60001}),
+        ("summary@ztf:fink", {"identity.object_id": "ZTF-test", "detection_count": 3, "time.last_mjd": 60002}),
+        ("summary@ztf:fink", {"identity.object_id": "ZTF-test", "detection_count": 4, "time.last_mjd": 60002}),
+        ("summary@ztf:fink", {"identity.object_id": "ZTF-test", "detection_count": 5}),
+    ))
+
+    assert reported_detection_metric(display) == "fink: 3 · fink: 4 · fink: 5"
+
+
+def test_reported_metric_retains_undated_conflicts_and_a_reported_zero():
+    display = portfolio_to_display(serialized_summary_portfolio(
+        ("summary@ztf:fink", {"identity.object_id": "ZTF-test", "detection_count": 0}),
+        ("summary@ztf:fink", {"identity.object_id": "ZTF-test", "detection_count": 2}),
+        ("summary@ztf:fink", {"identity.object_id": "ZTF-test", "detection_count": 2}),
+    ))
+
+    assert reported_detection_metric(display) == "fink: 0 · fink: 2"
+
+
+def test_frozen_fink_history_projects_one_current_count_without_removing_snapshots():
+    display = portfolio_to_display(load_ui_portfolio("ztf_fink_ZTF21abfmbix.json"))
+
+    assert reported_detection_metric(display) == "fink: 17"
+    assert len(summary_table_rows(display)) > 1
+
+
 def test_live_result_card_leads_with_reported_not_loaded_detections(monkeypatch):
     display = portfolio_to_display(
         serialized_summary_portfolio(
@@ -203,6 +251,23 @@ def test_every_demo_search_result_has_a_distinct_portfolio_fixture():
     assert all(portfolio["lightCurve"] for portfolio in portfolios.values())
 
 
+def test_search_and_portfolio_caches_follow_the_frozen_corpus_revision(monkeypatch):
+    revision = {"value": "test-corpus-before"}
+    monkeypatch.setattr(fixture_builder, "corpus_fingerprint", lambda: revision["value"])
+
+    def portfolios_for_revision(key):
+        return {key: {"diaObjectId": key, "survey": "ZTF", "coordinates": {"ra": 1, "dec": 2},
+                      "lightCurve": [{"date": "2026-01-01", "magnitude": 20}],
+                      "classifications": [], "provenance": []}}
+
+    monkeypatch.setattr(app_search, "_load_demo_candidate_portfolios", portfolios_for_revision)
+    assert set(load_demo_candidate_portfolios()) == {"test-corpus-before"}
+    assert load_demo_search_data()[0][0]["object_id"] == "test-corpus-before"
+    revision["value"] = "test-corpus-after"
+    assert set(load_demo_candidate_portfolios()) == {"test-corpus-after"}
+    assert load_demo_search_data()[0][0]["object_id"] == "test-corpus-after"
+
+
 def test_frozen_cone_fixture_returns_all_captured_loci():
     candidates, preset = load_frozen_cone_candidates()
 
@@ -226,7 +291,7 @@ def test_dsl_cone_preview_uses_the_existing_dsl_compiler():
 
 
 def test_dsl_without_cone_selector_has_no_local_results_preview():
-    step = compile_dsl_cone_preview("objects from ztf via antares\nlatest 10\n")
+    step = compile_dsl_cone_preview("objects from ztf via alerce\nlatest 10\n")
 
     assert step is None
 
@@ -249,7 +314,14 @@ def test_block_builder_generates_parser_ready_dsl_without_clause_indentation():
         "latest 10\n"
         "with lightcurve via fink\n"
     )
-    assert compile_dsl_cone_preview(script) is not None
+    assert parse_surface_script(script)
+    step = compile_dsl_cone_preview(script)
+    assert isinstance(step, ConeSearchStep)
+    assert (step.ra, step.dec, step.radius) == (150.12452, 0.87758, 300.0)
+    assert {(source.origin, source.broker) for source in step.sources} == {
+        ("lsst", "alerce"), ("ztf", "alerce"),
+    }
+    assert step.selection.latest == 10
 
 
 def test_block_builder_options_are_capability_supported():
@@ -278,11 +350,15 @@ def test_dsl_entry_uses_only_the_block_editor():
     assert not app.exception
 
 
-def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch):
+@pytest.mark.parametrize("outcome", ["success", "validation-error", "execution-error"])
+def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, outcome):
     """The nested filter editor must extend, rather than restart, its parent run."""
 
     class FakeStreamlit:
         session_state: dict[str, object] = {}
+        errors: list[str] = []
+        successes: list[str] = []
+        warnings: list[str] = []
 
         def subheader(self, *_args, **_kwargs):
             pass
@@ -293,8 +369,14 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch):
         def caption(self, *_args, **_kwargs):
             pass
 
-        def success(self, *_args, **_kwargs):
-            pass
+        def success(self, message):
+            self.successes.append(message)
+
+        def warning(self, message):
+            self.warnings.append(message)
+
+        def error(self, message):
+            self.errors.append(message)
 
         def spinner(self, *_args, **_kwargs):
             return nullcontext()
@@ -302,11 +384,29 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch):
         def divider(self):
             pass
 
-    previous_result = SimpleNamespace(portfolios=(object(),))
+    previous_result = SimpleNamespace(portfolios=(object(),), run=SimpleNamespace(steps=()), view=ResultViewSpec())
+    old_result = SimpleNamespace(portfolios=(object(),), run=SimpleNamespace(steps=()), view=ResultViewSpec())
+    FakeStreamlit.session_state = {
+        "parent_dsl_execution": old_result,
+        "parent_next_dsl_execution": old_result,
+        "parent_next_dsl_submission_errors": ["Old child request was rejected"],
+        "parent_dsl_submission_errors": ["Old parent request was rejected"],
+        "parent_next_block_last_submit": 123,
+        "parent_next_block_dsl": "filter classification.best.probability >= 0.8",
+    }
     calls = []
+    validations = []
     nested = []
     editor_modes = []
+    view_calls = []
+    original_apply_view = app_search.apply_result_view
     original_render = app_search.render_dsl_entry
+
+    def apply_view(portfolios, view):
+        view_calls.append((portfolios, view))
+        return original_apply_view(portfolios, view)
+
+    monkeypatch.setattr(app_search, "apply_result_view", apply_view)
 
     monkeypatch.setattr(app_search, "st", FakeStreamlit())
     def filter_editor(*, key, filter_only=False):
@@ -314,10 +414,26 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch):
         return "filter classification.best.probability >= 0.8", True
 
     monkeypatch.setattr(app_search, "render_dsl_block_input", filter_editor)
+    graph = object()
+    monkeypatch.setattr(app_search, "load_block_capability_graph", lambda: graph)
+    def validate(source, **kwargs):
+        validations.append((source, kwargs))
+        return SimpleNamespace(
+            parse_error=None, is_valid=True, is_runnable=outcome != "validation-error",
+            lowering_error="unsupported request", semantic=None,
+        )
+
+    def execute(source, **kwargs):
+        calls.append((source, kwargs))
+        if outcome == "execution-error":
+            raise app_search.IncrementalExecutionError("incomplete supplementary execution")
+        return previous_result
+
+    monkeypatch.setattr(app_search, "validate_dsl", validate)
     monkeypatch.setattr(
         app_search,
         "execute_dsl",
-        lambda source, **kwargs: calls.append((source, kwargs)) or previous_result,
+        execute,
     )
     monkeypatch.setattr(app_search, "portfolio_to_dict", lambda _portfolio: {})
     monkeypatch.setattr(app_search, "load_lightcurve_document", lambda _payload: {})
@@ -331,11 +447,37 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch):
     parent = SimpleNamespace()
     original_render([], key="parent", continue_from=parent)
 
-    assert calls == [
+    expected_calls = [
         (
             "filter classification.best.probability >= 0.8",
-            {"name": "interactive DSL: parent"},
+            {"name": "interactive DSL: parent", "graph": graph, "continue_from": parent},
         )
     ]
-    assert nested[0]["continue_from"] is previous_result
+    assert validations == expected_calls
+    assert calls == ([] if outcome == "validation-error" else expected_calls)
+    displayed = previous_result if outcome == "success" else old_result
+    assert nested[0]["continue_from"] is displayed
+    assert view_calls == [(displayed.portfolios, displayed.view)]
+    assert FakeStreamlit.session_state["parent_dsl_execution"] is displayed
+    assert ("parent_next_dsl_execution" in FakeStreamlit.session_state) == (outcome != "success")
+    assert bool(FakeStreamlit.errors) == (outcome != "success")
+    assert bool(FakeStreamlit.successes) == (outcome == "success")
+    assert bool(FakeStreamlit.warnings) == (outcome != "success")
+    assert ("parent_next_dsl_submission_errors" in FakeStreamlit.session_state) == (outcome != "success")
+    assert ("parent_dsl_submission_errors" in FakeStreamlit.session_state) == (outcome != "success")
+    assert FakeStreamlit.session_state["parent_next_block_last_submit"] == 123
+    assert FakeStreamlit.session_state["parent_next_block_dsl"].startswith("filter ")
     assert editor_modes == [("parent", True)]
+
+    # Widget reruns must keep the rejection visible without resubmitting it.
+    monkeypatch.setattr(app_search, "render_dsl_block_input", lambda **_kwargs: ("draft", False))
+    FakeStreamlit.errors.clear()
+    FakeStreamlit.successes.clear()
+    FakeStreamlit.warnings.clear()
+    original_render([], key="parent", continue_from=parent)
+    assert view_calls == [(displayed.portfolios, displayed.view)] * 2
+    assert validations == expected_calls
+    assert calls == ([] if outcome == "validation-error" else expected_calls)
+    assert bool(FakeStreamlit.errors) == (outcome != "success")
+    assert bool(FakeStreamlit.successes) == (outcome == "success")
+    assert bool(FakeStreamlit.warnings) == (outcome != "success")

@@ -1,8 +1,11 @@
+from dataclasses import replace
+
 import pytest
 
 from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     EndpointCapability,
+    FieldMappingCapability,
     SemanticRecordCapability,
     build_capability_graph,
 )
@@ -57,25 +60,28 @@ def _record(
     origin: str,
     semantic_record_type: str,
     *endpoints: str,
+    fields: tuple[str, ...] = (),
 ) -> SemanticRecordCapability:
     return SemanticRecordCapability(
         broker=broker,
         origin=origin,
         semantic_record_type=semantic_record_type,
         endpoints=tuple(endpoints),
-        fields=(),
+        fields=fields,
     )
 
 
 def _graph() -> CapabilityGraph:
+    # Synthetic generic discovery keeps these tests focused on requirements.
+    # Lookup-only production endpoints are covered by candidate-resolver tests.
     endpoints = (
-        _endpoint("fink", "lsst", "objects", "object_summary"),
+        _endpoint("fink", "lsst", "objects", "object_summary", "object_search"),
         _endpoint("fink", "lsst", "conesearch", "spatial_search"),
         _endpoint("fink", "lsst", "sources", "lightcurve"),
-        _endpoint("fink", "ztf", "objects", "object_summary"),
-        _endpoint("antares", "ztf", "object", "object_lookup"),
+        _endpoint("fink", "ztf", "objects", "object_summary", "object_search"),
+        _endpoint("antares", "ztf", "object", "object_lookup", "object_search"),
         _endpoint("antares", "ztf", "cone", "cone_search"),
-        _endpoint("lasair", "ztf", "object", "object_lookup"),
+        _endpoint("lasair", "ztf", "object", "object_lookup", "object_search"),
         _endpoint(
             "alerce",
             "lsst",
@@ -86,12 +92,25 @@ def _graph() -> CapabilityGraph:
             server_filters=("classifier", "class_name", "probability"),
         ),
     )
+    # The scoped classifier tests ask whether this same discovery response can
+    # evaluate class/probability locally. Record names and server parameter names
+    # alone do not prove those leaves; declare the synthetic returned fields too.
+    classification_fields = tuple(FieldMappingCapability(
+        broker="alerce", origin="lsst",
+        semantic_path=f"classification@{{producer}}:alerce.{path}",
+        semantic_record_type="classification@{producer}:alerce", relative_field_path=path,
+        payload_key="query_objects", raw_field=raw, raw_ref=f"query_objects#{raw}",
+        endpoint="query_objects", payload_path="[]",
+    ) for path, raw in (
+        ("best.class", "class_name"), ("best.probability", "probability"),
+        ("provenance.producer.name", "classifier"),
+    ))
     records = (
         _record("fink", "lsst", "summary@lsst:fink", "objects", "conesearch"),
         _record("fink", "lsst", "classification@fink", "objects"),
         _record("fink", "ztf", "summary@ztf:fink", "objects"),
         _record("antares", "ztf", "summary@ztf:antares", "object", "cone"),
-        _record("antares", "ztf", "crossmatch@gaia:antares", "object"),
+        _record("antares", "ztf", "crossmatch@gaia_dr3:antares", "object"),
         _record("lasair", "ztf", "summary@ztf:lasair", "object"),
         _record("lasair", "ztf", "crossmatch@{producer}:lasair", "object"),
         _record("alerce", "lsst", "summary@lsst:alerce", "query_objects"),
@@ -100,12 +119,13 @@ def _graph() -> CapabilityGraph:
             "lsst",
             "classification@{producer}:alerce",
             "query_objects",
+            fields=tuple(field.relative_field_path for field in classification_fields),
         ),
     )
     return CapabilityGraph(
         endpoint_capabilities=endpoints,
         payload_capabilities=(),
-        field_mapping_capabilities=(),
+        field_mapping_capabilities=classification_fields,
         transform_capabilities=(),
         semantic_record_capabilities=records,
     )
@@ -121,7 +141,7 @@ def _validate(script: str):
 
 def test_requirement_inherits_default_broker_and_matches_qualified_record():
     report = _validate(
-        "objects from ztf via antares\nwith crossmatch from gaia\n"
+        "objects from ztf via antares\nwith crossmatch from gaia_dr3\n"
     )
 
     requirement = next(
@@ -130,15 +150,15 @@ def test_requirement_inherits_default_broker_and_matches_qualified_record():
     assert report.status is SurfaceCapabilityStatus.SUPPORTED
     assert requirement.origin == "ztf"
     assert requirement.broker == "antares"
-    assert requirement.producer == "gaia"
+    assert requirement.producer == "gaia_dr3"
     assert {
         evidence.semantic_record_type for evidence in requirement.evidence
-    } == {"crossmatch@gaia:antares"}
+    } == {"crossmatch@gaia_dr3:antares"}
 
 
 def test_requirement_via_overrides_broker_but_never_candidate_origin():
     report = _validate(
-        "objects from ztf via fink\nwith crossmatch from gaia via antares\n"
+        "objects from ztf via fink\nwith crossmatch from gaia_dr3 via antares\n"
     )
 
     requirement = next(
@@ -164,16 +184,15 @@ def test_missing_qualified_producer_is_unsupported():
 
 def test_dynamic_crossmatch_producer_mapping_remains_deferred_not_wildcard():
     report = _validate(
-        "objects from ztf via lasair\nwith crossmatch from gaia\n"
+        "objects from ztf via lasair\nwith crossmatch from gaia_dr3\n"
     )
 
     requirement = next(
         check for check in report.checks if check.subject == "requirement"
     )
     assert requirement.status is SurfaceCapabilityStatus.DEFERRED
-    assert {
-        evidence.semantic_record_type for evidence in requirement.evidence
-    } == {"crossmatch@{producer}:lasair"}
+    assert "dynamic producer mapping" in requirement.reason
+    assert requirement.evidence == ()
 
 
 def test_dynamic_classification_producer_is_supported_with_explicit_classifier_selector():
@@ -194,6 +213,19 @@ def test_dynamic_classification_producer_is_supported_with_explicit_classifier_s
     } == {"classification@{producer}:alerce"}
 
 
+def test_scoped_classifier_cannot_use_a_leaf_missing_from_discovery_mappings():
+    graph = _graph()
+    graph = replace(graph, field_mapping_capabilities=tuple(
+        field for field in graph.field_mapping_capabilities if field.relative_field_path != "best.probability"
+    ))
+    report = validate_surface_capabilities(parse_surface_script(
+        "objects from lsst via alerce\n"
+        'with classification from lc_classifier where best.class = "SN" AND best.probability >= 0.8\n'
+    ), graph=graph, semantic_paths=_FakeSemanticPaths())
+    assert report.status is SurfaceCapabilityStatus.DEFERRED
+    assert any("initial evidence" in check.reason for check in report.deferred)
+
+
 def test_fully_qualified_general_where_implies_same_classification_capability():
     report = _validate(
         "objects from lsst via alerce\n"
@@ -209,7 +241,7 @@ def test_fully_qualified_general_where_implies_same_classification_capability():
     assert requirements[0].status is SurfaceCapabilityStatus.SUPPORTED
 
 
-def test_lightcurve_can_be_supported_by_registered_operation_fallback():
+def test_unowned_lightcurve_uses_the_shared_ir_compatibility_resolver():
     report = _validate("objects from lsst via fink\nwith lightcurve\n")
 
     requirement = next(
@@ -293,14 +325,14 @@ def test_match_counterpart_checks_external_origin_without_mutating_candidates():
         check for check in report.checks if check.subject == "match_local"
     )
     assert counterpart.origin == "icecube"
-    assert counterpart.status is SurfaceCapabilityStatus.UNSUPPORTED
+    assert counterpart.status is SurfaceCapabilityStatus.DEFERRED
     assert local.status is SurfaceCapabilityStatus.DEFERRED
 
 
 def test_real_registry_exposes_exact_gaia_crossmatch_via_antares_ztf():
     graph = build_capability_graph()
     surface = parse_surface_script(
-        "objects from ztf via antares\nwith crossmatch from gaia\n"
+        "objects from ztf via antares\nwith crossmatch from gaia_dr3\n"
     )
 
     report = validate_surface_capabilities(surface, graph=graph)
@@ -309,7 +341,7 @@ def test_real_registry_exposes_exact_gaia_crossmatch_via_antares_ztf():
         check for check in report.checks if check.subject == "requirement"
     )
     assert requirement.status is SurfaceCapabilityStatus.SUPPORTED
-    assert "crossmatch@gaia:antares" in {
+    assert "crossmatch@gaia_dr3:antares" in {
         evidence.semantic_record_type for evidence in requirement.evidence
     }
 
@@ -343,3 +375,77 @@ def test_real_alerce_lsst_classifier_selector_supports_scoped_classification():
     )
     assert requirement.status is SurfaceCapabilityStatus.SUPPORTED
     assert requirement.producer == "lc_classifier"
+
+
+@pytest.mark.parametrize("clause,subject,reason", [
+    ("match within 3d on position inside 1arcsec", "match_local", "object-level time anchors"),
+])
+def test_surface_reports_unexecutable_intent_as_deferred(clause, subject, reason):
+    graph = build_capability_graph()
+    report = validate_surface_capabilities(parse_surface_script(
+        "objects ZTF20abc from ztf via alerce\n" + clause), graph=graph)
+    check, = (check for check in report.checks if check.subject == subject)
+    assert check.status is SurfaceCapabilityStatus.DEFERRED
+    assert reason in check.reason and check.clause_index == 0
+
+
+def test_executable_local_match_is_supported_by_the_same_runtime_contract():
+    report = validate_surface_capabilities(parse_surface_script(
+        "objects ZTF20abc from ztf via alerce\nmatch on position inside 1arcsec"),
+        graph=build_capability_graph())
+    check, = (check for check in report.checks if check.subject == "match_local")
+    assert check.status is SurfaceCapabilityStatus.SUPPORTED
+
+
+@pytest.mark.parametrize("direction", ["", " asc", " desc"])
+def test_retained_ranked_by_is_outside_beta_and_explains_derive_then_order(direction):
+    """Parsing preserves future intent; beta admission never promises execution."""
+    from alertissimo.api import validate_dsl
+    from alertissimo.dsl import RankedByClause, SurfaceLoweringError, lower_surface
+
+    text = "objects ZTF20abc from ztf via alerce\nranked by chance coincidence" + direction
+    surface = parse_surface_script(text)
+    clause, = surface.clauses
+    assert isinstance(clause, RankedByClause)
+    assert clause.criterion == "chance coincidence"
+    message = ("not part of the beta DSL; derive with `with <product> using <method>`, "
+               "then sort with `order by <attribute path>`")
+    validation = validate_dsl(text, continue_from=None)
+    assert not validation.is_runnable
+    assert message in str(validation.lowering_error)
+    ranking, = (check for check in validation.capabilities.checks if check.subject == "ranking")
+    assert ranking.status is SurfaceCapabilityStatus.UNSUPPORTED
+    assert message in ranking.reason
+    with pytest.raises(SurfaceLoweringError, match="not part of the beta DSL"):
+        lower_surface(surface)
+
+
+@pytest.mark.parametrize('tail,stage,reason', [
+    ('filter count(lightcurve.points as p where p.photometry.g.psf.mag < 19) >= 1', 'parse', 'expression syntax'),
+    ('filter count(lightcurve.points where photometry.g.psf.flux > 5 * photometry.g.psf.flux.error) >= 1',
+     'parse', 'expression syntax'),
+    ('filter count(lightcurve.points where min(lightcurve.points.time.mjd) > 60000) >= 1',
+     'semantic', 'nested aggregates are not part of the beta DSL'),
+    ('match within 3d on position inside 1arcsec', 'lowering', 'time anchors'),
+    ('match from icecube on position inside 1arcsec', 'lowering', 'counterpart'),
+    ('order by summary.detection_count desc\nlimit 10', 'parse', 'unknown DSL clause'),
+    ('ranked by chance coincidence', 'lowering', 'not part of the beta DSL'),
+])
+def test_post_beta_boundary_never_reaches_provider_execution(tail, stage, reason):
+    from alertissimo.api import execute_dsl, validate_dsl
+    from alertissimo.dsl import DSLParseError, SurfaceLoweringError
+
+    class NoCalls:
+        def execute(self, *args, **kwargs):
+            pytest.fail('a post-beta program must be rejected before provider calls')
+
+    base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
+    assert validate_dsl(base, continue_from=None).is_runnable
+    source = base + tail
+    result = validate_dsl(source, continue_from=None)
+    assert not result.is_runnable
+    error = (result.parse_error if stage == 'parse' else
+             result.semantic.errors if stage == 'semantic' else result.lowering_error)
+    assert reason in str(error)
+    with pytest.raises((DSLParseError, SurfaceLoweringError)):
+        execute_dsl(source, executor=NoCalls(), continue_from=None)

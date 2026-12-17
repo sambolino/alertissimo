@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Any
+import math
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
 
-from alertissimo.orchestration.ir.models import Step, WorkflowIR
+from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, MatchStep, SearchStep, Step, WorkflowIR
 from alertissimo.orchestration.ir.predicates import Predicate
 
 
@@ -22,7 +23,7 @@ class PredicateRealization(RuntimeModel):
 
     ``pushdown`` and ``residual`` remain semantic predicates. ``params`` contains
     only the physical request values proven equivalent to ``pushdown`` by the
-    provider's request mappings. Residual evaluation happens after normalization.
+    provider's predicate bindings. Residual evaluation happens after normalization.
     """
 
     pushdown: Predicate | None = None
@@ -50,7 +51,8 @@ class CandidateInputRef(RuntimeModel):
 
     On an :class:`EndpointPlan` this is a physical binding dependency. On a local
     candidate-transforming :class:`StepRun` it identifies the earlier candidate
-    population consumed by Filter/Match. It says nothing about provider execution
+    population consumed by Filter/Match. External Match binds its summary positions
+    rather than survey IDs to the counterpart cone. It says nothing about provider execution
     reuse or semantic evidence accumulation.
     """
 
@@ -80,6 +82,36 @@ class MaterialInputRef(RuntimeModel):
     step_index: int = Field(ge=0)
 
 
+class TimeSelectionRealization(RuntimeModel):
+    """Runtime evidence location; the relative intent remains in WorkflowIR."""
+
+    mode: Literal["detection", "first", "last"]
+    method: Literal["native", "material"]
+    evidence_plan_index: int = Field(ge=0)
+    payload: str = Field(min_length=1)
+    complete: bool
+    time_scale: Literal["utc", "tai"]
+    payload_path: str = ""
+    required_payload_paths: dict[int, str] = Field(default_factory=dict)
+    response_identity: str | None = None
+    target_parameter: str | None = None
+    target_collection: Literal["csv"] | None = None
+    detection_identity: Literal["measurement.identity.source_id"] | None = None
+    reduction: Literal["min", "max"] | None = None
+
+
+class LatestSelectionRealization(RuntimeModel):
+    """Mapped coverage fields for required finite-population ranking evidence."""
+
+    evidence_plan_index: int = Field(gt=0)
+    discovery_identity: str
+    evidence_identity: str
+    recency_field: str
+    history: TimeSelectionRealization | None = None
+    discovery_partition: str | None = None
+    evidence_partition: str | None = None
+
+
 class EndpointPlan(RuntimeModel):
     """Physical identity selected for one semantic Step occurrence.
 
@@ -87,6 +119,12 @@ class EndpointPlan(RuntimeModel):
     semantic Step from supplementary calls that improve completeness but may fail
     without failing the Step. The planner owns that distinction; the executor never
     infers optionality from endpoint names or provider behavior.
+
+    ``parameter_sources`` carries compiled recipe IR paths or runtime roles to the
+    binder. ``None`` preserves legacy endpoint-role assignment; an explicit mapping is authoritative
+    even when empty. Request constants remain in ``request_params``. Neither form
+    embeds an authored recipe or changes WorkflowIR. Tuple paths read the Step;
+    the string ``target_id`` reads identities supplied by a candidate dependency.
 
     ``execution_reuse_from`` records that this semantic plan is satisfied by an
     earlier physical execution. ``candidate_input_from`` records a distinct case:
@@ -102,14 +140,39 @@ class EndpointPlan(RuntimeModel):
     endpoint: str
     semantic_type: str | None = None
     predicate_realization: PredicateRealization | None = None
+    time_selection: TimeSelectionRealization | None = None
+    latest_selection: LatestSelectionRealization | None = None
+    # Clock of mapped recency; only comparison keys convert, never raw fields.
+    recency_time_scale: Literal["utc", "tai"] = "utc"
     request_params: dict[str, Any] = Field(default_factory=dict)
+    # None retains legacy endpoint-role binding. A recipe supplies an authoritative
+    # map from physical parameters to IR paths, named operands, or a runtime role.
+    parameter_sources: dict[
+        str, tuple[str, ...] | dict[str, tuple[str, ...]] | Literal["target_id"]
+    ] | None = None
     execution_reuse_from: EndpointPlanRef | None = None
+    discovery_evidence_from: tuple[EndpointPlanRef, ...] = ()
     candidate_input_from: CandidateInputRef | None = None
     candidate_input_from_plan: PlanCandidateInputRef | None = None
     required: bool = True
 
+    @model_serializer(mode="wrap")
+    def omit_empty_discovery_evidence(self, handler):
+        data = handler(self)
+        if not self.discovery_evidence_from:
+            data.pop("discovery_evidence_from", None)
+        if self.recency_time_scale == "utc":
+            data.pop("recency_time_scale", None)
+        return data
+
     @model_validator(mode="after")
     def require_one_dependency_mode(self) -> "EndpointPlan":
+        if self.discovery_evidence_from and self.execution_reuse_from is not None:
+            raise ValueError("discovery evidence cannot combine with execution reuse")
+        if len(set((ref.step_index, ref.plan_index) for ref in self.discovery_evidence_from)) != len(self.discovery_evidence_from):
+            raise ValueError("discovery evidence references must be distinct")
+        # Discovery evidence qualifies a candidate input; it is not a fourth
+        # mutually exclusive physical dependency mode.
         dependencies = (
             self.execution_reuse_from,
             self.candidate_input_from,
@@ -132,6 +195,48 @@ class StepRunState(StrEnum):
     FAILED = "failed"
 
 
+class LatestWalkCutoff(RuntimeModel):
+    """Last examined candidate in (-UTC comparison MJD, survey, object ID) order.
+
+    Delivered MJD fields retain their native scale; the cutoff is a comparison key.
+
+    Examined means its identity was visited once and its discovery residual was
+    assessed; if still eligible, its whole initial condition and every initial
+    confirmation were assessed from required evidence, including permitted unknown
+    outcomes. A proven discovery rejection also completes examination. Merely
+    fetching a page, looking ahead or seeing a duplicate is not examination.
+    """
+    mjd: float
+    origin: str = Field(min_length=1)
+    object_id: str = Field(min_length=1)
+
+    @field_validator("mjd", mode="before")
+    @classmethod
+    def finite_mjd(cls, value):
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError("walk cutoff requires finite MJD")
+        return value
+
+
+class LatestWalkReceipt(RuntimeModel):
+    """Receipt for an ordered prefix or its complete fallback, never a new IR operation."""
+    status: Literal["completed", "fell_back"]
+    exhausted_plan_indexes: tuple[StrictInt, ...] = ()
+    cutoff: LatestWalkCutoff | None = None
+    discarded_execution_ids: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def distinct_receipts(self):
+        for values in (self.exhausted_plan_indexes, self.discarded_execution_ids):
+            if len(set(values)) != len(values):
+                raise ValueError("latest walk receipt indexes and IDs must be distinct")
+        if any(not value for value in self.discarded_execution_ids):
+            raise ValueError("latest walk discarded execution ID cannot be empty")
+        if self.status == "completed" and self.discarded_execution_ids:
+            raise ValueError("only a fallback may discard walk executions")
+        return self
+
+
 class StepRun(RuntimeModel):
     """Runtime state for one semantic Step occurrence.
 
@@ -147,13 +252,15 @@ class StepRun(RuntimeModel):
 
     ``vacuous_plan_indexes`` records candidate-dependent physical plans that were
     deliberately not invoked because their referenced runtime candidate partition
-    was empty. This is distinct from endpoint failure or supplementary omission and
-    lets normalization prove why a required physical plan legitimately has no
+    was empty (after receipt-proven discovery decisions, when declared). This is
+    distinct from endpoint failure or supplementary omission and lets normalization prove why a required physical plan legitimately has no
     execution result.
     """
 
     step_index: int = Field(ge=0)
     state: StepRunState = StepRunState.PENDING
+    # Execution evidence for reproducible temporal checks during offline replay.
+    time_reference: AwareDatetime | None = None
     endpoint_plans: tuple[EndpointPlan, ...] = ()
     candidate_input_from: CandidateInputRef | None = None
     material_input_from: MaterialInputRef | None = None
@@ -162,9 +269,41 @@ class StepRun(RuntimeModel):
     vacuous_plan_indexes: tuple[int, ...] = ()
     warnings: tuple[str, ...] = ()
     error: str | None = None
+    latest_walk: LatestWalkReceipt | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_unset_latest_walk(self, handler):
+        data = handler(self)
+        if self.latest_walk is None:
+            data.pop("latest_walk", None)
+        return data
+
+    @property
+    def active_execution_plan_indexes(self):
+        discarded = set(self.latest_walk.discarded_execution_ids) if self.latest_walk else set()
+        indexes = self.execution_plan_indexes or tuple(range(len(self.execution_ids)))
+        return tuple(index for index, eid in zip(indexes, self.execution_ids) if eid not in discarded)
 
     @model_validator(mode="after")
     def validate_execution_alignment_metadata(self) -> "StepRun":
+        if self.latest_walk is not None:
+            receipt = self.latest_walk
+            if self.state != StepRunState.SUCCEEDED:
+                raise ValueError("latest walk receipt requires succeeded execution")
+            if any(index < 0 or index >= len(self.endpoint_plans) for index in receipt.exhausted_plan_indexes):
+                raise ValueError("latest walk references an unknown exhausted plan index")
+            if not set(receipt.discarded_execution_ids) <= set(self.execution_ids):
+                raise ValueError("discarded executions must belong to the same step")
+            walked = {index for index, plan in enumerate(self.endpoint_plans)
+                      if plan.candidate_input_from is None and plan.candidate_input_from_plan is None
+                      and plan.execution_reuse_from is None}
+            if receipt.cutoff is None and not walked <= set(receipt.exhausted_plan_indexes):
+                raise ValueError("null cutoff requires every walked plan to be exhausted")
+            if receipt.status == "fell_back":
+                active = set(self.active_execution_plan_indexes) | set(self.vacuous_plan_indexes)
+                required = {index for index, plan in enumerate(self.endpoint_plans) if plan.required}
+                if not required <= active or not walked <= set(receipt.exhausted_plan_indexes):
+                    raise ValueError("fell_back requires completed fallback results")
         if self.execution_plan_indexes:
             if len(self.execution_plan_indexes) != len(self.execution_ids):
                 raise ValueError(
@@ -188,7 +327,7 @@ class StepRun(RuntimeModel):
                 for index in self.vacuous_plan_indexes
             ):
                 raise ValueError("vacuous_plan_indexes reference unknown endpoint plans")
-            if set(self.execution_plan_indexes) & set(self.vacuous_plan_indexes):
+            if set(self.active_execution_plan_indexes) & set(self.vacuous_plan_indexes):
                 raise ValueError(
                     "endpoint plan cannot be both executed and vacuous"
                 )
@@ -209,9 +348,49 @@ class WorkflowRun(RuntimeModel):
 
     workflow: WorkflowIR
     steps: tuple[StepRun, ...]
+    # Planner output only: recomputed on planning, never stored in workflow/run
+    # serialization or mixed into scientific/acquisition StepRun warnings.
+    expected_calls: dict[str, dict[str, Any]] = Field(default_factory=dict, exclude=True)
+    plan_warnings: tuple[str, ...] = Field(default=(), exclude=True)
+
+    def __eq__(self, other):
+        if not isinstance(other, WorkflowRun):
+            return NotImplemented
+        # Transient estimates are not execution state. Saved/reloaded runs retain
+        # their existing scientific/lifecycle equality without persisting costs.
+        return self.workflow == other.workflow and self.steps == other.steps
 
     @model_validator(mode="after")
     def validate_step_alignment(self) -> "WorkflowRun":
+        # Full workflow validation belongs here: compiler material proofs may
+        # inspect a temporary IR prefix before its initial Filter is emitted.
+        for owner, step in enumerate(self.workflow.steps):
+            if not isinstance(step, SearchStep) or step.selection is None:
+                continue
+            boundary = step.selection.after_step
+            if boundary is None:
+                continue
+            if not owner < boundary < len(self.workflow.steps):
+                raise ValueError("latest after_step must reference a later existing initial Filter")
+            selected_at = self.workflow.steps[boundary]
+            if isinstance(selected_at, ConfirmStep):
+                initial_filter_seen = confirmation_seen = False
+                for item in self.workflow.steps[owner + 1:boundary + 1]:
+                    if isinstance(item, GetStep) and item.target is None:
+                        continue
+                    if isinstance(item, FilterStep) and item.predicate is not None and not initial_filter_seen and not confirmation_seen:
+                        initial_filter_seen = True
+                        continue
+                    if isinstance(item, ConfirmStep) and item.target is None:
+                        confirmation_seen = True
+                        continue
+                    raise ValueError("latest after_step Confirm may cross only initial evidence and confirmation")
+                continue
+            if not isinstance(selected_at, FilterStep) or selected_at.predicate is None:
+                raise ValueError("latest after_step must reference an initial Filter with a predicate")
+            if any(not isinstance(item, GetStep) or item.target is not None
+                   for item in self.workflow.steps[owner + 1:boundary]):
+                raise ValueError("latest after_step may cross only targetless evidence Gets")
         expected = list(range(len(self.workflow.steps)))
         actual = [step.step_index for step in self.steps]
         if actual != expected:
@@ -220,6 +399,22 @@ class WorkflowRun(RuntimeModel):
                 f"(expected {expected}, got {actual})"
             )
         for step_run in self.steps:
+            step = self.workflow.steps[step_run.step_index]
+            if isinstance(step, MatchStep) and step.sources and step_run.endpoint_plans and self.workflow.dsl_version < 12:
+                raise ValueError("external counterpart acquisition requires version 12; recompile from its DSL text")
+            if isinstance(step, MatchStep) and step.sources and step_run.endpoint_plans:
+                from alertissimo.orchestration.matching.match import _position_match_contract
+                _position_match_contract(step)
+                if step_run.candidate_input_from is None or step_run.material_input_from is not None:
+                    raise ValueError("external Match requires one candidate/material input on its StepRun")
+                for plan in step_run.endpoint_plans:
+                    source = step.sources[0]
+                    if (plan.broker, plan.origin) != (source.broker, source.origin):
+                        raise ValueError("counterpart endpoint plans must belong to the declared source pair")
+                    if plan.execution_reuse_from is not None or plan.discovery_evidence_from:
+                        raise ValueError("external Match cones cannot reuse discovery or ID-targeted executions")
+                    if plan.candidate_input_from_plan is None and plan.candidate_input_from != step_run.candidate_input_from:
+                        raise ValueError("counterpart cone must consume the Match candidate input")
             candidate_reference = step_run.candidate_input_from
             if candidate_reference is not None:
                 if candidate_reference.step_index >= step_run.step_index:
@@ -243,6 +438,20 @@ class WorkflowRun(RuntimeModel):
                     raise ValueError("material input references unknown Step occurrence")
 
             for plan_index, plan in enumerate(step_run.endpoint_plans):
+                for evidence in plan.discovery_evidence_from:
+                    if evidence.step_index >= step_run.step_index:
+                        raise ValueError("discovery evidence must reference an earlier Step")
+                    owner = self.steps[evidence.step_index]
+                    if not isinstance(self.workflow.steps[evidence.step_index], SearchStep):
+                        raise ValueError("discovery evidence must reference a discovery Search")
+                    if evidence.plan_index >= len(owner.endpoint_plans):
+                        raise ValueError("discovery evidence references unknown endpoint plan")
+                    root = owner.endpoint_plans[evidence.plan_index]
+                    if (root.candidate_input_from is not None or root.candidate_input_from_plan is not None
+                        or root.execution_reuse_from is not None or not root.required):
+                        raise ValueError("discovery evidence must reference a root discovery plan")
+                    if root.origin != plan.origin or root.broker != plan.broker:
+                        raise ValueError("discovery evidence must belong to the same survey and broker")
                 reference = plan.execution_reuse_from
                 if reference is not None:
                     if reference.step_index >= step_run.step_index:

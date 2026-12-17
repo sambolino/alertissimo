@@ -23,6 +23,42 @@ def test_objects_require_fixed_candidate_origins_and_optional_default_broker():
     assert result.clauses == ()
 
 
+@pytest.mark.parametrize("producer", [
+    "3hsp", "4lac", "2mass_psc", "3-HSP", "123_a", "123a", "a123", "a", "1e3",
+])
+def test_requirement_from_accepts_native_producer_slugs(producer):
+    result = parse_surface_script(
+        "objects from ztf via fink\n"
+        f"with crossmatch from {producer} via fink\n"
+    )
+    assert result.clauses[0].source == producer.lower()
+    assert result.clauses[0].via == "fink"
+    assert result.candidates.origins == ("ztf",)
+
+
+@pytest.mark.parametrize("source, line, invalid", [
+    ("objects from ztf via 3fink", 1, "3fink"),
+    ("objects from 3ztf via fink", 1, "3ztf"),
+    ("object ZTF20abc from 3ztf via fink", 1, "3ztf"),
+    ("objects from ztf, 3lsst via fink", 1, "3lsst"),
+    ("objects from ztf\nwith crossmatch from 123", 2, "123"),
+    ("objects from ztf\nwith crossmatch from 123_4", 2, "123_4"),
+    ("objects from ztf\nwith crossmatch from 123-4", 2, "123-4"),
+    ("objects from ztf\nwith crossmatch from _3hsp", 2, "_3hsp"),
+    ("objects from ztf\nwith crossmatch from 3hsp via 3fink", 2, "3fink"),
+    ("objects from ztf\nwith classification via fink, 3fink", 2, "3fink"),
+    ("objects from ztf\nconfirm by 2 via fink, 3fink", 2, "3fink"),
+    # MATCH FROM names a counterpart origin, not a catalogue/producer.
+    ("objects from ztf\nmatch from 3hsp on position inside 1arcsec", 2, "3hsp"),
+    ("objects from ztf\nwith classification using 3method", 2, "3method"),
+])
+def test_native_producer_admission_does_not_widen_other_name_slots(source, line, invalid):
+    with pytest.raises(DSLParseError) as error:
+        parse_surface_script(source)
+    assert error.value.line == line
+    assert error.value.column == source.splitlines()[line - 1].index(invalid) + 1
+
+
 @pytest.mark.parametrize(
     ("source", "kind", "ids", "singular"),
     [
@@ -52,10 +88,32 @@ def test_singular_lookup_spelling_requires_exactly_one_id():
         parse_surface_script("object A, B from ztf via fink")
 
 
-@pytest.mark.parametrize("clause", ["inside (1, 2, 3arcsec)", "latest 2", "where x = 1"])
+@pytest.mark.parametrize("clause", [
+    "inside (1, 2, 3arcsec)", "within 7d", "first within 7d", "latest 2",
+])
 def test_lookup_population_rejects_search_only_constraints(clause):
     with pytest.raises(DSLParseError, match="lookup candidates"):
         parse_surface_script(f"object ZTF20abc from ztf via fink\n{clause}\n")
+
+
+@pytest.mark.parametrize("requirement", ["", "with classification via fink\n"])
+def test_lookup_population_preserves_general_where_after_initial_retrievals(requirement):
+    result = parse_surface_script(
+        "object ZTF20abc from ztf via fink\n" + requirement
+        + 'where classification@fink:fink.best.class = "SN candidate"\n'
+    )
+    assert isinstance(result.clauses[-1], WhereClause)
+    assert result.clauses[-1].condition == (
+        'classification@fink:fink.best.class = "SN candidate"'
+    )
+
+
+def test_lookup_general_where_still_cannot_follow_an_explicit_filter():
+    with pytest.raises(DSLParseError, match="where belongs to the initial candidate pass"):
+        parse_surface_script(
+            "object ZTF20abc from ztf via fink\nwith classification via fink\n"
+            'filter summary.detection_count >= 1\nwhere classification.best.class = "SN"\n'
+        )
 
 
 def test_objects_without_origin_are_rejected():
@@ -78,7 +136,7 @@ def test_first_pass_preserves_selection_enrichment_and_view_clauses():
             where classification = "SN Ia"
             with lightcurve
             with crossmatch from gaia via fink
-            order by summary.photometry.r.mag.mean asc
+            order by summary.photometry.r.psf.flux.mean asc
             ranked by chance coincidence
         """
     )
@@ -101,7 +159,7 @@ def test_first_pass_preserves_selection_enrichment_and_view_clauses():
     assert crossmatch.source == "gaia"
     assert crossmatch.via == "fink"
     assert isinstance(result.clauses[6], OrderByClause)
-    assert result.clauses[6].direction == "asc"
+    assert result.clauses[6].keys[0].direction == "asc"
     assert isinstance(result.clauses[7], RankedByClause)
 
 
@@ -156,14 +214,23 @@ with classification from lc_classifier:
         )
 
 
-def test_newline_where_after_with_is_not_treated_as_scoped_predicate():
-    with pytest.raises(DSLParseError, match="scoped with predicates must be inline"):
-        parse_surface_script(
-            """objects from lsst via alerce
-with classification from lc_classifier
-    where best.class = "LPV" AND best.probability >= 0.8
-"""
-        )
+@pytest.mark.parametrize("indent", ["", "    "])
+def test_newline_where_after_with_is_not_treated_as_scoped_predicate(indent):
+    condition = 'best.class = "LPV" AND best.probability >= 0.8'
+    result = parse_surface_script(
+        "objects from lsst via alerce\n"
+        "with classification from lc_classifier\n"
+        f"{indent}where {condition}\n"
+    )
+
+    assert len(result.clauses) == 2
+    requirement, where = result.clauses
+    assert isinstance(requirement, RequirementClause)
+    assert requirement.product == "classification"
+    assert requirement.source == "lc_classifier"
+    assert requirement.predicates == ()
+    assert isinstance(where, WhereClause)
+    assert where.condition == condition
 
 
 def test_filter_then_with_remains_top_level_when_indentation_is_cosmetic():
@@ -201,11 +268,13 @@ def test_general_where_is_not_allowed_after_filter():
         )
 
 
-def test_general_where_is_not_allowed_after_with():
-    with pytest.raises(DSLParseError, match="general where must precede with"):
-        parse_surface_script(
-            "objects from lsst\nwith lightcurve\nwhere summary.time.last_mjd > 60000\n"
-        )
+def test_general_where_after_with_remains_an_initial_condition():
+    surface = parse_surface_script(
+        "objects from lsst\nwith lightcurve\nwhere summary.time.last_mjd > 60000\n"
+    )
+    assert isinstance(surface.clauses[0], RequirementClause)
+    assert isinstance(surface.clauses[1], WhereClause)
+    assert surface.clauses[1].condition == "summary.time.last_mjd > 60000"
 
 
 def test_match_can_associate_candidate_origins_without_external_counterpart():
