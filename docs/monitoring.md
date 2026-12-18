@@ -118,9 +118,11 @@ Alertissimo only sees the last stage. A measured delay is the sum of all four, a
 
 ### 4.3 How Alertissimo measures it
 
-The probe (`scripts/probe_data_availability.py`, run by the "Probe provider data availability" workflow) asks each broker's discovery routes every 15 minutes, for six hours of one survey's night, which is the newest detection they return. Global routes ask for the newest objects anywhere (ALeRCE, Lasair, Fink's tagged and latest alerts). Cone routes (ANTARES, Fink and Lasair cone searches) look inside one field, chosen at the first sample where Lasair has an object detected less than an hour earlier.
+The probe (`scripts/probe_data_availability.py`, run by the "Probe provider data availability" workflow) asks each broker's discovery routes every 15 minutes, for six hours of one survey's night, which is the newest detection they return. A *route* is one way of asking one broker. Global routes ask for the newest objects anywhere (ALeRCE and Lasair: the 20 objects with the most recent detection; Fink: its newest tagged or latest alerts). Field routes (both ANTARES routes, and the Fink and Lasair cone searches) look inside one 5′ field, chosen at the first sample where Lasair has an object detected less than an hour earlier.
 
 The quantity reported is the **delay at first appearance**: at each sample where a route returns a newer detection than at the previous sample, the time between that detection and the request. The newer detection became available at some moment during the preceding 15 minutes, so each figure is an upper bound, and the true delay lies between the figure minus 15 minutes and the figure itself. Samples where nothing newer appears are not delays at all. They are gaps in observing, or in the field, and they are left out. The first sample of each route is left out too, because there's nothing to compare it with.
+
+The probe doesn't count alerts. A broker receives thousands in a night; the probe reads only the newest detection time per route and sample. The *number of first appearances* is the number of 15-minute intervals in which a newer exposure became visible, so a six-hour run has at most 23. A small number means new data arrived in few intervals, because of gaps in observing or, for field routes, because the field was rarely revisited.
 
 Detection times are the ones the brokers report: the exposure start for ZTF and the exposure midpoint for Rubin (converted from TAI to UTC). The difference is under a minute and doesn't matter at this resolution. Requests are made from GitHub's hosted runners, so network time is included, but it's seconds against minutes. The raw samples are kept in the repository, and every figure in this section can be recomputed from them with `first_appearance_lags` in `alertissimo.data_layer.transforms.temporal`.
 
@@ -155,16 +157,46 @@ What the night shows:
 
 This is one night, from one network location, sampled every 15 minutes. It establishes orders of magnitude (minutes for Rubin, about an hour for ZTF at these brokers), not a distribution. In particular, the growing ZTF delay needs to be seen on other nights before it is treated as typical.
 
-### 4.5 Second measurement: night of 16 December 2026
+### 4.5 Second measurement: night of 17 December 2026
 
-> **Pending.** The corrected probe runs on the night of 16 December 2026: Rubin from 02:00 UTC and ZTF from 07:00 UTC on 17 December, six hours each. Its results, including the cone routes on both surveys and Fink's Rubin routes, will be added here with the same tables, and compared with the first night: whether the ZTF delay again grows through the night, whether ALeRCE and Lasair again move together, and whether ANTARES receives current ZTF data.
+The Rubin probe ran from 02:00 to 08:00 UTC on 18 December and the ZTF probe from 07:00 to 13:00 UTC. Raw samples: [`docs/evidence/data-availability-2026-12-17.json`](evidence/data-availability-2026-12-17.json).
 
-The limits page publishes the newest measurement for every route, with its method, under [Measured data availability](limits.md). The monitor runner reads the same file: a batch looks back by the longest first-appearance delay measured for the broker and survey, plus one probe interval, or by the broker's declared delay, or by one hour when neither is known.
+**Rubin** (delay at first appearance, minutes):
 
-### 4.6 What this means for monitoring
+| Route | First appearances | Shortest | Median | Longest |
+|---|---|---|---|---|
+| ALeRCE, newest objects | 5 | 3.6 | 7.4 | 11.4 |
+| Lasair, newest objects | 4 | 5.5 | 8.2 | 11.4 |
+| Fink, newest "most likely SN" tags | 2 | 13.5 | 16.1 | 18.6 |
+| Fink, field cone search | 1 | 22.4 | 22.4 | 22.4 |
+
+**ZTF** (delay at first appearance, minutes):
+
+| Route | First appearances | Shortest | Median | Longest |
+|---|---|---|---|---|
+| ALeRCE, newest objects | 16 | 78.9 | 98.0 | 155.5 |
+
+What the night shows:
+
+- No route returned a new Rubin exposure until 04:53 UTC, nearly three hours into the run. From then on, each new exposure reached ALeRCE and Lasair within 3.6 to 11.4 minutes, as on the first night. New data came in bursts separated by gaps of more than an hour, so there were fewer first appearances.
+- The probe chose its Rubin field at 05:00 UTC (RA 59.06°, Dec −49.11°), the first moment Lasair had a fresh object. No newer detection appeared in that field during the remaining three hours, so ANTARES on Rubin was not measured this night.
+- ZTF detections reached ALeRCE between 79 and 156 minutes after the exposure. Between 07:16 and 11:16 UTC, the newest exposure ALeRCE returned advanced by 163 minutes while 240 minutes passed: data arrived at 68% of real time, and the delay grew from 79 to 155 minutes. After an exposure taken at 08:40 UTC nothing newer appeared before the run ended at 12:46 UTC, although Palomar was still dark. That is either weather or a stall in processing; the probe can't tell which.
+- Lasair's ZTF query timed out on all 24 samples. Because the probe chooses its field from Lasair's newest object, no ZTF field was chosen, and none of the ZTF field routes ran. ANTARES on ZTF is therefore unmeasured on both nights.
+- Fink's ZTF routes again returned nothing newer than the previous night, as Fink documents.
+
+### 4.6 What the two nights show
+
+- On Rubin, on both nights, every new exposure reached ALeRCE and Lasair within about 11 minutes (3.0 to 11.4), and Fink within 7 to 23 minutes. That fits Rubin's requirement of distributing alerts within a minute of readout, followed by a few minutes of broker processing.
+- On ZTF, on both nights the delay was several times the published 13 minutes: 29 to 103 minutes on the first night and 79 to 156 on the second. It behaved differently on the two nights. On the first, it rose from about 30 to about 100 minutes and partly recovered, so over the whole run ALeRCE kept up with 92% of real time and Lasair with 79%. On the second, ALeRCE fell behind steadily, at 68%. On the first night ALeRCE and Lasair moved together, which places the delay before the brokers, in ZTF's alert production or distribution. The second night has no Lasair data to repeat that comparison.
+- Not yet known: ANTARES's delay on ZTF; where exactly the ZTF delay arises; how the delays vary from night to night. Two nights give the scale, not a distribution.
+- Probe changes before the next runs: choose the field from ALeRCE when Lasair doesn't answer; add a global ANTARES route, since both ANTARES routes are field routes today; and keep several nights in the published record, not only the latest.
+
+The limits page publishes the newest measurement for every route, with its method, under [Measured data availability](limits.md). The monitor runner reads the same file: a batch looks back by the longest first-appearance delay measured for the broker and survey, plus one probe interval, or by the broker's declared delay, or by one hour when neither is known. After the second night, Lasair on ZTF has no measurement, so its lookback is the one-hour default, shorter than the delays measured at ALeRCE on the same survey.
+
+### 4.7 What this means for monitoring
 
 - On Rubin, batches of 15 to 30 minutes reach ALeRCE and Lasair data that is minutes old, and a live Lasair topic adds little over a 15-minute batch except for objects that must be acted on within minutes.
-- On ZTF, a batch shorter than the delay mostly finds detections from earlier in the night. Batches of 30 minutes to an hour match what the brokers can return, and the lookback keeps late detections from being lost.
+- On ZTF, a batch shorter than the delay mostly finds detections from earlier in the night. Batches of one to two hours match what the brokers return, and the lookback keeps late detections from being lost.
 - For Fink on ZTF, one batch a day is enough.
 - Live topics remove the batch wait but not the delay before the broker, which is the larger part on ZTF.
 

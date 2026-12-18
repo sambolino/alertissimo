@@ -863,10 +863,12 @@ def main(argv=None):
             entry["status"] == "drift" for entry in limits.values()
         ):
             publish(report, changes, repository=repository, revision=revision, issues=issues)
-        measured = availability_runs(json.loads(LIMIT_STATE.read_text()), saved)
-        generated = limit_files({**limits, **({"data_availability": measured} if measured else {})})
-        if generated:
-            publish_limits(generated, repository=repository, revision=revision)
+        # Measured nights travel with a collected limits state; on their own they are already published.
+        if limits:
+            measured = availability_runs(json.loads(LIMIT_STATE.read_text()), saved)
+            generated = limit_files({**limits, **({"data_availability": measured} if measured else {})})
+            if generated:
+                publish_limits(generated, repository=repository, revision=revision)
     return 0
 
 

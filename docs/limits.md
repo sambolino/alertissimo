@@ -118,19 +118,21 @@ First-appearance delay is measured from a detection time to the first sample in 
 
 When RA and Dec are omitted, the probe fixes the cone centre at the first sample where Lasair's newest object has a detection less than one hour old and a valid position.
 
+A first appearance is a sample in which a route returns a newer detection than in the previous sample, so a six-hour run has at most 23. The count measures how often new data reached the route, not how many alerts it received. A route with no timed response was not measured. [Monitoring, section 4](monitoring.md#4-how-fresh-broker-data-is) explains the method and compares the published nights.
+
 ### LSST observing night of 2026-12-17
 
 Started 2026-12-18T02:00:30.362088+00:00. Cadence 15 minutes. Sampled cone at (59.05611052561325°, -49.107905022602345°), 300.0 arcsec.
 
 | Discovery route | Sample | Timed responses | Newest detection in last timed response (UTC) | First-appearance delay (minutes) | Other responses |
 |---|---|---|---|---|---|
-| `alerce/lsst/query_objects` | First 20 object rows ordered by last detection | 24/24 | 2026-12-18T07:39:19.983638+00:00 | 7.4 typical, 11.4 longest | — |
+| `alerce/lsst/query_objects` | First 20 object rows ordered by last detection | 24/24 | 2026-12-18T07:39:19.983638+00:00 | 7.4 typical, 11.4 longest (5 first appearances) | — |
 | `antares/lsst/cone_search` | Observed field, single-survey locus epochs | 12/24 | 2026-12-18T04:53:04.599319+00:00 | no new detection during the run | 12 waiting for cone |
 | `antares/lsst/search` | Observed field, survey-scoped search, single-survey locus epochs | 12/24 | 2026-12-18T04:53:04.599319+00:00 | no new detection during the run | 12 waiting for cone |
-| `fink/lsst/conesearch` | Observed field, declared per-pixel scan cap | 12/24 | 2026-12-18T04:53:04.599317+00:00 | 22.4 typical, 22.4 longest | 12 waiting for cone |
-| `fink/lsst/tags` | 20 most_likely_sn alert rows | 21/24 | 2026-12-18T07:31:59.590349+00:00 | 16.1 typical, 18.6 longest | 3 unavailable |
+| `fink/lsst/conesearch` | Observed field, declared per-pixel scan cap | 12/24 | 2026-12-18T04:53:04.599317+00:00 | 22.4 typical, 22.4 longest (1 first appearance) | 12 waiting for cone |
+| `fink/lsst/tags` | 20 most_likely_sn alert rows | 21/24 | 2026-12-18T07:31:59.590349+00:00 | 16.1 typical, 18.6 longest (2 first appearances) | 3 unavailable |
 | `lasair/lsst/cone` | Observed field, summary lookup of all cone IDs (up to 2000) | 12/24 | 2026-12-18T04:53:04.599319+00:00 | no new detection during the run | 12 waiting for cone |
-| `lasair/lsst/query` | 20 objects ordered by last detection | 24/24 | 2026-12-18T07:39:59.596505+00:00 | 8.2 typical, 11.4 longest | — |
+| `lasair/lsst/query` | 20 objects ordered by last detection | 24/24 | 2026-12-18T07:39:59.596505+00:00 | 8.2 typical, 11.4 longest (4 first appearances) | — |
 
 ### ZTF observing night of 2026-12-17
 
@@ -138,11 +140,11 @@ Started 2026-12-18T07:00:45.009797+00:00. Cadence 15 minutes. No fresh Lasair de
 
 | Discovery route | Sample | Timed responses | Newest detection in last timed response (UTC) | First-appearance delay (minutes) | Other responses |
 |---|---|---|---|---|---|
-| `alerce/ztf/query_objects` | First 20 object rows ordered by last detection | 24/24 | 2026-12-18T08:40:37.004176+00:00 | 98.0 typical, 155.5 longest | — |
-| `antares/ztf/cone_search` | Observed field, single-survey locus epochs | 0/24 | — | no new detection during the run | 24 waiting for cone |
-| `antares/ztf/search` | Observed field, survey-scoped search, single-survey locus epochs | 0/24 | — | no new detection during the run | 24 waiting for cone |
+| `alerce/ztf/query_objects` | First 20 object rows ordered by last detection | 24/24 | 2026-12-18T08:40:37.004176+00:00 | 98.0 typical, 155.5 longest (16 first appearances) | — |
+| `antares/ztf/cone_search` | Observed field, single-survey locus epochs | 0/24 | — | not measured | 24 waiting for cone |
+| `antares/ztf/search` | Observed field, survey-scoped search, single-survey locus epochs | 0/24 | — | not measured | 24 waiting for cone |
 | `fink/ztf/anomaly` | 20 anomaly alert rows | 24/24 | 2026-12-17T12:25:37.004176+00:00 | no new detection during the run | — |
-| `fink/ztf/conesearch` | Observed field, declared per-pixel scan cap | 0/24 | — | no new detection during the run | 24 waiting for cone |
+| `fink/ztf/conesearch` | Observed field, declared per-pixel scan cap | 0/24 | — | not measured | 24 waiting for cone |
 | `fink/ztf/latests` | 20 SN candidate alert rows | 24/24 | 2026-12-17T13:55:06.003821+00:00 | no new detection during the run | — |
-| `lasair/ztf/cone` | Observed field, summary lookup of all cone IDs (up to 2000) | 0/24 | — | no new detection during the run | 24 waiting for cone |
-| `lasair/ztf/query` | 20 objects ordered by last detection | 0/24 | — | no new detection during the run | 24 unavailable |
+| `lasair/ztf/cone` | Observed field, summary lookup of all cone IDs (up to 2000) | 0/24 | — | not measured | 24 waiting for cone |
+| `lasair/ztf/query` | 20 objects ordered by last detection | 0/24 | — | not measured | 24 unavailable |

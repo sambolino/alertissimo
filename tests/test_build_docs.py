@@ -208,4 +208,10 @@ def test_provider_limits_render_observed_availability_with_failures_visible():
         {"status": "ok", "lag_seconds": 180, "newest_detection_utc": "2026-12-15T04:12:00+00:00"},
         {"status": "ok", "lag_seconds": 420, "newest_detection_utc": "2026-12-15T04:23:00+00:00"},
     ])
-    assert "5.0 typical, 7.0 longest" in render({"data_availability": {"ztf": run}})
+    assert "5.0 typical, 7.0 longest (2 first appearances)" in render({"data_availability": {"ztf": run}})
+
+    run["routes"]["lasair/ztf/query"] = {"selection": "20 objects", "samples": [
+        {"status": "unavailable", "failure": "Timeout"}, {"status": "unavailable", "failure": "Timeout"},
+    ]}
+    assert "`lasair/ztf/query` | 20 objects | 0/2 | — | not measured | 2 unavailable" in render(
+        {"data_availability": {"ztf": run}})
