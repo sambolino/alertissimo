@@ -140,6 +140,10 @@ def _availability_lines(runs):
         "Typical is the median. Cone and named selections describe their sampled populations.", "",
         "When RA and Dec are omitted, the probe fixes the cone centre at the first sample where Lasair's newest "
         "object has a detection less than one hour old and a valid position.", "",
+        "A first appearance is a sample in which a route returns a newer detection than in the previous sample, so a "
+        "six-hour run has at most 23. The count measures how often new data reached the route, not how many alerts "
+        "it received. A route with no timed response was not measured. [Monitoring, section 4]"
+        "(monitoring.md#4-how-fresh-broker-data-is) explains the method and compares the published nights.", "",
     ]
     if not runs:
         return lines + ["No observing-window probes have been published.", ""]
@@ -158,8 +162,13 @@ def _availability_lines(runs):
             samples = evidence["samples"]
             timed = [point for point in samples if point["status"] == "ok"]
             lags = first_appearance_lags(samples)
-            delays = (f"{median(lags) / 60:.1f} typical, {max(lags) / 60:.1f} longest"
-                      if lags else "no new detection during the run")
+            if not timed:
+                delays = "not measured"
+            elif lags:
+                count = f"{len(lags)} first appearance" + ("" if len(lags) == 1 else "s")
+                delays = f"{median(lags) / 60:.1f} typical, {max(lags) / 60:.1f} longest ({count})"
+            else:
+                delays = "no new detection during the run"
             newest = timed[-1]["newest_detection_utc"] if timed else "—"
             other = ", ".join(
                 f"{count} {status.replace('_', ' ')}"
