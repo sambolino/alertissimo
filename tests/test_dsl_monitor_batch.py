@@ -124,7 +124,10 @@ def test_structured_poll_checks_detections_and_resumes_from_the_committed_window
 def test_structured_authored_window_intersects_the_batch_window(graph, clock, tmp_path):
     executor = Broker(lambda endpoint, params: {"items": []})
     source = "objects from ztf via alerce\nlast within 5min\nmonitor batch 15min"
-    with closing(api.monitor_dsl(source, state_path=tmp_path / "windows.json", graph=graph, executor=executor)) as runner:
+    unmeasured = tmp_path / "limits-audit.json"  # the default overlap, independent of the committed measurements
+    unmeasured.write_text("{}\n")
+    with closing(api.monitor_dsl(source, state_path=tmp_path / "windows.json", graph=graph, executor=executor,
+                                 availability_path=unmeasured)) as runner:
         batch = next(runner)
     actual = batch.results[0].workflow.steps[0].time_context
     assert actual.mode == "last"

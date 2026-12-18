@@ -20,7 +20,7 @@ ROOT = Path(__file__).parents[1]
 
 
 @pytest.fixture(autouse=True)
-def no_network(monkeypatch):
+def no_network(monkeypatch, tmp_path):
     # GitHub Actions sets these even for ordinary offline PR test jobs.
     # Only tests explicitly exercising publication supply an audit context.
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
@@ -30,6 +30,10 @@ def no_network(monkeypatch):
     monkeypatch.setattr(audit, "urlopen", forbidden)
     monkeypatch.setattr(audit.subprocess, "run", forbidden)
     monkeypatch.setattr(audit, "collect_limits", lambda: {})
+    # Tests must not depend on the committed audit state, which the weekly audit and probes update.
+    state = tmp_path / "limits-audit.json"
+    state.write_text("{}\n")
+    monkeypatch.setattr(audit, "LIMIT_STATE", state)
 
 
 def observed(producer, labels=(), *, versions=(), kind=None):
@@ -627,8 +631,11 @@ def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, f
     monkeypatch.setenv("LASAIR_ZTF_TOKEN", "fixture-token")
     monkeypatch.setenv("LASAIR_LSST_TOKEN", "fixture-token")
     transports = Probes()
+    previous = {"alerce/lsst/query_objects": {
+        "status": "verified", "date": "2026-12-13",
+        "observed": "Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid."}}
     state = _collect_limits(transports={"rest": transports, "python_client": transports},
-                            now=datetime(2026, 12, 13, tzinfo=timezone.utc))
+                            now=datetime(2026, 12, 13, tzinfo=timezone.utc), previous=previous)
     expected = {None: "verified", "overlap": "drift", "network": "unavailable"}[fault]
     assert state["alerce/lsst/query_objects"]["status"] == expected
     assert state["alerce/ztf/query_objects"]["observed"].endswith("1001 accepted (1001 rows).")
