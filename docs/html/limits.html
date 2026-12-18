@@ -62,7 +62,11 @@
 <li><a href="#fink-ztf">fink / ZTF</a></li>
 <li><a href="#lasair-lsst">lasair / LSST</a></li>
 <li><a href="#lasair-ztf">lasair / ZTF</a></li>
-<li><a href="#measured-data-availability">Measured data availability</a></li>
+<li><a href="#measured-data-availability">Measured data availability</a><ul>
+<li><a href="#lsst-observing-night-of-2026-12-17">LSST observing night of 2026-12-17</a></li>
+<li><a href="#ztf-observing-night-of-2026-12-15">ZTF observing night of 2026-12-15</a></li>
+</ul>
+</li>
 </ul>
 </div>
 
@@ -102,7 +106,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Page size</td>
 <td>200 rows per page</td>
 <td>Alertissimo asks for up to 200 rows per page and follows full pages. The provider rejects more than 200</td>
-<td>Unavailable (2026-12-15). Probe unavailable. Failure class: HTTP 504. Last verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422).</td>
+<td>Unavailable (2026-12-17). Probe unavailable. Failure class: HTTP 504. Last verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422).</td>
 </tr>
 <tr>
 <td><code>query_objects</code></td>
@@ -133,7 +137,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Page size</td>
 <td>1000 rows per page</td>
 <td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
-<td>Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
+<td>Verified (2026-12-17). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
 </tr>
 <tr>
 <td><code>query_objects</code></td>
@@ -164,7 +168,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Client-managed paging</td>
 <td>Provider iterator, local ceiling of 3000 loci</td>
 <td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
-<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+<td>Not measurable (2026-12-17). Availability probe succeeded.</td>
 </tr>
 <tr>
 <td><code>search</code></td>
@@ -172,7 +176,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Client-managed paging</td>
 <td>Provider iterator, local ceiling of 3000 loci</td>
 <td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
-<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+<td>Not measurable (2026-12-17). Availability probe succeeded.</td>
 </tr>
 </tbody>
 </table>
@@ -195,7 +199,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Client-managed paging</td>
 <td>Provider iterator, local ceiling of 3000 loci</td>
 <td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
-<td>Not measurable (2026-12-15). Probe unavailable. Failure class: AntaresException.</td>
+<td>Not measurable (2026-12-17). Availability probe succeeded.</td>
 </tr>
 <tr>
 <td><code>search</code></td>
@@ -203,7 +207,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Client-managed paging</td>
 <td>Provider iterator, local ceiling of 3000 loci</td>
 <td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
-<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+<td>Not measurable (2026-12-17). Availability probe succeeded.</td>
 </tr>
 </tbody>
 </table>
@@ -250,7 +254,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Scan cap</td>
 <td><code>n</code> = 100 alert rows per HEALPix pixel</td>
 <td>Warn that the provider may have scanned an incomplete population</td>
-<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+<td>Not measurable (2026-12-17). Availability probe succeeded.</td>
 </tr>
 <tr>
 <td><code>conesearch</code></td>
@@ -322,7 +326,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Scan cap</td>
 <td><code>n</code> = 10000 alert rows per HEALPix pixel</td>
 <td>Warn that the provider may have scanned an incomplete population</td>
-<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
+<td>Not measurable (2026-12-17). Availability probe succeeded.</td>
 </tr>
 <tr>
 <td><code>conesearch</code></td>
@@ -346,7 +350,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Result ceiling</td>
 <td><code>n</code> = 100</td>
 <td>Fail when the returned row count reaches the ceiling</td>
-<td>Verified (2026-12-15). Requested 3, received 3 alert rows.</td>
+<td>Verified (2026-12-17). Requested 3, received 3 alert rows.</td>
 </tr>
 <tr>
 <td><code>latests</code></td>
@@ -362,7 +366,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Result ceiling</td>
 <td><code>n</code> = 1000</td>
 <td>Fail when the returned row count reaches the ceiling</td>
-<td>Verified (2026-12-15). Requested 3, received 3 alert rows.</td>
+<td>Verified (2026-12-17). Requested 3, received 3 alert rows.</td>
 </tr>
 <tr>
 <td><code>anomaly</code></td>
@@ -433,7 +437,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Page size</td>
 <td>1000 rows per page</td>
 <td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
-<td>Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
+<td>Verified (2026-12-17). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
 </tr>
 <tr>
 <td><code>query</code></td>
@@ -584,7 +588,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Page size</td>
 <td>1000 rows per page</td>
 <td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
-<td>Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
+<td>Verified (2026-12-17). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
 </tr>
 <tr>
 <td><code>query</code></td>
@@ -647,7 +651,159 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 </div><h2 id="measured-data-availability">Measured data availability<a class="headerlink" href="#measured-data-availability" title="Link to this section">#</a></h2>
 <p>First-appearance delay is measured from a detection time to the first sample in which it advances the route's newest detection. The first timed sample establishes a baseline unless the route was previously empty. Typical is the median. Cone and named selections describe their sampled populations.</p>
 <p>When RA and Dec are omitted, the probe fixes the cone centre at the first sample where Lasair's newest object has a detection less than one hour old and a valid position.</p>
-<p>No observing-window probes have been published.</p>
+<h3 id="lsst-observing-night-of-2026-12-17">LSST observing night of 2026-12-17<a class="headerlink" href="#lsst-observing-night-of-2026-12-17" title="Link to this section">#</a></h3>
+<p>Started 2026-12-18T02:00:30.362088+00:00. Cadence 15 minutes. Sampled cone at (59.05611052561325°, -49.107905022602345°), 300.0 arcsec.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Discovery route</th>
+<th>Sample</th>
+<th>Timed responses</th>
+<th>Newest detection in last timed response (UTC)</th>
+<th>First-appearance delay (minutes)</th>
+<th>Other responses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>alerce/lsst/query_objects</code></td>
+<td>First 20 object rows ordered by last detection</td>
+<td>24/24</td>
+<td>2026-12-18T07:39:19.983638+00:00</td>
+<td>7.4 typical, 11.4 longest</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>antares/lsst/cone_search</code></td>
+<td>Observed field, single-survey locus epochs</td>
+<td>12/24</td>
+<td>2026-12-18T04:53:04.599319+00:00</td>
+<td>no new detection during the run</td>
+<td>12 waiting for cone</td>
+</tr>
+<tr>
+<td><code>antares/lsst/search</code></td>
+<td>Observed field, survey-scoped search, single-survey locus epochs</td>
+<td>12/24</td>
+<td>2026-12-18T04:53:04.599319+00:00</td>
+<td>no new detection during the run</td>
+<td>12 waiting for cone</td>
+</tr>
+<tr>
+<td><code>fink/lsst/conesearch</code></td>
+<td>Observed field, declared per-pixel scan cap</td>
+<td>12/24</td>
+<td>2026-12-18T04:53:04.599317+00:00</td>
+<td>22.4 typical, 22.4 longest</td>
+<td>12 waiting for cone</td>
+</tr>
+<tr>
+<td><code>fink/lsst/tags</code></td>
+<td>20 most_likely_sn alert rows</td>
+<td>21/24</td>
+<td>2026-12-18T07:31:59.590349+00:00</td>
+<td>16.1 typical, 18.6 longest</td>
+<td>3 unavailable</td>
+</tr>
+<tr>
+<td><code>lasair/lsst/cone</code></td>
+<td>Observed field, summary lookup of all cone IDs (up to 2000)</td>
+<td>12/24</td>
+<td>2026-12-18T04:53:04.599319+00:00</td>
+<td>no new detection during the run</td>
+<td>12 waiting for cone</td>
+</tr>
+<tr>
+<td><code>lasair/lsst/query</code></td>
+<td>20 objects ordered by last detection</td>
+<td>24/24</td>
+<td>2026-12-18T07:39:59.596505+00:00</td>
+<td>8.2 typical, 11.4 longest</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+</div><h3 id="ztf-observing-night-of-2026-12-15">ZTF observing night of 2026-12-15<a class="headerlink" href="#ztf-observing-night-of-2026-12-15" title="Link to this section">#</a></h3>
+<p>Started 2026-12-16T02:06:35.084499+00:00. Cadence 15 minutes. Sampled cone at (170.9302882°, -7.4518973°), 300.0 arcsec.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Discovery route</th>
+<th>Sample</th>
+<th>Timed responses</th>
+<th>Newest detection in last timed response (UTC)</th>
+<th>First-appearance delay (minutes)</th>
+<th>Other responses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>alerce/ztf/query_objects</code></td>
+<td>First 20 object rows ordered by last detection</td>
+<td>24/24</td>
+<td>2026-12-16T06:57:14.002577+00:00</td>
+<td>56.0 typical, 101.0 longest</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>antares/ztf/cone_search</code></td>
+<td>Observed field, single-survey locus epochs</td>
+<td>24/24</td>
+<td>2026-06-01T06:05:09.000979+00:00</td>
+<td>no new detection during the run</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>antares/ztf/search</code></td>
+<td>Observed field, survey-scoped search, single-survey locus epochs</td>
+<td>24/24</td>
+<td>2026-06-01T06:05:09.000979+00:00</td>
+<td>no new detection during the run</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fink/ztf/anomaly</code></td>
+<td>20 anomaly alert rows</td>
+<td>24/24</td>
+<td>2026-12-15T13:15:19.998738+00:00</td>
+<td>no new detection during the run</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fink/ztf/conesearch</code></td>
+<td>Observed field, declared per-pixel scan cap</td>
+<td>24/24</td>
+<td>2026-06-01T06:05:09.000979+00:00</td>
+<td>no new detection during the run</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fink/ztf/latests</code></td>
+<td>20 SN candidate alert rows</td>
+<td>24/24</td>
+<td>2026-12-15T13:30:52.004144+00:00</td>
+<td>no new detection during the run</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>lasair/ztf/cone</code></td>
+<td>Observed field, summary lookup for up to 25 returned objects</td>
+<td>24/24</td>
+<td>2026-12-15T13:55:16.000307+00:00</td>
+<td>no new detection during the run</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>lasair/ztf/query</code></td>
+<td>20 objects ordered by last detection</td>
+<td>24/24</td>
+<td>2026-12-16T06:05:14.997125+00:00</td>
+<td>66.2 typical, 103.0 longest</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+</div>
     </article>
     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/limits.md"><code>docs/limits.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
   </main>
