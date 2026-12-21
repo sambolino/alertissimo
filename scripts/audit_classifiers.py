@@ -21,6 +21,8 @@ import tempfile
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
+import yaml
+
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime import safe_load_yaml
 from alertissimo.data_layer.runtime.classification_headline import load_policy, load_taxonomy, validate_policy
@@ -366,13 +368,81 @@ def candidate_policy(policy, additions):
             updated["classifiers"].append(method)
             methods[producer] = method
         # Shared YAML anchors must not add this classifier's new label to peers.
-        method["vocabulary"] = deepcopy(method["vocabulary"])
         existing = {key(row["label"]) for row in method["vocabulary"]} | {key(v) for v in method["sentinels"]}
-        for k, label in sorted(item["labels"].items()):
-            if k not in existing:
-                method["vocabulary"].append({"label": label, "codes": None, "scope": "candidate", "status": "unreviewed"})
+        rows = [{"label": label, "codes": None, "scope": "candidate", "status": "unreviewed"}
+                for k, label in sorted(item["labels"].items()) if k not in existing]
+        method["vocabulary"] = method["vocabulary"] + rows
     validate_policy(updated)
     return updated, unresolved
+
+
+def _inventory_insertion(source, sequence, rows, *, json_layout):
+    """Return a source insertion for the sequence, keeping existing row text."""
+    mark = sequence.start_mark
+    newline = "\r\n" if "\r\n" in source else "\n"
+    if not sequence.flow_style:
+        if sequence.value[0].flow_style:
+            lines = ["- " + yaml.safe_dump(row, default_flow_style=True, sort_keys=False,
+                                          allow_unicode=True, width=float("inf")).strip() for row in rows]
+        else:
+            lines = yaml.safe_dump(rows, sort_keys=False, allow_unicode=True).splitlines()
+        return mark.index - mark.column, "".join(" " * mark.column + line + newline for line in lines)
+
+    start = mark.index + 1
+    if not json_layout:
+        entries = [yaml.safe_dump(row, default_flow_style=True, sort_keys=False,
+                                  allow_unicode=True, width=float("inf")).strip() for row in rows]
+        return start, ", ".join(entries) + (", " if sequence.value else "")
+    if sequence.value and sequence.value[0].start_mark.line == mark.line:
+        return start, ", ".join(json.dumps(row, ensure_ascii=False) for row in rows) + ", "
+    if sequence.value:
+        first = sequence.value[0].start_mark
+        index, indent = first.index - first.column, first.column
+    else:
+        line = source[mark.index - mark.column:mark.index]
+        indent = len(line) - len(line.lstrip()) + 2
+        index = start
+    encoded = json.dumps(rows, ensure_ascii=False, indent=2).splitlines()[1:-1]
+    addition = newline.join(" " * (indent - 2) + line for line in encoded)
+    if sequence.value:
+        return index, addition + "," + newline
+    return index, newline + addition + newline + " " * (indent - 2)
+
+
+def render_inventory(path, policy, updated):
+    """Render additive audit changes while retaining headers, layout and aliases."""
+    source = path.read_bytes().decode("utf-8")
+    if policy == updated:
+        return source
+
+    def child(mapping, key):
+        return next(value for name, value in mapping.value if name.value == key)
+
+    document = yaml.compose(source, Loader=yaml.SafeLoader)
+    sequence = child(document, "classifiers")
+    before, after = policy["classifiers"], updated["classifiers"]
+    # Insert before reviewed rows in the document, keeping JSON commas on
+    # their original lines. The audit's in-memory inventory still appends.
+    new_methods = after[len(before):]
+    expected = {**updated, "classifiers": list(new_methods)}
+    insertions = []
+    if new_methods:
+        insertions.append(_inventory_insertion(source, sequence, new_methods,
+                                               json_layout=document.flow_style))
+    for node, old, new in zip(sequence.value, before, after):
+        split = len(old["vocabulary"])
+        vocabulary = new["vocabulary"]
+        new_labels = vocabulary[split:]
+        if new_labels:
+            insertions.append(_inventory_insertion(source, child(node, "vocabulary"),
+                                                   new_labels,
+                                                   json_layout=document.flow_style))
+        expected["classifiers"].append({**new, "vocabulary": new_labels + vocabulary[:split]})
+    for index, addition in sorted(insertions, reverse=True):
+        source = source[:index] + addition + source[index:]
+    if safe_load_yaml(source, source=path) != expected:
+        raise ValueError(f"{path}: classifier audit can only insert new inventory entries")
+    return source
 
 
 def sherlock_catalogue_findings(origin, payloads, providers_root=PROVIDERS_ROOT):
@@ -845,8 +915,7 @@ def main(argv=None):
         result, updated = collect(policy, **({"pending": pending[pair]} if pair in pending else {}))
         results[pair] = result
         if updated != policy:
-            import yaml
-            changes[path.relative_to(ROOT).as_posix()] = yaml.safe_dump(updated, sort_keys=False, allow_unicode=True)
+            changes[path.relative_to(ROOT).as_posix()] = render_inventory(path, policy, updated)
     report = render(results)
     notice = leap_second_notice()
     if notice:

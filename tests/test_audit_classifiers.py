@@ -1,6 +1,7 @@
 """Classifier audit contracts: frozen responses and fake transports/publication only."""
 from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
+from difflib import SequenceMatcher
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -164,6 +165,65 @@ def test_new_labels_never_change_reviewed_rows_sentinels_versions_or_selection()
         assert {k:v for k,v in before.items() if k != "vocabulary"} == {k:v for k,v in after.items() if k != "vocabulary"}
         assert after["vocabulary"][:len(before["vocabulary"])] == before["vocabulary"]
     assert policy == snapshot
+
+
+@pytest.mark.parametrize("path", sorted(audit.PROVIDERS_ROOT.glob("*/*/classifiers.yaml")),
+                         ids=lambda path: f"{path.parent.parent.name}/{path.parent.name}")
+def test_classifier_inventory_noop_round_trip_is_byte_identical(path):
+    policy = load_policy(path.parent.parent.name, path.parent.name)
+    updated, unresolved = audit.candidate_policy(policy, {})
+    assert not unresolved
+    assert audit.render_inventory(path, policy, updated).encode("utf-8") == path.read_bytes()
+
+
+@pytest.mark.parametrize("broker,producer,label", [
+    ("antares", "tags", "lantern_xgboost_t2.0.7_c0.95"),
+    ("alerce", "stamp_classifier", "Future label: #1"),
+])
+def test_classifier_inventory_drift_inserts_only_new_lines(broker, producer, label):
+    path = audit.PROVIDERS_ROOT / broker / "ztf" / "classifiers.yaml"
+    policy = load_policy(broker, "ztf")
+    updated, unresolved = audit.candidate_policy(policy, observed(producer, (label,)))
+    assert not unresolved
+    source, rendered = path.read_text(), audit.render_inventory(path, policy, updated)
+    after = yaml.safe_load(rendered)
+    classifiers = {method["producer"]: method for method in after["classifiers"]}
+    new_row = next(method["vocabulary"][-1] for method in updated["classifiers"] if method["producer"] == producer)
+    assert classifiers[producer]["vocabulary"][0] == new_row
+    diffs = SequenceMatcher(None, source.splitlines(), rendered.splitlines(), autojunk=False).get_opcodes()
+    assert [tag for tag, *_ in diffs if tag != "equal"] == ["insert"]
+    assert label in rendered
+    if broker == "alerce":
+        assert classifiers["stamp_classifier"]["vocabulary"][1] is classifiers["lc_classifier"]["vocabulary"][0]
+    else:
+        assert json.loads(rendered.split("\n", 1)[1]) == after
+    vocabulary = classifiers[producer]["vocabulary"]
+    vocabulary.append(vocabulary.pop(0))
+    assert after == updated
+
+
+@pytest.mark.parametrize("broker,producer", [("antares", "desoto"), ("alerce", "stamp_classifier")])
+def test_classifier_inventory_can_add_a_method_and_extend_an_existing_one(broker, producer):
+    path = audit.PROVIDERS_ROOT / broker / "ztf" / "classifiers.yaml"
+    policy = load_policy(broker, "ztf")
+    additions = {**observed(producer, ("new label",)), **observed("new_method", (17,), kind="model")}
+    updated, unresolved = audit.candidate_policy(policy, additions)
+    assert not unresolved
+    rendered = yaml.safe_load(audit.render_inventory(path, policy, updated))
+    methods = rendered["classifiers"]
+    assert methods[0]["producer"] == "new_method"
+    methods.append(methods.pop(0))
+    vocabulary = next(method["vocabulary"] for method in methods if method["producer"] == producer)
+    assert vocabulary[0]["label"] == "new label"
+    vocabulary.append(vocabulary.pop(0))
+    assert rendered == updated
+
+
+def test_classifier_inventory_rejects_nonadditive_edits():
+    path = audit.PROVIDERS_ROOT / "antares/ztf/classifiers.yaml"
+    policy = load_policy("antares", "ztf")
+    with pytest.raises(ValueError, match="only insert"):
+        audit.render_inventory(path, policy, {**policy, "mapping_version": "invalid"})
 
 
 def test_probe_reader_preserves_numeric_label_types_and_detects_new_fink_sources():
@@ -464,7 +524,7 @@ def test_unresolved_only_issue_is_created_without_branch_or_pr(monkeypatch):
 def test_drift_dry_run_writes_report_without_publication(monkeypatch,capsys):
     def collect(policy):
         result={"coverage":"offline", "findings":["kind unknown, needs review"]}
-        return result,{**policy,"note":"safe synthetic amendment"}
+        return result, audit.candidate_policy(policy, observed("synthetic", ("Other",), kind="model"))[0]
     monkeypatch.setattr(audit,"collect",collect)
     monkeypatch.setattr(audit,"publish",lambda *a,**k:pytest.fail("dry run wrote to GitHub"))
     assert audit.main(["--dry-run"])==0
