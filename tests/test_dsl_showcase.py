@@ -78,13 +78,13 @@ CASES = (
              RecordedExecutor, ztf('ZTF18abbuksn')),
     Showcase('08-limit-then-detection', LOOKUP + GET + LIMIT_THEN_DETECTION, PhotometryExecutor, ztf('ZTF18abbuksn')),
     Showcase('09-every-band', COLLECTION_LOOKUP +
-             f'filter for every {{filter}} in [g, r]: (count({FINK_LC}.points where '
-             'photometry.{filter}.psf.mag exists and photometry.{filter}.upper_limit = false) >= 5)',
+             f'filter for every {{band}} in [g, r]: (count({FINK_LC}.points where '
+             'photometry.{band}.psf.mag exists and photometry.{band}.upper_limit = false) >= 5)',
              CollectionExecutor, ztf(COLLECTION_IDS[0])),
     Showcase('10-ten-measured-points', COLLECTION_LOOKUP + f'filter count({FINK_LC}.points) >= 10',
              CollectionExecutor, ztf(COLLECTION_IDS[0])),
     Showcase('11-any-band-extremum', COLLECTION_LOOKUP +
-             f'filter for any {{filter}} in [g, r]: (min({FINK_LC}.points.photometry.{{filter}}.psf.mag) < 19)',
+             f'filter for any {{band}} in [g, r]: (any {FINK_LC}.points.photometry.{{band}}.psf.mag < 19)',
              CollectionExecutor, ztf(*COLLECTION_IDS)),
     Showcase('12-boolean-band-witnesses', COLLECTION_LOOKUP +
              f'filter count({FINK_LC}.points where photometry.g.psf.mag exists) >= 5 '

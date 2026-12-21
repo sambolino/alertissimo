@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
-    assert result.workflow.dsl_version == 43
+    assert result.workflow.dsl_version == 44
     from alertissimo.api import validate_dsl
     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
     validation = validate_dsl(lower, continue_from=result)
@@ -383,7 +383,7 @@ def test_comparison_units_use_the_ontology_conversion(path, literal, expected):
     ("summary.time.last_mjd > 2d", "cannot compare"),
     ("summary.position.ra > 1e309deg", "must be finite"),
     ("crossmatch.separation.total > 1e308deg", "not finite after conversion"),
-    ("min(lightcurve.points.photometry.g.psf.mag) < 2nJy", "catalogue magnitude"),
+    ("any lightcurve.points.photometry.g.psf.mag < 2nJy", "catalogue magnitude"),
     ("count(lightcurve.points) > 2s", "count has no declared unit"),
     ("2s > 1", "requires a comparison with an ontology field"),
     ("2s > 1s", "requires a comparison with an ontology field"),
@@ -423,8 +423,8 @@ def test_ab_magnitude_threshold_inside_count_keeps_the_flux_operator():
 
 
 @pytest.mark.parametrize(("comparison", "side", "expected"), [
-    ("min(lightcurve@ztf:alerce.points.photometry.g.psf.mag) < +1.9e1mag", "right", 19),
-    ("+1.9e1mag > max(lightcurve@ztf:alerce.points.photometry.g.psf.mag)", "left", 19),
+    ("any lightcurve@ztf:alerce.points.photometry.g.psf.mag < +1.9e1mag", "right", 19),
+    ("every lightcurve@ztf:alerce.points.photometry.g.psf.mag < +1.9e1mag", "right", 19),
 ])
 def test_unit_extrema_validate_and_serialize_the_authored_threshold(comparison, side, expected):
     from alertissimo.api import validate_dsl
@@ -435,9 +435,11 @@ def test_unit_extrema_validate_and_serialize_the_authored_threshold(comparison, 
 
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 43
+    assert workflow.dsl_version == 44
     restored = WorkflowIR.model_validate_json(workflow.model_dump_json())
-    literal = getattr(restored.steps[-1].predicate, side)
+    condition = restored.steps[-1].predicate.left.condition
+    comparison = condition.operand if condition.kind == "not" else condition
+    literal = getattr(comparison, side)
     assert literal.value == expected
     assert literal.authored_literal == "+1.9e1mag"
 

@@ -6,6 +6,7 @@ Public workflow execution remains gated until the separate admission slice.
 from dataclasses import replace
 from functools import lru_cache
 from itertools import product
+import re
 
 import pytest
 
@@ -14,7 +15,9 @@ from alertissimo.data_layer.representations import (
 )
 from alertissimo.data_layer.semantic_model import SemanticPathModel
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
-from alertissimo.orchestration.ir.predicates import NotPredicate, QuantifierPredicate
+from alertissimo.orchestration.ir.predicates import (
+    AggregateOperand, ComparisonPredicate, NotPredicate, PredicateLiteral, QuantifierPredicate, SemanticReference,
+)
 from alertissimo.orchestration.normalization import ExecutionPortfolioResult, StepPortfolioResult
 from alertissimo.orchestration.normalization.normalize import (
     filter_execution_groups, normalize_workflow_execution,
@@ -36,6 +39,15 @@ def paths():
 
 @lru_cache(maxsize=128)
 def predicate(text, origin='ztf'):
+    # Saved pre-v44 workflows still evaluate extrema from their canonical IR.
+    if text.startswith('not (') and text[5:].startswith(('min(', 'max(')):
+        return NotPredicate(operand=predicate(text[5:-1], origin))
+    legacy = re.fullmatch(r"(min|max)\(lightcurve@ztf:fink\.([^()]+)\) (<=|>=|!=|=|<|>) ([0-9.]+)", text)
+    if legacy:
+        function, path, operator, threshold = legacy.groups()
+        reference = SemanticReference(semantic_type="lightcurve", producer="ztf", channel="fink", field_path=path)
+        return ComparisonPredicate(operator=operator, left=AggregateOperand(function=function, reference=reference),
+                                   right=PredicateLiteral(value=float(threshold)))
     return lower_expression_predicate(text, paths().record_types, semantic_paths=paths(), origins=(origin,))
 
 
@@ -105,6 +117,7 @@ def test_count_best_taxon_keeps_unknown_status_and_legacy_ir():
         assert truth(missing, expression.replace(' = ', ' != ')) is None
 
     saved = predicate(expression).model_dump()
+    del saved['left']['combine']
     saved['left']['condition']['right']['value'] = 'snii'
     for version in (37, 38):
         legacy = WorkflowIR.model_validate({'dsl_version': version, 'steps': [{'op': 'filter', 'predicate': saved}]})
@@ -114,8 +127,8 @@ def test_count_best_taxon_keeps_unknown_status_and_legacy_ir():
 def test_default_six_band_domain_short_band_is_unknown_until_complete():
     points = [point(band) for band, n in zip('ugrizy', (5, 5, 5, 5, 5, 4)) for _ in range(n)]
     p = candidate(curve(points, kind='lightcurve@lsst:fink'), origin='lsst')
-    text = ('for every {filter}: (count(lightcurve.points where '
-            'photometry.{filter}.psf.mag exists) >= 5)')
+    text = ('for every {band}: (count(lightcurve.points where '
+            'photometry.{band}.upper_limit = false) >= 5)')
     assert truth(p, text, origin='lsst') is None
     assert truth(p, text, proof(p, 'ugrizy'), origin='lsst') is False
     # Complete response size, summary counts and observed bands prove neither completeness nor domain.
@@ -242,11 +255,11 @@ def test_no_implicit_censoring_or_quality_policy_and_missing_flags_stay_unknown(
 
 def test_delivered_bands_are_not_inferred_and_explicit_domain_restriction_is_respected():
     p = candidate(curve([point(band) for band in ('g', 'r') for _ in range(5)]))
-    body = f'count({LC}.points where photometry.{{filter}}.psf.mag exists) >= 5'
-    assert truth(p, 'for every {filter}: (' + body + ')') is None
-    assert truth(p, 'for every {filter}: (' + body + ')', proof(p)) is False
-    assert truth(p, 'for every {filter}: (' + body + ')', proof(p, ('g', 'r'))) is None
-    assert truth(p, 'for every {filter} in [g, r]: (' + body + ')') is True
+    body = f'count({LC}.points where photometry.{{band}}.psf.mag exists) >= 5'
+    assert truth(p, 'for every {band}: (' + body + ')') is None
+    assert truth(p, 'for every {band}: (' + body + ')', proof(p)) is False
+    assert truth(p, 'for every {band}: (' + body + ')', proof(p, ('g', 'r'))) is None
+    assert truth(p, 'for every {band} in [g, r]: (' + body + ')') is True
     absent = f'count({LC}.points where photometry.i.psf.mag exists) = 0'
     assert truth(p, absent, proof(p, ('g', 'r'))) is None
     assert truth(p, absent, proof(p)) is True
@@ -258,13 +271,13 @@ def test_kleene_quantifier_truth_tables_and_exact_not_duality(left, right):
     points = [point(band, mag=(18 if result is True else 20 if result is False else None))
               for band, result in (('g', left), ('r', right))]
     p = candidate(curve(points))
-    body = f'min({LC}.points.photometry.{{filter}}.psf.mag) < 19'
+    body = f'any {LC}.points.photometry.{{band}}.psf.mag < 19'
     expected_any = True if True in (left, right) else None if None in (left, right) else False
     expected_every = False if False in (left, right) else None if None in (left, right) else True
     for quantifier, dual, expected in (('any', 'every', expected_any), ('every', 'any', expected_every)):
-        condition = predicate(f'for {quantifier} {{filter}} in [g, r]: ({body})')
+        condition = predicate(f'for {quantifier} {{band}} in [g, r]: ({body})')
         negated = NotPredicate(operand=condition)
-        dual_form = QuantifierPredicate(quantifier=dual, parameter='filter', values=('g', 'r'),
+        dual_form = QuantifierPredicate(quantifier=dual, parameter='band', values=('g', 'r'),
                                        operand=NotPredicate(operand=condition.operand))
         kwargs = {'collection_evidence': proof(p)}
         assert evaluate_portfolio_predicate_truth(p, condition, **kwargs) is expected
@@ -335,7 +348,7 @@ def test_contest_pairs_never_join_measures_from_different_assertions():
     assert truth(p, ANY_CONTEST + '(classification.contest.{positive}.{reference}.probability >= 0.8)') is True
     assert truth(p, ANY_CONTEST + f'({PAIR}.score >= 0.8 and {PAIR}.probability >= 0.8)') is None
     assert truth(p, ANY_CONTEST + f'(not (exists {PAIR}.probability))') is True
-    condition = 'count(classification@snn:fink where ' + ANY_CONTEST + '(contest.{positive}.{reference}.score > 0.8))'
+    condition = 'count(classification@snn:fink where ' + ANY_CONTEST + '(contest.{positive}.{reference}.probability > 0.8))'
     assert truth(p, condition + ' >= 1') is True
 
 
@@ -388,7 +401,7 @@ def test_multiple_products_never_pool_or_pick_first_even_with_complete_test_proo
         assert len(messages) == 1 and 'matches=2' in messages[0]
     qualified = candidate(curve([point()] * 5), curve([point()] * 4, kind='lightcurve@ztf:lasair'))
     assert truth(qualified, f'count({LC}.points) >= 5') is True
-    assert truth(qualified, 'count(lightcurve.points) >= 5') is None
+    assert truth(qualified, 'count(lightcurve.points) = 9', {**proof(qualified), **proof(qualified, record=2)}) is True
 
 
 def test_point_arrays_and_incidental_measurements_count_separately_and_stay_open():
@@ -459,8 +472,8 @@ def test_scalar_not_keeps_existential_record_semantics():
 
 def test_inner_filter_domain_membership_precedes_negated_condition():
     p = candidate(curve([point('g')]))
-    expression = (f'count({LC}.points where for any {{filter}} in [r]: '
-                  '(not (photometry.{filter}.upper_limit = true))) = 0')
+    expression = (f'count({LC}.points where for any {{band}} in [r]: '
+                  '(not (photometry.{band}.upper_limit = true))) = 0')
     assert truth(p, expression, proof(p)) is True
 
 
@@ -520,23 +533,23 @@ def test_mixed_band_conditions_treat_absent_branches_as_false_not_unknown():
 def test_catalogue_filter_domain_is_declared_by_producer_not_survey_or_data(origin):
     selector = 'crossmatch@gaia_dr3:antares'
     p = candidate((selector, {f'photometry.{band}.mag': 15. for band in ('G', 'BP', 'RP', 'Grvs')}), origin=origin)
-    text = f'for every {{filter}}: ({selector}.photometry.{{filter}}.mag < 20)'
+    text = f'for every {{band}}: ({selector}.photometry.{{band}}.mag < 20)'
     assert truth(p, text, origin=origin) is True
     # Grvs remains in the declared domain when the delivered record lacks it.
     missing = candidate((selector, {f'photometry.{band}.mag': 15. for band in ('G', 'BP', 'RP')}), origin=origin)
     assert truth(missing, text, origin=origin) is None
-    assert truth(missing, f'for every {{filter}} in [G, BP, RP]: ({selector}.photometry.{{filter}}.mag < 20)', origin=origin) is True
+    assert truth(missing, f'for every {{band}} in [G, BP, RP]: ({selector}.photometry.{{band}}.mag < 20)', origin=origin) is True
     with pytest.raises(ValueError, match='declared domain'):
-        predicate(f'for every {{filter}} in [g]: ({selector}.photometry.{{filter}}.mag < 20)', origin)
+        predicate(f'for every {{band}} in [g]: ({selector}.photometry.{{band}}.mag < 20)', origin)
     for unknown in ('crossmatch', 'crossmatch@not_declared:antares'):
         with pytest.raises(ValueError, match='declared domain'):
-            predicate(f'for every {{filter}}: ({unknown}.photometry.{{filter}}.mag < 20)', origin)
+            predicate(f'for every {{band}}: ({unknown}.photometry.{{band}}.mag < 20)', origin)
 
 
 def test_one_quantifier_never_unions_incompatible_producer_and_survey_domains():
     with pytest.raises(ValueError, match='incompatible declared producer domains'):
-        predicate('for every {filter}: (crossmatch@gaia_dr3:antares.photometry.{filter}.mag < 20 '
-                  'and summary@ztf:fink.photometry.{filter}.mag < 20)')
+        predicate('for every {band}: (crossmatch@gaia_dr3:antares.photometry.{band}.mag < 20 '
+                  'and summary@ztf:fink.photometry.{band}.mag < 20)')
 
 
 @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
@@ -544,15 +557,15 @@ def test_gsc_filter_domain_retains_native_plate_bands_and_null_placeholders(orig
     selector = 'crossmatch@gsc:antares'
     model = SemanticPathModel.from_ontology()
     bands = ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'Jpg', 'Fpg', 'Npg')
-    assert model.parameter_domain('photometry.{filter}', origin, producer='gsc') == bands
+    assert model.parameter_domain('photometry.{band}', origin, producer='gsc') == bands
     p = candidate((selector, {f'photometry.{band}.mag': None if band in ('J', 'H', 'K') else 15.
                               for band in bands}), origin=origin)
-    text = f'for every {{filter}}: ({selector}.photometry.{{filter}}.mag < 20)'
+    text = f'for every {{band}}: ({selector}.photometry.{{band}}.mag < 20)'
     assert truth(p, text, origin=origin) is None
     assert truth(p, 'NOT (' + text + ')', origin=origin) is None
-    assert truth(p, f'for every {{filter}} in [Fpg, Jpg]: ({selector}.photometry.{{filter}}.mag < 20)', origin=origin) is True
+    assert truth(p, f'for every {{band}} in [Fpg, Jpg]: ({selector}.photometry.{{band}}.mag < 20)', origin=origin) is True
     with pytest.raises(ValueError, match='declared domain'):
-        predicate(f'for every {{filter}} in [g]: ({selector}.photometry.{{filter}}.mag < 20)', origin)
+        predicate(f'for every {{band}} in [g]: ({selector}.photometry.{{band}}.mag < 20)', origin)
 
 
 def test_explicit_empty_producer_domain_is_not_a_survey_fallback(monkeypatch):
@@ -560,12 +573,63 @@ def test_explicit_empty_producer_domain_is_not_a_survey_fallback(monkeypatch):
     import alertissimo.orchestration.normalization.predicate as evaluation
     model = SemanticPathModel.from_ontology(content=ONTOLOGY_PATH.read_bytes().replace(
         b'gaia_dr3: [G, BP, RP, Grvs]', b'gaia_dr3: []'))
-    assert model.parameter_domain('photometry.{filter}', 'ztf', producer='gaia_dr3') == ()
+    assert model.parameter_domain('photometry.{band}', 'ztf', producer='gaia_dr3') == ()
     monkeypatch.setattr(evaluation, '_collection_paths', lambda: model)
-    source = 'for every {filter}: (crossmatch@gaia_dr3:antares.photometry.{filter}.mag < 20)'
+    source = 'for every {band}: (crossmatch@gaia_dr3:antares.photometry.{band}.mag < 20)'
     with pytest.raises(ValueError, match='gaia_dr3 declares no photometric bands'):
         lower_expression_predicate(source, model.record_types, semantic_paths=model, origins=('ztf',))
     # A historical predicate is still unknown at replay; empty never means vacuous true.
     pred = lower_expression_predicate(source, model.record_types, origins=('ztf',))
     p = candidate(('crossmatch@gaia_dr3:antares', {'photometry.g.mag': 10., 'photometry.r.mag': 10., 'photometry.i.mag': 10.}))
     assert evaluate_portfolio_predicate_truth(p, pred) is None
+
+
+def test_value_quantifiers_on_the_17_december_crossmatch_capture():
+    import json
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "docs/diversity/evidence/2026-12-17-crossmatch.json"
+    programs = json.loads(source.read_text())["objects"]["set_ztf"]["programs"]
+
+    def captured(object_id):
+        return candidate(*(
+            (row["semantic_type"], row["fields"])
+            for broker in ("fink", "lasair") for row in programs[f"{broker}_crossmatch"]["records"]
+            if row["object"] == object_id and row["semantic_type"].startswith("crossmatch@")
+        ))
+
+    bright = captured("ZTF23aaklqou")
+    faint = captured("ZTF26abbrrpr")
+    expression = "crossmatch@*:fink.separation.total < 4.5arcsec"
+    assert truth(bright, "any " + expression) is True
+    assert truth(bright, "every " + expression) is False
+    assert truth(faint, "any " + expression) is None
+    assert truth(faint, "any " + expression.replace(":fink", ":lasair")) is True
+    assert predicate("any " + expression) == predicate(
+        "count(crossmatch@*:fink where separation.total < 4.5arcsec) >= 1"
+    )
+    assert predicate("every " + expression) == predicate(
+        "count(crossmatch@*:fink where not (separation.total < 4.5arcsec)) = 0"
+    )
+
+
+def test_value_quantifiers_keep_scoped_witnesses_and_pool_points_without_deduplicating():
+    shared = point("g", 18.1)
+    p = candidate(curve([shared, point("r", 20)]),
+                  curve([shared, point("g", 24)], kind="lightcurve@ztf:lasair"))
+    assert truth(p, 'count(lightcurve.points where photometry.g.psf.mag < 19) >= 2') is True
+    assert truth(p, 'count(lightcurve@*:fink.points where photometry.g.psf.mag < 19) >= 2') is None
+    assert truth(p, 'any lightcurve.points.photometry.g.psf.mag < 19') is True
+    assert truth(p, 'every lightcurve.points.photometry.g.psf.mag < 19') is False
+    assert truth(p, 'any lightcurve.points: (photometry.g.psf.mag < 19 and photometry.g.psf.mag > 20)') is None
+    assert truth(p, 'for every {band} in [g,r]: (any lightcurve.points.photometry.{band}.psf.mag < 21)') is True
+    assert truth(p, 'any lightcurve.points: (for every {band} in [g,r]: (photometry.{band}.psf.mag < 21))') is None
+
+
+def test_pooled_completeness_requires_proof_for_each_product():
+    p = candidate(curve([point(mag=20)]), curve([point(mag=22)], kind="lightcurve@ztf:lasair"))
+    expr = 'every lightcurve.points.photometry.g.psf.mag > 19'
+    assert truth(p, expr, proof(p)) is None
+    assert truth(p, expr, {**proof(p), **proof(p, record=2)}) is True
+    missing = candidate(curve([point(mag=None)]))
+    assert truth(missing, 'every lightcurve.points.photometry.g.psf.mag exists', proof(missing)) is None

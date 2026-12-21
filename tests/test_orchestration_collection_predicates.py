@@ -62,7 +62,7 @@ def test_element_reference_outside_count_is_rejected_at_workflow_boundary():
 
 
 def test_unbound_element_parameter_is_rejected_even_in_canonical_json():
-    condition = ExistsPredicate(reference=ElementReference(field_path="photometry.{filter}.psf.mag"))
+    condition = ExistsPredicate(reference=ElementReference(field_path="photometry.{band}.psf.mag"))
     aggregate = count().model_copy(update={"condition": condition})
     predicate = ComparisonPredicate(operator=">", left=aggregate, right=PredicateLiteral(value=0))
     raw = {"steps": [{"op": "filter", "predicate": predicate.model_dump(mode="json")}], "dsl_version": 2}
@@ -73,9 +73,9 @@ def test_unbound_element_parameter_is_rejected_even_in_canonical_json():
 
 @pytest.mark.parametrize("source", [
     "count(lightcurve.points where photometry.g.psf.mag exists) > 0",
-    "min(lightcurve.points.photometry.g.psf.mag) < 19",
-    "max(lightcurve.points.time.mjd) >= 60000",
-    "for every {filter} in [g, r]: (count(lightcurve.points where photometry.{filter}.psf.mag exists) >= 5)",
+    "any lightcurve.points.photometry.g.psf.mag < 19",
+    "any lightcurve.points.time.mjd >= 60000",
+    "for every {band} in [g, r]: (count(lightcurve.points where photometry.{band}.psf.mag exists) >= 5)",
     "for any {output}: (classification.assessment.{output}.probability >= 0.8)",
     "not (count(measurement@ztf:fink where quality.real_bogus >= 0.8) < 5)",
     "summary@ztf:fink.detection_count >= 1 and not (count(lightcurve.points) < 5)",
@@ -99,7 +99,7 @@ def test_all_collection_predicates_round_trip_and_are_version_two_only(source, p
 def test_new_nodes_are_frozen():
     for node, field, value in ((count(), "function", "max"),
                                (ElementReference(field_path="time.mjd"), "field_path", "position.ra"),
-                               (QuantifierPredicate(quantifier="any", parameter="filter", operand=comparison()),
+                               (QuantifierPredicate(quantifier="any", parameter="band", operand=comparison()),
                                 "quantifier", "every")):
         with pytest.raises(ValidationError, match="frozen"):
             setattr(node, field, value)
@@ -108,11 +108,11 @@ def test_new_nodes_are_frozen():
 def test_quantifiers_reject_free_names_empty_duplicates_and_nonmembers(paths):
     for values in ((), ("g", "g")):
         with pytest.raises(ValidationError):
-            QuantifierPredicate(quantifier="any", parameter="filter", values=values, operand=comparison())
+            QuantifierPredicate(quantifier="any", parameter="band", values=values, operand=comparison())
     with pytest.raises(ValidationError):
-        QuantifierPredicate(quantifier="any", parameter="band", operand=comparison())
+        QuantifierPredicate(quantifier="any", parameter="colour", operand=comparison())
     with pytest.raises(ValueError, match="members"):
-        lower_expression_predicate("for any {filter} in [banana]: (min(lightcurve.points.photometry.{filter}.psf.mag) < 19)",
+        lower_expression_predicate("for any {band} in [banana]: (any lightcurve.points.photometry.{band}.psf.mag < 19)",
                                    paths.record_types, origins=("ztf",))
 
 

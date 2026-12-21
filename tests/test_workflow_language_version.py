@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 43
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 44
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 43
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 44
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 43
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 44
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -324,7 +324,7 @@ def test_version_seventeen_refuses_historical_catalogue_quantifier_before_domain
     raw = {'dsl_version': 16, 'steps': [{'op': 'filter', 'predicate': {
         'kind': 'quantifier', 'quantifier': 'every', 'parameter': 'filter',
         'operand': {'kind': 'exists', 'reference': {'kind': 'reference', 'semantic_type': 'crossmatch',
-                    'producer': 'gaia_dr3', 'channel': 'antares', 'field_path': 'photometry.{filter}.mag'}}}}]}
+                    'producer': 'gaia_dr3', 'channel': 'antares', 'field_path': 'photometry.{band}.mag'}}}}]}
     with pytest.raises(ValidationError, match='version 17; recompile from its DSL text'):
         WorkflowIR.model_validate_json(json.dumps(raw))
 
@@ -399,7 +399,7 @@ def test_version_eighteen_run_is_refused_by_version_seventeen_runtime(monkeypatc
         WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
 
 
-@pytest.mark.parametrize('path', ['photometry.W1.mag', 'photometry.W4.mag.error', 'photometry.{filter}.mag'])
+@pytest.mark.parametrize('path', ['photometry.W1.mag', 'photometry.W4.mag.error', 'photometry.{band}.mag'])
 @pytest.mark.parametrize('slot', ['predicate', 'component', 'analysis'])
 def test_version_eighteen_allwise_generic_magnitudes_require_recompilation(path, slot):
     ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'allwise',
@@ -420,7 +420,7 @@ def test_version_eighteen_empty_band_predicate_loads_unchanged_for_historical_re
     raw = {'dsl_version': 18, 'steps': [{'op': 'filter', 'predicate': {
         'kind': 'quantifier', 'quantifier': 'every', 'parameter': 'filter', 'operand': {
             'kind': 'exists', 'reference': {'kind': 'reference', 'semantic_type': 'crossmatch',
-                'producer': 'gaia_dr3_variability', 'channel': 'antares', 'field_path': 'photometry.{filter}.mag'}}}}]}
+                'producer': 'gaia_dr3_variability', 'channel': 'antares', 'field_path': 'photometry.{band}.mag'}}}}]}
     assert WorkflowIR.model_validate(raw).model_dump(mode='json', exclude_unset=True) == raw
 
 
@@ -432,7 +432,7 @@ def test_version_nineteen_run_is_refused_by_version_eighteen_runtime(monkeypatch
         WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
 
 
-@pytest.mark.parametrize('path', ['photometry.J.mag.error', 'photometry.k.mag.error', 'photometry.{filter}.mag.error'])
+@pytest.mark.parametrize('path', ['photometry.J.mag.error', 'photometry.k.mag.error', 'photometry.{band}.mag.error'])
 @pytest.mark.parametrize('slot', ['predicate', 'component', 'analysis', 'element'])
 def test_version_nineteen_twomass_measurement_errors_require_recompilation_to_total_errors(path, slot):
     ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'twomass_psc',
@@ -849,7 +849,7 @@ def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_reject
              'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
     current = validate_dsl(query, continue_from=None)
     assert current.plan is not None
-    assert current.compilation.workflow.dsl_version == 43
+    assert current.compilation.workflow.dsl_version == 44
     old = query.replace('transient.classification.best.taxon = "snia"',
                         'classification.assessment.sherlock.class = "SN"')
     rejected = validate_dsl(old, continue_from=None)
@@ -873,9 +873,10 @@ def test_v38_rubin_forced_flux_predicates_require_recompilation(expression):
     result = validate_dsl(program, continue_from=None)
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 43
+    assert workflow.dsl_version == 44
     raw = workflow.model_dump(mode="json")
     raw["dsl_version"] = 38
+    del raw["steps"][-1]["predicate"]["left"]["combine"]
     with pytest.raises(ValidationError, match="version 39; recompile"):
         WorkflowIR.model_validate_json(json.dumps(raw))
 
@@ -901,6 +902,7 @@ def test_v39_loads_with_valid_fixed_bands_and_refuses_out_of_domain_bands():
     assert result.is_runnable, result.lowering_error
     raw = result.compilation.workflow.model_dump(mode="json")
     raw["dsl_version"] = 39
+    del raw["steps"][-1]["predicate"]["left"]["combine"]
     assert WorkflowIR.model_validate_json(json.dumps(raw)).dsl_version == 39
     condition = raw["steps"][-1]["predicate"]["left"]["condition"]
     condition["left"]["field_path"] = "photometry.y.psf.mag"
@@ -917,7 +919,7 @@ def test_legacy_dr8_photoz_requires_the_v42_paths(old_field):
     new_field = old_field.replace("redshift", "redshift.photometric", 1)
     current = validate_dsl(f"{scope}\nfilter {qualifier}.{new_field} < 1", continue_from=None)
     assert current.is_runnable, current.lowering_error
-    assert current.compilation.workflow.dsl_version == 43
+    assert current.compilation.workflow.dsl_version == 44
 
     legacy = validate_dsl(f"{scope}\nfilter {qualifier}.{old_field} < 1", continue_from=None)
     assert any(f"{qualifier}.{new_field}" in issue.message for issue in legacy.semantic.issues)

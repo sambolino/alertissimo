@@ -231,13 +231,13 @@ def test_retired_quantity_paths_do_not_fall_through_dynamic_fields(path):
 
 def test_gaia_domains_use_declared_native_bands_and_generic_new_quantity_descriptions():
     model = SemanticPathModel.from_ontology()
-    assert model.parameter_domain('photometry.{filter}', 'ztf', producer='gaia_dr3') == ('G', 'BP', 'RP', 'Grvs')
-    assert model.parameter_domain('photometry.{filter}', 'lsst', producer='gaia_dr3') == ('G', 'BP', 'RP', 'Grvs')
-    assert model.parameter_domain('photometry.{filter}', 'ztf', producer='missing') is None
-    assert model.parameter_domain('photometry.{filter}', 'ztf') == ('g', 'r', 'i')
+    assert model.parameter_domain('photometry.{band}', 'ztf', producer='gaia_dr3') == ('G', 'BP', 'RP', 'Grvs')
+    assert model.parameter_domain('photometry.{band}', 'lsst', producer='gaia_dr3') == ('G', 'BP', 'RP', 'Grvs')
+    assert model.parameter_domain('photometry.{band}', 'ztf', producer='missing') is None
+    assert model.parameter_domain('photometry.{band}', 'ztf') == ('g', 'r', 'i')
     for producer in ('gaia_dr3_variability', 'bailer_jones_edr3'):
         for origin in ('ztf', 'lsst'):
-            assert model.parameter_domain('photometry.{filter}', origin, producer=producer) == ()
+            assert model.parameter_domain('photometry.{band}', origin, producer=producer) == ()
     for tail in ('stellar_parameters.effective_temperature', 'stellar_parameters.effective_temperature.lower',
                  'stellar_parameters.metallicity.method', 'photometry.G.extinction', 'color.BP-RP.reddening',
                  'photometry.G.flux.native', 'photometry.G.flux.native.error', 'photometry.G.flux.native.unit',
@@ -295,7 +295,7 @@ def test_retired_source_outputs_cannot_fall_through_ontology_wildcards(old, new)
     'crossmatch@sdss:lasair.transient.classification.best.class',
     'crossmatch@allwise:lasair.photometry.W1.mag',
     'crossmatch@gaia_dr3:antares.photometry.G.mag',
-    'crossmatch@dsl.photometry.{filter}.mag',
+    'crossmatch@dsl.photometry.{band}.mag',
 ])
 def test_output_retirement_preserves_other_selectors_and_property_flags(path):
     from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
@@ -334,7 +334,7 @@ def test_canonical_paths_preserve_dynamic_values_and_prefer_fixed_children():
     assert model.canonical_path('classification@test.Assessment.SNIa.Probability') == 'classification@test.assessment.SNIa.probability'
     assert model.canonical_path('crossmatch@test.Distance.Estimate.MyMethod.Lower') == 'crossmatch@test.distance.estimate.MyMethod.lower'
     assert model.canonical_path('crossmatch@test.Quality.MyDiagnostic') == 'crossmatch@test.quality.MyDiagnostic'
-    assert model.canonical_path('crossmatch@test.Photometry.{FILTER}.Mag') == 'crossmatch@test.photometry.{filter}.mag'
+    assert model.canonical_path('crossmatch@test.Photometry.{BAND}.Mag') == 'crossmatch@test.photometry.{band}.mag'
 
 
 def test_fixed_key_canonicalization_uses_declared_spelling_instead_of_lowercase():
@@ -358,15 +358,15 @@ def test_ned_fixed_containers_are_not_dynamic_parameters_or_scalar_values():
     assert model.canonical_path('crossmatch@ned:antares.Photometry.UNBANDED.Mag') == 'crossmatch@ned:antares.photometry.unbanded.mag'
     assert not model.is_valid('crossmatch@ned:antares.photometry.unbanded.psf.mag')
     assert model.parameter_scopes('crossmatch@ned:antares.photometry.B.extinction') == (
-        ('crossmatch@ned:antares.photometry.B', 'filter'),)
-    assert 'unbanded' not in model.parameter_domain('photometry.{filter}', 'lsst', producer='ned')
+        ('crossmatch@ned:antares.photometry.B', 'band'),)
+    assert 'unbanded' not in model.parameter_domain('photometry.{band}', 'lsst', producer='ned')
 
 
 def test_ned_ontology_definitions_remain_generic_with_no_value_wrappers():
     text = Path('alertissimo/data_layer/semantic_model/ontology.yaml').read_text()
     for start, stop in (('    <cosmological>:', '    [{method}]:'),
                         ('<kinematics>:', '<morphology>:'), ('<morphology>:', '<photometry>:'),
-                        ('  <unbanded>:', '  <{filter}>:')):
+                        ('  <unbanded>:', '  <{band}>:')):
         block = text.split(start, 1)[1].split(stop, 1)[0]
         assert '[value]:' not in block and 'NED' not in block
         assert 'percentile' not in block and 'CMB' not in block
@@ -415,10 +415,10 @@ def test_classification_remodel_foundations_have_scoped_parameters_and_no_refere
     assert not model.is_scalar_path(within)
     assert model.parameter_scopes(within)[-1] == (within, 'reference')
     assert model.parameter_scopes('summary@ztf:antares.photometry.g.feature.Amplitude') == (
-        ('summary@ztf:antares.photometry.g', 'filter'),
+        ('summary@ztf:antares.photometry.g', 'band'),
         ('summary@ztf:antares.photometry.g.feature.Amplitude', 'name'))
     text = Path('alertissimo/data_layer/semantic_model/ontology.yaml').read_text()
     core = text.split('<_classification_core>:', 1)[1].split('<classification>:', 1)[0]
     best = text.split('  <best>:', 1)[1].split('  <assessment>:', 1)[0]
     assert '  [taxon]:' in core and '[taxon]:' not in best
-    assert model.parameter_domain('photometry.{filter}', 'ztf') == ('g', 'r', 'i')
+    assert model.parameter_domain('photometry.{band}', 'ztf') == ('g', 'r', 'i')

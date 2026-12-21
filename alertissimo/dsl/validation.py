@@ -193,7 +193,8 @@ def resolve_expression_references(
             producer = reference.producer
             channel = reference.channel
             if scoped_noun == root:
-                producer = producer or scoped_producer
+                if channel is None:
+                    producer = producer or scoped_producer
                 channel = channel or scoped_channel
             return reference.model_copy(
                 update={
@@ -227,6 +228,7 @@ def resolve_expression_references(
         from .expression import (
             AggregateExpression,
             QuantifierExpression,
+            ValueQuantifierExpression,
             BooleanExpression,
             ComparisonExpression,
             ExistsExpression,
@@ -239,6 +241,15 @@ def resolve_expression_references(
                 "reference": collection,
                 "condition": (resolve_node(node.condition, element=collection)
                               if node.condition is not None else None),
+            })
+        if isinstance(node, ValueQuantifierExpression):
+            if element is not None:
+                raise ValueError("value quantifiers require an absolute collection outside an element scope")
+            collection = (resolve_reference(node.collection, allow_bare_record=True)
+                          if node.collection is not None else None)
+            return node.model_copy(update={
+                "collection": collection,
+                "operand": resolve_node(node.operand, element=collection or element),
             })
         if isinstance(node, QuantifierExpression):
             return node.model_copy(update={"operand": resolve_node(node.operand, element=element)})
@@ -325,6 +336,9 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
 
     key = ResultOrderSpec(expression=expression)
     reference = key.reference
+    if reference.channel is not None and reference.producer is None:
+        _validate_fixed_bands(semantic_paths, key.expression, surface.candidates.origins)
+        return key.expression  # Preserve the authored channel-only selector.
     material = set()
     cone_field = cone_separation_reference(reference)
     if cone_field:
@@ -388,10 +402,10 @@ def _reference_display(reference: ReferenceExpression) -> str:
     if reference.resolution == "scoped":
         return reference.field_path
     root = reference.record_type or reference.root
-    if reference.producer is not None:
+    if reference.channel is not None:
+        root += f"@{reference.producer or '*'}:{reference.channel}"
+    elif reference.producer is not None:
         root += f"@{reference.producer}"
-        if reference.channel is not None:
-            root += f":{reference.channel}"
     return root + (f".{reference.field_path}" if reference.field_path else "")
 
 
@@ -931,67 +945,6 @@ def validate_surface_semantics(
                 )
             )
 
-    from .expression import contains_collection_expression
-    from .predicate_lowering import lower_expression_predicate
-    for index, clause in enumerate(surface.clauses):
-        conditions = ((clause.condition,) if isinstance(clause, (WhereClause, FilterClause))
-                      else clause.predicates if isinstance(clause, RequirementClause) else ())
-        for condition in conditions:
-            try:
-                expression = parse_expression(condition)
-                if not contains_collection_expression(expression):
-                    continue
-                noun = resolve_record_type(clause.product, model.record_types) if isinstance(clause, RequirementClause) else None
-                predicate = lower_expression_predicate(
-                    expression, model.record_types, scoped_noun=noun,
-                    scoped_producer=clause.source if noun else None,
-                    scoped_channel=(clause.via or surface.candidates.broker) if noun else None,
-                    semantic_paths=model, origins=surface.candidates.origins,
-                )
-                # Mapping declarations select array-producing products. Presence
-                # or contents in one response cannot resolve ambiguity.
-                from alertissimo.data_layer.runtime.capability_graph import build_capability_graph, declared_collection_products
-                from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
-                from alertissimo.orchestration.ir.predicates import validate_collection_selectors
-                if graph is None:
-                    graph = build_capability_graph()
-                material = []
-                native_pairs = set()
-                def add_native(origin, broker):
-                    native_pairs.add((origin, broker))
-                    fields = tuple(field for field in graph.field_mapping_capabilities
-                                   if field.origin == origin and field.broker == broker
-                                   and field.semantic_record_type.split("@", 1)[0] == "lightcurve")
-                    material.extend(declared_collection_products(fields))
-                for step in base_workflow.steps if base_workflow else ():
-                    if isinstance(step, GetLightcurveStep):
-                        for source in step.sources:
-                            for origin in surface.candidates.origins:
-                                add_native(source.origin or origin, source.broker)
-                    elif isinstance(step, LightcurveStep):
-                        material.extend(("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
-                                        for origin, broker in native_pairs)
-                initial_end = next((owner for owner, item in enumerate(surface.clauses)
-                                    if isinstance(item, FilterClause)), len(surface.clauses))
-                scope = surface.clauses[:initial_end] if isinstance(clause, WhereClause) else surface.clauses[:index + 1]
-                for item in scope:
-                    if not isinstance(item, RequirementClause):
-                        continue
-                    if item.product == "lightcurve" and item.method == LIGHTCURVE_DERIVATION_METHOD:
-                        material.extend(("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
-                                        for origin, broker in native_pairs)
-                    elif item.method is None:
-                        for req in item.broker_requirements():
-                            for origin in surface.candidates.origins:
-                                for broker in ((req.via,) if req.via else surface.candidates.effective_brokers):
-                                    if resolve_record_type(req.product, model.record_types) == "lightcurve":
-                                        add_native(origin, broker)
-                validate_collection_selectors(predicate, material)
-            except ValueError as error:
-                if not any(issue.clause_index == index for issue in issues):
-                    issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR,
-                                                        code="invalid_collection_expression",
-                                                        message=str(error), clause_index=index))
     return SurfaceValidationReport(issues=tuple(issues))
 
 

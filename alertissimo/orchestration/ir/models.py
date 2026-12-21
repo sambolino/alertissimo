@@ -30,7 +30,8 @@ WITH_AND_COUNT_VERSION = 38
 FIXED_BAND_VALIDATION_VERSION = 40
 DELIVERY_LANGUAGE_VERSION = 41
 UNIT_LITERAL_VERSION = 43
-CURRENT_DSL_VERSION = UNIT_LITERAL_VERSION
+VALUE_QUANTIFICATION_VERSION = 44
+CURRENT_DSL_VERSION = VALUE_QUANTIFICATION_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -677,7 +678,8 @@ class WorkflowIR(IRModel):
     @model_validator(mode="after")
     def collection_contract(self):
         from .predicates import (
-            contains_collection_predicate, contains_unit_literal, uses_extended_count_scope, validate_collection_predicate,
+            contains_collection_predicate, contains_unit_literal, uses_extended_count_scope,
+            uses_value_quantification, validate_collection_predicate,
         )
         origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
                                       for source in step.sources if source.origin))
@@ -704,6 +706,8 @@ class WorkflowIR(IRModel):
             if self.dsl_version < UNIT_LITERAL_VERSION and contains_unit_literal(predicate):
                 raise ValueError("unit literals require dsl_version 43")
             if predicate is not None and contains_collection_predicate(predicate):
+                if self.dsl_version < VALUE_QUANTIFICATION_VERSION and uses_value_quantification(predicate):
+                    raise ValueError("value quantification requires dsl_version 44")
                 if self.dsl_version < 2:
                     raise ValueError("collection predicates require dsl_version 2")
                 if self.dsl_version < WITH_AND_COUNT_VERSION and uses_extended_count_scope(predicate):
@@ -1063,7 +1067,7 @@ class WorkflowIR(IRModel):
                 for prefix, parameter in _collection_paths().parameter_scopes(path):
                     component = prefix.rsplit(".", 1)[-1]
                     if (not component.startswith("{") and
-                        (parameter in ("filter", "output") or component == component.lower()
+                        (parameter in ("band", "output") or component == component.lower()
                          and any(character.isalpha() for character in component))):
                         raise ValueError(
                             f"parameter component {component!r} uses the spelling contract changed in version 22; "
@@ -1184,15 +1188,15 @@ class WorkflowIR(IRModel):
                 node = node.model_dump()
             if not isinstance(node, dict) or node.get("kind") == "literal":
                 return
-            if node.get("kind") == "quantifier" and node.get("parameter") == "filter":
+            if node.get("kind") == "quantifier" and node.get("parameter") in ("band", "filter"):
                 filtering = True
             ref = node
             if (node.get("kind") == "element_reference" and isinstance(collection, dict)
                 and isinstance(collection.get("field_path", ""), str) and isinstance(node.get("field_path", ""), str)):
                 ref = {**collection, "field_path": collection.get("field_path", "") + "." + node.get("field_path", "")}
             if ref.get("semantic_type") == "crossmatch" and isinstance(ref.get("field_path"), str):
-                path = ref["field_path"].strip().strip(".")
-                if version < 17 and filtering and "{filter}" in path:
+                path = ref["field_path"].strip().strip(".").replace("{filter}", "{band}")
+                if version < 17 and filtering and "{band}" in path:
                     refuse()
                 if (version < 21 and antares_possible and ref.get("producer") in (None, "*", "gsc")
                     and ref.get("channel") in (None, "*", "antares")
@@ -1200,7 +1204,7 @@ class WorkflowIR(IRModel):
                     raise ValueError("GSC source identity changed from internal gscID2 to public hstID in version 21; recompile from its DSL text")
                 if (version < 20 and antares_ztf_possible and ref.get("producer") in (None, "twomass_psc")
                     and ref.get("channel") in (None, "antares")
-                    and re.fullmatch(r"photometry\.(?:J|H|K|\{filter\})\.mag\.error", path, flags=re.IGNORECASE)):
+                    and re.fullmatch(r"photometry\.(?:J|H|K|\{band\})\.mag\.error", path, flags=re.IGNORECASE)):
                     raise ValueError("2MASS PSC magnitude errors changed to combined total uncertainties in version 20; recompile from its DSL text")
                 if antares_possible:
                     from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
@@ -1213,7 +1217,7 @@ class WorkflowIR(IRModel):
                         reject_renamed_output_path("crossmatch@allwise:antares." + path, workflow_version=version)
                 if version < 17 and antares_possible and ref.get("producer") in (None, "gaia_dr3") and ref.get("channel") in (None, "antares"):
                     flux = any(path in (f"photometry.{band}.flux", f"photometry.{band}.flux.error")
-                               for band in ("G", "BP", "RP", "{filter}"))
+                               for band in ("G", "BP", "RP", "{band}"))
                     if flux or path in ("position.ra.error", "position.dec.error"):
                         refuse()
             if node.get("kind") == "aggregate":

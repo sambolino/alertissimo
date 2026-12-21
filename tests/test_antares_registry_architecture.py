@@ -317,7 +317,7 @@ def test_gaia_fixture_query_executes_replays_and_continues_without_extra_calls(o
                 InternalExecutionId('gaia:public'), broker, origin, endpoint, params=params))
 
     source = (f'objects {oid} from {origin} via antares\nwith crossmatch from gaia_dr3 via antares\n'
-              'filter for every {filter} in [G, BP, RP]: (crossmatch@gaia_dr3:antares.photometry.{filter}.mag < 30)')
+              'filter for every {band} in [G, BP, RP]: (crossmatch@gaia_dr3:antares.photometry.{band}.mag < 30)')
     validation = validate_dsl(source, continue_from=None)
     assert validation.is_runnable, validation
     executor = Executor()
@@ -512,14 +512,14 @@ def test_allwise_public_query_uses_catalogue_bands_and_receipt_only_replay(origi
                 InternalExecutionId('allwise:public'), broker, origin, endpoint, params=params))
 
     source = (f'objects {oid} from {origin} via antares\nwith crossmatch from allwise via antares\n'
-              'filter for every {filter} in [W1, W2]: (crossmatch@allwise:antares.photometry.{filter}.psf.mag exists)')
+              'filter for every {band} in [W1, W2]: (crossmatch@allwise:antares.photometry.{band}.psf.mag exists)')
     assert validate_dsl(source, continue_from=None).is_runnable
     executor = Executor()
     result = execute_dsl(source, executor=executor, continue_from=None)
     assert len(result.portfolios) == 1 and len(calls) == 1
     replay = normalize_workflow_execution(result.staged.execution)
     assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {summary_object_identity(p) for p in result.portfolios}
-    child = execute_dsl('filter for every {filter} in [W1]: (crossmatch@allwise:antares.photometry.{filter}.flux.native.unit = "dn")',
+    child = execute_dsl('filter for every {band} in [W1]: (crossmatch@allwise:antares.photometry.{band}.flux.native.unit = "dn")',
                         executor=executor, continue_from=result)
     assert len(child.portfolios) == 1 and len(calls) == 1
     retired = source.replace('.psf.mag', '.mag')
@@ -777,7 +777,7 @@ def test_gsc_public_query_preserves_candidate_identity_and_uses_receipts_for_rep
                 InternalExecutionId('gsc:public'), broker, origin, endpoint, params=params))
 
     source = (f'objects {oid} from {origin} via antares\nwith crossmatch from gsc via antares\n'
-              'filter for every {filter} in [Fpg, Jpg]: (crossmatch@gsc:antares.photometry.{filter}.mag < 30)')
+              'filter for every {band} in [Fpg, Jpg]: (crossmatch@gsc:antares.photometry.{band}.mag < 30)')
     validation = validate_dsl(source, continue_from=None)
     assert validation.is_runnable, validation
     executor = Executor()
@@ -795,10 +795,10 @@ def test_gsc_public_query_preserves_candidate_identity_and_uses_receipts_for_rep
                             executor=executor, continue_from=result)
     assert {summary_object_identity(p) for p in continued.portfolios} == identities
     assert len(calls) == 1 and result.to_dict() == before
-    unknown = execute_dsl('filter for every {filter}: (crossmatch@gsc:antares.photometry.{filter}.mag < 30)',
+    unknown = execute_dsl('filter for every {band}: (crossmatch@gsc:antares.photometry.{band}.mag < 30)',
                           executor=executor, continue_from=continued)
     assert not unknown.portfolios and len(calls) == 1
-    negated_unknown = execute_dsl('filter NOT (for every {filter}: (crossmatch@gsc:antares.photometry.{filter}.mag < 30))',
+    negated_unknown = execute_dsl('filter NOT (for every {band}: (crossmatch@gsc:antares.photometry.{band}.mag < 30))',
                                   executor=executor, continue_from=continued)
     assert not negated_unknown.portfolios and len(calls) == 1
 
@@ -912,7 +912,7 @@ def test_milliquas_review_has_exact_field_accounting_citations_and_no_invented_z
     assert catalogue_rows('ztf', 'milliquas') == []
     assert not any('milliquas' in key for key in load('ztf', 'mappings.yaml')['payloads'])
     model = SemanticPathModel.from_ontology()
-    assert model.parameter_domain('photometry.{filter}', 'lsst', producer='milliquas') == ('B', 'R')
+    assert model.parameter_domain('photometry.{band}', 'lsst', producer='milliquas') == ('B', 'R')
 
 
 def test_milliquas_band_domain_does_not_depend_on_missing_or_zero_values():
@@ -922,18 +922,18 @@ def test_milliquas_band_domain_does_not_depend_on_missing_or_zero_values():
     row = deepcopy(catalogue_rows('lsst', 'milliquas')[0]); row.update(bmag=None, rmag=0.0)
     portfolio, record = build_catalogue('lsst', 'milliquas', 'milliquas', row)
     assert record.get('photometry.B.mag') is None and record.get('photometry.R.mag') == 0.0
-    expression = 'for every {filter}: (crossmatch@milliquas:antares.photometry.{filter}.mag < 30)'
+    expression = 'for every {band}: (crossmatch@milliquas:antares.photometry.{band}.mag < 30)'
     for text in (expression, 'NOT (' + expression + ')'):
         predicate = lower_expression_predicate(text, frozenset({'crossmatch'}), origins=('lsst',))
         assert evaluate_portfolio_predicate_truth(portfolio, predicate) is None
     with pytest.raises(ValueError, match='declared domain'):
-        lower_expression_predicate('for any {filter} in [g]: (crossmatch@milliquas:antares.photometry.{filter}.mag < 30)',
+        lower_expression_predicate('for any {band} in [g]: (crossmatch@milliquas:antares.photometry.{band}.mag < 30)',
                                    frozenset({'crossmatch'}), origins=('lsst',))
 
 
 @pytest.mark.parametrize('condition', [
     'crossmatch@milliquas:antares.photometry.B.mag < 30 AND crossmatch@milliquas:antares.photometry.R.mag < 30',
-    'for every {filter} in [B, R]: (crossmatch@milliquas:antares.photometry.{filter}.mag < 30)',
+    'for every {band} in [B, R]: (crossmatch@milliquas:antares.photometry.{band}.mag < 30)',
 ])
 def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continuation(condition):
     import json
@@ -970,7 +970,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 43 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 44 and payload == snapshot and len(calls) == 1
 
 
 NED_FIELDS = {
@@ -1011,7 +1011,7 @@ def test_ned_review_accounts_for_all_136_fields_with_own_documentation():
     assert catalogue_rows('ztf', 'ned') == []
     assert not any('ned' in key for key in load('ztf', 'mappings.yaml')['payloads'])
     model = SemanticPathModel.from_ontology()
-    assert model.parameter_domain('photometry.{filter}', 'lsst', producer='ned') == ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'L')
+    assert model.parameter_domain('photometry.{band}', 'lsst', producer='ned') == ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'L')
 
 
 def test_ned_capture_keeps_native_source_context_and_unknown_units():
@@ -1105,21 +1105,21 @@ def test_ned_band_quantifier_never_uses_unbanded_magnitude():
     from alertissimo.dsl.predicate_lowering import lower_expression_predicate
     from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
     portfolio, _ = build_catalogue('lsst', 'ned', 'ned', catalogue_rows('lsst', 'ned')[0])
-    for text in ('for every {filter}: (crossmatch@ned:antares.photometry.{filter}.extinction < 1)',):
+    for text in ('for every {band}: (crossmatch@ned:antares.photometry.{band}.extinction < 1)',):
         predicate = lower_expression_predicate(text, frozenset({'crossmatch'}), origins=('lsst',))
         assert evaluate_portfolio_predicate_truth(portfolio, predicate) is True
-    expression = 'for any {filter}: (crossmatch@ned:antares.photometry.{filter}.mag < 30)'
+    expression = 'for any {band}: (crossmatch@ned:antares.photometry.{band}.mag < 30)'
     for text in (expression, 'NOT (' + expression + ')'):
         predicate = lower_expression_predicate(text, frozenset({'crossmatch'}), origins=('lsst',))
         assert evaluate_portfolio_predicate_truth(portfolio, predicate) is None
     with pytest.raises(ValueError, match='declared domain'):
-        lower_expression_predicate('for any {filter} in [unbanded]: (crossmatch@ned:antares.photometry.{filter}.mag < 30)',
+        lower_expression_predicate('for any {band} in [unbanded]: (crossmatch@ned:antares.photometry.{band}.mag < 30)',
                                    frozenset({'crossmatch'}), origins=('lsst',))
 
 
 @pytest.mark.parametrize('condition', [
     'crossmatch@ned:antares.photometry.unbanded.mag < 30 AND crossmatch@ned:antares.photometry.B.extinction < 1',
-    'for every {filter}: (crossmatch@ned:antares.photometry.{filter}.extinction < 1)',
+    'for every {band}: (crossmatch@ned:antares.photometry.{band}.extinction < 1)',
 ])
 def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condition):
     import json
@@ -1155,7 +1155,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 43 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 44 and payload == snapshot and len(calls) == 1
 
 
 @pytest.mark.parametrize('origin', ['ztf', 'lsst'])

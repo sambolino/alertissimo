@@ -30,6 +30,7 @@ from alertissimo.orchestration.ir.models import (
     ConeSearchStep,
     ConfirmStep,
     DELIVERY_LANGUAGE_VERSION,
+    VALUE_QUANTIFICATION_VERSION,
     DeriveStep,
     ExportStep,
     FilterStep,
@@ -1260,7 +1261,10 @@ def plan_workflow(
         raise PlanningError("continuation changes the previously executed semantic workflow prefix")
     _check_delivery_execution(workflow, policy, continuation=previous_run is not None)
     if previous_run is not None and workflow.dsl_version != previous_run.workflow.dsl_version:
-        raise PlanningError("continuation changes the previously executed semantic workflow prefix")
+        if not previous_run.workflow.dsl_version < workflow.dsl_version == VALUE_QUANTIFICATION_VERSION:
+            raise PlanningError("continuation changes the previously executed semantic workflow prefix")
+        # The v44 count mode is stored on each operand. The prefix equality
+        # above and the incremental physical-plan checks keep earlier intent pinned.
     voice_issues = confirmation_voice_issues(workflow, graph, start_index=previous_count)
     if voice_issues:
         index, reason = voice_issues[0]

@@ -16,6 +16,7 @@ start: expression
      | exists_expr
      | comparison
      | quantifier
+     | value_quantifier
 
 // Accepted only by the initial WHERE parser, outside the ontology expression.
 provider_selection: PROVIDER_SELECTION (ESCAPED_STRING | SINGLE_QUOTED_STRING)
@@ -31,16 +32,17 @@ comparison: operand COMP_OP operand
         | aggregate
 
 aggregate: COUNT "(" reference (WHERE expression)? ")" -> count_aggregate
-         | MIN "(" reference ")"                     -> min_aggregate
-         | MAX "(" reference ")"                     -> max_aggregate
+value_quantifier: quantifier_kind reference ":" "(" expression ")" -> scoped_value_quantifier
+                | quantifier_kind reference COMP_OP literal         -> comparison_value_quantifier
+                | quantifier_kind exists_expr                       -> existence_value_quantifier
 quantifier: FOR quantifier_kind PARAMETER ("," PARAMETER)? domain_restriction? ":" "(" expression ")"
-quantifier_kind: "any"i -> any_kind
-               | "every"i -> every_kind
+quantifier_kind: ANY -> any_kind
+               | EVERY -> every_kind
+ANY.3: /any(?=\s|#)/i
+EVERY.3: /every(?=\s|#)/i
 domain_restriction: "in"i "[" [DOMAIN_VALUE ("," DOMAIN_VALUE)*] "]"
 
 COUNT.3: /count(?=(?:\s|#[^\r\n]*(?:\r?\n|$))*\()/i
-MIN.3: /min(?=(?:\s|#[^\r\n]*(?:\r?\n|$))*\()/i
-MAX.3: /max(?=(?:\s|#[^\r\n]*(?:\r?\n|$))*\()/i
 WHERE.3: "where"i
 FOR.3: /for(?=(?:\s|#[^\r\n]*(?:\r?\n|$))+(?:any|every)(?:\s|#[^\r\n]*(?:\r?\n|$))+\{)/i
 PARAMETER: /\{[A-Za-z][A-Za-z0-9_-]*\}/
@@ -65,7 +67,8 @@ COMP_OP: ">=" | "<=" | "!=" | "=" | ">" | "<"
 // unambiguously begins the semantic field path.
 // Scope digit-leading names to the first qualifier; roots/channels stay unchanged.
 PRODUCER_NAME: /(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9_-]*/
-REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" PRODUCER_NAME (":" /[A-Za-z][A-Za-z0-9_-]*/)?)? /(?:\.[A-Za-z0-9_{}-]+)*/
+CHANNEL_NAME: /[A-Za-z][A-Za-z0-9_-]*/
+REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" (PRODUCER_NAME (":" CHANNEL_NAME)? | "*" ":" CHANNEL_NAME))? /(?:\.[A-Za-z0-9_{}-]+)*/
 STRING: /"(?:\\.|[^"\\])*"/ | SINGLE_QUOTED_STRING
 SINGLE_QUOTED_STRING: /'(?:\\.|[^'\\])*'/
 

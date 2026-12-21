@@ -937,8 +937,8 @@ def _delivered_bands(document, graph, endpoint_defs, *, broker, origin):
                 or not any(field.semantic_path.startswith(path + ".")
                            for field in graph.fields_for_endpoint(broker, origin, endpoint))):
                 raise RecipeRegistryError(f"delivered_bands: endpoint does not produce collection {path!r}")
-            domain = (model.parameter_domain(path + ".photometry.{filter}", origin)
-                      or model.parameter_domain(path + ".forced_photometry.{filter}", origin))
+            domain = (model.parameter_domain(path + ".photometry.{band}", origin)
+                      or model.parameter_domain(path + ".forced_photometry.{band}", origin))
             if (not isinstance(bands, list) or not bands
                 or any(not isinstance(band, str) for band in bands)
                 or len(set(bands)) != len(bands) or domain is None or not set(bands) <= set(domain)):

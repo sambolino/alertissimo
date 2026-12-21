@@ -123,10 +123,18 @@ class AggregateOperand(PredicateModel):
     function: Literal["count", "min", "max"]
     reference: SemanticReference
     condition: "Predicate | None" = None
+    combine: bool = False
+
+    @model_serializer(mode="wrap")
+    def serialize_aggregate(self, handler):
+        data = handler(self)
+        if not self.combine:
+            data.pop("combine", None)
+        return data
 
     @model_validator(mode="after")
     def count_condition_only(self):
-        if self.condition is not None and self.function != "count":
+        if (self.condition is not None or self.combine) and self.function != "count":
             raise ValueError("only count accepts an element condition")
         model = _collection_paths()
         path = self.reference.ontology_path
@@ -208,7 +216,7 @@ class BooleanPredicate(PredicateModel):
 class QuantifierPredicate(PredicateModel):
     kind: Literal["quantifier"] = "quantifier"
     quantifier: Literal["any", "every"]
-    parameter: Literal["filter", "output"] | tuple[Literal["positive"], Literal["reference"]]
+    parameter: Literal["band", "filter", "output"] | tuple[Literal["positive"], Literal["reference"]]
     values: tuple[NonEmptyStr, ...] | None = None
     operand: "Predicate"
 
@@ -349,6 +357,12 @@ def iter_quantifiers(predicate):
     return (node for node in _iter_predicate_operands(predicate) if isinstance(node, QuantifierPredicate))
 
 
+def uses_value_quantification(predicate) -> bool:
+    return any(aggregate.combine for aggregate in iter_aggregate_operands(predicate)) or any(
+        quantifier.parameter == "band" for quantifier in iter_quantifiers(predicate)
+    )
+
+
 def contains_unit_literal(predicate) -> bool:
     return any(isinstance(item, PredicateLiteral) and item.authored_literal is not None
                for item in _iter_predicate_operands(predicate))
@@ -383,6 +397,8 @@ def validate_collection_selectors(predicate, material):
     """
     for aggregate in iter_aggregate_operands(predicate):
         ref = aggregate.reference
+        if aggregate.combine and (ref.producer is None or ref.channel is None):
+            continue
         if not ref.field_path:
             continue  # A record collection counts records, not pooled product arrays.
         matches = {}
@@ -411,7 +427,7 @@ def _cached_collection_paths(path, digest, content):
     return SemanticPathModel.from_ontology(path, content=content)
 
 
-def declared_filter_domains(predicate, *, semantic_paths=None, origins=(), collection=None):
+def declared_band_domains(predicate, *, semantic_paths=None, origins=(), collection=None):
     """Resolve each reference's declared bands, never its populated values.
 
     Catalogue crossmatches use their producer's domain. Other products retain
@@ -420,23 +436,23 @@ def declared_filter_domains(predicate, *, semantic_paths=None, origins=(), colle
     """
     model = semantic_paths or _collection_paths()
     refs = tuple(ref for ref in iter_semantic_references(predicate, collection)
-                 if "{filter}" in ref.field_path) if predicate is not None else ()
+                 if "{band}" in ref.field_path or "{filter}" in ref.field_path) if predicate is not None else ()
     result = []
-    for origin in tuple(origins) or model.parameter_origins("photometry.{filter}") or ("",):
+    for origin in tuple(origins) or model.parameter_origins("photometry.{band}") or ("",):
         domains = []
         for ref in refs:
             if ref.semantic_type == "crossmatch":
-                domain = (model.parameter_domain("photometry.{filter}", origin, producer=ref.producer)
+                domain = (model.parameter_domain("photometry.{band}", origin, producer=ref.producer)
                           if ref.producer is not None else None)
             else:
-                domain = model.parameter_domain("photometry.{filter}", origin)
+                domain = model.parameter_domain("photometry.{band}", origin)
             domains.append(domain)
         if not refs:
-            domains.append(model.parameter_domain("photometry.{filter}", origin))
+            domains.append(model.parameter_domain("photometry.{band}", origin))
         if any(domain is None for domain in domains):
             result.append(None)
         elif any(set(domain) != set(domains[0]) for domain in domains[1:]):
-            raise ValueError("filter quantifier references incompatible declared producer domains; qualify and quantify each product separately")
+            raise ValueError("band quantifier references incompatible declared producer domains; qualify and quantify each product separately")
         else:
             result.append(domains[0])
     return tuple(result)
@@ -460,7 +476,7 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
         return reference.semantic_type + ("." + reference.field_path if reference.field_path else "")
 
     def parameters(value, bound):
-        names = set(re.findall(r"\{([^{}]+)\}", value))
+        names = set(re.findall(r"\{([^{}]+)\}", value.replace("{filter}", "{band}")))
         if names - bound:
             raise ValueError(f"unbound ontology parameter(s): {', '.join(sorted(names - bound))}")
         declared = {name for _, name in model.parameter_scopes(value)}
@@ -469,7 +485,7 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
 
     def visit(node, bound=frozenset(), collection=None):
         if isinstance(node, QuantifierPredicate):
-            names = node.parameter if isinstance(node.parameter, tuple) else (node.parameter,)
+            names = node.parameter if isinstance(node.parameter, tuple) else ("band" if node.parameter == "filter" else node.parameter,)
             if shadowed := bound.intersection(names):
                 raise ValueError(f"quantifier parameter {sorted(shadowed)[0]!r} shadows an enclosing quantifier")
             refs = tuple(iter_semantic_references(node.operand, collection))
@@ -491,23 +507,23 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
                     raise ValueError("contest domain must bind one classification or matched-source contest selector")
                 visit(node.operand, bound.union(names), collection)
                 return
-            relevant = tuple(ref for ref in refs if "{" + node.parameter + "}" in ref.field_path)
+            relevant = tuple(ref for ref in refs if "{" + names[0] + "}" in ref.field_path.replace("{filter}", "{band}"))
             if node.parameter == "output" and not relevant:
                 raise ValueError("output domain requires a bound classification assessment path")
-            if node.parameter == "filter":
+            if node.parameter in {"band", "filter"}:
                 if require_photometric_bands:
                     for ref in relevant:
                         if ref.semantic_type == "crossmatch" and ref.producer is not None:
-                            for origin in tuple(origins) or model.parameter_origins("photometry.{filter}") or ("",):
-                                if model.parameter_domain("photometry.{filter}", origin, producer=ref.producer) == ():
+                            for origin in tuple(origins) or model.parameter_origins("photometry.{band}") or ("",):
+                                if model.parameter_domain("photometry.{band}", origin, producer=ref.producer) == ():
                                     raise ValueError(f"{ref.producer} declares no photometric bands")
-                filter_domains = declared_filter_domains(node.operand, semantic_paths=model,
+                filter_domains = declared_band_domains(node.operand, semantic_paths=model,
                                                          origins=origins, collection=collection)
                 if not filter_domains or any(domain is None for domain in filter_domains):
-                    raise ValueError("filter quantifier requires a declared domain for the referenced producer or candidate origin; qualify catalogue crossmatches by producer")
+                    raise ValueError("band quantifier requires a declared domain for the referenced producer or candidate origin; qualify catalogue crossmatches by producer")
             for ref in relevant:
                 scopes = {name for _, name in model.parameter_scopes(path(ref))}
-                if node.parameter not in scopes:
+                if ("band" if node.parameter == "filter" else node.parameter) not in scopes:
                     raise ValueError("quantifier parameter has no matching ontology path scope")
             if node.parameter == "output":
                 selectors = {(r.semantic_type, r.producer, r.channel) for r in relevant}
@@ -518,9 +534,9 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
             if node.values is not None:
                 # Explicit restrictions require a finite authored domain. Runtime
                 # classification outputs do not supply a static declared domain.
-                domain_path = "photometry.{filter}" if node.parameter == "filter" else "classification.assessment.{output}"
+                domain_path = "photometry.{band}" if node.parameter in {"band", "filter"} else "classification.assessment.{output}"
                 domain_origins = tuple(origins) or model.parameter_origins(domain_path)
-                domains = (list(filter_domains) if node.parameter == "filter" else
+                domains = (list(filter_domains) if node.parameter in {"band", "filter"} else
                            [model.parameter_domain(domain_path, origin) for origin in domain_origins])
                 if not domains or any(domain is None for domain in domains):
                     raise ValueError(f"explicit {node.parameter} restriction requires a declared finite domain")
@@ -528,7 +544,7 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
                     domains = [set().union(*domains)]
                 if any(set(node.values) - set(domain) for domain in domains):
                     raise ValueError("quantifier values must be members of the referenced producer or candidate origin's declared domain")
-            visit(node.operand, bound | {node.parameter}, collection)
+            visit(node.operand, bound.union(names), collection)
         elif isinstance(node, AggregateOperand):
             reference_path = path(node.reference)
             parameters(reference_path, bound)
