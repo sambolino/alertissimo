@@ -53,7 +53,7 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
         assert "where topic requires monitor batch or monitor live" in str(result.lowering_error)
     workflow = result.compilation.workflow
     discovery, local = workflow.steps
-    assert workflow.dsl_version == 42
+    assert workflow.dsl_version == 43
     assert discovery.provider_selection.model_dump() == {"kind": kind, "text": text}
     assert (discovery.sources[0].broker, discovery.sources[0].origin) == (broker, origin)
     assert discovery.predicate is None

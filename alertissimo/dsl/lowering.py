@@ -58,7 +58,7 @@ from alertissimo.orchestration.ir import (
 )
 from alertissimo.orchestration.ir.models import (
     CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, DELIVERY_LANGUAGE_VERSION, SUMMARY_RETRIEVAL_VERSION,
-    WITH_AND_COUNT_VERSION,
+    UNIT_LITERAL_VERSION, WITH_AND_COUNT_VERSION,
 )
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
@@ -68,7 +68,7 @@ from .capability_validation import (
     validate_surface_capabilities,
 )
 from .fragment import fragment_surface_context
-from .predicate_lowering import PredicateLoweringError, lower_expression_predicate
+from .predicate_lowering import PredicateLoweringError, UnitLiteralError, lower_expression_predicate
 from .surface import (
     ConfirmClause,
     Duration,
@@ -268,7 +268,7 @@ def _semantic_predicate(
     except PredicateLoweringError as exc:
         raise SurfaceLoweringError(
             str(exc),
-            code="ungrounded_predicate",
+            code="invalid_unit_literal" if isinstance(exc, UnitLiteralError) else "ungrounded_predicate",
             clause_index=clause_index,
         ) from exc
 
@@ -627,6 +627,7 @@ def _confirmation_scope(
             pending.append(index)
         elif isinstance(clause, ConfirmClause):
             conditions: list[Predicate] = []
+            canonical_conditions = []
             for owner in pending:
                 condition = surface.clauses[owner]
                 if isinstance(condition, WhereClause):
@@ -643,8 +644,11 @@ def _confirmation_scope(
                     predicate = _scoped_requirement_predicate(
                         surface, condition, noun=noun, record_types=record_types, clause_index=owner,
                     )
-                if predicate is not None and predicate not in conditions:
-                    conditions.append(predicate)
+                if predicate is not None:
+                    canonical = predicate.model_dump(context={"canonical_predicate": True})
+                    if canonical not in canonical_conditions:
+                        canonical_conditions.append(canonical)
+                        conditions.append(predicate)
             if len(conditions) > 1:
                 raise SurfaceLoweringError(
                     "confirm has multiple preceding conditions; state one explicit proposition "
@@ -1777,7 +1781,9 @@ def _lower_fragment_intent(
     delivery = _lower_delivery(context)
     steps.extend(delivery)
     try:
-        from alertissimo.orchestration.ir.predicates import _collection_paths, iter_quantifiers, uses_extended_count_scope
+        from alertissimo.orchestration.ir.predicates import (
+            _collection_paths, contains_unit_literal, iter_quantifiers, uses_extended_count_scope,
+        )
         paths = semantic_paths if hasattr(semantic_paths, "parameter_scopes") else _collection_paths()
 
         def literal_parameters(path):
@@ -1842,6 +1848,8 @@ def _lower_fragment_intent(
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
             dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, contest_version,
+                            UNIT_LITERAL_VERSION if any(contains_unit_literal(getattr(step, "predicate", None))
+                                                        for step in new_steps) else 1,
                             DELIVERY_LANGUAGE_VERSION if delivery else 1,
                             WITH_AND_COUNT_VERSION if extended_with_or_count else 1,
                             SUMMARY_RETRIEVAL_VERSION if any(isinstance(step, GetSummaryStep) for step in new_steps) else 1,

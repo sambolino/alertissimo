@@ -592,6 +592,9 @@ def _validate_expression_paths(
     scoped_brokers: tuple[str, ...] = (),
     delivery=None,
 ) -> list[SurfaceValidationIssue]:
+    from .expression import contains_collection_expression, contains_unit_literal_expression
+    from .predicate_lowering import UnitLiteralError, lower_expression_predicate
+
     try:
         resolved = resolve_expression_references(
             expression,
@@ -601,9 +604,7 @@ def _validate_expression_paths(
             scoped_channel=scoped_channel,
             semantic_paths=model,
         )
-        from .expression import contains_collection_expression
-        if contains_collection_expression(resolved):
-            from .predicate_lowering import lower_expression_predicate
+        if contains_collection_expression(resolved) or contains_unit_literal_expression(resolved):
             lower_expression_predicate(
                 resolved, model.record_types, semantic_paths=model, origins=origins,
                 scoped_noun=scoped_noun, scoped_producer=scoped_producer,
@@ -614,6 +615,7 @@ def _validate_expression_paths(
             SurfaceValidationIssue(
                 severity=ValidationSeverity.ERROR,
                 code=("invalid_expression_syntax" if isinstance(exc, ExpressionParseError)
+                      else "invalid_unit_literal" if isinstance(exc, UnitLiteralError)
                       else "invalid_collection_expression"),
                 message=str(exc),
                 clause_index=clause_index,

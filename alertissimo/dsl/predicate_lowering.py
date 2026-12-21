@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from alertissimo.orchestration.ir import (
     BooleanPredicate,
     ComparisonPredicate,
@@ -28,12 +30,24 @@ from .expression import (
     LiteralExpression,
     NotExpression,
     ReferenceExpression,
+    UnitLiteralExpression,
 )
 from .validation import resolve_expression_references
 
 
+_COMPARISON_UNITS = frozenset({
+    "deg", "arcmin", "arcsec", "mas", "s", "min", "h", "d", "nJy", "uJy", "mJy", "Jy",
+    "mag", "pc", "kpc", "Mpc", "km/s", "Angstrom", "nm", "um", "eV", "keV",
+    "Hz", "MHz", "GHz", "mas/yr",
+})
+
+
 class PredicateLoweringError(ValueError):
     """A syntactically valid expression is not ontology-grounded enough for IR."""
+
+
+class UnitLiteralError(PredicateLoweringError):
+    """A threshold could not be converted to the field's declared unit."""
 
 
 def _reference(reference: ReferenceExpression) -> SemanticReference:
@@ -60,6 +74,43 @@ def _operand(value: ReferenceExpression | LiteralExpression):
     if isinstance(value, ReferenceExpression):
         return _reference(value)
     return PredicateLiteral(value=value.value)
+
+
+
+def _unit_literal(literal: UnitLiteralExpression, other, collection, semantic_paths) -> PredicateLiteral:
+    from alertissimo.data_layer.transforms.astropy import convert_comparison_quantity
+    from alertissimo.orchestration.ir.predicates import _collection_paths
+
+    if literal.unit not in _COMPARISON_UNITS:
+        raise UnitLiteralError(f"unsupported comparison unit {literal.unit!r} in {literal.text!r}")
+    if not math.isfinite(literal.value):
+        raise UnitLiteralError(f"unit literal {literal.text!r} must be finite")
+
+    if isinstance(other, AggregateOperand) and other.function == "count":
+        raise UnitLiteralError(f"count has no declared unit for {literal.text!r}")
+    if isinstance(other, AggregateOperand):
+        other = other.reference
+    if isinstance(other, SemanticReference):
+        path = other.qualified_record_type + "." + other.field_path
+    elif isinstance(other, ElementReference):
+        path = collection.qualified_record_type + "." + collection.field_path
+        path = path.rstrip(".") + "." + other.field_path
+    else:
+        raise UnitLiteralError(f"unit literal {literal.text!r} requires a comparison with an ontology field")
+
+    paths = semantic_paths if callable(getattr(semantic_paths, "field_unit", None)) else _collection_paths()
+    target = paths.field_unit(path)
+    if target is None:
+        raise UnitLiteralError(f"field {path!r} has no declared unit for {literal.text!r}")
+    try:
+        value = convert_comparison_quantity(literal.value, literal.unit, target)
+    except ValueError as error:
+        raise UnitLiteralError(
+            f"cannot compare {literal.text!r} with {path!r} in {target!r}: {error}"
+        ) from error
+    if not math.isfinite(value):
+        raise UnitLiteralError(f"unit literal {literal.text!r} is not finite after conversion to {target!r}")
+    return PredicateLiteral(value=value, authored_literal=literal.text)
 
 
 def lower_expression_predicate(
@@ -100,8 +151,15 @@ def lower_expression_predicate(
             return QuantifierPredicate(quantifier=node.quantifier, parameter=node.parameter,
                                        values=node.values, operand=lower(node.operand, collection=collection))
         if isinstance(node, ComparisonExpression):
-            left = operand(node.left, collection=collection)
-            right = operand(node.right, collection=collection)
+            if isinstance(node.left, UnitLiteralExpression):
+                right = None if isinstance(node.right, UnitLiteralExpression) else operand(node.right, collection=collection)
+                left = _unit_literal(node.left, right, collection, semantic_paths)
+            elif isinstance(node.right, UnitLiteralExpression):
+                left = operand(node.left, collection=collection)
+                right = _unit_literal(node.right, left, collection, semantic_paths)
+            else:
+                left = operand(node.left, collection=collection)
+                right = operand(node.right, collection=collection)
             for reference, literal in ((left, right), (right, left)):
                 path = (reference.ontology_path if isinstance(reference, SemanticReference) else
                         collection.ontology_path + "." + reference.field_path

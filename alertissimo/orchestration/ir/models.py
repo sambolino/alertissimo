@@ -29,7 +29,8 @@ SUMMARY_RETRIEVAL_VERSION = 37
 WITH_AND_COUNT_VERSION = 38
 FIXED_BAND_VALIDATION_VERSION = 40
 DELIVERY_LANGUAGE_VERSION = 41
-CURRENT_DSL_VERSION = FINK_RUBIN_PHOTOZ_VERSION
+UNIT_LITERAL_VERSION = 43
+CURRENT_DSL_VERSION = UNIT_LITERAL_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -675,7 +676,9 @@ class WorkflowIR(IRModel):
 
     @model_validator(mode="after")
     def collection_contract(self):
-        from .predicates import contains_collection_predicate, uses_extended_count_scope, validate_collection_predicate
+        from .predicates import (
+            contains_collection_predicate, contains_unit_literal, uses_extended_count_scope, validate_collection_predicate,
+        )
         origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
                                       for source in step.sources if source.origin))
         for index, step in enumerate(self.steps):
@@ -698,6 +701,8 @@ class WorkflowIR(IRModel):
             if isinstance(step, GetStep) and step.required_components and self.dsl_version < 3:
                 raise ValueError("required components require dsl_version 3")
             predicate = getattr(step, "predicate", None)
+            if self.dsl_version < UNIT_LITERAL_VERSION and contains_unit_literal(predicate):
+                raise ValueError("unit literals require dsl_version 43")
             if predicate is not None and contains_collection_predicate(predicate):
                 if self.dsl_version < 2:
                     raise ValueError("collection predicates require dsl_version 2")

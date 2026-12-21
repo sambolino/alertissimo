@@ -48,6 +48,7 @@ DOMAIN_VALUE: /[A-Za-z][A-Za-z0-9_-]*/
 reference: REFERENCE
 
 ?literal: STRING                                -> string
+        | UNIT_NUMBER                           -> unit_number
         | SIGNED_NUMBER                         -> number
         | TRUE                                  -> true
         | FALSE                                 -> false
@@ -67,6 +68,9 @@ PRODUCER_NAME: /(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9_-]*/
 REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" PRODUCER_NAME (":" /[A-Za-z][A-Za-z0-9_-]*/)?)? /(?:\.[A-Za-z0-9_{}-]+)*/
 STRING: /"(?:\\.|[^"\\])*"/ | SINGLE_QUOTED_STRING
 SINGLE_QUOTED_STRING: /'(?:\\.|[^'\\])*'/
+
+// The number and unit form a single token. Leave bare exponents and Boolean operators to their own tokens.
+UNIT_NUMBER.2: SIGNED_NUMBER /(?![eE][+-][0-9]|(?i:and|or))[A-Za-z]+(?:\/[A-Za-z]+)?(?![A-Za-z0-9_])/
 
 %import common.SIGNED_NUMBER
 %import common.ESCAPED_STRING

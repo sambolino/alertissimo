@@ -122,10 +122,13 @@ def test_multi_broker_where_filter_order_and_continuation(graph):
     assert near["alerce"].get("separation.total") == pytest.approx(1.5)
 
     calls = tuple(executor.calls)
-    filtered = api.execute_dsl("filter summary@alertissimo:alerce.separation.total < 0.5", graph=graph,
+    filtered = api.execute_dsl("filter summary@alertissimo:alerce.separation.total < 500mas", graph=graph,
                                executor=executor, continue_from=result)
     assert [summary_object_identity(item) for item in filtered.portfolios] == [("ztf", FIRST)]
     assert tuple(executor.calls) == calls
+    literal = filtered.to_dict()["workflow"]["steps"][-1]["predicate"]["right"]
+    assert literal["value"] == pytest.approx(0.5)
+    assert literal["authored_literal"] == "500mas"
 
     where = api.execute_dsl(program + "\nwhere summary@alertissimo:lasair.separation.total < 0.5",
                             graph=graph, executor=executor, continue_from=None)

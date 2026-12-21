@@ -66,6 +66,16 @@ uncertainties when assessing an association. Use the field in `where`,
 summary@alertissimo:lasair.separation.total` selects Lasair's distance
 for display order.
 
+DSL version 43 accepts attached unit literals such as `2arcmin` in comparisons,
+including extrema and element conditions inside `count`. The compiler resolves
+the ontology unit for the field and uses Astropy to convert the threshold.
+For flux-density fields, a `mag` threshold gives the corresponding AB flux.
+The comparison operator stays as authored. WorkflowIR stores the canonical
+number in `value` and the exact input spelling in `authored_literal`, which
+travels with the workflow receipt. Planning and evaluation consume the number.
+Earlier serialized workflows keep their original version. A continuation
+that appends a unit comparison uses version 43 for the extended workflow.
+
 DSL version 41 stores an explicit `where native` or `where topic` as an
 opaque candidate source on the search step. A native query's text or the saved
 topic name is preserved verbatim after decoding the DSL string. Both double
@@ -694,7 +704,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 34; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 43; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
