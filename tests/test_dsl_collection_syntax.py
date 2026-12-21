@@ -74,22 +74,22 @@ def test_extended_counts_upgrade_only_the_new_continuation(requirement, conditio
     initial = validate_dsl(source, continue_from=None).compilation.workflow
     old = WorkflowIR.model_validate({**initial.model_dump(), "dsl_version": 37})
     compiled = compile_surface_fragment(parse_surface_fragment("filter " + condition), old).workflow
-    assert compiled.dsl_version == 38
+    assert compiled.dsl_version == 44
     assert compiled.steps[:-1] == old.steps
     assert old.dsl_version == 37
     assert WorkflowIR.model_validate_json(compiled.model_dump_json()) == compiled
-    with pytest.raises(ValidationError, match="count condition requires version 38"):
+    with pytest.raises(ValidationError, match="value quantification requires dsl_version 44"):
         WorkflowIR.model_validate({**compiled.model_dump(), "dsl_version": 37})
 
 
 @pytest.mark.parametrize("source", [
     "count(measurement@ztf:fink where quality.real_bogus > 0.9) >= 5",
     "count(lightcurve@ztf:fink.points) = 0",
-    "min(lightcurve.points.photometry.g.psf.mag) < 19",
-    "max(lightcurve.points.photometry.r.psf.mag) >= 20",
+    "any lightcurve.points.photometry.g.psf.mag < 19",
+    "any lightcurve.points.photometry.r.psf.mag >= 20",
     "5 <= count(lightcurve.points)",
-    "for every {filter}: (count(lightcurve.points where photometry.{filter}.upper_limit = false) >= 5)",
-    "for any {filter} in [g, r]: (min(lightcurve.points.photometry.{filter}.psf.mag) < 19)",
+    "for every {band}: (count(lightcurve.points where photometry.{band}.upper_limit = false) >= 5)",
+    "for any {band} in [g, r]: (any lightcurve.points.photometry.{band}.psf.mag < 19)",
     "for any {output}: (classification.assessment.{output}.probability >= 0.8)",
     "for every {output}: (classification@lc_classifier:alerce.assessment.{output}.probability >= 0.8)",
 ])
@@ -104,11 +104,11 @@ def test_agreed_forms_without_required_material_validate_but_are_not_runnable(so
 def test_multiline_quantifier_comments_and_json_round_trip(paths):
     source = """objects from ztf via fink
     with lightcurve via fink
-    filter for every {filter} in [g, r]: (
+    filter for every {band} in [g, r]: (
         # The repetition domain is declared, never inferred from this payload.
         count(lightcurve@ztf:fink.points
-              where photometry.{filter}.psf.mag exists
-                and photometry.{filter}.upper_limit = false) >= 5
+              where photometry.{band}.psf.mag exists
+                and photometry.{band}.upper_limit = false) >= 5
     )
 """
     surface = parse_surface_script(source)
@@ -123,15 +123,15 @@ def test_multiline_quantifier_comments_and_json_round_trip(paths):
     assert isinstance(predicate.operand.left, AggregateOperand)
     assert isinstance(predicate.operand.left.condition.operands[0].reference, ElementReference)
     fields = [ref.field_path for ref in iter_semantic_references(predicate)]
-    assert fields == ["points", "points.photometry.{filter}.psf.mag",
-                      "points.photometry.{filter}.upper_limit"]
+    assert fields == ["points", "points.photometry.{band}.psf.mag",
+                      "points.photometry.{band}.upper_limit"]
     refs = list(iter_references(expression))
-    assert refs[1].path == ("points", "photometry", "{filter}", "psf", "mag")
+    assert refs[1].path == ("points", "photometry", "{band}", "psf", "mag")
 
 
 def test_multiline_error_coordinates_refer_to_original_indented_source():
-    lines = ["objects from ztf via fink", "    filter for any {filter}: (",
-             "        min(lightcurve.points.photometry.{filter}.psf.mag) < @", "    )"]
+    lines = ["objects from ztf via fink", "    filter for any {band}: (",
+             "        any lightcurve.points.photometry.{band}.psf.mag < @", "    )"]
     with pytest.raises(DSLParseError) as error:
         parse_surface_script("\n".join(lines))
     assert error.value.line == 3
@@ -146,7 +146,7 @@ def test_quoted_parentheses_and_comment_markers_do_not_change_group_depth():
 
 @pytest.mark.parametrize("source", [
     "count(lightcurve.points) >=\n5",
-    "for every {filter}:\n(count(lightcurve.points) >= 5)",
+    "for every {band}:\n(count(lightcurve.points) >= 5)",
     "count(lightcurve.points as p) > 1",
     "count(lightcurve.points) > $number",
     "exists count(lightcurve.points)",
@@ -154,9 +154,9 @@ def test_quoted_parentheses_and_comment_markers_do_not_change_group_depth():
     "count(lightcurve.points) > min(lightcurve.points.time.mjd)",
     "count(lightcurve.points) > summary.detection_count",
     "count(lightcurve.points) > true",
-    "for any {filter} in []: (count(lightcurve.points) > 1)",
-    "for any {filter} in [g, g]: (count(lightcurve.points) > 1)",
-    "for any {filter}, {output}: (exists classification.assessment.{output}.class)",
+    "for any {band} in []: (count(lightcurve.points) > 1)",
+    "for any {band} in [g, g]: (count(lightcurve.points) > 1)",
+    "for any {band}, {output}: (exists classification.assessment.{output}.class)",
     "for any {positive}, {reference} in [SNIa]: (exists classification.contest.{positive}.{reference})",
     "for every {positive}, {reference} in [SNIa]: (exists classification@snn:fink.contest.{positive}.{reference})",
 ])
@@ -186,26 +186,25 @@ def test_every_contest_reports_the_single_producer_requirement(body):
 
 @pytest.mark.parametrize("source", [
     "count(lightcurve.points.time.mjd) > 1",
-    "min(lightcurve.points.photometry.g.psf) < 19",
+    "any lightcurve.points.photometry.g.psf < 19",
     "max(summary.time.last_mjd) > 60000",
     "count(lightcurve.points where measurement@ztf:fink.quality.real_bogus > 0.9) > 1",
     "count(lightcurve.points where summary.detection_count > 1) > 1",
-    "count(lightcurve.points where photometry.{filter}.psf.mag < 19) > 1",
-    "for any {filter} in [u]: (count(lightcurve.points where photometry.{filter}.psf.mag < 19) > 1)",
+    "count(lightcurve.points where photometry.{band}.psf.mag < 19) > 1",
+    "for any {band} in [u]: (count(lightcurve.points where photometry.{band}.psf.mag < 19) > 1)",
     "for every {output}: (classification.assessment.{output}.probability > 0.8)",
-    "for any {filter}: (for every {filter}: (min(lightcurve.points.photometry.{filter}.psf.mag) < 19))",
-    "for any {filter}: (classification.assessment.{output}.probability > 0.8)",
+    "for any {band}: (for every {band}: (any lightcurve.points.photometry.{band}.psf.mag < 19))",
+    "for any {band}: (classification.assessment.{output}.probability > 0.8)",
 ])
 def test_ontology_scope_and_domains_reject_invalid_programs(source):
     result = validate_dsl(PREFIX + "filter " + source, continue_from=None)
     assert not result.is_valid
 
 
-def test_static_product_ambiguity_requires_existing_qualifier():
+def test_combined_counts_admit_unqualified_and_qualified_paths():
     source = "object ZTF20acpwljl from ztf via alerce\nwith lightcurve via fink\nwith lightcurve via lasair\nfilter count(lightcurve.points) >= 5"
     result = validate_dsl(source, continue_from=None)
-    assert not result.is_valid
-    assert any("qualify" in issue.message for issue in result.semantic.errors)
+    assert result.is_runnable, result.lowering_error
     qualified = source.replace("count(lightcurve.points)", "count(lightcurve@ztf:fink.points)")
     result = validate_dsl(qualified, continue_from=None)
     assert result.is_valid
@@ -213,14 +212,14 @@ def test_static_product_ambiguity_requires_existing_qualifier():
 
 
 def test_distinct_nested_parameters_are_allowed_without_shadowing():
-    source = ("for any {filter}: (for any {output}: ("
-              "min(lightcurve.points.photometry.{filter}.psf.mag) < 19 and "
+    source = ("for any {band}: (for any {output}: ("
+              "any lightcurve.points.photometry.{band}.psf.mag < 19 and "
               "classification.assessment.{output}.probability >= 0.8))")
     assert validate_dsl(PREFIX + "filter " + source, continue_from=None).is_valid
 
 
 def test_lsst_explicit_filter_members_use_lsst_domain():
-    source = "objects from lsst via alerce\nfilter for any {filter} in [u, y]: (min(lightcurve.points.photometry.{filter}.psf.mag) < 19)"
+    source = "objects from lsst via alerce\nfilter for any {band} in [u, y]: (any lightcurve.points.photometry.{band}.psf.mag < 19)"
     result = validate_dsl(source, continue_from=None)
     assert result.is_valid
     assert not result.is_runnable
@@ -228,7 +227,7 @@ def test_lsst_explicit_filter_members_use_lsst_domain():
 
 @pytest.mark.parametrize("clause", [
     "filter count(measurement@ztf:alerce where photometry.y.psf.mag < 30) >= 1",
-    "filter min(lightcurve.points.photometry.y.psf.mag) < 30",
+    "filter any lightcurve.points.photometry.y.psf.mag < 30",
     "filter exists measurement@ztf:alerce.forced_photometry.y.psf.flux",
     "with summary.photometry.y.psf.mag.mean via alerce",
     "order by summary.photometry.y.psf.mag.mean",
@@ -264,9 +263,9 @@ def test_fixed_catalogue_band_uses_the_producers_case_sensitive_domain():
 
 
 def test_comments_between_function_tokens_inside_an_open_body():
-    source = PREFIX + """filter for any {filter}: (
-        min # comment before the argument parenthesis
-        (lightcurve.points.photometry.{filter}.psf.mag) < 19
+    source = PREFIX + """filter for any {band}: (
+        count # comment before the argument parenthesis
+        (lightcurve.points where photometry.{band}.psf.mag < 19) >= 1
     )"""
     result = validate_dsl(source, continue_from=None)
     assert result.is_valid
@@ -287,11 +286,11 @@ def test_contest_pairs_require_a_joint_scope(paths, condition, reason):
 
 
 @pytest.mark.parametrize('condition', [
-    'min(lightcurve@ztf:alerce.points.time.mjd) > 60000',
-    'max(lightcurve@ztf:alerce.points.photometry.g.psf.mag) < 19',
+    'every lightcurve@ztf:alerce.points.time.mjd > 60000',
+    'every lightcurve@ztf:alerce.points.photometry.g.psf.mag < 19',
     'count(lightcurve@ztf:alerce.points) >= 2',
-    'not (min(lightcurve@ztf:alerce.points.time.mjd) <= 60000)',
-    'for any {filter} in [g, r]: (min(lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag) < 19)',
+    'not (any lightcurve@ztf:alerce.points.time.mjd <= 60000)',
+    'for any {band} in [g, r]: (any lightcurve@ztf:alerce.points.photometry.{band}.psf.mag < 19)',
 ])
 @pytest.mark.parametrize('placement', ['where', 'filter', 'scoped', 'continuation'])
 def test_post_beta_nested_aggregates_are_rejected_at_dsl_admission(condition, placement):
@@ -300,7 +299,8 @@ def test_post_beta_nested_aggregates_are_rejected_at_dsl_admission(condition, pl
     )
     base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
     expression = f'count(lightcurve@ztf:alerce.points where {condition}) >= 1'
-    message = 'nested aggregates are not part of the beta DSL'
+    message = ('nested aggregates are not part of the beta DSL' if 'count(' in condition
+               else 'value quantifiers require an absolute collection outside an element scope')
     if placement == 'continuation':
         previous = compile_surface(parse_surface_script(base)).workflow
         fragment = parse_surface_fragment('filter ' + expression)
@@ -319,9 +319,9 @@ def test_post_beta_nested_aggregates_are_rejected_at_dsl_admission(condition, pl
 
 def test_post_beta_nested_aggregate_rule_keeps_sibling_aggregates_and_quantifiers_runnable():
     base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
-    text = ('filter for every {filter} in [g, r]: ('
-            'count(lightcurve@ztf:alerce.points where photometry.{filter}.upper_limit = false) >= 1 '
-            'and min(lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag) < 19)')
+    text = ('filter for every {band} in [g, r]: ('
+            'count(lightcurve@ztf:alerce.points where photometry.{band}.upper_limit = false) >= 1 '
+            'and any lightcurve@ztf:alerce.points.photometry.{band}.psf.mag < 19)')
     result = validate_dsl(base + text, continue_from=None)
     assert result.is_runnable, result.lowering_error or result.semantic.errors
 
@@ -342,3 +342,68 @@ def test_nested_representation_remains_loadable_without_adding_a_model_admission
     workflow = WorkflowIR.model_validate(raw)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
     assert workflow.dsl_version == version
+
+
+@pytest.mark.parametrize("clause", [
+    "filter lightcurve@*:fink.points.photometry.g.psf.mag < 30",
+    "where lightcurve@*:fink.points.photometry.g.psf.mag < 30",
+    "with lightcurve via fink where points.photometry.g.psf.mag < 30",
+])
+def test_implicit_quantification_schedules_lightcurve_material(clause):
+    source = "object ZTF23aaklqou from ztf via fink\n"
+    if not clause.startswith("with"):
+        source += "with lightcurve via fink\n"
+    result = validate_dsl(source + clause, continue_from=None)
+    assert result.is_runnable, result.lowering_error
+    condition = result.compilation.workflow.steps[-1].predicate
+    assert condition.left.combine and condition.left.reference.channel == "fink"
+    assert condition.left.condition.left.field_path == "photometry.g.psf.mag"
+
+
+def test_channel_only_qualification_with_two_crossmatch_brokers_and_order():
+    source = ("object ZTF23aaklqou from ztf via fink, lasair\n"
+              "with crossmatch via fink, lasair\n"
+              "filter crossmatch@*:fink.separation.total < 4.5arcsec\n"
+              "order by summary@*:fink.position.ra")
+    outcome = validate_dsl(source, continue_from=None)
+    assert outcome.is_runnable, outcome.lowering_error
+    assert outcome.compilation.workflow.steps[-1].predicate.left.qualified_record_type == "crossmatch@*:fink"
+    assert outcome.compilation.view.order_by[0].reference.qualified_record_type == "summary@*:fink"
+
+
+@pytest.mark.parametrize("extremum", ["min", "max"])
+def test_removed_extrema_suggest_value_quantifiers(extremum):
+    result = validate_dsl(PREFIX + f"filter {extremum}(lightcurve.points.time.mjd) < 2", continue_from=None)
+    assert "min/max are retired" in str(result.parse_error)
+    assert "any x < c" in str(result.parse_error)
+    assert "every x > c" in str(result.parse_error)
+
+
+def test_legacy_filter_spelling_and_extremum_load_without_rewriting():
+    data = {"dsl_version": 43, "steps": [{"op": "filter", "predicate": {
+        "kind": "quantifier", "quantifier": "any", "parameter": "filter", "values": ["g", "r"],
+        "operand": {
+            "kind": "comparison", "operator": "<",
+            "left": {"kind": "aggregate", "function": "min", "reference": {
+                "kind": "reference", "semantic_type": "lightcurve", "producer": "ztf", "channel": "fink",
+                "field_path": "points.photometry.{filter}.psf.mag"}},
+            "right": {"kind": "literal", "value": 19},
+        },
+    }}]}
+    saved = WorkflowIR.model_validate(data)
+    predicate = saved.model_dump(mode="json")["steps"][0]["predicate"]
+    assert predicate["parameter"] == "filter"
+    assert predicate["operand"]["left"]["reference"]["field_path"] == "points.photometry.{filter}.psf.mag"
+    assert "combine" not in predicate["operand"]["left"]
+    assert WorkflowIR.model_validate_json(saved.model_dump_json()) == saved
+
+
+@pytest.mark.parametrize("prefix", ["", "any "])
+def test_latest_with_new_value_evidence_in_where_remains_deferred(prefix):
+    source = ("objects from ztf via alerce\n"
+              'where classification@lc_classifier:alerce.best.class = "SNIa" and '
+              f"{prefix}lightcurve@ztf:alerce.points.photometry.g.psf.mag < 20\n"
+              "with lightcurve via alerce\nlatest 2")
+    result = validate_dsl(source, continue_from=None)
+    assert not result.is_runnable
+    assert "initial value quantification with latest" in str(result.lowering_error)

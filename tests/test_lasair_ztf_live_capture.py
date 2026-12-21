@@ -257,4 +257,4 @@ def test_authoritative_lite_sherlock_photometry_is_accounted(endpoint, name):
     )
     assert crossmatch.fields["photometry.r.mag"] == pytest.approx(19.142)
     assert crossmatch.fields["photometry.r.mag.error"] == pytest.approx(0.002)
-    assert all("{filter}" not in field for field in crossmatch.fields)
+    assert all("{band}" not in field for field in crossmatch.fields)

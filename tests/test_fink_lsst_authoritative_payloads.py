@@ -120,11 +120,11 @@ def test_core_mapping_contract_and_debt_are_disjoint():
     forbidden = {"summary@lsst:fink.time.first_mjd_fink", "measurement@lsst:fink.image_metrics.is_negative"}
     forbidden |= {path for path in mappings if any(token in path for token in ("position.pixel.", ".psf.log_likelihood", ".centroid.flag", ".shape.flags.", ".pixel_flags.failed", ".dipole.fit_ndata", ".trail.fit_ndata", ".trail.flags.edge"))}
     assert not forbidden & mappings.keys()
-    expected = {"measurement@lsst:fink.position.image_x", "measurement@lsst:fink.position.image_x.error", "measurement@lsst:fink.position.image_y", "measurement@lsst:fink.position.image_y.error", "measurement@lsst:fink.time.exposure", "measurement@lsst:fink.photometry.{filter}.psf.fit_log_likelihood", "measurement@lsst:fink.image_metrics.centroid_flag", "measurement@lsst:fink.image_metrics.trail.is_glint", "measurement@lsst:fink.image_metrics.shape.flag", "measurement@lsst:fink.image_metrics.pixel_flags.any", "measurement@lsst:fink.image_metrics.dipole.ndata", "measurement@lsst:fink.image_metrics.trail.ndata", "measurement@lsst:fink.image_metrics.trail.flag_edge"}
+    expected = {"measurement@lsst:fink.position.image_x", "measurement@lsst:fink.position.image_x.error", "measurement@lsst:fink.position.image_y", "measurement@lsst:fink.position.image_y.error", "measurement@lsst:fink.time.exposure", "measurement@lsst:fink.photometry.{band}.psf.fit_log_likelihood", "measurement@lsst:fink.image_metrics.centroid_flag", "measurement@lsst:fink.image_metrics.trail.is_glint", "measurement@lsst:fink.image_metrics.shape.flag", "measurement@lsst:fink.image_metrics.pixel_flags.any", "measurement@lsst:fink.image_metrics.dipole.ndata", "measurement@lsst:fink.image_metrics.trail.ndata", "measurement@lsst:fink.image_metrics.trail.flag_edge"}
     assert expected <= mappings.keys()
     assert document["transforms"]["measurement@lsst:fink.image_metrics.is_positive"]["sources#r:isNegative"] == {"type": "boolean_not"}
-    assert "lightcurve@lsst:fink.points.photometry.{filter}.psf.flux" in mappings
-    assert "lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{filter}.psf.flux" in mappings
+    assert "lightcurve@lsst:fink.points.photometry.{band}.psf.flux" in mappings
+    assert "lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{band}.psf.flux" in mappings
     assert "fp#r:diaForcedSourceId" in mappings["measurement@lsst:fink.identity.source_id"]
     mapped = {ref for refs in mappings.values() for ref in refs}
     debt = {next(iter(entry)) for entry in yaml.safe_load(UNMAPPED.read_text())["unmapped"]}
@@ -404,7 +404,7 @@ def test_crossmatch_failure_is_unknown_but_native_labels_survive(endpoint, raw_f
 
 def test_rubin_native_destinations_converge_with_alerce_and_antares():
     providers = {name: yaml.safe_load((ROOT / f"alertissimo/data_layer/providers/{name}/lsst/mappings.yaml").read_text())["mappings"] for name in ("fink", "alerce", "antares")}
-    suffixes = ("identity.object_id", "identity.source_id", "identity.visit_id", "identity.detector_id", "time.mjd", "position.ra", "position.dec", "position.ra.error", "position.dec.error", "position.ra_dec_covariance", "position.image_x", "position.image_x.error", "position.image_y", "position.image_y.error", "photometry.{filter}.psf.flux", "photometry.{filter}.psf.flux.error", "photometry.{filter}.psf.fit_chi2", "photometry.{filter}.psf.fit_ndata", "photometry.{filter}.aperture.flux", "photometry.{filter}.aperture.flux.error", "quality.signal_to_noise", "quality.reliability", "image_metrics.bbox_size", "image_metrics.centroid_flag", "image_metrics.dipole.ndata", "image_metrics.trail.ndata", "image_metrics.trail.is_glint", "image_metrics.is_positive")
+    suffixes = ("identity.object_id", "identity.source_id", "identity.visit_id", "identity.detector_id", "time.mjd", "position.ra", "position.dec", "position.ra.error", "position.dec.error", "position.ra_dec_covariance", "position.image_x", "position.image_x.error", "position.image_y", "position.image_y.error", "photometry.{band}.psf.flux", "photometry.{band}.psf.flux.error", "photometry.{band}.psf.fit_chi2", "photometry.{band}.psf.fit_ndata", "photometry.{band}.aperture.flux", "photometry.{band}.aperture.flux.error", "quality.signal_to_noise", "quality.reliability", "image_metrics.bbox_size", "image_metrics.centroid_flag", "image_metrics.dipole.ndata", "image_metrics.trail.ndata", "image_metrics.trail.is_glint", "image_metrics.is_positive")
     for suffix in suffixes:
         assert all(any(path.endswith(suffix) for path in mappings) for mappings in providers.values()), suffix
 
@@ -515,7 +515,7 @@ def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch()
         "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
     )
     result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
-    assert result.workflow.dsl_version == 43
+    assert result.workflow.dsl_version == 44
     assert len(result.portfolios) == 1
 
 

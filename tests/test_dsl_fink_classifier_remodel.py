@@ -271,7 +271,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
     executor = Executor()
     result = execute_dsl(source, executor=executor, continue_from=None)
     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
-    assert result.workflow.dsl_version == 43
+    assert result.workflow.dsl_version == 44
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
 
@@ -286,7 +286,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
         prefix = validate_dsl(start + 'with crossmatch via fink', continue_from=None).compilation.workflow.steps
     old = WorkflowIR(steps=prefix, dsl_version=30)
     continued = compile_surface_fragment(parse_surface_fragment('filter ' + condition), old)
-    assert continued.workflow.dsl_version == (34 if placement == 'crossmatch' else 31)
+    assert continued.workflow.dsl_version == {'crossmatch': 34, 'count': 44}.get(placement, 31)
     assert continued.workflow.steps[:len(prefix)] == prefix
     assert old.dsl_version == 30
 

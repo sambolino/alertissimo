@@ -350,29 +350,29 @@ mappings:
   - diaSourcesList#reliability
   measurement@lsst:lasair.quality.signal_to_noise:
   - diaSourcesList#snr
-  measurement@lsst:lasair.photometry.{filter}.psf.flux:
+  measurement@lsst:lasair.photometry.{band}.psf.flux:
   - diaSourcesList#psfFlux
-  measurement@lsst:lasair.photometry.{filter}.psf.flux.error:
+  measurement@lsst:lasair.photometry.{band}.psf.flux.error:
   - diaSourcesList#psfFluxErr
-  measurement@lsst:lasair.photometry.{filter}.psf.fit_chi2:
+  measurement@lsst:lasair.photometry.{band}.psf.fit_chi2:
   - diaSourcesList#psfChi2
-  measurement@lsst:lasair.photometry.{filter}.psf.fit_log_likelihood:
+  measurement@lsst:lasair.photometry.{band}.psf.fit_log_likelihood:
   - diaSourcesList#psfLnL
-  measurement@lsst:lasair.photometry.{filter}.psf.fit_ndata:
+  measurement@lsst:lasair.photometry.{band}.psf.fit_ndata:
   - diaSourcesList#psfNdata
-  measurement@lsst:lasair.photometry.{filter}.psf.flags.failed:
+  measurement@lsst:lasair.photometry.{band}.psf.flags.failed:
   - diaSourcesList#psfFlux_flag
-  measurement@lsst:lasair.photometry.{filter}.psf.flags.edge:
+  measurement@lsst:lasair.photometry.{band}.psf.flags.edge:
   - diaSourcesList#psfFlux_flag_edge
-  measurement@lsst:lasair.photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:lasair.photometry.{band}.psf.flags.no_good_pixels:
   - diaSourcesList#psfFlux_flag_noGoodPixels
-  measurement@lsst:lasair.photometry.{filter}.aperture.flux:
+  measurement@lsst:lasair.photometry.{band}.aperture.flux:
   - diaSourcesList#apFlux
-  measurement@lsst:lasair.photometry.{filter}.aperture.flux.error:
+  measurement@lsst:lasair.photometry.{band}.aperture.flux.error:
   - diaSourcesList#apFluxErr
-  measurement@lsst:lasair.photometry.{filter}.aperture.flags.failed:
+  measurement@lsst:lasair.photometry.{band}.aperture.flags.failed:
   - diaSourcesList#apFlux_flag
-  measurement@lsst:lasair.photometry.{filter}.aperture.flags.aperture_truncated:
+  measurement@lsst:lasair.photometry.{band}.aperture.flags.aperture_truncated:
   - diaSourcesList#apFlux_flag_apertureTruncated
   measurement@lsst:lasair.image_metrics.bbox_size:
   - diaSourcesList#bboxSize
@@ -493,26 +493,26 @@ mappings:
   measurement@lsst:lasair.image_metrics.is_positive:
   - diaSourcesList#isNegative
   # DiaForcedSource difference-image psfFlux and psfFluxErr. https://sdm-schemas.lsst.io/ppdb.html
-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:lasair.forced_photometry.{band}.psf.flux:
   - diaForcedSourcesList#psfFlux
   # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
-  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:lasair.science_image.forced_photometry.{band}.psf.flux:
   - diaSourcesList#scienceFlux
   - diaForcedSourcesList#scienceFlux
-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:lasair.forced_photometry.{band}.psf.flux.error:
   - diaForcedSourcesList#psfFluxErr
-  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:lasair.science_image.forced_photometry.{band}.psf.flux.error:
   - diaSourcesList#scienceFluxErr
   - diaForcedSourcesList#scienceFluxErr
-  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.failed:
+  measurement@lsst:lasair.science_image.forced_photometry.{band}.psf.flags.failed:
   - diaSourcesList#forced_PsfFlux_flag
-  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:lasair.science_image.forced_photometry.{band}.psf.flags.edge:
   - diaSourcesList#forced_PsfFlux_flag_edge
-  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:lasair.science_image.forced_photometry.{band}.psf.flags.no_good_pixels:
   - diaSourcesList#forced_PsfFlux_flag_noGoodPixels
-  measurement@lsst:lasair.reference_image.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:lasair.reference_image.forced_photometry.{band}.psf.flux:
   - diaSourcesList#templateFlux
-  measurement@lsst:lasair.reference_image.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:lasair.reference_image.forced_photometry.{band}.psf.flux.error:
   - diaSourcesList#templateFluxErr
   measurement@lsst:lasair.identity.object_id:
   - diaSourcesList#diaObjectId
@@ -526,13 +526,13 @@ mappings:
   measurement@lsst:lasair.position.dec:
   - diaSourcesList#decl
   - diaForcedSourcesList#decl
-  measurement@lsst:lasair.photometry.{filter}:
+  measurement@lsst:lasair.photometry.{band}:
   - diaSourcesList#band
-  measurement@lsst:lasair.photometry.{filter}.upper_limit:
+  measurement@lsst:lasair.photometry.{band}.upper_limit:
   - diaSourcesList#band
-  measurement@lsst:lasair.forced_photometry.{filter}:
+  measurement@lsst:lasair.forced_photometry.{band}:
   - diaForcedSourcesList#band
-  measurement@lsst:lasair.science_image.forced_photometry.{filter}:
+  measurement@lsst:lasair.science_image.forced_photometry.{band}:
   - diaSourcesList#band
   - diaForcedSourcesList#band
   lightcurve@lsst:lasair.points.identity.source_id:
@@ -555,33 +555,33 @@ mappings:
   - diaSourcesList#reliabilityVersion
   lightcurve@lsst:lasair.points.quality.signal_to_noise:
   - diaSourcesList#snr
-  lightcurve@lsst:lasair.points.photometry.{filter}:
+  lightcurve@lsst:lasair.points.photometry.{band}:
   - diaSourcesList#band
-  lightcurve@lsst:lasair.points.photometry.{filter}.upper_limit:
+  lightcurve@lsst:lasair.points.photometry.{band}.upper_limit:
   - diaSourcesList#band
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.flux:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.flux:
   - diaSourcesList#psfFlux
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.flux.error:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.flux.error:
   - diaSourcesList#psfFluxErr
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.fit_chi2:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.fit_chi2:
   - diaSourcesList#psfChi2
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.fit_log_likelihood:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.fit_log_likelihood:
   - diaSourcesList#psfLnL
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.fit_ndata:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.fit_ndata:
   - diaSourcesList#psfNdata
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.flags.failed:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.flags.failed:
   - diaSourcesList#psfFlux_flag
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.flags.edge:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.flags.edge:
   - diaSourcesList#psfFlux_flag_edge
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.flags.no_good_pixels:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.flags.no_good_pixels:
   - diaSourcesList#psfFlux_flag_noGoodPixels
-  lightcurve@lsst:lasair.points.photometry.{filter}.aperture.flux:
+  lightcurve@lsst:lasair.points.photometry.{band}.aperture.flux:
   - diaSourcesList#apFlux
-  lightcurve@lsst:lasair.points.photometry.{filter}.aperture.flux.error:
+  lightcurve@lsst:lasair.points.photometry.{band}.aperture.flux.error:
   - diaSourcesList#apFluxErr
-  lightcurve@lsst:lasair.points.photometry.{filter}.aperture.flags.failed:
+  lightcurve@lsst:lasair.points.photometry.{band}.aperture.flags.failed:
   - diaSourcesList#apFlux_flag
-  lightcurve@lsst:lasair.points.photometry.{filter}.aperture.flags.aperture_truncated:
+  lightcurve@lsst:lasair.points.photometry.{band}.aperture.flags.aperture_truncated:
   - diaSourcesList#apFlux_flag_apertureTruncated
   lightcurve@lsst:lasair.forced_photometry_points.identity.source_id:
   - diaForcedSourcesList#diaForcedSourceId
@@ -595,11 +595,11 @@ mappings:
   - diaForcedSourcesList#timeProcessedMjdTai
   lightcurve@lsst:lasair.forced_photometry_points.time.invalidated_mjd:
   - diaForcedSourcesList#timeWithdrawnMjdTai
-  lightcurve@lsst:lasair.forced_photometry_points.forced_photometry.{filter}:
+  lightcurve@lsst:lasair.forced_photometry_points.forced_photometry.{band}:
   - diaForcedSourcesList#band
-  lightcurve@lsst:lasair.forced_photometry_points.forced_photometry.{filter}.psf.flux:
+  lightcurve@lsst:lasair.forced_photometry_points.forced_photometry.{band}.psf.flux:
   - diaForcedSourcesList#psfFlux
-  lightcurve@lsst:lasair.forced_photometry_points.forced_photometry.{filter}.psf.flux.error:
+  lightcurve@lsst:lasair.forced_photometry_points.forced_photometry.{band}.psf.flux.error:
   - diaForcedSourcesList#psfFluxErr
   crossmatch@tns:lasair.identity.object_id:
   - object#lasairData.TNS.name
@@ -730,15 +730,15 @@ mappings:
   - object#lasairData.sherlock.MagFilter
   - sherlock_position_crossmatches#MagFilter
   - sherlock_object_crossmatches#MagFilter
-  crossmatch@{producer}:lasair.photometry.{filter}:
+  crossmatch@{producer}:lasair.photometry.{band}:
   - object#lasairData.sherlock.MagFilter
   - sherlock_position_crossmatches#MagFilter
   - sherlock_object_crossmatches#MagFilter
-  crossmatch@{producer}:lasair.photometry.{filter}.mag:
+  crossmatch@{producer}:lasair.photometry.{band}.mag:
   - object#lasairData.sherlock.Mag
   - sherlock_position_crossmatches#Mag
   - sherlock_object_crossmatches#Mag
-  crossmatch@{producer}:lasair.photometry.{filter}.mag.error:
+  crossmatch@{producer}:lasair.photometry.{band}.mag.error:
   - object#lasairData.sherlock.MagErr
   - sherlock_position_crossmatches#MagErr
   - sherlock_object_crossmatches#MagErr
@@ -812,7 +812,7 @@ mappings:
   - sherlock_object_crossmatches#KErr
   - sherlock_position_crossmatches#KErr
 transforms:
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.flags.failed:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.flags.failed:
     diaSourcesList#psfFlux_flag:
       type: value_map
       map:
@@ -820,7 +820,7 @@ transforms:
         1: true
       default: null
       skip_null: true
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.flags.edge:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.flags.edge:
     diaSourcesList#psfFlux_flag_edge:
       type: value_map
       map:
@@ -828,7 +828,7 @@ transforms:
         1: true
       default: null
       skip_null: true
-  lightcurve@lsst:lasair.points.photometry.{filter}.psf.flags.no_good_pixels:
+  lightcurve@lsst:lasair.points.photometry.{band}.psf.flags.no_good_pixels:
     diaSourcesList#psfFlux_flag_noGoodPixels:
       type: value_map
       map:
@@ -842,7 +842,7 @@ transforms:
       map:
         0: null
       skip_null: true
-  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.failed:
+  measurement@lsst:lasair.science_image.forced_photometry.{band}.psf.flags.failed:
     diaSourcesList#forced_PsfFlux_flag:
       type: value_map
       map:
@@ -850,7 +850,7 @@ transforms:
         1: true
       default: null
       skip_null: true
-  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:lasair.science_image.forced_photometry.{band}.psf.flags.edge:
     diaSourcesList#forced_PsfFlux_flag_edge:
       type: value_map
       map:
@@ -858,7 +858,7 @@ transforms:
         1: true
       default: null
       skip_null: true
-  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:lasair.science_image.forced_photometry.{band}.psf.flags.no_good_pixels:
     diaSourcesList#forced_PsfFlux_flag_noGoodPixels:
       type: value_map
       map:
@@ -866,7 +866,7 @@ transforms:
         1: true
       default: null
       skip_null: true
-  measurement@lsst:lasair.photometry.{filter}.psf.flags.failed:
+  measurement@lsst:lasair.photometry.{band}.psf.flags.failed:
     diaSourcesList#psfFlux_flag:
       type: value_map
       map:
@@ -874,7 +874,7 @@ transforms:
         1: true
       default: null
       skip_null: true
-  measurement@lsst:lasair.photometry.{filter}.psf.flags.edge:
+  measurement@lsst:lasair.photometry.{band}.psf.flags.edge:
     diaSourcesList#psfFlux_flag_edge:
       type: value_map
       map:
@@ -882,7 +882,7 @@ transforms:
         1: true
       default: null
       skip_null: true
-  measurement@lsst:lasair.photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:lasair.photometry.{band}.psf.flags.no_good_pixels:
     diaSourcesList#psfFlux_flag_noGoodPixels:
       type: value_map
       map:
@@ -1131,12 +1131,12 @@ transforms:
     sherlock_object_crossmatches#rank:
       type: to_int
       skip_null: true
-  measurement@lsst:lasair.photometry.{filter}.upper_limit:
+  measurement@lsst:lasair.photometry.{band}.upper_limit:
     diaSourcesList#band:
       type: value_map
       map: {}
       default: false
-  lightcurve@lsst:lasair.points.photometry.{filter}.upper_limit:
+  lightcurve@lsst:lasair.points.photometry.{band}.upper_limit:
     diaSourcesList#band:
       type: value_map
       map: {}
@@ -1479,7 +1479,7 @@ transforms:
       skip_null: true
     object#diaObject.validityStartMjdTai:
       skip_null: true
-  crossmatch@{producer}:lasair.photometry.{filter}:
+  crossmatch@{producer}:lasair.photometry.{band}:
     object#lasairData.sherlock.MagFilter:
       requires_match: {field: lasairData.sherlock.MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
     sherlock_position_crossmatches#MagFilter:
@@ -1492,14 +1492,14 @@ transforms:
       map: {g: g, r: r, i: i, z: z, J: J, H: H, K: K, W1: W1, W2: W2, W3: W3, W4: W4}
       default: null
       skip_null: true
-  crossmatch@{producer}:lasair.photometry.{filter}.mag:
+  crossmatch@{producer}:lasair.photometry.{band}.mag:
     sherlock_position_crossmatches#Mag:
       type: to_float
       skip_null: true
     sherlock_object_crossmatches#Mag:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.photometry.{filter}.mag.error:
+  crossmatch@{producer}:lasair.photometry.{band}.mag.error:
     sherlock_position_crossmatches#MagErr:
       requires: [Mag]
       type: to_float

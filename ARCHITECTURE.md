@@ -66,6 +66,14 @@ uncertainties when assessing an association. Use the field in `where`,
 summary@alertissimo:lasair.separation.total` selects Lasair's distance
 for display order.
 
+DSL version 44 adds value quantifiers and channel-only qualifiers
+(`crossmatch@*:fink`). Value quantifiers and implicit array comparisons
+lower to count predicates with element scope. Unqualified counts and value
+quantifiers can combine matching products, with every member counted and
+completeness based on existing evidence for each collection. The photometric
+parameter is `{band}`. Saved workflows retain the earlier parameter spelling,
+extrema and non-pooling count representation.
+
 DSL version 43 accepts attached unit literals such as `2arcmin` in comparisons,
 including extrema and element conditions inside `count`. The compiler resolves
 the ontology unit for the field and uses Astropy to convert the threshold.
@@ -704,7 +712,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 43; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 44; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.

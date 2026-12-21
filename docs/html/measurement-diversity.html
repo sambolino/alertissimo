@@ -171,7 +171,7 @@ ZTF magnitudes are <code>magpsf</code> (PSF-fit on the difference image), <code>
 </ul>
 <p>Because bands are declared, a question about "every band" of a source covers the bands that source declares. A fixed band name is checked too: <code>photometry.y.psf.mag</code> on a ZTF measurement is rejected when the program is validated, and the message lists g, r and i. On Rubin <code>y</code> is valid, and a Gaia DR3 crossmatch uses Gaia's own bands.</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-Band domains are declared in <code>alertissimo/data_layer/semantic_model/ontology.yaml</code> under <code>&lt;photometry&gt;.&lt;{filter}&gt;</code>: <code>domains</code> per survey and <code>producer_domains</code> per catalogue producer (for example <code>gaia_dr3: [G, BP, RP, Grvs]</code>, <code>allwise: [W1, W2, W3, W4]</code>, <code>twomass_psc: [J, H, K]</code>, <code>gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]</code>). A producer with an empty domain carries no banded photometry. <code>for every {filter}</code> iterates the declared domain of the named producer, so the question it answers is explicit. Unbanded values keep their native label in <code>photometry.unbanded.band_label</code>.</p>
+Band domains are declared in <code>alertissimo/data_layer/semantic_model/ontology.yaml</code> under <code>&lt;photometry&gt;.&lt;{band}&gt;</code>: <code>domains</code> per survey and <code>producer_domains</code> per catalogue producer (for example <code>gaia_dr3: [G, BP, RP, Grvs]</code>, <code>allwise: [W1, W2, W3, W4]</code>, <code>twomass_psc: [J, H, K]</code>, <code>gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]</code>). A producer with an empty domain carries no banded photometry. <code>for every {band}</code> iterates the declared domain of the named producer, so the question it answers is explicit. Unbanded values keep their native label in <code>photometry.unbanded.band_label</code>.</p>
 </details><h2 id="3-time">3. Time<a class="headerlink" href="#3-time" title="Link to this section">#</a></h2>
 <p>Astronomers count days with the <strong>Modified Julian Date</strong> (MJD): days since midnight on 17 November 1858, with fractions for the time of day. MJD 60083.323 is 19 May 2023 at 07:45, when ZTF first detected SN 2023ixf. Some brokers report the plain Julian Date instead, which is MJD + 2,400,000.5.</p>
 <p>Clocks differ too. ZTF times are in <strong>UTC</strong>, civil time, which occasionally inserts a leap second to keep in step with the Earth's rotation. Rubin times are in <strong>TAI</strong>, atomic time, which never does. Since 2017 TAI has run 37 seconds ahead of UTC. For a transient that changes over hours, 37 seconds rarely matters. For a fast flare, or for ordering observations from two surveys, it does.</p>
@@ -235,7 +235,7 @@ ZTF <code>jd</code> (UTC) maps to <code>time.mjd</code> as JD − 2400000.5; Rub
 </tr>
 <tr>
 <td>ALeRCE ZTF</td>
-<td><code>photometry.{filter}.feature</code></td>
+<td><code>photometry.{band}.feature</code></td>
 <td>86</td>
 <td><code>27.5.7a32.dev1</code></td>
 </tr>
@@ -253,7 +253,7 @@ ZTF <code>jd</code> (UTC) maps to <code>time.mjd</code> as JD − 2400000.5; Rub
 </tr>
 <tr>
 <td>ALeRCE LSST</td>
-<td><code>photometry.{filter}.feature</code></td>
+<td><code>photometry.{band}.feature</code></td>
 <td>81</td>
 <td><code>27.9.0</code></td>
 </tr>
@@ -271,13 +271,13 @@ ZTF <code>jd</code> (UTC) maps to <code>time.mjd</code> as JD − 2400000.5; Rub
 </tr>
 <tr>
 <td>ANTARES ZTF</td>
-<td><code>photometry.{filter}.feature</code></td>
+<td><code>photometry.{band}.feature</code></td>
 <td>78</td>
 <td></td>
 </tr>
 <tr>
 <td>ANTARES LSST</td>
-<td><code>photometry.{filter}.feature</code></td>
+<td><code>photometry.{band}.feature</code></td>
 <td>61</td>
 <td></td>
 </tr>

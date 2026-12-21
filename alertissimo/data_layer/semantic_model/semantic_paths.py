@@ -316,7 +316,7 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
         return None
     if (producer == "allwise" and channel in (None, "antares")
         and (workflow_version is None or workflow_version < 19)):
-        match = re.fullmatch(r"photometry\.(W[1-4]|\{filter\})\.mag(\.error)?", tail, flags=re.IGNORECASE)
+        match = re.fullmatch(r"photometry\.(W[1-4]|\{(?:band|filter)\})\.mag(\.error)?", tail, flags=re.IGNORECASE)
         if match:
             band = match[1] if match[1].startswith("{") else match[1].upper()
             return head + ".photometry." + band + ".psf.mag" + (match[2] or ""), 19
@@ -489,8 +489,8 @@ class SemanticPathModel:
                 if stack[-1][1].parameter is None:
                     raise ValueError("domains belong to an ontology path parameter")
                 kind = line.strip()[:-1]
-                if kind == "producer_domains" and stack[-1][1].parameter != "filter":
-                    raise ValueError("producer_domains belong to a filter parameter")
+                if kind == "producer_domains" and stack[-1][1].parameter != "band":
+                    raise ValueError("producer_domains belong to a band parameter")
                 domain_owner = (indent, stack[-1][1], kind)
                 continue
             reference = _REFERENCE.match(line)
@@ -642,14 +642,14 @@ class SemanticPathModel:
         """Check fixed filter values against the applicable authored domains."""
         bands = tuple(dict.fromkeys(
             prefix.rsplit(".", 1)[-1] for prefix, parameter in self.parameter_scopes(semantic_path)
-            if parameter == "filter" and not prefix.rsplit(".", 1)[-1].startswith("{")
+            if parameter == "band" and not prefix.rsplit(".", 1)[-1].startswith("{")
         ))
         if not bands:
             return
         head = semantic_path.partition(".")[0]
         noun, _, qualifier = head.partition("@")
         producer = qualifier.partition(":")[0]
-        parameter_path = "photometry.{filter}"
+        parameter_path = "photometry.{band}"
         if noun == "crossmatch":
             if not producer:
                 return

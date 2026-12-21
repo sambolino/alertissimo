@@ -239,7 +239,7 @@
 #
 #   Put transforms in mapping files, not in semantic paths. Examples: convert JD
 #   to MJD in the adapter before mapping to time.mjd; convert degrees to arcsec
-#   before mapping to separation.total; bind fid to {filter} explicitly.
+#   before mapping to separation.total; bind fid to {band} explicitly.
 #
 #   Use data_product for cutouts, files, stamps, embedded payloads, and archive
 #   artifacts. FITS, VOTable, HDF5, CSV, image/fits, base64, and similar values
@@ -717,7 +717,7 @@ levels:
       description: "Native band label, when supplied without an established filter identity"
     [magnitude_system]:
       description: "Magnitude system of the unbanded measurement, when established"
-  <{filter}>:
+  <{band}>:
     level: L1, L6
     description: "Bandpass filter"
     domains:
@@ -1242,7 +1242,7 @@ levels:
     unit: mag
 
   # Filter-specific calibration parameters
-  <{filter}>:
+  <{band}>:
     [zero_point]:
       description: "Zero point for this filter"
       unit: mag
@@ -1923,7 +1923,7 @@ levels:
   $ref: <flags>(L0)
   $ref: <provenance>
   <photometry>:
-    <{filter}>:
+    <{band}>:
       <feature>:
         description: "Native feature of this photometric band; extractor and version are provenance"
         [{name}]:
@@ -2043,7 +2043,7 @@ levels:
   
 <_feature_vector_point>:
   $ref: <_time_series_point>
-  [{filter}]:
+  [{band}]:
     description: "Feature-vector value for this filter"
 
 <_color_point>:
@@ -2135,7 +2135,7 @@ levels:
   [filter_counts]:
     description: "Alert or record counts per filter"
     type: object
-    [{filter}]:
+    [{band}]:
       description: "Alert or record count for this filter"
       type: integer
   [alert_count]:

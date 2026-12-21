@@ -75,19 +75,19 @@ mappings:
   measurement@ztf:fink.position.distance_to_edge:
   - objects#i:mindtoedge
   - anomaly#i:mindtoedge
-  measurement@ztf:fink.photometry.{filter}:
+  measurement@ztf:fink.photometry.{band}:
   - objects#i:fid
   - conesearch#i:fid
   - latests#i:fid
   - sso#i:fid
   - anomaly#i:fid
-  measurement@ztf:fink.photometry.{filter}.psf.mag:
+  measurement@ztf:fink.photometry.{band}.psf.mag:
   - objects#i:magpsf
   - conesearch#i:magpsf
   - latests#i:magpsf
   - sso#i:magpsf
   - anomaly#i:magpsf
-  measurement@ztf:fink.photometry.{filter}.psf.mag.error:
+  measurement@ztf:fink.photometry.{band}.psf.mag.error:
   - objects#i:sigmapsf
   - conesearch#i:sigmapsf
   - sso#i:sigmapsf
@@ -99,41 +99,41 @@ mappings:
   - latests#i:jd
   - sso#i:jd
   - anomaly#i:jd
-  measurement@ztf:fink.photometry.{filter}.limit.mag:
+  measurement@ztf:fink.photometry.{band}.limit.mag:
   - objects#i:diffmaglim
   - sso#i:diffmaglim
   - latests#i:diffmaglim
   - anomaly#i:diffmaglim
-  measurement@ztf:fink.photometry.{filter}.limit.mag_offset_from_limit:
+  measurement@ztf:fink.photometry.{band}.limit.mag_offset_from_limit:
   - objects#i:magfromlim
   - anomaly#i:magfromlim
-  measurement@ztf:fink.calibration.{filter}.zero_point:
+  measurement@ztf:fink.calibration.{band}.zero_point:
   - objects#i:magzpsci
   - sso#i:magzpsci
   - latests#i:magzpsci
   - anomaly#i:magzpsci
-  measurement@ztf:fink.calibration.{filter}.zero_point_rms:
+  measurement@ztf:fink.calibration.{band}.zero_point_rms:
   - objects#i:magzpscirms
   - anomaly#i:magzpscirms
-  measurement@ztf:fink.calibration.{filter}.zero_point_uncertainty:
+  measurement@ztf:fink.calibration.{band}.zero_point_uncertainty:
   - objects#i:magzpsciunc
   - anomaly#i:magzpsciunc
   measurement@ztf:fink.time.exposure:
   - objects#i:exptime
   - anomaly#i:exptime
-  measurement@ztf:fink.photometry.{filter}.aperture.mag:
+  measurement@ztf:fink.photometry.{band}.aperture.mag:
   - objects#i:magap
   - anomaly#i:magap
-  measurement@ztf:fink.photometry.{filter}.aperture.large.mag:
+  measurement@ztf:fink.photometry.{band}.aperture.large.mag:
   - objects#i:magapbig
   - anomaly#i:magapbig
-  measurement@ztf:fink.photometry.{filter}.aperture.mag.error:
+  measurement@ztf:fink.photometry.{band}.aperture.mag.error:
   - objects#i:sigmagap
   - anomaly#i:sigmagap
-  measurement@ztf:fink.photometry.{filter}.aperture.large.mag.error:
+  measurement@ztf:fink.photometry.{band}.aperture.large.mag.error:
   - objects#i:sigmagapbig
   - anomaly#i:sigmagapbig
-  measurement@ztf:fink.photometry.{filter}.mag_minus_psf:
+  measurement@ztf:fink.photometry.{band}.mag_minus_psf:
   - objects#i:magdiff
   - anomaly#i:magdiff
   measurement@ztf:fink.quality.real_bogus:
@@ -147,7 +147,7 @@ mappings:
   - sso#i:rb
   - latests#i:rb
   - anomaly#i:rb
-  measurement@ztf:fink.photometry.{filter}.psf.fit_chi2:
+  measurement@ztf:fink.photometry.{band}.psf.fit_chi2:
   - objects#i:chipsf
   - sso#i:chipsf
   - latests#i:chipsf
@@ -246,7 +246,7 @@ mappings:
   - sso#i:isdiffpos
   - latests#i:isdiffpos
   - anomaly#i:isdiffpos
-  measurement@ztf:fink.photometry.{filter}.upper_limit:
+  measurement@ztf:fink.photometry.{band}.upper_limit:
   - objects#d:tag
   measurement@ztf:fink.image_metrics.nbad_pixels:
   - objects#i:nbad
@@ -298,12 +298,12 @@ mappings:
   - sso#i:jdendhist
   - latests#i:jdendhist
   - anomaly#i:jdendhist
-  measurement@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag:
+  measurement@ztf:fink.reference_image.nearest_source.photometry.{band}.mag:
   - objects#i:magnr
   - sso#i:magnr
   - latests#i:magnr
   - anomaly#i:magnr
-  measurement@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag.error:
+  measurement@ztf:fink.reference_image.nearest_source.photometry.{band}.mag.error:
   - objects#i:sigmagnr
   - sso#i:sigmagnr
   - latests#i:sigmagnr
@@ -326,10 +326,10 @@ mappings:
   summary@ztf:fink.coverage_count:
   - objects#i:ncovhist
   - anomaly#i:ncovhist
-  measurement@ztf:fink.calibration.{filter}.color_coefficient:
+  measurement@ztf:fink.calibration.{band}.color_coefficient:
   - objects#i:clrcoeff
   - anomaly#i:clrcoeff
-  measurement@ztf:fink.calibration.{filter}.color_coefficient_uncertainty:
+  measurement@ztf:fink.calibration.{band}.color_coefficient_uncertainty:
   - objects#i:clrcounc
   - anomaly#i:clrcounc
   measurement@ztf:fink.calibration.nmatches:
@@ -341,7 +341,7 @@ mappings:
   measurement@ztf:fink.calibration.color_rms:
   - objects#i:clrrms
   - anomaly#i:clrrms
-  measurement@ztf:fink.calibration.{filter}.zero_point_covariance:
+  measurement@ztf:fink.calibration.{band}.zero_point_covariance:
   - objects#i:zpclrcov
   - anomaly#i:zpclrcov
   measurement@ztf:fink.calibration.zp_median:
@@ -367,10 +367,10 @@ mappings:
   - latests#v:constellation
   - sso#v:constellation
   - anomaly#v:constellation
-  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate:
+  lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate:
   - objects#v:rate
   - latests#v:rate
-  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
+  lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate.error:
   - objects#v:sigma(rate)
   - latests#v:sigma(rate)
   classification@fink.best.class:
@@ -614,7 +614,7 @@ mappings:
   - sso#i:sgscore1
   - latests#i:sgscore1
   - anomaly#i:sgscore1
-  lightcurve@fink.magnitude_rate_points.photometry.{filter}:
+  lightcurve@fink.magnitude_rate_points.photometry.{band}:
   - objects#i:fid
   - latests#i:fid
   classification@tns:fink.best.class:
@@ -824,35 +824,35 @@ mappings:
   lightcurve@fink.color_points.identity.source_id:
   - objects#i:candid
   - latests#i:candid
-  lightcurve@ztf:fink.points.photometry.{filter}:
+  lightcurve@ztf:fink.points.photometry.{band}:
   - objects#i:fid
-  lightcurve@ztf:fink.points.photometry.{filter}.psf.mag:
+  lightcurve@ztf:fink.points.photometry.{band}.psf.mag:
   - objects#i:magpsf
-  lightcurve@ztf:fink.points.photometry.{filter}.psf.mag.error:
+  lightcurve@ztf:fink.points.photometry.{band}.psf.mag.error:
   - objects#i:sigmapsf
   lightcurve@ztf:fink.points.time.mjd:
   - objects#i:jd
-  lightcurve@ztf:fink.points.photometry.{filter}.limit.mag:
+  lightcurve@ztf:fink.points.photometry.{band}.limit.mag:
   - objects#i:diffmaglim
-  lightcurve@ztf:fink.points.photometry.{filter}.limit.mag_offset_from_limit:
+  lightcurve@ztf:fink.points.photometry.{band}.limit.mag_offset_from_limit:
   - objects#i:magfromlim
   lightcurve@ztf:fink.points.time.exposure:
   - objects#i:exptime
-  lightcurve@ztf:fink.points.photometry.{filter}.aperture.mag:
+  lightcurve@ztf:fink.points.photometry.{band}.aperture.mag:
   - objects#i:magap
-  lightcurve@ztf:fink.points.photometry.{filter}.aperture.large.mag:
+  lightcurve@ztf:fink.points.photometry.{band}.aperture.large.mag:
   - objects#i:magapbig
-  lightcurve@ztf:fink.points.photometry.{filter}.aperture.mag.error:
+  lightcurve@ztf:fink.points.photometry.{band}.aperture.mag.error:
   - objects#i:sigmagap
-  lightcurve@ztf:fink.points.photometry.{filter}.aperture.large.mag.error:
+  lightcurve@ztf:fink.points.photometry.{band}.aperture.large.mag.error:
   - objects#i:sigmagapbig
-  lightcurve@ztf:fink.points.photometry.{filter}.mag_minus_psf:
+  lightcurve@ztf:fink.points.photometry.{band}.mag_minus_psf:
   - objects#i:magdiff
   lightcurve@ztf:fink.points.quality.real_bogus:
   - objects#i:drb
   lightcurve@ztf:fink.points.quality.rf_real_bogus:
   - objects#i:rb
-  lightcurve@ztf:fink.points.photometry.{filter}.psf.fit_chi2:
+  lightcurve@ztf:fink.points.photometry.{band}.psf.fit_chi2:
   - objects#i:chipsf
   lightcurve@ztf:fink.points.quality.real_bogus.version:
   - objects#i:drbversion
@@ -882,34 +882,34 @@ mappings:
   - objects#i:tooflag
   lightcurve@ztf:fink.points.provenance.producer.rcid:
   - objects#i:rcid
-  lightcurve@ztf:fink.points.photometry.{filter}.upper_limit:
+  lightcurve@ztf:fink.points.photometry.{band}.upper_limit:
   - objects#d:tag
   lightcurve@ztf:fink.points.identity.source_id:
   - objects#i:candid
   lightcurve@ztf:fink.points.provenance.channel.science_version:
   - objects#i:fink_science_version
   # Independent Fink science module; never a fallback for query-time v:rate.
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}:
   - objects#i:fid
   - sso#i:fid
   - latests#i:fid
   - anomaly#i:fid
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate:
   - objects#d:mag_rate
   - sso#d:mag_rate
   - latests#d:mag_rate
   - anomaly#d:mag_rate
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate.error:
   - objects#d:sigma_rate
   - sso#d:sigma_rate
   - latests#d:sigma_rate
   - anomaly#d:sigma_rate
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate_lower_percentile:
   - objects#d:lower_rate
   - sso#d:lower_rate
   - latests#d:lower_rate
   - anomaly#d:lower_rate
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate_upper_percentile:
   - objects#d:upper_rate
   - sso#d:upper_rate
   - latests#d:upper_rate
@@ -1601,7 +1601,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}:
+  measurement@ztf:fink.photometry.{band}:
     objects#i:fid:
       type: value_map
       map:
@@ -1657,7 +1657,7 @@ transforms:
         '3': i
       default: null
       skip_null: true
-  lightcurve@fink.magnitude_rate_points.photometry.{filter}:
+  lightcurve@fink.magnitude_rate_points.photometry.{band}:
     objects#i:fid:
       type: value_map
       map:
@@ -2816,7 +2816,7 @@ transforms:
       skip_null: true
     anomaly#i:mindtoedge:
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.psf.mag:
+  measurement@ztf:fink.photometry.{band}.psf.mag:
     objects#i:magpsf:
       skip_null: true
     conesearch#i:magpsf:
@@ -2827,7 +2827,7 @@ transforms:
       skip_null: true
     anomaly#i:magpsf:
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.psf.mag.error:
+  measurement@ztf:fink.photometry.{band}.psf.mag.error:
     objects#i:sigmapsf:
       skip_null: true
     conesearch#i:sigmapsf:
@@ -2838,7 +2838,7 @@ transforms:
       skip_null: true
     anomaly#i:sigmapsf:
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.limit.mag:
+  measurement@ztf:fink.photometry.{band}.limit.mag:
     objects#i:diffmaglim:
       skip_null: true
     sso#i:diffmaglim:
@@ -2847,12 +2847,12 @@ transforms:
       skip_null: true
     anomaly#i:diffmaglim:
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.limit.mag_offset_from_limit:
+  measurement@ztf:fink.photometry.{band}.limit.mag_offset_from_limit:
     objects#i:magfromlim:
       skip_null: true
     anomaly#i:magfromlim:
       skip_null: true
-  measurement@ztf:fink.calibration.{filter}.zero_point:
+  measurement@ztf:fink.calibration.{band}.zero_point:
     objects#i:magzpsci:
       skip_null: true
     sso#i:magzpsci:
@@ -2861,12 +2861,12 @@ transforms:
       skip_null: true
     anomaly#i:magzpsci:
       skip_null: true
-  measurement@ztf:fink.calibration.{filter}.zero_point_rms:
+  measurement@ztf:fink.calibration.{band}.zero_point_rms:
     objects#i:magzpscirms:
       skip_null: true
     anomaly#i:magzpscirms:
       skip_null: true
-  measurement@ztf:fink.calibration.{filter}.zero_point_uncertainty:
+  measurement@ztf:fink.calibration.{band}.zero_point_uncertainty:
     objects#i:magzpsciunc:
       skip_null: true
     anomaly#i:magzpsciunc:
@@ -2876,27 +2876,27 @@ transforms:
       skip_null: true
     anomaly#i:exptime:
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.aperture.mag:
+  measurement@ztf:fink.photometry.{band}.aperture.mag:
     objects#i:magap:
       skip_null: true
     anomaly#i:magap:
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.aperture.large.mag:
+  measurement@ztf:fink.photometry.{band}.aperture.large.mag:
     objects#i:magapbig:
       skip_null: true
     anomaly#i:magapbig:
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.aperture.mag.error:
+  measurement@ztf:fink.photometry.{band}.aperture.mag.error:
     objects#i:sigmagap:
       skip_null: true
     anomaly#i:sigmagap:
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.aperture.large.mag.error:
+  measurement@ztf:fink.photometry.{band}.aperture.large.mag.error:
     objects#i:sigmagapbig:
       skip_null: true
     anomaly#i:sigmagapbig:
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.mag_minus_psf:
+  measurement@ztf:fink.photometry.{band}.mag_minus_psf:
     objects#i:magdiff:
       skip_null: true
     anomaly#i:magdiff:
@@ -2921,7 +2921,7 @@ transforms:
       skip_null: true
     anomaly#i:rb:
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.psf.fit_chi2:
+  measurement@ztf:fink.photometry.{band}.psf.fit_chi2:
     objects#i:chipsf:
       skip_null: true
     sso#i:chipsf:
@@ -3108,7 +3108,7 @@ transforms:
         '0': false
       default: null
       skip_null: true
-  measurement@ztf:fink.photometry.{filter}.upper_limit:
+  measurement@ztf:fink.photometry.{band}.upper_limit:
     objects#d:tag:
       type: value_map
       map:
@@ -3172,7 +3172,7 @@ transforms:
       skip_null: true
     anomaly#i:ndethist:
       skip_null: true
-  measurement@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag:
+  measurement@ztf:fink.reference_image.nearest_source.photometry.{band}.mag:
     objects#i:magnr:
       skip_null: true
     sso#i:magnr:
@@ -3181,7 +3181,7 @@ transforms:
       skip_null: true
     anomaly#i:magnr:
       skip_null: true
-  measurement@ztf:fink.reference_image.nearest_source.photometry.{filter}.mag.error:
+  measurement@ztf:fink.reference_image.nearest_source.photometry.{band}.mag.error:
     objects#i:sigmagnr:
       skip_null: true
     sso#i:sigmagnr:
@@ -3210,12 +3210,12 @@ transforms:
       skip_null: true
     anomaly#i:ncovhist:
       skip_null: true
-  measurement@ztf:fink.calibration.{filter}.color_coefficient:
+  measurement@ztf:fink.calibration.{band}.color_coefficient:
     objects#i:clrcoeff:
       skip_null: true
     anomaly#i:clrcoeff:
       skip_null: true
-  measurement@ztf:fink.calibration.{filter}.color_coefficient_uncertainty:
+  measurement@ztf:fink.calibration.{band}.color_coefficient_uncertainty:
     objects#i:clrcounc:
       skip_null: true
     anomaly#i:clrcounc:
@@ -3235,7 +3235,7 @@ transforms:
       skip_null: true
     anomaly#i:clrrms:
       skip_null: true
-  measurement@ztf:fink.calibration.{filter}.zero_point_covariance:
+  measurement@ztf:fink.calibration.{band}.zero_point_covariance:
     objects#i:zpclrcov:
       skip_null: true
     anomaly#i:zpclrcov:
@@ -3281,12 +3281,12 @@ transforms:
       skip_null: true
     anomaly#v:constellation:
       skip_null: true
-  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate:
+  lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate:
     objects#v:rate:
       skip_null: true
     latests#v:rate:
       skip_null: true
-  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
+  lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate.error:
     objects#v:sigma(rate):
       skip_null: true
     latests#v:sigma(rate):
@@ -3650,7 +3650,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}:
+  lightcurve@ztf:fink.points.photometry.{band}:
     objects#i:fid:
       type: value_map
       map:
@@ -3662,38 +3662,38 @@ transforms:
         '3': i
       default: null
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.psf.mag:
+  lightcurve@ztf:fink.points.photometry.{band}.psf.mag:
     objects#i:magpsf:
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.psf.mag.error:
+  lightcurve@ztf:fink.points.photometry.{band}.psf.mag.error:
     objects#i:sigmapsf:
       skip_null: true
   lightcurve@ztf:fink.points.time.mjd:
     objects#i:jd:
       type: jd_to_mjd
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.limit.mag:
+  lightcurve@ztf:fink.points.photometry.{band}.limit.mag:
     objects#i:diffmaglim:
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.limit.mag_offset_from_limit:
+  lightcurve@ztf:fink.points.photometry.{band}.limit.mag_offset_from_limit:
     objects#i:magfromlim:
       skip_null: true
   lightcurve@ztf:fink.points.time.exposure:
     objects#i:exptime:
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.aperture.mag:
+  lightcurve@ztf:fink.points.photometry.{band}.aperture.mag:
     objects#i:magap:
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.aperture.large.mag:
+  lightcurve@ztf:fink.points.photometry.{band}.aperture.large.mag:
     objects#i:magapbig:
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.aperture.mag.error:
+  lightcurve@ztf:fink.points.photometry.{band}.aperture.mag.error:
     objects#i:sigmagap:
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.aperture.large.mag.error:
+  lightcurve@ztf:fink.points.photometry.{band}.aperture.large.mag.error:
     objects#i:sigmagapbig:
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.mag_minus_psf:
+  lightcurve@ztf:fink.points.photometry.{band}.mag_minus_psf:
     objects#i:magdiff:
       skip_null: true
   lightcurve@ztf:fink.points.quality.real_bogus:
@@ -3702,7 +3702,7 @@ transforms:
   lightcurve@ztf:fink.points.quality.rf_real_bogus:
     objects#i:rb:
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.psf.fit_chi2:
+  lightcurve@ztf:fink.points.photometry.{band}.psf.fit_chi2:
     objects#i:chipsf:
       skip_null: true
   lightcurve@ztf:fink.points.quality.real_bogus.version:
@@ -3747,7 +3747,7 @@ transforms:
   lightcurve@ztf:fink.points.provenance.producer.rcid:
     objects#i:rcid:
       skip_null: true
-  lightcurve@ztf:fink.points.photometry.{filter}.upper_limit:
+  lightcurve@ztf:fink.points.photometry.{band}.upper_limit:
     objects#d:tag:
       type: value_map
       map:
@@ -3765,7 +3765,7 @@ transforms:
     objects#i:fink_science_version:
       skip_null: true
   # d:delta_time is positive elapsed days; ontology time.delta is earlier minus primary.
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}:
     objects#i:fid:
       skip_null: true
       requires: [d:mag_rate]
@@ -3786,7 +3786,7 @@ transforms:
       requires: [d:mag_rate]
       type: value_map
       map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate:
     objects#d:mag_rate:
       skip_null: true
       requires: [d:mag_rate]
@@ -3807,7 +3807,7 @@ transforms:
       requires: [d:mag_rate]
       type: value_map
       map: {"nan": null, "None": null}
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate.error:
     objects#d:sigma_rate:
       skip_null: true
       requires: [d:mag_rate]
@@ -3828,7 +3828,7 @@ transforms:
       requires: [d:mag_rate]
       type: value_map
       map: {"nan": null, "None": null}
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate_lower_percentile:
     objects#d:lower_rate:
       skip_null: true
       requires: [d:mag_rate]
@@ -3849,7 +3849,7 @@ transforms:
       requires: [d:mag_rate]
       type: value_map
       map: {"nan": null, "None": null}
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate_upper_percentile:
     objects#d:upper_rate:
       skip_null: true
       requires: [d:mag_rate]

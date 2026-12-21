@@ -836,7 +836,7 @@ def _detection_collection_evidence(run, results, portfolios, before_step, graph,
                         continue
                     for collection, bands in call.delivered_bands:
                         product, _, path = collection.partition(".")
-                        domain = _collection_paths().parameter_domain(collection + ".photometry.{filter}", plan.origin)
+                        domain = _collection_paths().parameter_domain(collection + ".photometry.{band}", plan.origin)
                         if domain is None or any(item[1] not in domain for item in expected):
                             continue
                         mapped = tuple(field for field in call.outputs if field.payload_key == proof.payload
@@ -849,10 +849,10 @@ def _detection_collection_evidence(run, results, portfolios, before_step, graph,
                             and other.raw_ref == field.raw_ref for other in call.outputs) for field in mapped):
                             continue
                         relative = {field.relative_field_path[len(path) + 1:] for field in mapped
-                                    if not field.relative_field_path.endswith("{filter}")}
+                                    if not field.relative_field_path.endswith("{band}")}
 
                         def projected(fields, band):
-                            paths = {field.replace("{filter}", band) for field in relative}
+                            paths = {field.replace("{band}", band) for field in relative}
                             return tuple(sorted((key, value) for key, value in fields.items() if key in paths))
 
                         records = tuple(r for r in portfolio.records if r.semantic_type == product and path in r.fields)

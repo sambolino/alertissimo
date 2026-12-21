@@ -485,7 +485,7 @@ witnesses can still disprove a claim.
 existing semantic-model, expression/IR, evaluator and planner owners. Count/min/max,
 any/every, exact NOT duality, serialization, continuation and compatibility have
 accepted regressions. The instruction accounting records each requirement's status.
-Use `{filter}`/`{output}`, relative paths and `where for …: (...)`; no second variable
+Use `{band}`/`{output}`, relative paths and `where for …: (...)`; no second variable
 notation or ordinary-case aliases were introduced.
 
 **Remaining limits:** initial acquisition still needs an admitted population and

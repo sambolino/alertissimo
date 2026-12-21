@@ -58,7 +58,7 @@ from alertissimo.orchestration.ir import (
 )
 from alertissimo.orchestration.ir.models import (
     CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, DELIVERY_LANGUAGE_VERSION, SUMMARY_RETRIEVAL_VERSION,
-    UNIT_LITERAL_VERSION, WITH_AND_COUNT_VERSION,
+    UNIT_LITERAL_VERSION, VALUE_QUANTIFICATION_VERSION, WITH_AND_COUNT_VERSION,
 )
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
@@ -68,7 +68,9 @@ from .capability_validation import (
     validate_surface_capabilities,
 )
 from .fragment import fragment_surface_context
-from .predicate_lowering import PredicateLoweringError, UnitLiteralError, lower_expression_predicate
+from .predicate_lowering import (
+    PredicateLoweringError, UnitLiteralError, ValueQuantifierDeferred, lower_expression_predicate,
+)
 from .surface import (
     ConfirmClause,
     Duration,
@@ -256,6 +258,7 @@ def _semantic_predicate(
     scoped_noun: str | None = None,
     scoped_producer: str | None = None,
     scoped_channel: str | None = None,
+    before_latest: bool = False,
 ) -> Predicate:
     try:
         return lower_expression_predicate(
@@ -264,7 +267,10 @@ def _semantic_predicate(
             scoped_noun=scoped_noun,
             scoped_producer=scoped_producer,
             scoped_channel=scoped_channel,
+            before_latest=before_latest,
         )
+    except ValueQuantifierDeferred as exc:
+        raise SurfaceLoweringError(str(exc), code="deferred_capability", clause_index=clause_index) from exc
     except PredicateLoweringError as exc:
         raise SurfaceLoweringError(
             str(exc),
@@ -280,6 +286,7 @@ def _scoped_requirement_predicate(
     noun: str,
     record_types: frozenset[str],
     clause_index: int,
+    before_latest: bool = False,
 ) -> Predicate | None:
     if clause.brokers:
         alternatives = tuple(dict.fromkeys(
@@ -287,7 +294,7 @@ def _scoped_requirement_predicate(
             for requirement in clause.broker_requirements()
             for predicate in [_scoped_requirement_predicate(
                 surface, requirement, noun=noun, record_types=record_types,
-                clause_index=clause_index,
+                clause_index=clause_index, before_latest=before_latest,
             )]
             if predicate is not None
         ))
@@ -304,6 +311,7 @@ def _scoped_requirement_predicate(
             scoped_noun=noun,
             scoped_producer=clause.source,
             scoped_channel=clause.via or surface.candidates.broker,
+            before_latest=before_latest,
         )
         for expression in clause.predicates
     ]
@@ -668,14 +676,15 @@ def _candidate_search(
 ) -> tuple[SemanticSearchStep | ConeSearchStep, frozenset[int]]:
     """Compile candidate-scope constraints into one semantic search operation."""
 
-    first_filter = _first_filter_index(surface)
+    initial_clauses = surface.clauses[:_first_filter_index(surface)]
+    before_latest = any(isinstance(clause, LatestClause) for clause in initial_clauses)
     inside: tuple[int, InsideClause] | None = None
     within: tuple[int, WithinClause] | None = None
     latest: tuple[int, LatestClause] | None = None
     predicates: list[Predicate] = []
     consumed: set[int] = set()
 
-    for index, clause in enumerate(surface.clauses[:first_filter]):
+    for index, clause in enumerate(initial_clauses):
         if isinstance(clause, InsideClause):
             if inside is not None:
                 raise SurfaceLoweringError(
@@ -708,7 +717,7 @@ def _candidate_search(
                 _semantic_predicate(
                     clause.condition,
                     record_types=record_types,
-                    clause_index=index,
+                    clause_index=index, before_latest=before_latest,
                 )
             )
             consumed.add(index)
@@ -725,7 +734,7 @@ def _candidate_search(
                 clause,
                 noun=noun,
                 record_types=record_types,
-                clause_index=index,
+                clause_index=index, before_latest=before_latest,
             )
             if scoped is not None:
                 predicates.append(scoped)
@@ -1782,7 +1791,7 @@ def _lower_fragment_intent(
     steps.extend(delivery)
     try:
         from alertissimo.orchestration.ir.predicates import (
-            _collection_paths, contains_unit_literal, iter_quantifiers, uses_extended_count_scope,
+            _collection_paths, contains_unit_literal, iter_quantifiers, uses_extended_count_scope, uses_value_quantification,
         )
         paths = semantic_paths if hasattr(semantic_paths, "parameter_scopes") else _collection_paths()
 
@@ -1848,6 +1857,13 @@ def _lower_fragment_intent(
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
             dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, contest_version,
+                            VALUE_QUANTIFICATION_VERSION if (
+                                any(uses_value_quantification(getattr(step, "predicate", None)) for step in new_steps)
+                                or any("@*:" in condition for clause in context.clauses for condition in (
+                                    (clause.condition,) if isinstance(clause, FilterClause)
+                                    else clause.predicates if isinstance(clause, RequirementClause) else ()))
+                                or any("@*:" in key.expression for key in view.order_by or ())
+                            ) else 1,
                             UNIT_LITERAL_VERSION if any(contains_unit_literal(getattr(step, "predicate", None))
                                                         for step in new_steps) else 1,
                             DELIVERY_LANGUAGE_VERSION if delivery else 1,

@@ -707,7 +707,7 @@ The natural plate bands Fpg/Jpg/Npg are preserved, without an AB/Johnson convers
 The declared producer domain is <code>[U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]</code>, independent
 of candidate survey and delivered values. J/H/K are unfilled placeholders in the
 checked export documentation and null in every reviewed row; they stay unknown.
-An unrestricted numerical <code>for every {filter}</code> and its negation both remain
+An unrestricted numerical <code>for every {band}</code> and its negation both remain
 unknown on these rows. Explicit <code>[Fpg, Jpg]</code> examples use the existing quantifier
 form; version 22 also preserves literal band spelling such as <code>photometry.Fpg.mag</code>.</p>
 <p>Native morphology codes include zero (star) on ZTF and three (non-star) on LSST.
@@ -861,13 +861,13 @@ inventory remains pass 1c; no additional specialist fields are promoted.</p>
   stays empty; none supplies a transient headline or default confirmation vote.</li>
 </ul>
 <p>The producer domain is <code>[J, H, K]</code>, independent of candidate survey and observed
-data. Public offline queries use <code>{filter}</code> with that explicit restriction,
+data. Public offline queries use <code>{band}</code> with that explicit restriction,
 deliberately selecting those bands. Version 22 also admits exact-case literals.
 They execute
 one ID lookup, reuse its catalogue material and replay/continue without calls.</p>
 <h3 id="allwise-aperture-upper-limits-and-sigra-review">AllWISE aperture upper limits and sigra review<a class="headerlink" href="#allwise-aperture-upper-limits-and-sigra-review" title="Link to this section">#</a></h3>
-<p><code>photometry.{filter}.upper_limit</code> is clarified to describe the band's primary
-measurement. The new generic <code>photometry.{filter}.aperture.upper_limit</code> describes
+<p><code>photometry.{band}.upper_limit</code> is clarified to describe the band's primary
+measurement. The new generic <code>photometry.{band}.aperture.upper_limit</code> describes
 the aperture measurement independently. On both ANTARES pairs, AllWISE maps it
 from <code>w?flg</code> bit 32, documented as the standard-aperture 95% brightness upper-limit
 flag in the <a href="https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html">AllWISE supplement</a>.
@@ -996,8 +996,8 @@ The pass-1c report remains the field-by-field accepted subset.</p>
   <code>ph_qual</code> supplies per-band <code>upper_limit</code>; the source's <code>classification.best</code>
   stays empty and none of this supplies a transient headline.</li>
 </ul>
-<p>Only two new ontology leaves are needed: <code>photometry.{filter}.psf.reduced_chi2</code>
-(dimensionless reduced fit χ²) and <code>photometry.{filter}.variability.flag</code> (a native
+<p>Only two new ontology leaves are needed: <code>photometry.{band}.psf.reduced_chi2</code>
+(dimensionless reduced fit χ²) and <code>photometry.{band}.variability.flag</code> (a native
 per-band variability flag). Their descriptions define generic concepts. Native
 instrumental flux, ecliptic coordinates, aperture magnitudes and their metadata
 already have approved homes.</p>
@@ -1069,8 +1069,8 @@ unknown; they never acquire survey-band fallback or vacuous truth.</p>
 <code>photometry.G.mag</code> address the native fields. Explicit restrictions remain useful
 when deliberately selecting several bands:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>with crossmatch from allwise via antares
-filter for every {filter} in [W1, W2]: (
-    crossmatch@allwise:antares.photometry.{filter}.psf.mag exists
+filter for every {band} in [W1, W2]: (
+    crossmatch@allwise:antares.photometry.{band}.psf.mag exists
 )
 </code></pre></div>
 </div>
@@ -1772,12 +1772,12 @@ reserved for their individual catalogue PRs.</p>
 <td><code>crossmatch@ned:alerce.redshift</code></td>
 </tr>
 <tr>
-<td><code>measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component_error</code></td>
-<td><code>measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component.error</code></td>
+<td><code>measurement@ztf:alerce.photometry.{band}.psf.mag.corrected.extended_component_error</code></td>
+<td><code>measurement@ztf:alerce.photometry.{band}.psf.mag.corrected.extended_component.error</code></td>
 </tr>
 <tr>
-<td><code>measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component_error</code></td>
-<td><code>measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component.error</code></td>
+<td><code>measurement@ztf:alerce.forced_photometry.{band}.mag.corrected.extended_component_error</code></td>
+<td><code>measurement@ztf:alerce.forced_photometry.{band}.mag.corrected.extended_component.error</code></td>
 </tr>
 <tr>
 <td><code>summary@ztf:alerce.position.ra_error</code></td>
@@ -1796,12 +1796,12 @@ reserved for their individual catalogue PRs.</p>
 <td><code>measurement@ztf:alerce.position.dec.error</code></td>
 </tr>
 <tr>
-<td><code>lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component_error</code></td>
-<td><code>lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component.error</code></td>
+<td><code>lightcurve@ztf:alerce.points.photometry.{band}.psf.mag.corrected.extended_component_error</code></td>
+<td><code>lightcurve@ztf:alerce.points.photometry.{band}.psf.mag.corrected.extended_component.error</code></td>
 </tr>
 <tr>
-<td><code>lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component_error</code></td>
-<td><code>lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component.error</code></td>
+<td><code>lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag.corrected.extended_component_error</code></td>
+<td><code>lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag.corrected.extended_component.error</code></td>
 </tr>
 </tbody>
 </table>
@@ -2108,8 +2108,8 @@ reserved for their individual catalogue PRs.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error</code></td>
-<td><code>lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error</code></td>
+<td><code>lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate_error</code></td>
+<td><code>lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate.error</code></td>
 </tr>
 <tr>
 <td><code>lightcurve@fink.feature_vector_points.g.value</code></td>
@@ -2124,8 +2124,8 @@ reserved for their individual catalogue PRs.</p>
 <td><code>lightcurve@fink.color_points.color.g-r.rate.error</code></td>
 </tr>
 <tr>
-<td><code>lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error</code></td>
-<td><code>lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error</code></td>
+<td><code>lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate_error</code></td>
+<td><code>lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate.error</code></td>
 </tr>
 </tbody>
 </table>

@@ -970,13 +970,13 @@ mappings:
   - locus_alerts#properties.lsst_diaSource_midpointMjdTai
   measurement@lsst:antares.time.processed_mjd:
   - locus_alerts#properties.lsst_diaSource_timeProcessedMjdTai
-  measurement@lsst:antares.photometry.{filter}:
+  measurement@lsst:antares.photometry.{band}:
   - locus_alerts#properties.lsst_diaSource_band
-  measurement@lsst:antares.photometry.{filter}.upper_limit:
+  measurement@lsst:antares.photometry.{band}.upper_limit:
   - locus_alerts#properties.lsst_diaSource_band
-  measurement@lsst:antares.photometry.{filter}.psf.mag:
+  measurement@lsst:antares.photometry.{band}.psf.mag:
   - locus_alerts#properties.ant_mag
-  measurement@lsst:antares.photometry.{filter}.psf.mag.error:
+  measurement@lsst:antares.photometry.{band}.psf.mag.error:
   - locus_alerts#properties.ant_magerr
   measurement@lsst:antares.position.ra:
   - locus_alerts#properties.lsst_diaSource_ra
@@ -1002,44 +1002,44 @@ mappings:
   - locus_alerts#properties.lsst_diaSource_reliabilityVersion
   measurement@lsst:antares.quality.signal_to_noise:
   - locus_alerts#properties.lsst_diaSource_snr
-  measurement@lsst:antares.photometry.{filter}.psf.flux:
+  measurement@lsst:antares.photometry.{band}.psf.flux:
   - locus_alerts#properties.lsst_diaSource_psfFlux
-  measurement@lsst:antares.photometry.{filter}.psf.flux.error:
+  measurement@lsst:antares.photometry.{band}.psf.flux.error:
   - locus_alerts#properties.lsst_diaSource_psfFluxErr
-  measurement@lsst:antares.photometry.{filter}.psf.fit_chi2:
+  measurement@lsst:antares.photometry.{band}.psf.fit_chi2:
   - locus_alerts#properties.lsst_diaSource_psfChi2
-  measurement@lsst:antares.photometry.{filter}.psf.fit_ndata:
+  measurement@lsst:antares.photometry.{band}.psf.fit_ndata:
   - locus_alerts#properties.lsst_diaSource_psfNdata
-  measurement@lsst:antares.photometry.{filter}.psf.flags.failed:
+  measurement@lsst:antares.photometry.{band}.psf.flags.failed:
   - locus_alerts#properties.lsst_diaSource_psfFlux_flag
-  measurement@lsst:antares.photometry.{filter}.psf.flags.edge:
+  measurement@lsst:antares.photometry.{band}.psf.flags.edge:
   - locus_alerts#properties.lsst_diaSource_psfFlux_flag_edge
-  measurement@lsst:antares.photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:antares.photometry.{band}.psf.flags.no_good_pixels:
   - locus_alerts#properties.lsst_diaSource_psfFlux_flag_noGoodPixels
-  measurement@lsst:antares.photometry.{filter}.aperture.flux:
+  measurement@lsst:antares.photometry.{band}.aperture.flux:
   - locus_alerts#properties.lsst_diaSource_apFlux
-  measurement@lsst:antares.photometry.{filter}.aperture.flux.error:
+  measurement@lsst:antares.photometry.{band}.aperture.flux.error:
   - locus_alerts#properties.lsst_diaSource_apFluxErr
-  measurement@lsst:antares.photometry.{filter}.aperture.flags.failed:
+  measurement@lsst:antares.photometry.{band}.aperture.flags.failed:
   - locus_alerts#properties.lsst_diaSource_apFlux_flag
-  measurement@lsst:antares.photometry.{filter}.aperture.flags.aperture_truncated:
+  measurement@lsst:antares.photometry.{band}.aperture.flags.aperture_truncated:
   - locus_alerts#properties.lsst_diaSource_apFlux_flag_apertureTruncated
   measurement@lsst:antares.solar_system.identity.object_id:
   - locus_alerts#properties.lsst_diaSource_ssObjectId
   # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
-  measurement@lsst:antares.science_image.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:antares.science_image.forced_photometry.{band}.psf.flux:
   - locus_alerts#properties.lsst_diaSource_scienceFlux
-  measurement@lsst:antares.science_image.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:antares.science_image.forced_photometry.{band}.psf.flux.error:
   - locus_alerts#properties.lsst_diaSource_scienceFluxErr
-  measurement@lsst:antares.science_image.forced_photometry.{filter}.psf.flags.failed:
+  measurement@lsst:antares.science_image.forced_photometry.{band}.psf.flags.failed:
   - locus_alerts#properties.lsst_diaSource_forced_PsfFlux_flag
-  measurement@lsst:antares.science_image.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:antares.science_image.forced_photometry.{band}.psf.flags.edge:
   - locus_alerts#properties.lsst_diaSource_forced_PsfFlux_flag_edge
-  measurement@lsst:antares.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:antares.science_image.forced_photometry.{band}.psf.flags.no_good_pixels:
   - locus_alerts#properties.lsst_diaSource_forced_PsfFlux_flag_noGoodPixels
-  measurement@lsst:antares.reference_image.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:antares.reference_image.forced_photometry.{band}.psf.flux:
   - locus_alerts#properties.lsst_diaSource_templateFlux
-  measurement@lsst:antares.reference_image.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:antares.reference_image.forced_photometry.{band}.psf.flux.error:
   - locus_alerts#properties.lsst_diaSource_templateFluxErr
   measurement@lsst:antares.image_metrics.bbox_size:
   - locus_alerts#properties.lsst_diaSource_bboxSize
@@ -1157,31 +1157,31 @@ mappings:
   - locus_alerts#properties.lsst_diaSource_reliability
   lightcurve@lsst:antares.points.quality.signal_to_noise:
   - locus_alerts#properties.lsst_diaSource_snr
-  lightcurve@lsst:antares.points.photometry.{filter}:
+  lightcurve@lsst:antares.points.photometry.{band}:
   - locus_alerts#properties.lsst_diaSource_band
-  lightcurve@lsst:antares.points.photometry.{filter}.upper_limit:
+  lightcurve@lsst:antares.points.photometry.{band}.upper_limit:
   - locus_alerts#properties.lsst_diaSource_band
-  lightcurve@lsst:antares.points.photometry.{filter}.psf.flux:
+  lightcurve@lsst:antares.points.photometry.{band}.psf.flux:
   - locus_alerts#properties.lsst_diaSource_psfFlux
-  lightcurve@lsst:antares.points.photometry.{filter}.psf.flux.error:
+  lightcurve@lsst:antares.points.photometry.{band}.psf.flux.error:
   - locus_alerts#properties.lsst_diaSource_psfFluxErr
-  lightcurve@lsst:antares.points.photometry.{filter}.psf.fit_chi2:
+  lightcurve@lsst:antares.points.photometry.{band}.psf.fit_chi2:
   - locus_alerts#properties.lsst_diaSource_psfChi2
-  lightcurve@lsst:antares.points.photometry.{filter}.psf.fit_ndata:
+  lightcurve@lsst:antares.points.photometry.{band}.psf.fit_ndata:
   - locus_alerts#properties.lsst_diaSource_psfNdata
-  lightcurve@lsst:antares.points.photometry.{filter}.psf.flags.failed:
+  lightcurve@lsst:antares.points.photometry.{band}.psf.flags.failed:
   - locus_alerts#properties.lsst_diaSource_psfFlux_flag
-  lightcurve@lsst:antares.points.photometry.{filter}.psf.flags.edge:
+  lightcurve@lsst:antares.points.photometry.{band}.psf.flags.edge:
   - locus_alerts#properties.lsst_diaSource_psfFlux_flag_edge
-  lightcurve@lsst:antares.points.photometry.{filter}.psf.flags.no_good_pixels:
+  lightcurve@lsst:antares.points.photometry.{band}.psf.flags.no_good_pixels:
   - locus_alerts#properties.lsst_diaSource_psfFlux_flag_noGoodPixels
-  lightcurve@lsst:antares.points.photometry.{filter}.aperture.flux:
+  lightcurve@lsst:antares.points.photometry.{band}.aperture.flux:
   - locus_alerts#properties.lsst_diaSource_apFlux
-  lightcurve@lsst:antares.points.photometry.{filter}.aperture.flux.error:
+  lightcurve@lsst:antares.points.photometry.{band}.aperture.flux.error:
   - locus_alerts#properties.lsst_diaSource_apFluxErr
-  lightcurve@lsst:antares.points.photometry.{filter}.aperture.flags.failed:
+  lightcurve@lsst:antares.points.photometry.{band}.aperture.flags.failed:
   - locus_alerts#properties.lsst_diaSource_apFlux_flag
-  lightcurve@lsst:antares.points.photometry.{filter}.aperture.flags.aperture_truncated:
+  lightcurve@lsst:antares.points.photometry.{band}.aperture.flags.aperture_truncated:
   - locus_alerts#properties.lsst_diaSource_apFlux_flag_apertureTruncated
   # description: Catalogue optical-source name, preserved verbatim; not the ANTARES sid import key. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.identity.object_id:
@@ -2131,7 +2131,7 @@ transforms:
     locus_by_id#properties.num_mag_values: *antares_locus_detection_count
     search_loci#properties.num_mag_values: *antares_locus_detection_count
     cone_loci#properties.num_mag_values: *antares_locus_detection_count
-  lightcurve@lsst:antares.points.photometry.{filter}:
+  lightcurve@lsst:antares.points.photometry.{band}:
     locus_alerts#properties.lsst_diaSource_band:
       type: value_map
       map:
@@ -2170,7 +2170,7 @@ transforms:
       type: to_int
     locus_alerts#properties.lsst_diaObject_diaObjectId:
       type: to_int
-  measurement@lsst:antares.photometry.{filter}:
+  measurement@lsst:antares.photometry.{band}:
     locus_alerts#properties.lsst_diaSource_band:
       type: value_map
       map:
@@ -2185,12 +2185,12 @@ transforms:
     locus_alerts#properties.lsst_diaSource_isNegative:
       type: boolean_not
       note: Invert the authoritative Python boolean only.
-  measurement@lsst:antares.photometry.{filter}.upper_limit:
+  measurement@lsst:antares.photometry.{band}.upper_limit:
     locus_alerts#properties.lsst_diaSource_band:
       type: value_map
       map: {}
       default: false
-  lightcurve@lsst:antares.points.photometry.{filter}.upper_limit:
+  lightcurve@lsst:antares.points.photometry.{band}.upper_limit:
     locus_alerts#properties.lsst_diaSource_band:
       type: value_map
       map: {}

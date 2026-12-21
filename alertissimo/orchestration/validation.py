@@ -588,11 +588,11 @@ def required_material_variants(
 
 
 def predicate_material_gaps(
-    predicate: Predicate, outputs: tuple[FieldMappingCapability, ...], *, broker: str,
+    predicate: Predicate, outputs: tuple[FieldMappingCapability, ...], *, broker: str, allow_parameters: bool = False,
 ) -> tuple[str, ...]:
     """Inspect call-scoped mapped material without selecting or executing a route."""
     from .ir.predicates import _collection_paths, contains_collection_predicate, iter_aggregate_operands
-    collection_pattern = contains_collection_predicate(predicate)
+    collection_pattern = allow_parameters or contains_collection_predicate(predicate)
     collections = {item.reference for item in iter_aggregate_operands(predicate) if item.function == "count"}
     def mapped(reference: SemanticReference) -> bool:
         if classification_material_available(reference, outputs):
@@ -621,7 +621,7 @@ def predicate_material_gaps(
                              else len(declared) == len(requested))
             if lengths_match and all(
                 actual == wanted or _DYNAMIC_QUALIFIER.fullmatch(actual)
-                or collection_pattern and wanted in {"{filter}", "{output}", "{positive}", "{reference}"}
+                or collection_pattern and wanted in {"{band}", "{filter}", "{output}", "{positive}", "{reference}"}
                 for actual, wanted in zip(declared, requested)
             ):
                 return True

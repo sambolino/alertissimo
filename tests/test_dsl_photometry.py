@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
     assert validation.compilation.workflow.steps[1].required_components == ()
     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
     assert len(result.portfolios) == 1
-    assert result.workflow.dsl_version == 43
+    assert result.workflow.dsl_version == 44
     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
     assert result.run.steps[2].state.value == 'succeeded'
     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
@@ -244,10 +244,10 @@ def test_derived_points_inherit_full_source_array_completeness(paths, graph):
                                               graph=graph, collection_evidence=proof) is True
 
 
-def test_derived_and_native_array_still_require_qualification(graph):
+def test_derived_and_native_arrays_can_be_counted_together(graph):
     source = LOOKUP + GET + USING
     unqualified = validate_dsl(source + 'filter count(lightcurve.points) >= 1', graph=graph, continue_from=None)
-    assert not unqualified.is_valid and 'qualify' in str(unqualified.semantic.errors)
+    assert unqualified.is_runnable, unqualified.lowering_error
     qualified = validate_dsl(source + f'filter count({DERIVED}.points) >= 1', graph=graph, continue_from=None)
     assert qualified.is_runnable, qualified.lowering_error
     example = validate_dsl(source + f'filter count({DERIVED}.magnitude_rate_points where from_upper_limit = true) >= 1',
@@ -263,18 +263,19 @@ def test_fink_points_ignore_declared_rate_only_products_at_validation_and_runtim
                                       'points': (point(2.),)}),
                   ('lightcurve@fast_transient_rate:fink', {'magnitude_rate_points': ()}))
     assert evaluate_portfolio_predicate_truth(p, condition('count(lightcurve.points) >= 1', paths), graph=graph) is True
-    ambiguous = validate_dsl(source.replace('lightcurve.points', 'lightcurve.magnitude_rate_points'), graph=graph, continue_from=None)
-    assert not ambiguous.is_valid and 'qualify' in str(ambiguous.semantic.errors)
+    pooled_rates = validate_dsl(source.replace('lightcurve.points', 'lightcurve.magnitude_rate_points'),
+                                graph=graph, continue_from=None)
+    assert pooled_rates.is_runnable, pooled_rates.lowering_error
 
 
-def test_declared_array_candidates_stay_ambiguous_when_one_array_is_absent(paths, graph):
+def test_absent_array_cannot_erase_a_witness_or_close_the_pooled_count(paths, graph):
     for missing in ({}, {'color_points': ()}, {'magnitude_rate_points': ()}):
         p = portfolio(('lightcurve@fink', {'magnitude_rate_points': ({'photometry.g.mag.rate': .5},)}),
                       ('lightcurve@fast_transient_rate:fink', missing))
-        warnings = []
         assert evaluate_portfolio_predicate_truth(p, condition('count(lightcurve.magnitude_rate_points) >= 1', paths),
-                                                  diagnostics=warnings, graph=graph) is None
-        assert len(warnings) == 1 and 'ambiguous_product' in warnings[0]
+                                                  graph=graph) is True
+        assert evaluate_portfolio_predicate_truth(p, condition('count(lightcurve.magnitude_rate_points) = 1', paths),
+                                                  graph=graph) is None
 
 
 def test_version_12_run_loads_and_continues_unchanged_and_version_12_runtime_refuses_13(graph, monkeypatch):
@@ -290,7 +291,9 @@ def test_version_12_run_loads_and_continues_unchanged_and_version_12_runtime_ref
         staged=staged, result=finalize_local_semantics(staged.normalized))
     calls = deepcopy(executor.calls)
     child = execute_dsl('filter count(lightcurve.points) >= 1', executor=executor, graph=graph, continue_from=previous)
-    assert child.workflow.dsl_version == 12 and executor.calls == calls
+    assert child.workflow.dsl_version == 44 and executor.calls == calls
+    assert child.workflow.steps[:len(legacy.steps)] == legacy.steps
+    assert previous.workflow.dsl_version == 12
     addition = compile_surface_fragment(parse_surface_fragment(USING), legacy, graph=graph)
     assert addition.workflow.dsl_version == 13 and addition.workflow.steps[:-1] == legacy.steps
     current = execute_dsl(LOOKUP + GET + USING, executor=Executor(), graph=graph, continue_from=None)

@@ -11,8 +11,8 @@ def paths():
 
 
 @pytest.mark.parametrize("collection,leaf", [
-    ("points", "photometry.{filter}.psf.mag"),
-    ("forced_photometry_points", "forced_photometry.{filter}.psf.flux"),
+    ("points", "photometry.{band}.psf.mag"),
+    ("forced_photometry_points", "forced_photometry.{band}.psf.flux"),
     ("magnitude_rate_points", "time.mjd"),
     ("color_points", "time.mjd"),
     ("feature_vector_points", "time.mjd"),
@@ -39,8 +39,8 @@ def test_parameter_scopes_do_not_leak_from_generic_field_fallbacks(paths):
     assert paths.parameter_scopes("classification.assessment.{output}.probability") == (
         ("classification.assessment.{output}", "output"),
     )
-    assert paths.parameter_scopes("measurement.forced_photometry.{filter}.psf.mag") == (
-        ("measurement.forced_photometry.{filter}", "filter"),
+    assert paths.parameter_scopes("measurement.forced_photometry.{band}.psf.mag") == (
+        ("measurement.forced_photometry.{band}", "band"),
     )
     assert paths.array_boundaries("classification.assessment.{output}.probability") == ()
     assert paths.parameter_domain("classification.assessment.{output}", "ztf") is None
@@ -51,7 +51,7 @@ def test_parameter_scopes_do_not_leak_from_generic_field_fallbacks(paths):
     "lightcurve.points.photometry", "lightcurve.forced_photometry_points.forced_photometry",
 ])
 def test_referenced_and_projected_domains_retain_the_origin_not_observed_bands(paths, prefix):
-    parameter = f"{prefix}.{{filter}}"
+    parameter = f"{prefix}.{{band}}"
     assert paths.parameter_domain(parameter, "ztf") == ("g", "r", "i")
     assert paths.parameter_domain(parameter, "lsst") == ("u", "g", "r", "i", "z", "y")
     assert paths.parameter_domain(parameter, "unrecognized") is None
@@ -72,12 +72,12 @@ def test_ordered_reader_keeps_repeated_refs_nested_arrays_and_parameter_scopes(t
       <inner>:
         type: array
         items:
-          <{filter}>:
+          <{band}>:
             domains:
               ztf: [g, r]
             [value]:
   <other>:
-    <{filter}>:
+    <{band}>:
       domains:
         ztf: [i]
       [value]:
@@ -89,13 +89,13 @@ def test_ordered_reader_keeps_repeated_refs_nested_arrays_and_parameter_scopes(t
         assert model.is_valid(f"sample@test.outer.{leaf}")
         assert model.is_valid_element_path("sample.outer", leaf)
     assert not model.is_valid("sample@test.outer.items.first")
-    assert model.array_boundaries("sample.outer.inner.{filter}.value") == (
+    assert model.array_boundaries("sample.outer.inner.{band}.value") == (
         "sample.outer", "sample.outer.inner",
     )
-    assert model.parameter_domain("sample.outer.inner.{filter}", "ztf") == ("g", "r")
-    assert model.parameter_domain("sample.other.{filter}", "ztf") == ("i",)
-    assert model.parameter_scopes("sample.outer.inner.{filter}.value") == (
-        ("sample.outer.inner.{filter}", "filter"),
+    assert model.parameter_domain("sample.outer.inner.{band}", "ztf") == ("g", "r")
+    assert model.parameter_domain("sample.other.{band}", "ztf") == ("i",)
+    assert model.parameter_scopes("sample.outer.inner.{band}.value") == (
+        ("sample.outer.inner.{band}", "band"),
     )
 
 
@@ -108,7 +108,7 @@ def test_ordered_reader_keeps_repeated_refs_nested_arrays_and_parameter_scopes(t
 def test_invalid_domain_declarations_are_rejected_at_eof_and_before_next_node(tmp_path, declaration):
     for suffix in ("", "\n<next>:\n  [value]:\n"):
         source = tmp_path / "ontology.yaml"
-        source.write_text(f"<{{filter}}>:\n  {declaration}\n{suffix}")
+        source.write_text(f"<{{band}}>:\n  {declaration}\n{suffix}")
         with pytest.raises(ValueError, match="domains"):
             SemanticPathModel.from_ontology(source)
 

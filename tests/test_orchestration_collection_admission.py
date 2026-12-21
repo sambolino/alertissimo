@@ -33,8 +33,8 @@ LOOKUP = f'objects {", ".join(IDS)} from ztf via alerce\n'
 GET = 'with lightcurve via fink\n'
 LC = 'lightcurve@ztf:fink'
 COUNT = f'count({LC}.points where photometry.g.psf.mag exists and photometry.g.upper_limit = false) >= 5'
-EVERY = (f'for every {{filter}} in [g, r]: (count({LC}.points where '
-         'photometry.{filter}.psf.mag exists and photometry.{filter}.upper_limit = false) >= 5)')
+EVERY = (f'for every {{band}} in [g, r]: (count({LC}.points where '
+         'photometry.{band}.psf.mag exists and photometry.{band}.upper_limit = false) >= 5)')
 OUTPUT = 'for any {output}: (classification.assessment.{output}.probability >= 0.8)'
 
 
@@ -95,8 +95,8 @@ class Executor:
 
 @pytest.mark.parametrize('expression, material', [
     (COUNT, GET), (EVERY, GET), (f'count({LC}.points) >= 10', GET),
-    (f'for any {{filter}}: (min({LC}.points.photometry.{{filter}}.psf.mag) < 19)', GET),
-    (f'max({LC}.points.photometry.g.psf.mag) < 19', GET),
+    (f'for any {{band}}: (any {LC}.points.photometry.{{band}}.psf.mag < 19)', GET),
+    (f'every {LC}.points.photometry.g.psf.mag < 19', GET),
     (OUTPUT, 'with classification from lc_classifier via alerce\n'),
 ])
 def test_later_collection_filters_validate_and_plan_after_required_material(graph, expression, material):
@@ -141,8 +141,8 @@ def test_public_filter_selects_witnessed_candidates_and_binds_only_survivors(gra
 @pytest.mark.parametrize('expression', [
     f'count({LC}.points) = 10',
     f'count({LC}.points) = 0',
-    f'min({LC}.points.photometry.g.psf.mag) > 17',
-    f'for every {{filter}}: (count({LC}.points where photometry.{{filter}}.psf.mag exists) >= 5)',
+    f'every {LC}.points.photometry.g.psf.mag > 17',
+    f'for every {{band}}: (count({LC}.points where photometry.{{band}}.psf.mag exists) >= 5)',
 ])
 def test_open_completeness_stays_unknown_through_the_public_facade(graph, expression):
     executor = Executor()
@@ -321,15 +321,15 @@ def test_future_product_does_not_make_an_earlier_unqualified_filter_ambiguous(gr
     assert restored == result.compilation.workflow
 
 
-def test_continuation_static_product_ambiguity_includes_the_inherited_prefix(graph):
+def test_continuation_can_combine_products_from_the_inherited_prefix(graph):
     base = lower_surface(parse_surface_script(LOOKUP + GET + 'with lightcurve via lasair'), graph=graph).workflow
     fragment = parse_surface_fragment('filter count(lightcurve.points) >= 5')
     from alertissimo.dsl import validate_surface_fragment_semantics
     report = validate_surface_fragment_semantics(fragment, base)
-    assert not report.is_valid
-    assert any('qualify' in issue.message for issue in report.errors)
-    with pytest.raises(SurfaceLoweringError, match='qualify'):
-        compile_surface_fragment(fragment, base, graph=graph)
+    assert report.is_valid
+    result = compile_surface_fragment(fragment, base, graph=graph)
+    assert result.workflow.steps[-1].predicate.left.combine
+    assert result.workflow.steps[:-1] == base.steps
 
 
 def test_lookup_initial_where_can_use_its_scheduled_implicit_retrieval(graph):

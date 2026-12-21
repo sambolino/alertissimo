@@ -255,8 +255,8 @@ def test_endpoint_fields_do_not_inherit_other_endpoints_outputs():
 def test_semantic_paths_are_split_at_first_dot():
     graph = build_capability_graph()
     expected = {
-        "measurement@ztf:lasair.photometry.{filter}.psf.mag": (
-            "measurement@ztf:lasair", "photometry.{filter}.psf.mag"
+        "measurement@ztf:lasair.photometry.{band}.psf.mag": (
+            "measurement@ztf:lasair", "photometry.{band}.psf.mag"
         ),
         "classification@{producer}:alerce.assessment.{output}.probability": (
             "classification@{producer}:alerce", "assessment.{output}.probability"
@@ -275,7 +275,7 @@ def test_lasair_ztf_payload_and_raw_references():
         for item in graph.field_mapping_capabilities
         if item.broker == "lasair"
         and item.origin == "ztf"
-        and item.semantic_path == "measurement@ztf:lasair.photometry.{filter}.psf.mag"
+        and item.semantic_path == "measurement@ztf:lasair.photometry.{band}.psf.mag"
     }
     assert mappings == {
         "candidates#magpsf": "object",
@@ -292,7 +292,7 @@ def test_lasair_ztf_transforms():
         ("lightcurve_candidates#jd", "jd_to_mjd"),
         ("objects_candidates#jd", "jd_to_mjd"),
     }
-    filters = graph.transforms_for("measurement@ztf:lasair.photometry.{filter}")
+    filters = graph.transforms_for("measurement@ztf:lasair.photometry.{band}")
     assert {(item.raw_ref, item.transform_type) for item in filters} == {
         ("candidates#fid", "value_map"),
         ("lightcurve_candidates#fid", "value_map"),

@@ -31,6 +31,7 @@ from .expression import (
     NotExpression,
     ReferenceExpression,
     UnitLiteralExpression,
+    ValueQuantifierExpression,
 )
 from .validation import resolve_expression_references
 
@@ -44,6 +45,10 @@ _COMPARISON_UNITS = frozenset({
 
 class PredicateLoweringError(ValueError):
     """A syntactically valid expression is not ontology-grounded enough for IR."""
+
+
+class ValueQuantifierDeferred(PredicateLoweringError):
+    """An initial value condition needs evidence before a latest selection."""
 
 
 class UnitLiteralError(PredicateLoweringError):
@@ -122,6 +127,7 @@ def lower_expression_predicate(
     scoped_channel: str | None = None,
     semantic_paths=None,
     origins: tuple[str, ...] = (),
+    before_latest: bool = False,
 ) -> Predicate:
     """Resolve semantic scope and lower one DSL expression into canonical IR."""
 
@@ -134,12 +140,71 @@ def lower_expression_predicate(
         semantic_paths=semantic_paths,
     )
 
+    from alertissimo.orchestration.ir.predicates import _collection_paths
+    paths = semantic_paths if hasattr(semantic_paths, "array_boundaries") else _collection_paths()
+
+    def value_count(quantifier, reference, condition):
+        if before_latest:
+            raise ValueQuantifierDeferred("initial value quantification with latest requires complete selection scheduling")
+        every = quantifier == "every"
+        if every:
+            condition = NotPredicate(operand=condition) if condition is not None else ComparisonPredicate(
+                operator="=", left=PredicateLiteral(value=True), right=PredicateLiteral(value=False),
+            )
+        return ComparisonPredicate(
+            operator="=" if every else ">=",
+            left=AggregateOperand(function="count", reference=reference, condition=condition, combine=True),
+            right=PredicateLiteral(value=0 if every else 1),
+        )
+
+    def value_projection(node, *, explicit):
+        operands = (node.left, node.right) if isinstance(node, ComparisonExpression) else (node.operand,)
+        references = [value for value in operands if isinstance(value, ReferenceExpression)]
+        scopes = []
+        for ref in references:
+            absolute = SemanticReference(
+                semantic_type=ref.record_type, field_path=ref.field_path, producer=ref.producer, channel=ref.channel,
+            ) if ref.record_type is not None else None
+            if absolute is None:
+                if explicit:
+                    raise PredicateLoweringError("value quantification requires an ontology path")
+                continue
+            boundaries = paths.array_boundaries(absolute.ontology_path)
+            field = next((item.partition(".")[2] for item in reversed(boundaries)
+                          if item != absolute.ontology_path), "")
+            scopes.append(absolute.model_copy(update={"field_path": field}))
+        if not scopes or (not explicit and not any(scope.field_path for scope in scopes)):
+            return None
+        if len(scopes) != len(references) or any(scope != scopes[0] for scope in scopes):
+            raise PredicateLoweringError("value comparison requires paths in the same collection")
+        collection = scopes[0]
+        if isinstance(node, ComparisonExpression) and any(
+            not paths.is_scalar_path(ref.record_type + "." + ref.field_path) for ref in references
+        ):
+            raise PredicateLoweringError("value comparison requires a scalar path")
+
+        def relative(ref):
+            components = ref.path[len(collection.field_path.split(".")):] if collection.field_path else ref.path
+            if not components:
+                raise PredicateLoweringError("value comparison requires a leaf below the collection")
+            return ReferenceExpression(root=components[0], path=components[1:])
+
+        if isinstance(node, ExistsExpression):
+            condition = (lower(node.model_copy(update={"operand": relative(node.operand)}), collection=collection)
+                         if node.operand.field_path else None)
+        else:
+            condition = lower(node.model_copy(update={
+                name: relative(value) for name, value in (("left", node.left), ("right", node.right))
+                if isinstance(value, ReferenceExpression)
+            }), collection=collection)
+        return collection, condition
+
     def operand(value, *, collection=None):
         if isinstance(value, AggregateExpression):
             if collection is not None:
                 raise PredicateLoweringError("nested aggregates are not part of the beta DSL")
             reference = _reference(value.reference)
-            return AggregateOperand(function=value.function, reference=reference,
+            return AggregateOperand(function=value.function, reference=reference, combine=True,
                                     condition=(lower(value.condition, collection=reference)
                                                if value.condition is not None else None))
         if collection is not None and isinstance(value, ReferenceExpression):
@@ -147,6 +212,19 @@ def lower_expression_predicate(
         return _operand(value)
 
     def lower(node, *, collection=None) -> Predicate:
+        if isinstance(node, ValueQuantifierExpression):
+            if collection is not None:
+                raise PredicateLoweringError("value quantifiers require an absolute collection outside an element scope")
+            if node.collection is not None:
+                reference = _reference(node.collection)
+                condition = lower(node.operand, collection=reference)
+            else:
+                reference, condition = value_projection(node.operand, explicit=True)
+            return value_count(node.quantifier, reference, condition)
+        if collection is None and isinstance(node, (ComparisonExpression, ExistsExpression)):
+            projection = value_projection(node, explicit=False)
+            if projection is not None:
+                return value_count("any", *projection)
         if isinstance(node, QuantifierExpression):
             return QuantifierPredicate(quantifier=node.quantifier, parameter=node.parameter,
                                        values=node.values, operand=lower(node.operand, collection=collection))

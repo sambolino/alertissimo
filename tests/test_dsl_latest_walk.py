@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
     assert walk.cutoff.object_id == expected[-1]
     assert walk.cutoff.mjd == executor.recency[expected[-1]]
-    assert result.workflow.dsl_version == 43
+    assert result.workflow.dsl_version == 44
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
     def forbidden(*args, **kwargs):
@@ -231,9 +231,17 @@ def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):
     # g-domain quantifier: its placeholder path was never case-folded.
     legacy_source = COUNT_DSL.replace(
         'count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3',
-        'for any {filter} in [g]: (count(measurement@ztf:alerce where photometry.{filter}.psf.mag < 19) >= 3)')
+        'for any {band} in [g]: (count(measurement@ztf:alerce where photometry.{band}.psf.mag < 19) >= 3)')
     validation = validate_dsl(legacy_source, graph=graph, continue_from=None)
-    legacy = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 9})
+    saved = validation.compilation.workflow.model_dump()
+    saved["dsl_version"] = 9
+    emitted = saved["steps"][-1]["predicate"]
+    binder = next(term for term in emitted.get("operands", [emitted]) if term["kind"] == "quantifier")
+    binder["parameter"] = "filter"
+    aggregate = binder["operand"]["left"]
+    del aggregate["combine"]
+    aggregate["condition"]["left"]["field_path"] = "photometry.{filter}.psf.mag"
+    legacy = WorkflowIR.model_validate(saved)
     staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
     parent = DSLExecutionResult(source=legacy_source, surface=parse_surface_script(legacy_source),
         compilation=validation.compilation.model_copy(update={"workflow": legacy}), staged=staged, result=staged.normalized)

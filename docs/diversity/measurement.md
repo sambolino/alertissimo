@@ -86,7 +86,7 @@ Alertissimo keeps every band's native name and declares which names each source 
 Because bands are declared, a question about "every band" of a source covers the bands that source declares. A fixed band name is checked too: `photometry.y.psf.mag` on a ZTF measurement is rejected when the program is validated, and the message lists g, r and i. On Rubin `y` is valid, and a Gaia DR3 crossmatch uses Gaia's own bands.
 
 > **For astronomers**
-> Band domains are declared in `alertissimo/data_layer/semantic_model/ontology.yaml` under `<photometry>.<{filter}>`: `domains` per survey and `producer_domains` per catalogue producer (for example `gaia_dr3: [G, BP, RP, Grvs]`, `allwise: [W1, W2, W3, W4]`, `twomass_psc: [J, H, K]`, `gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]`). A producer with an empty domain carries no banded photometry. `for every {filter}` iterates the declared domain of the named producer, so the question it answers is explicit. Unbanded values keep their native label in `photometry.unbanded.band_label`.
+> Band domains are declared in `alertissimo/data_layer/semantic_model/ontology.yaml` under `<photometry>.<{band}>`: `domains` per survey and `producer_domains` per catalogue producer (for example `gaia_dr3: [G, BP, RP, Grvs]`, `allwise: [W1, W2, W3, W4]`, `twomass_psc: [J, H, K]`, `gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]`). A producer with an empty domain carries no banded photometry. `for every {band}` iterates the declared domain of the named producer, so the question it answers is explicit. Unbanded values keep their native label in `photometry.unbanded.band_label`.
 
 ## 3. Time
 
@@ -147,14 +147,14 @@ Brokers compute different features with different software. ALeRCE and ANTARES d
 |---|---|---|---|
 | ALeRCE ZTF | `color.{filter1-filter2}.feature` | 17 | `27.5.7a32.dev1` |
 | ALeRCE ZTF | `feature` | 20 | `27.5.7a32.dev1` |
-| ALeRCE ZTF | `photometry.{filter}.feature` | 86 | `27.5.7a32.dev1` |
+| ALeRCE ZTF | `photometry.{band}.feature` | 86 | `27.5.7a32.dev1` |
 | ALeRCE LSST | `color.{filter1-filter2}.feature` | 1 | `27.9.0` |
 | ALeRCE LSST | `feature` | 59 | `27.9.0` |
-| ALeRCE LSST | `photometry.{filter}.feature` | 81 | `27.9.0` |
+| ALeRCE LSST | `photometry.{band}.feature` | 81 | `27.9.0` |
 | Fink ZTF | `feature` | 6 | |
 | Fink LSST | `feature` | 2 | |
-| ANTARES ZTF | `photometry.{filter}.feature` | 78 | |
-| ANTARES LSST | `photometry.{filter}.feature` | 61 | |
+| ANTARES ZTF | `photometry.{band}.feature` | 78 | |
+| ANTARES LSST | `photometry.{band}.feature` | 61 | |
 
 ALeRCE's names come from its feature extractor and are listed per declared version in `feature_names.yaml`; the other pairs' names are fixed in their mappings. A per-band scope counts each name once, whichever bands carry it.
 <!-- /generated:feature-families -->

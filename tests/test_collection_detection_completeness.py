@@ -69,8 +69,8 @@ def selected(graph, condition, executor=None):
     f"count({COLLECTION} where not (photometry.g.upper_limit = true)) = 2",
     f"count({COLLECTION} where photometry.g.upper_limit != true) = 2",
     f"count({COLLECTION} where photometry.g.upper_limit = false and photometry.g.psf.mag < 0) = 0",
-    "for every {filter} in [g, r]: (count(" + COLLECTION
-        + " where photometry.{filter}.upper_limit = false) >= 1)",
+    "for every {band} in [g, r]: (count(" + COLLECTION
+        + " where photometry.{band}.upper_limit = false) >= 1)",
 ])
 def test_detection_conditions_close_only_their_population(graph, condition):
     result = selected(graph, condition)
@@ -83,10 +83,10 @@ def test_detection_conditions_close_only_their_population(graph, condition):
 @pytest.mark.parametrize("condition", [
     f"count({COLLECTION}) = 4",
     f"count(measurement@ztf:alerce) = 4",
-    f"min({COLLECTION}.photometry.g.psf.mag) > 0",
+    f"every {COLLECTION}.photometry.g.psf.mag > 0",
     f"count({COLLECTION} where photometry.g.upper_limit = false or time.mjd > 0) = 3",
     f"count({COLLECTION} where photometry.i.upper_limit = false) = 0",
-    "for every {filter}: (count(" + COLLECTION + " where photometry.{filter}.upper_limit = false) >= 1)",
+    "for every {band}: (count(" + COLLECTION + " where photometry.{band}.upper_limit = false) >= 1)",
 ])
 def test_mixed_totals_measurements_extrema_and_undelivered_bands_stay_open(graph, condition):
     assert selected(graph, condition).portfolios == ()

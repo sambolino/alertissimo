@@ -276,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    assert validation.compilation.workflow.dsl_version == 43
+    assert validation.compilation.workflow.dsl_version == 44
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
     before, calls = result.to_dict(), deepcopy(executor.calls)
     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
-    assert child.workflow.dsl_version == 43 and executor.calls == calls and result.to_dict() == before
+    assert child.workflow.dsl_version == 44 and executor.calls == calls and result.to_dict() == before
     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
     assert all("taxon" not in str(params) for _, params in executor.calls)
 
@@ -363,6 +363,8 @@ def test_version_five_runtime_refuses_version_six_workflow(monkeypatch):
 ])
 def test_version_five_digest_or_relative_native_interpretation_queries_need_recompilation(expression):
     raw = {"steps": [FilterStep(predicate=predicate(expression)).model_dump(mode="json")], "dsl_version": 5}
+    if expression.startswith("count("):
+        del raw["steps"][0]["predicate"]["left"]["combine"]
     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
         WorkflowIR.model_validate_json(json.dumps(raw))
 
@@ -436,7 +438,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
 
 def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
-    assert WorkflowIR(steps=steps).dsl_version == 43
+    assert WorkflowIR(steps=steps).dsl_version == 44
     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
         WorkflowIR.model_validate(raw)

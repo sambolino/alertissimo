@@ -60,7 +60,7 @@ class ResultOrderSpec(ResultViewModel):
         noun, at, qualifier = root.partition("@")
         producer, colon, channel = qualifier.partition(":")
         return SemanticReference(semantic_type=noun, field_path=field_path,
-                                 producer=producer if at else None,
+                                 producer=producer if at and producer != "*" else None,
                                  channel=channel if colon else None)
 
 

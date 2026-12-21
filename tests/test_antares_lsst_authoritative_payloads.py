@@ -48,7 +48,7 @@ def test_authoritative_alert_semantics_and_aliases():
  assert f[f'science_image.forced_photometry.{band}.psf.flags.edge'] is props['lsst_diaSource_forced_PsfFlux_flag_edge']
  assert f[f'science_image.forced_photometry.{band}.psf.flags.no_good_pixels'] is props['lsst_diaSource_forced_PsfFlux_flag_noGoodPixels']
 def test_strict_unknown_band_is_omitted():
- x=rich_locus();x['alerts']=[copy.deepcopy(x['alerts'][0])];x['alerts'][0]['properties']['lsst_diaSource_band']='X';f=dict(records(build('get_by_lsst_dia_object_id',x),'measurement@lsst:antares')[0].fields);assert not any(k.startswith(('photometry.','calibration.')) or '{filter}' in k or 'photometry.X' in k for k in f)
+ x=rich_locus();x['alerts']=[copy.deepcopy(x['alerts'][0])];x['alerts'][0]['properties']['lsst_diaSource_band']='X';f=dict(records(build('get_by_lsst_dia_object_id',x),'measurement@lsst:antares')[0].fields);assert not any(k.startswith(('photometry.','calibration.')) or '{band}' in k or 'photometry.X' in k for k in f)
 def test_optional_ss_object_id_suppresses_zero_and_preserves_integer():
  x=rich_locus()
  detections=records(build('get_by_lsst_dia_object_id',x),'measurement@lsst:antares')

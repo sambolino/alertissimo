@@ -270,7 +270,7 @@ Each catalogue keeps its own bands: Gaia's `G`, `BP`, `RP`; WISE's `W1` to `W4`;
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-where for every {filter}: (crossmatch@unwise:alerce.photometry.{filter}.psf.mag < 18)
+where for every {band}: (crossmatch@unwise:alerce.photometry.{band}.psf.mag < 18)
 ```
 
 This keeps 3C 273 (W1 11.1, W2 10.8) and AT 2026pab, whose unWISE source is the host galaxy 5.2″ away (W1 13.4, W2 14.0). It drops SN 2026gzf and AT 2026ekf, whose unWISE sources are fainter than 19. SN 2023ixf is **unknown**: the capture mapped W1 (16.7) but not W2. Without a catalogue, "every band" has no meaning, and the program is rejected:
@@ -278,7 +278,7 @@ This keeps 3C 273 (W1 11.1, W2 10.8) and AT 2026pab, whose unWISE source is the 
 <!-- dsl-check: expect-error "qualify catalogue crossmatches by producer" -->
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-where for every {filter}: (crossmatch.photometry.{filter}.mag < 18)
+where for every {band}: (crossmatch.photometry.{band}.mag < 18)
 ```
 
 ### Separate records for the same source
@@ -294,7 +294,7 @@ If three brokers report the same source, the portfolio holds three records. For 
 A catalogue that returned nothing is not evidence that nothing is there: brokers search different catalogues, radii and depths. Conditions on a missing match are unknown, and unknown never counts as false.
 
 > **For astronomers**
-> Band domains are declared per producer in the ontology (`producer_domains`), so `for every {filter}` ranges over the referenced record's producer's bands; a producer with an empty domain (`vsx`, `ucac4`, radio and X-ray catalogues) fails validation with "declares no photometric bands". Packet-based crossmatches produce one record per alert; use `for any`, `count(…)` or a producer-qualified path to reason over them. Units are fixed by the ontology: degrees for positions and positional errors (Gaia's mas are scaled), arcseconds for separations and radii, Mpc or pc for distances as declared per estimate.
+> Band domains are declared per producer in the ontology (`producer_domains`), so `for every {band}` ranges over the referenced record's producer's bands; a producer with an empty domain (`vsx`, `ucac4`, radio and X-ray catalogues) fails validation with "declares no photometric bands". Packet-based crossmatches produce one record per alert; use `for any`, `count(…)` or a producer-qualified path to reason over them. Units are fixed by the ontology: degrees for positions and positional errors (Gaia's mas are scaled), arcseconds for separations and radii, Mpc or pc for distances as declared per estimate.
 
 ## 7. Using several brokers
 
