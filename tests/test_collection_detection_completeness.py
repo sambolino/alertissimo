@@ -69,6 +69,8 @@ def selected(graph, condition, executor=None):
     f"count({COLLECTION} where not (photometry.g.upper_limit = true)) = 2",
     f"count({COLLECTION} where photometry.g.upper_limit != true) = 2",
     f"count({COLLECTION} where photometry.g.upper_limit = false and photometry.g.psf.mag < 0) = 0",
+    f"every {COLLECTION}.photometry.g.psf.mag > 0",
+    f"not (any {COLLECTION}.photometry.g.psf.mag < 16mag)",
     "for every {band} in [g, r]: (count(" + COLLECTION
         + " where photometry.{band}.upper_limit = false) >= 1)",
 ])
@@ -83,7 +85,7 @@ def test_detection_conditions_close_only_their_population(graph, condition):
 @pytest.mark.parametrize("condition", [
     f"count({COLLECTION}) = 4",
     f"count(measurement@ztf:alerce) = 4",
-    f"every {COLLECTION}.photometry.g.psf.mag > 0",
+    f"every {COLLECTION}: (photometry.g.psf.mag < 30mag or photometry.g.limit.mag < 30mag)",
     f"count({COLLECTION} where photometry.g.upper_limit = false or time.mjd > 0) = 3",
     f"count({COLLECTION} where photometry.i.upper_limit = false) = 0",
     "for every {band}: (count(" + COLLECTION + " where photometry.{band}.upper_limit = false) >= 1)",
@@ -110,6 +112,13 @@ def test_saved_history_closes_detection_count_without_removing_limit_points(grap
     points = [point for record in result.portfolios[0].records
               if record.semantic_type == "lightcurve@ztf:alerce" for point in record.fields.get("points", ())]
     assert len(points) == len(executor.payload["detections"]) + len(executor.payload["non_detections"])
+    assert len(selected(graph, f"every {COLLECTION}.photometry.g.psf.mag < 30mag", executor).portfolios) == 1
+
+
+def test_missing_psf_magnitude_remains_unknown_on_a_complete_detection_route(graph):
+    executor = Executor()
+    del executor.payload["detections"][0]["magpsf"]
+    assert selected(graph, f"every {COLLECTION}.photometry.g.psf.mag < 30mag", executor).portfolios == ()
 
 
 @pytest.mark.parametrize("row", [
