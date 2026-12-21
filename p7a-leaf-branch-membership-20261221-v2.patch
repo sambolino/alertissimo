@@ -1,0 +1,1229 @@
+diff --git a/alertissimo/dsl/predicate_lowering.py b/alertissimo/dsl/predicate_lowering.py
+index d911865..b00aaa8 100644
+--- a/alertissimo/dsl/predicate_lowering.py
++++ b/alertissimo/dsl/predicate_lowering.py
+@@ -153,7 +153,8 @@ def lower_expression_predicate(
+             )
+         return ComparisonPredicate(
+             operator="=" if every else ">=",
+-            left=AggregateOperand(function="count", reference=reference, condition=condition, combine=True),
++            left=AggregateOperand(function="count", reference=reference, condition=condition,
++                                  combine=True, require_members=True),
+             right=PredicateLiteral(value=0 if every else 1),
+         )
+ 
+diff --git a/alertissimo/orchestration/ir/predicates.py b/alertissimo/orchestration/ir/predicates.py
+index 4fea587..75a268b 100644
+--- a/alertissimo/orchestration/ir/predicates.py
++++ b/alertissimo/orchestration/ir/predicates.py
+@@ -124,17 +124,21 @@ class AggregateOperand(PredicateModel):
+     reference: SemanticReference
+     condition: "Predicate | None" = None
+     combine: bool = False
++    # Set by value quantifiers so a proven empty member set has no truth value.
++    require_members: bool = False
+ 
+     @model_serializer(mode="wrap")
+     def serialize_aggregate(self, handler):
+         data = handler(self)
+         if not self.combine:
+             data.pop("combine", None)
++        if not self.require_members:
++            data.pop("require_members", None)
+         return data
+ 
+     @model_validator(mode="after")
+     def count_condition_only(self):
+-        if (self.condition is not None or self.combine) and self.function != "count":
++        if (self.condition is not None or self.combine or self.require_members) and self.function != "count":
+             raise ValueError("only count accepts an element condition")
+         model = _collection_paths()
+         path = self.reference.ontology_path
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 5dd6947..7978fde 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -748,6 +748,27 @@ def _detection_collection_evidence(run, results, portfolios, before_step, graph,
+             return None
+         return time, flags[0][0], flags[0][1]
+ 
++    def record_proof(owner, path, collection, bands, call, payload):
++        key = (owner, path, "detections")
++        evidence[key] = (True, frozenset(bands))
++        prefix = collection + "."
++        mapped = tuple(field for field in call.outputs if field.semantic_path.startswith(prefix))
++        # A shared alert-row payload may contain limits as well as detections.
++        # Only a split payload whose status branches are independently mapped
++        # can use mapping ownership to prove that a whole branch is detection-only.
++        flags = {field.payload_key for field in mapped if field.semantic_path.endswith(".upper_limit")}
++        if payload not in flags or len(flags) < 2:
++            return
++        by_payload = {True: set(), False: set()}
++        for field in mapped:
++            parts = field.semantic_path[len(prefix):].split(".")
++            by_payload[field.payload_key == payload].update(
++                ".".join(parts[:depth]) for depth in range(1, len(parts) + 1)
++            )
++        for branch in by_payload[True] - by_payload[False]:
++            for band in bands:
++                evidence[(*key, branch.replace("{band}", band))] = evidence[key]
++
+     for index, result in enumerate(results[:before_step]):
+         step_run = run.steps[index]
+         if step_run.state is not StepRunState.SUCCEEDED:
+@@ -810,9 +831,8 @@ def _detection_collection_evidence(run, results, portfolios, before_step, graph,
+                     for portfolio in portfolios:
+                         if summary_object_identity(portfolio) == (plan.origin, object_id):
+                             for collection, bands in call.delivered_bands:
+-                                evidence[(portfolio.internal_portfolio_id.value, collection, "detections")] = (
+-                                    True, frozenset(bands),
+-                                )
++                                record_proof(portfolio.internal_portfolio_id.value, collection, collection,
++                                             bands, call, proof.payload)
+                 for portfolio in normalized_cache.get(execution.internal_execution_id.value, ()):
+                     identity = summary_object_identity(portfolio)
+                     if identity not in populations or identity[0] != plan.origin or identity[1] not in raw_by_id:
+@@ -878,7 +898,7 @@ def _detection_collection_evidence(run, results, portfolios, before_step, graph,
+                             continue  # Opaque/nonscalar mapped values cannot prove row equivalence.
+                         if actual_fields != expected_fields:
+                             continue
+-                        evidence[(record.internal_record_id.value, path, "detections")] = (True, frozenset(bands))
++                        record_proof(record.internal_record_id.value, path, collection, bands, call, proof.payload)
+     return evidence
+ 
+ 
+diff --git a/alertissimo/orchestration/normalization/predicate.py b/alertissimo/orchestration/normalization/predicate.py
+index 9e45994..c26aeed 100644
+--- a/alertissimo/orchestration/normalization/predicate.py
++++ b/alertissimo/orchestration/normalization/predicate.py
+@@ -295,8 +295,9 @@ def evaluate_portfolio_predicate_truth(
+     ``collection_evidence`` is transient explicit evidence keyed by record ID and
+     exact array path, with (complete, delivered bands) values. A successful required
+     component may also supply (Portfolio ID, qualified array) for an empty receipt.
+-    A third key member, "detections", restricts a proof to count conditions that
+-    entail upper_limit = false. Record collections always retain open completeness.
++    A third key member, "detections", restricts the proof to detections. A fourth
++    key member names a branch whose mappings restrict its members to detections.
++    Record collections always retain open completeness.
+     ``record_execution_ids`` retains transient receipt ownership for collections
+     assembled from multiple payloads of one execution. It narrows declaration
+     lookup without inspecting array contents or inventing a single payload source.
+@@ -340,11 +341,21 @@ def evaluate_portfolio_predicate_truth(
+             channel = execution.broker if execution is not None else None
+         return noun + ("@" + producer if producer else "") + (":" + channel if producer and channel else "")
+ 
+-    def empty_products(reference, *, detection_only=False):
++    def collection_proof(owner, path, groups, detection_only):
++        proof = evidence.get((owner, path), (False, frozenset()))
++        scoped = evidence.get((owner, path, "detections"))
++        if scoped is not None and scoped[0] is True and (detection_only or any(
++            all((owner, path, "detections", branch) in evidence for branch in alternatives)
++            for alternatives in groups
++        )):
++            return scoped
++        return proof
++
++    def empty_products(reference, groups, detection_only):
+         path = substitute(reference.field_path)
+         result = set()
+         for key, proof in evidence.items():
+-            if len(key) != 2 and not (detection_only and len(key) == 3 and key[2] == "detections"):
++            if len(key) > 3:
+                 continue
+             owner, qualified = key[:2]
+             if owner != portfolio.internal_portfolio_id.value or proof[0] is not True:
+@@ -353,7 +364,8 @@ def evaluate_portfolio_predicate_truth(
+             noun, _, qualifiers = head.partition("@")
+             producer, _, channel = qualifiers.partition(":")
+             if (noun == reference.semantic_type and field == path
+-                and reference.producer in (None, producer) and reference.channel in (None, channel)):
++                and reference.producer in (None, producer) and reference.channel in (None, channel)
++                and collection_proof(owner, qualified, groups, detection_only)[0]):
+                 result.add(head)
+         return result
+ 
+@@ -387,9 +399,9 @@ def evaluate_portfolio_predicate_truth(
+         if diagnostics is not None and message not in diagnostics:
+             diagnostics.append(message)
+ 
+-    def branch_requirements(collection, paths):
++    def branch_requirements(collection, paths, *, leaf_membership=True):
+         paths = tuple(paths)
+-        cache_key = (collection, paths, tuple(sorted(parameters.items())))
++        cache_key = (collection, paths, leaf_membership, tuple(sorted(parameters.items())))
+         if cache_key in branch_cache:
+             return branch_cache[cache_key]
+         absolute = collection.ontology_path
+@@ -397,6 +409,10 @@ def evaluate_portfolio_predicate_truth(
+         model = _collection_paths()
+         for path in paths:
+             full = absolute + ("." + path if path else "")
++            relative_path = substitute(path)
++            use_parent = leaf_membership and collection.field_path and relative_path is not None
++            parent = relative_path.rpartition(".")[0] if use_parent else None
++            scoped = False
+             for prefix, parameter in model.parameter_scopes(full):
+                 resolved = substitute(prefix)
+                 if resolved is None:
+@@ -404,19 +420,25 @@ def evaluate_portfolio_predicate_truth(
+                 if parameter == "band":
+                     bands.add(resolved.rsplit(".", 1)[-1])
+                 if prefix.startswith(absolute + "."):
++                    scoped = True
+                     relative = resolved[len(absolute) + 1:]
+-                    groups.setdefault(parameter, set()).add(relative)
++                    groups.setdefault(parameter, set()).add(parent or relative)
++            if use_parent and not scoped:
++                groups.setdefault(None, set()).add(parent)
++        if len(groups) > 1:
++            # Ancillary conditions on a band-scoped member still see missing values.
++            groups.pop(None, None)
+         result = tuple(tuple(paths) for paths in groups.values()), frozenset(bands)
+         branch_cache[cache_key] = result
+         return result
+ 
+     def member(item, groups):
+-        return all(any(_branch_present(item, path) for path in alternatives) for alternatives in groups)
++        return all(any(not path or _branch_present(item, path) for path in alternatives) for alternatives in groups)
+ 
+-    def absent_element_branch(operand, element, collection):
++    def absent_parameter_branch(operand, element, collection):
+         if not isinstance(operand, ElementReference) or collection is None:
+             return False
+-        groups, _ = branch_requirements(collection, (operand.field_path,))
++        groups, _ = branch_requirements(collection, (operand.field_path,), leaf_membership=False)
+         return not member(element, groups)
+ 
+     def detection_condition(node, negate=False):
+@@ -505,7 +527,7 @@ def evaluate_portfolio_predicate_truth(
+         return any(noun == n and producer == p and channel in (None, c) and root in arrays
+                    for n, p, c, _, arrays in declared_collection_products(mapped_fields(record)))
+ 
+-    def combined_array_members(collection, matches, empties, detection_only):
++    def combined_array_members(collection, matches, empties, groups, detection_only):
+         path = substitute(collection.field_path)
+         if path is None:
+             return None, False, frozenset()
+@@ -515,12 +537,7 @@ def evaluate_portfolio_predicate_truth(
+         nonempty_products = set()
+         for record in matches:
+             members, valid = _array_members(record, path)
+-            key = (record.internal_record_id.value, path)
+-            proof = evidence.get(key, (False, frozenset()))
+-            if detection_only:
+-                scoped = evidence.get((*key, "detections"))
+-                if scoped is not None and scoped[0] is True:
+-                    proof = scoped
++            proof = collection_proof(record.internal_record_id.value, path, groups, detection_only)
+             if members or not valid and _lookup(record, path) is not _MISSING:
+                 nonempty_products.add(product_key(record))
+             if not members and product_key(record) in empties and (
+@@ -531,11 +548,9 @@ def evaluate_portfolio_predicate_truth(
+             delivered.append(frozenset(proof[1]))
+             items.extend(members or ())
+         for product in empties - nonempty_products:
+-            key = (portfolio.internal_portfolio_id.value, product + "." + path)
+-            proof = (evidence.get((*key, "detections"), evidence.get(key)) if detection_only
+-                     else evidence.get(key))
+-            if proof is not None:
+-                delivered.append(frozenset(proof[1]))
++            proof = collection_proof(portfolio.internal_portfolio_id.value, product + "." + path,
++                                     groups, detection_only)
++            delivered.append(frozenset(proof[1]))
+         bands = frozenset.intersection(*delivered) if delivered else frozenset()
+         return tuple(items), complete, bands
+ 
+@@ -555,6 +570,7 @@ def evaluate_portfolio_predicate_truth(
+         detection_only = node.function == "count" and detection_condition(node.condition)
+         relative_paths = (projection,) if projection is not None else tuple(_element_paths(
+             node.condition, declared_filters(node.condition, collection) if node.condition is not None else None))
++        groups, bands = branch_requirements(collection, relative_paths, leaf_membership=node.function == "count")
+         matches = matching(reference)
+         if collection.field_path:
+             matches = tuple(record for record in matches if array_candidate(record, collection.field_path))
+@@ -563,7 +579,7 @@ def evaluate_portfolio_predicate_truth(
+                 record.semantic_type.startswith("lightcurve@alertissimo:")
+                 or mapped_condition(record, collection, relative_paths)
+             ))
+-        empties = empty_products(collection, detection_only=detection_only) if collection.field_path else set()
++        empties = empty_products(collection, groups, detection_only) if collection.field_path else set()
+         if not pool and empties and (len({product_key(r) for r in matches} | empties) > 1 or len(matches) > 1):
+             ambiguous(collection, tuple(matches) + tuple(empties))
+             aggregate_cache[cache_key] = None
+@@ -574,7 +590,7 @@ def evaluate_portfolio_predicate_truth(
+             # Record counts never pool lightcurve point representations.
+             items = matches if matches else None
+         elif pool:
+-            items, complete, delivered = combined_array_members(collection, matches, empties, detection_only)
++            items, complete, delivered = combined_array_members(collection, matches, empties, groups, detection_only)
+         elif len(matches) > 1:
+             ambiguous(collection, matches)
+             aggregate_cache[cache_key] = None
+@@ -589,28 +605,24 @@ def evaluate_portfolio_predicate_truth(
+             else:
+                 items, shape_valid = _array_members(record, path)
+                 malformed_array = not shape_valid and _lookup(record, path) is not _MISSING
+-                proof = evidence.get((record.internal_record_id.value, path), (False, frozenset()))
++                proof = collection_proof(record.internal_record_id.value, path, groups, detection_only)
+                 complete = proof[0] is True and shape_valid and items is not None
+                 delivered = frozenset(proof[1])
+-                if detection_only:
+-                    scoped = evidence.get((record.internal_record_id.value, path, "detections"))
+-                    if scoped is not None and scoped[0] is True and shape_valid and items is not None:
+-                        complete, delivered = True, frozenset(scoped[1])
+         if not pool and empties and not malformed_array and (items is None or not items):
+             items, complete, delivered = (), True, frozenset()
+-            if detection_only:
+-                for product in empties:
+-                    receipt = evidence.get((portfolio.internal_portfolio_id.value,
+-                                            product + "." + substitute(collection.field_path), "detections"))
+-                    if receipt is not None and receipt[0] is True:
+-                        delivered |= frozenset(receipt[1])
+-        groups, bands = branch_requirements(collection, relative_paths)
++            for product in empties:
++                receipt = collection_proof(portfolio.internal_portfolio_id.value,
++                                           product + "." + substitute(collection.field_path),
++                                           groups, detection_only)
++                delivered |= frozenset(receipt[1])
+         complete = complete and bands <= delivered
+         if items is None:
+             result = (0, math.inf) if node.function == "count" else (-math.inf, math.inf)
+         else:
+             items = tuple(item for item in items if member(item, groups))
+-            if node.function == "count":
++            if node.require_members and complete and not items:
++                result = None
++            elif node.function == "count":
+                 lower = unknown = 0
+                 for item in items:
+                     evaluated = item
+@@ -779,10 +791,10 @@ def evaluate_portfolio_predicate_truth(
+                 }[node.operator]
+                 value = _compare_interval(aggregate(selected), operation, literal.value,
+                                           integer=selected.function == "count")
+-            elif (absent_element_branch(node.left, element, collection)
+-                  or absent_element_branch(node.right, element, collection)):
+-                # An absent band branch is a non-member, distinct from a missing
+-                # scalar within an existing branch, which remains unknown.
++            elif (absent_parameter_branch(node.left, element, collection)
++                  or absent_parameter_branch(node.right, element, collection)):
++                # A different band is outside this operand's scope. Missing
++                # values within the selected band still use Kleene logic.
+                 value = False
+             elif isinstance(node.right, PredicateLiteral) and isinstance(node.right.value, tuple):
+                 value = compare_taxa(operand_value(node.left, element, taxon_collection=collection), node.right.value, node.operator)
+@@ -803,7 +815,10 @@ def evaluate_portfolio_predicate_truth(
+                     record, reference, portfolio, value=operand_value(node.reference, element)))
+             else:
+                 field = operand_value(node.reference, element)
+-                value = None if combining and not _available(field) else _available(field)
++                if absent_parameter_branch(node.reference, element, collection):
++                    value = False
++                else:
++                    value = None if combining and not _available(field) else _available(field)
+         elif isinstance(node, BooleanPredicate):
+             conjunction = (node.operator == "and") != negate
+             unknown = False
+diff --git a/tests/fixtures/alerce/ztf/lightcurve_20261217.json b/tests/fixtures/alerce/ztf/lightcurve_20261217.json
+new file mode 100644
+index 0000000..8e0810b
+--- /dev/null
++++ b/tests/fixtures/alerce/ztf/lightcurve_20261217.json
+@@ -0,0 +1,714 @@
++{
++  "captured_at": "2026-12-17T13:47:21+00:00",
++  "alertissimo_commit": "866fda83dc06879aa915de04db42e10fa6313fc8",
++  "dsl": "objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce\nwith lightcurve via alerce",
++  "raw_calls": [
++    {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF23aaklqou", "format": "json", "survey": "ztf"}, "payload": {"oid": "ZTF23aaklqou", "meanra": 210.91068550823377, "meandec": 54.31166731170613}},
++    {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF26aaonmha", "format": "json", "survey": "ztf"}, "payload": {"oid": "ZTF26aaonmha", "meanra": 149.9286712819383, "meandec": 0.41844832171922647}},
++    {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF26abbrrpr", "format": "json", "survey": "ztf"}, "payload": {"oid": "ZTF26abbrrpr", "meanra": 252.723105150002, "meandec": -15.00533139285714}},
++    {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF20aaywnna", "format": "json", "survey": "ztf"}, "payload": {"oid": "ZTF20aaywnna", "meanra": 187.27796414999997, "meandec": 2.0526475250000003}},
++    {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF26aahjpbx", "format": "json", "survey": "ztf"}, "payload": {"oid": "ZTF26aahjpbx", "meanra": 187.70782141665453, "meandec": 8.273996650230778}},
++    {
++      "broker": "alerce",
++      "origin": "ztf",
++      "endpoint": "query_lightcurve",
++      "params": {"oid": "ZTF23aaklqou", "format": "json", "survey": "ztf"},
++      "payload": {
++        "detections": [
++          {"candid": "2329322992515015018", "mjd": 60083.32299769996, "fid": 1, "magpsf": 15.904906, "sigmapsf": 0.0290031},
++          {"candid": "2364257772515015011", "mjd": 60118.25777779985, "fid": 1, "magpsf": 12.018646, "sigmapsf": 0.0145396115},
++          {"candid": "2368303922515015008", "mjd": 60122.30392359989, "fid": 1, "magpsf": 12.147819, "sigmapsf": 0.01738554},
++          {"candid": "2379324972515015003", "mjd": 60133.32497690013, "fid": 1, "magpsf": 12.446891, "sigmapsf": 0.024347628},
++          {"candid": "2381241502515015010", "mjd": 60135.241504599806, "fid": 1, "magpsf": 12.542442, "sigmapsf": 0.022992667},
++          {"candid": "2387225822515015013", "mjd": 60141.225821800064, "fid": 1, "magpsf": 12.718919, "sigmapsf": 0.02509902},
++          {"candid": "2390258992515015007", "mjd": 60144.25899309991, "fid": 1, "magpsf": 12.777563, "sigmapsf": 0.022288995},
++          {"candid": "2405284642515015005", "mjd": 60159.28464120021, "fid": 1, "magpsf": 13.34236, "sigmapsf": 0.018137157},
++          {"candid": "2407279962515015004", "mjd": 60161.27996530011, "fid": 1, "magpsf": 13.517837, "sigmapsf": 0.030722583},
++          {"candid": "2409238812515015007", "mjd": 60163.23881939985, "fid": 1, "magpsf": 13.825983, "sigmapsf": 0.026526747},
++          {"candid": "2416242062515015006", "mjd": 60170.242060199846, "fid": 1, "magpsf": 14.853747, "sigmapsf": 0.02708677},
++          {"candid": "2418244322515015008", "mjd": 60172.244328700006, "fid": 1, "magpsf": 14.969465, "sigmapsf": 0.032545134},
++          {"candid": "2434166772515015003", "mjd": 60188.16677080002, "fid": 1, "magpsf": 15.212808, "sigmapsf": 0.035909224},
++          {"candid": "2533512532515015010", "mjd": 60287.51253469987, "fid": 1, "magpsf": 16.249119, "sigmapsf": 0.029050227},
++          {"candid": "2535479012515015010", "mjd": 60289.479016200174, "fid": 2, "magpsf": 14.9947, "sigmapsf": 0.043309003},
++          {"candid": "2535534252515015006", "mjd": 60289.53425930021, "fid": 1, "magpsf": 16.297874, "sigmapsf": 0.058792513},
++          {"candid": "2537494792515015009", "mjd": 60291.49479170004, "fid": 1, "magpsf": 16.334475, "sigmapsf": 0.03002829},
++          {"candid": "2557483792515015004", "mjd": 60311.4837962999, "fid": 1, "magpsf": 16.484182, "sigmapsf": 0.02981295},
++          {"candid": "2561440042515015007", "mjd": 60315.44004630018, "fid": 1, "magpsf": 16.491098, "sigmapsf": 0.042179756},
++          {"candid": "2571545012515015007", "mjd": 60325.545011600014, "fid": 1, "magpsf": 16.64549, "sigmapsf": 0.03234815},
++          {"candid": "2597407282515015006", "mjd": 60351.407280100044, "fid": 1, "magpsf": 16.887032, "sigmapsf": 0.03132026},
++          {"candid": "2599411222515015012", "mjd": 60353.41122689983, "fid": 1, "magpsf": 16.990742, "sigmapsf": 0.0371852},
++          {"candid": "2601406092515015011", "mjd": 60355.406099500135, "fid": 1, "magpsf": 16.965784, "sigmapsf": 0.038745236},
++          {"candid": "2609387402515015008", "mjd": 60363.38740740018, "fid": 1, "magpsf": 16.988792, "sigmapsf": 0.08340147},
++          {"candid": "2609428572515015004", "mjd": 60363.42857640004, "fid": 2, "magpsf": 16.097712, "sigmapsf": 0.029304624},
++          {"candid": "2611337762515015004", "mjd": 60365.33776619984, "fid": 1, "magpsf": 17.264177, "sigmapsf": 0.14143161},
++          {"candid": "2615496562515015007", "mjd": 60369.49656250002, "fid": 1, "magpsf": 17.057747, "sigmapsf": 0.053546853},
++          {"candid": "2634410902515015007", "mjd": 60388.41090280004, "fid": 1, "magpsf": 17.251072, "sigmapsf": 0.042923883},
++          {"candid": "2637395742515015004", "mjd": 60391.395740699954, "fid": 1, "magpsf": 17.242325, "sigmapsf": 0.03944188},
++          {"candid": "2642391892515015004", "mjd": 60396.3918980998, "fid": 1, "magpsf": 17.354643, "sigmapsf": 0.045465045},
++          {"candid": "2644351662515015002", "mjd": 60398.351666700095, "fid": 1, "magpsf": 17.32921, "sigmapsf": 0.036289837},
++          {"candid": "2644435282515015009", "mjd": 60398.435289400164, "fid": 2, "magpsf": 16.597113, "sigmapsf": 0.033750307},
++          {"candid": "2650410962515015006", "mjd": 60404.41096059978, "fid": 1, "magpsf": 17.408632, "sigmapsf": 0.04451901},
++          {"candid": "2663346622515015004", "mjd": 60417.34662039997, "fid": 1, "magpsf": 17.599504, "sigmapsf": 0.043475058},
++          {"candid": "2665327952515015010", "mjd": 60419.327951400075, "fid": 1, "magpsf": 17.546322, "sigmapsf": 0.044077475},
++          {"candid": "2667340992515015001", "mjd": 60421.34099540021, "fid": 1, "magpsf": 17.612593, "sigmapsf": 0.05427076},
++          {"candid": "2669335152515015007", "mjd": 60423.33515049983, "fid": 1, "magpsf": 17.629725, "sigmapsf": 0.06156249},
++          {"candid": "2675282962515015019", "mjd": 60429.28296299977, "fid": 1, "magpsf": 17.730211, "sigmapsf": 0.05257529},
++          {"candid": "2677299052515015025", "mjd": 60431.299050900154, "fid": 1, "magpsf": 17.772707, "sigmapsf": 0.050065808},
++          {"candid": "2679364652515015040", "mjd": 60433.36465279991, "fid": 1, "magpsf": 17.840462, "sigmapsf": 0.04558791},
++          {"candid": "2683306282515015011", "mjd": 60437.306284700055, "fid": 1, "magpsf": 17.814606, "sigmapsf": 0.046152238},
++          {"candid": "2684325282515015012", "mjd": 60438.32528939983, "fid": 1, "magpsf": 17.791456, "sigmapsf": 0.053714972},
++          {"candid": "2685322652515015010", "mjd": 60439.32265050011, "fid": 1, "magpsf": 17.839455, "sigmapsf": 0.055022363},
++          {"candid": "2687341802515015010", "mjd": 60441.341805600096, "fid": 1, "magpsf": 17.846725, "sigmapsf": 0.046339605},
++          {"candid": "2689324092515015032", "mjd": 60443.32409719983, "fid": 1, "magpsf": 17.82329, "sigmapsf": 0.047427274},
++          {"candid": "2691304742515015025", "mjd": 60445.30474539986, "fid": 1, "magpsf": 17.909473, "sigmapsf": 0.0439053},
++          {"candid": "2693265262515015017", "mjd": 60447.26526620006, "fid": 1, "magpsf": 17.900135, "sigmapsf": 0.04894772},
++          {"candid": "2695282882515015007", "mjd": 60449.2828819002, "fid": 1, "magpsf": 17.891356, "sigmapsf": 0.059680324},
++          {"candid": "2697223192515015013", "mjd": 60451.22319439985, "fid": 1, "magpsf": 17.902596, "sigmapsf": 0.07532589},
++          {"candid": "2701263852515015003", "mjd": 60455.26385420002, "fid": 1, "magpsf": 17.960562, "sigmapsf": 0.07249236},
++          {"candid": "2703259272515015013", "mjd": 60457.25927079981, "fid": 1, "magpsf": 18.0783, "sigmapsf": 0.06485319},
++          {"candid": "2705282012515015013", "mjd": 60459.28201390011, "fid": 1, "magpsf": 18.10351, "sigmapsf": 0.044797212},
++          {"candid": "2707259962515015006", "mjd": 60461.259965300094, "fid": 1, "magpsf": 18.147379, "sigmapsf": 0.061731935},
++          {"candid": "2709220152515015019", "mjd": 60463.22015050007, "fid": 1, "magpsf": 18.131668, "sigmapsf": 0.05195246},
++          {"candid": "2717237442515015009", "mjd": 60471.237442099955, "fid": 1, "magpsf": 18.283783, "sigmapsf": 0.05929603},
++          {"candid": "2719199722515015023", "mjd": 60473.19972220017, "fid": 1, "magpsf": 18.202566, "sigmapsf": 0.04972323},
++          {"candid": "2721220762515015007", "mjd": 60475.22076389985, "fid": 1, "magpsf": 18.16838, "sigmapsf": 0.07349966},
++          {"candid": "2723224462515015009", "mjd": 60477.22446760023, "fid": 1, "magpsf": 18.277184, "sigmapsf": 0.06572635},
++          {"candid": "2726216942515015014", "mjd": 60480.21694440022, "fid": 1, "magpsf": 18.222363, "sigmapsf": 0.06613458},
++          {"candid": "2728224312515015003", "mjd": 60482.2243170999, "fid": 1, "magpsf": 18.324015, "sigmapsf": 0.08606853},
++          {"candid": "2730243202515015006", "mjd": 60484.243205999956, "fid": 1, "magpsf": 18.289587, "sigmapsf": 0.087672204},
++          {"candid": "2732224952515015013", "mjd": 60486.22495369986, "fid": 1, "magpsf": 18.308882, "sigmapsf": 0.069203466},
++          {"candid": "2734259002515015020", "mjd": 60488.25900459988, "fid": 1, "magpsf": 18.414898, "sigmapsf": 0.053405847},
++          {"candid": "2740199892515015038", "mjd": 60494.19989580009, "fid": 1, "magpsf": 18.3846, "sigmapsf": 0.07090504},
++          {"candid": "2753320242515015008", "mjd": 60507.32024310017, "fid": 1, "magpsf": 18.61347, "sigmapsf": 0.10295897},
++          {"candid": "2755217682515015010", "mjd": 60509.21768519981, "fid": 1, "magpsf": 18.559816, "sigmapsf": 0.08681425},
++          {"candid": "2757219392515015002", "mjd": 60511.21939809993, "fid": 1, "magpsf": 18.625875, "sigmapsf": 0.10346855},
++          {"candid": "2759238772515015005", "mjd": 60513.23877310008, "fid": 1, "magpsf": 18.709476, "sigmapsf": 0.13254096},
++          {"candid": "2761203032515015014", "mjd": 60515.20303239999, "fid": 1, "magpsf": 18.644798, "sigmapsf": 0.093935534},
++          {"candid": "2763197432515015009", "mjd": 60517.19743059995, "fid": 1, "magpsf": 18.72717, "sigmapsf": 0.09111244},
++          {"candid": "2765187082515015027", "mjd": 60519.1870833002, "fid": 1, "magpsf": 18.689224, "sigmapsf": 0.09618807},
++          {"candid": "2772201872515015023", "mjd": 60526.201874999795, "fid": 1, "magpsf": 18.815659, "sigmapsf": 0.08814512},
++          {"candid": "2896535932515015006", "mjd": 60650.535937500186, "fid": 1, "magpsf": 19.8786, "sigmapsf": 0.17459},
++          {"candid": "2898488202515015009", "mjd": 60652.48820600007, "fid": 1, "magpsf": 19.8176, "sigmapsf": 0.177971},
++          {"candid": "2910473922515015010", "mjd": 60664.47392359981, "fid": 1, "magpsf": 19.860413, "sigmapsf": 0.19687815},
++          {"candid": "2919451902515015011", "mjd": 60673.45190969994, "fid": 1, "magpsf": 20.20386, "sigmapsf": 0.19282414},
++          {"candid": "2945454462515015016", "mjd": 60699.45446760021, "fid": 1, "magpsf": 20.2686, "sigmapsf": 0.231591},
++          {"candid": "2971379712515015003", "mjd": 60725.37971059978, "fid": 1, "magpsf": 20.2009, "sigmapsf": 0.244081},
++          {"candid": "2973425022515015011", "mjd": 60727.42502309987, "fid": 1, "magpsf": 20.2078, "sigmapsf": 0.25042},
++          {"candid": "2975347682515015026", "mjd": 60729.34768520016, "fid": 1, "magpsf": 20.269491, "sigmapsf": 0.19983345},
++          {"candid": "3060284072515015005", "mjd": 60814.2840741002, "fid": 1, "magpsf": 20.348, "sigmapsf": 0.215105},
++          {"candid": "3085298882515015011", "mjd": 60839.29888889985, "fid": 2, "magpsf": 19.756504, "sigmapsf": 0.15056174},
++          {"candid": "3085298882515025011", "mjd": 60839.29888889985, "fid": 2, "magpsf": 19.7565, "sigmapsf": 0.150562},
++          {"candid": "3088223692515015010", "mjd": 60842.22369210003, "fid": 1, "magpsf": 20.4403, "sigmapsf": 0.289162},
++          {"candid": "3088309942515015014", "mjd": 60842.3099421002, "fid": 2, "magpsf": 19.7262, "sigmapsf": 0.150961},
++          {"candid": "3090297852515015008", "mjd": 60844.29785879981, "fid": 1, "magpsf": 20.6114, "sigmapsf": 0.272057},
++          {"candid": "3090326182515015011", "mjd": 60844.326180600096, "fid": 2, "magpsf": 19.92678, "sigmapsf": 0.15395191},
++          {"candid": "3094284512515015011", "mjd": 60848.28451390006, "fid": 2, "magpsf": 19.600769, "sigmapsf": 0.14632618},
++          {"candid": "3096322322515015009", "mjd": 60850.32232639985, "fid": 2, "magpsf": 19.600597, "sigmapsf": 0.1586726},
++          {"candid": "3096363132515015009", "mjd": 60850.36313659977, "fid": 2, "magpsf": 19.704437, "sigmapsf": 0.14648265},
++          {"candid": "3096363132515025009", "mjd": 60850.36313659977, "fid": 2, "magpsf": 19.7044, "sigmapsf": 0.146483},
++          {"candid": "3100282382515015008", "mjd": 60854.28238430014, "fid": 1, "magpsf": 20.4563, "sigmapsf": 0.238626},
++          {"candid": "3105230162515015013", "mjd": 60859.23016199982, "fid": 2, "magpsf": 19.741402, "sigmapsf": 0.15808134},
++          {"candid": "3266515062515015007", "mjd": 61020.51506939996, "fid": 2, "magpsf": 19.951015, "sigmapsf": 0.16417147},
++          {"candid": "3266549882515015011", "mjd": 61020.54988430021, "fid": 1, "magpsf": 20.6261, "sigmapsf": 0.288335},
++          {"candid": "3273490632515015008", "mjd": 61027.49063660018, "fid": 1, "magpsf": 20.4651, "sigmapsf": 0.330443},
++          {"candid": "3273549302515015006", "mjd": 61027.549305600114, "fid": 2, "magpsf": 19.746807, "sigmapsf": 0.18603142},
++          {"candid": "3276533682515015010", "mjd": 61030.533680600114, "fid": 2, "magpsf": 19.778654, "sigmapsf": 0.15038604},
++          {"candid": "3295492702515015004", "mjd": 61049.492708299775, "fid": 2, "magpsf": 19.7265, "sigmapsf": 0.226561},
++          {"candid": "3300407562515015008", "mjd": 61054.407569400035, "fid": 2, "magpsf": 19.62511, "sigmapsf": 0.17481363},
++          {"candid": "3300492602515015008", "mjd": 61054.4926041998, "fid": 1, "magpsf": 20.277508, "sigmapsf": 0.16169807},
++          {"candid": "3302555102515015011", "mjd": 61056.5551041998, "fid": 1, "magpsf": 20.4042, "sigmapsf": 0.251664},
++          {"candid": "3304491582515015021", "mjd": 61058.49158560019, "fid": 2, "magpsf": 19.937428, "sigmapsf": 0.13202456},
++          {"candid": "3306474602515015016", "mjd": 61060.47460650001, "fid": 2, "magpsf": 20.064844, "sigmapsf": 0.1477542},
++          {"candid": "3306554032515015003", "mjd": 61060.55403940007, "fid": 1, "magpsf": 20.6388, "sigmapsf": 0.273781},
++          {"candid": "3311478482515015010", "mjd": 61065.478483799845, "fid": 2, "magpsf": 19.761026, "sigmapsf": 0.10494798},
++          {"candid": "3311535182515015011", "mjd": 61065.53518520016, "fid": 1, "magpsf": 20.4918, "sigmapsf": 0.260292},
++          {"candid": "3314378392515015007", "mjd": 61068.37839120021, "fid": 2, "magpsf": 19.7686, "sigmapsf": 0.191413},
++          {"candid": "3316492382515015006", "mjd": 61070.4923843001, "fid": 2, "magpsf": 19.614561, "sigmapsf": 0.18667012},
++          {"candid": "3318543092515015005", "mjd": 61072.54309030017, "fid": 2, "magpsf": 19.797129, "sigmapsf": 0.19601028},
++          {"candid": "3322495202515015006", "mjd": 61076.495208300184, "fid": 2, "magpsf": 19.607649, "sigmapsf": 0.17075124}
++        ],
++        "non_detections": [
++          {"mjd": 60055.293252300005, "fid": 1, "diffmaglim": 20.3822},
++          {"mjd": 60055.358657400124, "fid": 2, "diffmaglim": 20.789},
++          {"mjd": 60057.30376160005, "fid": 1, "diffmaglim": 20.8943},
++          {"mjd": 60057.38621529983, "fid": 2, "diffmaglim": 20.179},
++          {"mjd": 60059.30590280006, "fid": 2, "diffmaglim": 20.531},
++          {"mjd": 60059.32381939981, "fid": 1, "diffmaglim": 20.8074},
++          {"mjd": 60061.32079860009, "fid": 2, "diffmaglim": 20.719},
++          {"mjd": 60061.35880789999, "fid": 1, "diffmaglim": 20.6972},
++          {"mjd": 60063.407627299894, "fid": 2, "diffmaglim": 20.6781},
++          {"mjd": 60063.424317100085, "fid": 1, "diffmaglim": 20.6059},
++          {"mjd": 60065.30109950015, "fid": 1, "diffmaglim": 19.9185},
++          {"mjd": 60073.26236109994, "fid": 1, "diffmaglim": 20.5357},
++          {"mjd": 60073.32304400019, "fid": 2, "diffmaglim": 20.2321},
++          {"mjd": 60077.32548609981, "fid": 2, "diffmaglim": 20.4935},
++          {"mjd": 60077.38582180021, "fid": 1, "diffmaglim": 20.3394},
++          {"mjd": 60079.332048600074, "fid": 2, "diffmaglim": 20.8931},
++          {"mjd": 60079.35010420019, "fid": 1, "diffmaglim": 20.746},
++          {"mjd": 60081.279328700155, "fid": 2, "diffmaglim": 20.6361},
++          {"mjd": 60081.316411999986, "fid": 1, "diffmaglim": 20.8099},
++          {"mjd": 60089.298819399904, "fid": 1, "diffmaglim": 20.8411},
++          {"mjd": 60089.326481500175, "fid": 2, "diffmaglim": 20.8072},
++          {"mjd": 60091.36230320018, "fid": 2, "diffmaglim": 20.773},
++          {"mjd": 60093.38694440015, "fid": 2, "diffmaglim": 20.6941},
++          {"mjd": 60093.43107639998, "fid": 1, "diffmaglim": 20.381},
++          {"mjd": 60098.19934030017, "fid": 1, "diffmaglim": 19.6551},
++          {"mjd": 60098.352661999874, "fid": 2, "diffmaglim": 19.3703},
++          {"mjd": 60101.28458329989, "fid": 1, "diffmaglim": 19.7927},
++          {"mjd": 60101.35728010023, "fid": 2, "diffmaglim": 19.6103},
++          {"mjd": 60103.20505789993, "fid": 2, "diffmaglim": 20.8172},
++          {"mjd": 60103.24107640004, "fid": 1, "diffmaglim": 20.7578},
++          {"mjd": 60105.26434030011, "fid": 2, "diffmaglim": 20.918},
++          {"mjd": 60105.30087959999, "fid": 1, "diffmaglim": 19.0232},
++          {"mjd": 60110.22585650021, "fid": 2, "diffmaglim": 20.8579},
++          {"mjd": 60110.26384259993, "fid": 1, "diffmaglim": 20.9023},
++          {"mjd": 60112.22210650006, "fid": 1, "diffmaglim": 20.6123},
++          {"mjd": 60112.26019679988, "fid": 2, "diffmaglim": 20.5295},
++          {"mjd": 60114.23883099994, "fid": 2, "diffmaglim": 20.7567},
++          {"mjd": 60114.2840741002, "fid": 1, "diffmaglim": 20.4956},
++          {"mjd": 60116.20128470007, "fid": 1, "diffmaglim": 20.7726},
++          {"mjd": 60116.24748839997, "fid": 2, "diffmaglim": 20.8247},
++          {"mjd": 60118.21768519981, "fid": 2, "diffmaglim": 20.1774},
++          {"mjd": 60120.20833329996, "fid": 2, "diffmaglim": 20.6355},
++          {"mjd": 60124.23925929982, "fid": 2, "diffmaglim": 20.3461},
++          {"mjd": 60124.35881939996, "fid": 1, "diffmaglim": 19.5534},
++          {"mjd": 60126.20672449982, "fid": 1, "diffmaglim": 19.8051},
++          {"mjd": 60126.37037040014, "fid": 2, "diffmaglim": 19.4657},
++          {"mjd": 60128.201597199775, "fid": 1, "diffmaglim": 19.592},
++          {"mjd": 60128.29878470022, "fid": 2, "diffmaglim": 19.5658},
++          {"mjd": 60135.28812499996, "fid": 2, "diffmaglim": 20.405},
++          {"mjd": 60137.22458329983, "fid": 1, "diffmaglim": 20.6006},
++          {"mjd": 60139.22245369991, "fid": 1, "diffmaglim": 20.6371},
++          {"mjd": 60139.26035880018, "fid": 2, "diffmaglim": 20.3653},
++          {"mjd": 60141.24312500004, "fid": 2, "diffmaglim": 20.449},
++          {"mjd": 60144.22112269979, "fid": 2, "diffmaglim": 20.6101},
++          {"mjd": 60153.21732639987, "fid": 2, "diffmaglim": 20.2373},
++          {"mjd": 60153.28502310021, "fid": 1, "diffmaglim": 19.705},
++          {"mjd": 60159.241111100186, "fid": 2, "diffmaglim": 19.6389},
++          {"mjd": 60163.265104200225, "fid": 2, "diffmaglim": 20.1605},
++          {"mjd": 60165.22591440007, "fid": 2, "diffmaglim": 20.2153},
++          {"mjd": 60165.24211810017, "fid": 1, "diffmaglim": 20.0153},
++          {"mjd": 60172.18000000017, "fid": 2, "diffmaglim": 20.3962},
++          {"mjd": 60291.53637730004, "fid": 2, "diffmaglim": 20.4692},
++          {"mjd": 60311.51797450008, "fid": 2, "diffmaglim": 20.2476},
++          {"mjd": 60315.47999999998, "fid": 2, "diffmaglim": 20.1997},
++          {"mjd": 60325.49800929986, "fid": 2, "diffmaglim": 20.4686},
++          {"mjd": 60351.47592590004, "fid": 2, "diffmaglim": 20.1513},
++          {"mjd": 60355.45160879986, "fid": 2, "diffmaglim": 20.5277},
++          {"mjd": 60369.43328699982, "fid": 2, "diffmaglim": 20.4209},
++          {"mjd": 60379.304803200066, "fid": 2, "diffmaglim": 20.3084},
++          {"mjd": 60388.38399309991, "fid": 2, "diffmaglim": 20.2719},
++          {"mjd": 60391.24275460001, "fid": 2, "diffmaglim": 19.6234},
++          {"mjd": 60396.352870400064, "fid": 2, "diffmaglim": 19.9518},
++          {"mjd": 60404.36637730012, "fid": 2, "diffmaglim": 20.5779},
++          {"mjd": 60408.32469910011, "fid": 1, "diffmaglim": 21.1648},
++          {"mjd": 60408.367418999784, "fid": 2, "diffmaglim": 20.7199},
++          {"mjd": 60413.41178240022, "fid": 2, "diffmaglim": 20.8452},
++          {"mjd": 60417.31247689994, "fid": 2, "diffmaglim": 20.4155},
++          {"mjd": 60419.26351850014, "fid": 2, "diffmaglim": 20.3289},
++          {"mjd": 60421.395150499884, "fid": 2, "diffmaglim": 19.9495},
++          {"mjd": 60423.426145799924, "fid": 2, "diffmaglim": 19.9482},
++          {"mjd": 60429.366215299815, "fid": 2, "diffmaglim": 20.5064},
++          {"mjd": 60431.25863429997, "fid": 2, "diffmaglim": 20.926},
++          {"mjd": 60433.410763899796, "fid": 2, "diffmaglim": 20.946},
++          {"mjd": 60437.24331020005, "fid": 2, "diffmaglim": 20.8311},
++          {"mjd": 60438.256458300166, "fid": 2, "diffmaglim": 20.6208},
++          {"mjd": 60438.28276620014, "fid": 3, "diffmaglim": 19.9338},
++          {"mjd": 60439.28143520001, "fid": 2, "diffmaglim": 20.665},
++          {"mjd": 60441.266076399945, "fid": 2, "diffmaglim": 20.0297},
++          {"mjd": 60443.34754629992, "fid": 2, "diffmaglim": 20.4988},
++          {"mjd": 60445.2426967998, "fid": 2, "diffmaglim": 20.1394},
++          {"mjd": 60447.305636600126, "fid": 2, "diffmaglim": 20.3563},
++          {"mjd": 60449.3411226999, "fid": 2, "diffmaglim": 20.1545},
++          {"mjd": 60451.30819439981, "fid": 2, "diffmaglim": 19.8013},
++          {"mjd": 60455.28887729999, "fid": 2, "diffmaglim": 19.8423},
++          {"mjd": 60457.30504629994, "fid": 2, "diffmaglim": 20.4373},
++          {"mjd": 60459.34857639996, "fid": 2, "diffmaglim": 20.563},
++          {"mjd": 60461.27928239992, "fid": 2, "diffmaglim": 20.6928},
++          {"mjd": 60463.2453935002, "fid": 2, "diffmaglim": 20.7731},
++          {"mjd": 60469.19855319988, "fid": 1, "diffmaglim": 21.0151},
++          {"mjd": 60469.322789399885, "fid": 2, "diffmaglim": 20.6247},
++          {"mjd": 60471.307118100114, "fid": 2, "diffmaglim": 20.6913},
++          {"mjd": 60473.2426041998, "fid": 2, "diffmaglim": 20.438},
++          {"mjd": 60475.238900499884, "fid": 2, "diffmaglim": 20.4648},
++          {"mjd": 60477.30387730012, "fid": 2, "diffmaglim": 20.054},
++          {"mjd": 60480.3272338002, "fid": 2, "diffmaglim": 19.8556},
++          {"mjd": 60482.32010419993, "fid": 2, "diffmaglim": 19.8237},
++          {"mjd": 60484.282048599795, "fid": 2, "diffmaglim": 20.0457},
++          {"mjd": 60488.30533559993, "fid": 2, "diffmaglim": 20.438},
++          {"mjd": 60490.19981480017, "fid": 1, "diffmaglim": 20.7507},
++          {"mjd": 60490.26034720009, "fid": 2, "diffmaglim": 20.6234},
++          {"mjd": 60494.19989580009, "fid": 1, "diffmaglim": 20.5011},
++          {"mjd": 60494.270150499884, "fid": 2, "diffmaglim": 20.4672},
++          {"mjd": 60507.213634300046, "fid": 2, "diffmaglim": 20.1182},
++          {"mjd": 60509.26378470007, "fid": 2, "diffmaglim": 19.4165},
++          {"mjd": 60511.302268499974, "fid": 2, "diffmaglim": 19.3364},
++          {"mjd": 60513.286597200204, "fid": 2, "diffmaglim": 19.5111},
++          {"mjd": 60515.25954859983, "fid": 2, "diffmaglim": 19.6518},
++          {"mjd": 60517.2974537001, "fid": 2, "diffmaglim": 19.4467},
++          {"mjd": 60519.31047450006, "fid": 2, "diffmaglim": 19.7686},
++          {"mjd": 60524.24430559995, "fid": 2, "diffmaglim": 20.2184},
++          {"mjd": 60639.51300929999, "fid": 1, "diffmaglim": 19.0462},
++          {"mjd": 60639.53218750004, "fid": 2, "diffmaglim": 18.2438},
++          {"mjd": 60643.53331020009, "fid": 1, "diffmaglim": 17.2901},
++          {"mjd": 60643.562905100174, "fid": 2, "diffmaglim": 18.1328},
++          {"mjd": 60646.51766199991, "fid": 1, "diffmaglim": 20.4766},
++          {"mjd": 60646.53934030002, "fid": 2, "diffmaglim": 20.4286},
++          {"mjd": 60648.51346059982, "fid": 1, "diffmaglim": 20.5787},
++          {"mjd": 60650.48981480021, "fid": 2, "diffmaglim": 20.2097},
++          {"mjd": 60652.54628469981, "fid": 2, "diffmaglim": 20.4552},
++          {"mjd": 60656.5466781999, "fid": 2, "diffmaglim": 20.4093},
++          {"mjd": 60659.53321760008, "fid": 2, "diffmaglim": 19.5925},
++          {"mjd": 60664.49265050003, "fid": 2, "diffmaglim": 20.0905},
++          {"mjd": 60666.4514930998, "fid": 1, "diffmaglim": 19.4759},
++          {"mjd": 60666.55250000022, "fid": 2, "diffmaglim": 18.9313},
++          {"mjd": 60668.548402800225, "fid": 2, "diffmaglim": 19.7942},
++          {"mjd": 60699.50872689998, "fid": 2, "diffmaglim": 20.4891},
++          {"mjd": 60710.50923610013, "fid": 2, "diffmaglim": 20.8818},
++          {"mjd": 60715.46940970002, "fid": 2, "diffmaglim": 17.3896},
++          {"mjd": 60715.5592939998, "fid": 1, "diffmaglim": 19.1962},
++          {"mjd": 60723.38260419993, "fid": 2, "diffmaglim": 19.6525},
++          {"mjd": 60725.46813660022, "fid": 2, "diffmaglim": 20.4852},
++          {"mjd": 60727.47594910022, "fid": 2, "diffmaglim": 20.3289},
++          {"mjd": 60810.28967589978, "fid": 1, "diffmaglim": 20.1198},
++          {"mjd": 60810.32923609996, "fid": 2, "diffmaglim": 20.206},
++          {"mjd": 60814.365115699824, "fid": 2, "diffmaglim": 20.0521},
++          {"mjd": 60817.24079860002, "fid": 2, "diffmaglim": 20.8173},
++          {"mjd": 60817.30680559995, "fid": 1, "diffmaglim": 20.8903},
++          {"mjd": 60819.242928199936, "fid": 1, "diffmaglim": 20.5395},
++          {"mjd": 60821.23928239988, "fid": 2, "diffmaglim": 20.6992},
++          {"mjd": 60821.26388890017, "fid": 1, "diffmaglim": 20.774},
++          {"mjd": 60823.221469900105, "fid": 2, "diffmaglim": 20.6754},
++          {"mjd": 60823.29721060023, "fid": 1, "diffmaglim": 21.1945},
++          {"mjd": 60825.22479170002, "fid": 1, "diffmaglim": 20.2134},
++          {"mjd": 60828.34666670021, "fid": 1, "diffmaglim": 17.3409},
++          {"mjd": 60831.22196759982, "fid": 1, "diffmaglim": 20.2577},
++          {"mjd": 60831.27981479978, "fid": 2, "diffmaglim": 20.2872},
++          {"mjd": 60833.24592590006, "fid": 2, "diffmaglim": 20.1399},
++          {"mjd": 60833.40885420004, "fid": 1, "diffmaglim": 20.0295},
++          {"mjd": 60835.26408560015, "fid": 2, "diffmaglim": 20.0118},
++          {"mjd": 60835.43101850012, "fid": 1, "diffmaglim": 19.2348},
++          {"mjd": 60837.2619097, "fid": 2, "diffmaglim": 19.9741},
++          {"mjd": 60839.229583300184, "fid": 1, "diffmaglim": 20.1153},
++          {"mjd": 60846.287766200025, "fid": 1, "diffmaglim": 20.42},
++          {"mjd": 60846.33929400006, "fid": 2, "diffmaglim": 20.3213},
++          {"mjd": 60848.32268519979, "fid": 1, "diffmaglim": 20.2591},
++          {"mjd": 60852.281655100174, "fid": 1, "diffmaglim": 20.2523},
++          {"mjd": 60852.30255790008, "fid": 2, "diffmaglim": 20.2958},
++          {"mjd": 60854.328252300154, "fid": 2, "diffmaglim": 20.3761},
++          {"mjd": 60857.2526273001, "fid": 2, "diffmaglim": 20.6684},
++          {"mjd": 60857.27487270022, "fid": 1, "diffmaglim": 20.5641},
++          {"mjd": 61016.49612270016, "fid": 2, "diffmaglim": 18.9637},
++          {"mjd": 61030.47043980006, "fid": 1, "diffmaglim": 20.491},
++          {"mjd": 61037.44877310004, "fid": 2, "diffmaglim": 19.3532},
++          {"mjd": 61037.492083299905, "fid": 1, "diffmaglim": 19.5697},
++          {"mjd": 61049.552824100014, "fid": 1, "diffmaglim": 19.7384},
++          {"mjd": 61052.560324099846, "fid": 1, "diffmaglim": 19.9283},
++          {"mjd": 61056.45609949995, "fid": 2, "diffmaglim": 20.3246},
++          {"mjd": 61058.405254600104, "fid": 1, "diffmaglim": 19.7793},
++          {"mjd": 61068.51518520014, "fid": 1, "diffmaglim": 18.3575},
++          {"mjd": 61070.509398099966, "fid": 1, "diffmaglim": 19.8517},
++          {"mjd": 61072.46811340004, "fid": 1, "diffmaglim": 19.2551},
++          {"mjd": 61074.5109490999, "fid": 1, "diffmaglim": 19.2742},
++          {"mjd": 61074.53042820003, "fid": 2, "diffmaglim": 19.5686}
++        ]
++      }
++    },
++    {
++      "broker": "alerce",
++      "origin": "ztf",
++      "endpoint": "query_lightcurve",
++      "params": {"oid": "ZTF26aaonmha", "format": "json", "survey": "ztf"},
++      "payload": {
++        "detections": [
++          {"candid": "3367316265315015017", "mjd": 61121.31626159977, "fid": 1, "magpsf": 19.699455, "sigmapsf": 0.175448},
++          {"candid": "3371211265315015010", "mjd": 61125.21126159979, "fid": 2, "magpsf": 17.61457, "sigmapsf": 0.049017023},
++          {"candid": "3371269055315015008", "mjd": 61125.26905089989, "fid": 3, "magpsf": 17.840105, "sigmapsf": 0.08755657},
++          {"candid": "3371321755315015006", "mjd": 61125.32175929984, "fid": 1, "magpsf": 17.624, "sigmapsf": 0.062343374},
++          {"candid": "3372162295315015010", "mjd": 61126.16229170002, "fid": 2, "magpsf": 17.451265, "sigmapsf": 0.05287053},
++          {"candid": "3372194935315015010", "mjd": 61126.1949306, "fid": 1, "magpsf": 17.380268, "sigmapsf": 0.04667547},
++          {"candid": "3372244805315015012", "mjd": 61126.24480320001, "fid": 3, "magpsf": 17.630386, "sigmapsf": 0.07260155},
++          {"candid": "3378198845315015016", "mjd": 61132.19884259999, "fid": 3, "magpsf": 17.198334, "sigmapsf": 0.044020984},
++          {"candid": "3378233615315015014", "mjd": 61132.23361109989, "fid": 2, "magpsf": 17.017496, "sigmapsf": 0.05800625},
++          {"candid": "3381168465315015017", "mjd": 61135.16846060008, "fid": 2, "magpsf": 16.977577, "sigmapsf": 0.04035514},
++          {"candid": "3383162775315015012", "mjd": 61137.16277780011, "fid": 3, "magpsf": 17.1769, "sigmapsf": 0.076453425},
++          {"candid": "3383170455315015014", "mjd": 61137.17045139987, "fid": 2, "magpsf": 16.99184, "sigmapsf": 0.046494726},
++          {"candid": "3385170175315015013", "mjd": 61139.17017359985, "fid": 2, "magpsf": 16.984781, "sigmapsf": 0.05641765},
++          {"candid": "3385211805315015009", "mjd": 61139.21180560021, "fid": 1, "magpsf": 17.656816, "sigmapsf": 0.06891835},
++          {"candid": "3386206505315015011", "mjd": 61140.20650460012, "fid": 3, "magpsf": 17.197, "sigmapsf": 0.047083},
++          {"candid": "3386211345315015022", "mjd": 61140.211342600174, "fid": 1, "magpsf": 17.754917, "sigmapsf": 0.0626279},
++          {"candid": "3392183665315015018", "mjd": 61146.18366899993, "fid": 3, "magpsf": 17.371674, "sigmapsf": 0.05718994},
++          {"candid": "3392190005315015009", "mjd": 61146.189999999944, "fid": 2, "magpsf": 17.265463, "sigmapsf": 0.05586052},
++          {"candid": "3392281535315015012", "mjd": 61146.28153940011, "fid": 1, "magpsf": 18.465569, "sigmapsf": 0.098332934},
++          {"candid": "3393280915315015019", "mjd": 61147.28091439977, "fid": 2, "magpsf": 17.352982, "sigmapsf": 0.056094687},
++          {"candid": "3396154185315015008", "mjd": 61150.15418979991, "fid": 1, "magpsf": 18.62777, "sigmapsf": 0.11860754},
++          {"candid": "3396169965315015013", "mjd": 61150.16996529978, "fid": 2, "magpsf": 17.463305, "sigmapsf": 0.042685695},
++          {"candid": "3397289275315015008", "mjd": 61151.28927080007, "fid": 1, "magpsf": 18.663656, "sigmapsf": 0.13341145},
++          {"candid": "3400161665315015012", "mjd": 61154.16166670015, "fid": 3, "magpsf": 17.67784, "sigmapsf": 0.083574146},
++          {"candid": "3401184945315015002", "mjd": 61155.1849421002, "fid": 1, "magpsf": 18.959036, "sigmapsf": 0.20232712},
++          {"candid": "3401213875315015014", "mjd": 61155.2138772998, "fid": 2, "magpsf": 17.913097, "sigmapsf": 0.10676916},
++          {"candid": "3405183985315015007", "mjd": 61159.1839815001, "fid": 3, "magpsf": 17.966806, "sigmapsf": 0.08556194},
++          {"candid": "3406170255315015008", "mjd": 61160.17025459977, "fid": 3, "magpsf": 17.970839, "sigmapsf": 0.08875668},
++          {"candid": "3406276235315015007", "mjd": 61160.27623840002, "fid": 2, "magpsf": 18.035961, "sigmapsf": 0.13068356},
++          {"candid": "3408173135315015007", "mjd": 61162.17313659983, "fid": 1, "magpsf": 19.21695, "sigmapsf": 0.20755301},
++          {"candid": "3408270965315015009", "mjd": 61162.270960600115, "fid": 2, "magpsf": 18.084776, "sigmapsf": 0.11804025},
++          {"candid": "3409168355315015004", "mjd": 61163.1683565001, "fid": 1, "magpsf": 19.1903, "sigmapsf": 0.217269},
++          {"candid": "3413164075315015015", "mjd": 61167.16407410009, "fid": 3, "magpsf": 18.318283, "sigmapsf": 0.092797406},
++          {"candid": "3413204935315015013", "mjd": 61167.20493059978, "fid": 2, "magpsf": 18.211823, "sigmapsf": 0.07653837},
++          {"candid": "3413255525315015009", "mjd": 61167.25552080013, "fid": 1, "magpsf": 19.354097, "sigmapsf": 0.16255632},
++          {"candid": "3414171855315015008", "mjd": 61168.17185189994, "fid": 2, "magpsf": 18.279016, "sigmapsf": 0.08986387},
++          {"candid": "3414193855315015015", "mjd": 61168.19385420019, "fid": 1, "magpsf": 19.435547, "sigmapsf": 0.15824799},
++          {"candid": "3416185135315015009", "mjd": 61170.18513889983, "fid": 2, "magpsf": 18.366873, "sigmapsf": 0.07344469},
++          {"candid": "3431211435315015003", "mjd": 61185.21143520018, "fid": 3, "magpsf": 18.769842, "sigmapsf": 0.1627369}
++        ],
++        "non_detections": [
++          {"mjd": 61094.268668999895, "fid": 1, "diffmaglim": 19.9963},
++          {"mjd": 61094.37443289999, "fid": 3, "diffmaglim": 19.8407},
++          {"mjd": 61095.29388889996, "fid": 2, "diffmaglim": 20.2113},
++          {"mjd": 61095.340127300005, "fid": 1, "diffmaglim": 20.3316},
++          {"mjd": 61095.39415509999, "fid": 3, "diffmaglim": 19.968},
++          {"mjd": 61096.252743099816, "fid": 2, "diffmaglim": 19.6574},
++          {"mjd": 61096.39175930014, "fid": 1, "diffmaglim": 19.8393},
++          {"mjd": 61097.20277780015, "fid": 3, "diffmaglim": 19.5652},
++          {"mjd": 61097.296192099806, "fid": 2, "diffmaglim": 20.0116},
++          {"mjd": 61097.379768500105, "fid": 1, "diffmaglim": 19.9021},
++          {"mjd": 61098.27307870006, "fid": 1, "diffmaglim": 19.6153},
++          {"mjd": 61098.31776619982, "fid": 2, "diffmaglim": 19.9726},
++          {"mjd": 61100.22143519996, "fid": 2, "diffmaglim": 19.4774},
++          {"mjd": 61105.36178239994, "fid": 3, "diffmaglim": 18.9721},
++          {"mjd": 61105.383333299775, "fid": 2, "diffmaglim": 19.2106},
++          {"mjd": 61106.2129861, "fid": 1, "diffmaglim": 19.827},
++          {"mjd": 61106.28526620008, "fid": 3, "diffmaglim": 19.3165},
++          {"mjd": 61106.421076400205, "fid": 2, "diffmaglim": 19.0793},
++          {"mjd": 61107.24789350014, "fid": 2, "diffmaglim": 19.0563},
++          {"mjd": 61107.254745400045, "fid": 1, "diffmaglim": 19.8224},
++          {"mjd": 61108.24878469994, "fid": 1, "diffmaglim": 19.7169},
++          {"mjd": 61108.28594909981, "fid": 3, "diffmaglim": 19.4242},
++          {"mjd": 61108.404930599965, "fid": 2, "diffmaglim": 19.4342},
++          {"mjd": 61111.26942129992, "fid": 3, "diffmaglim": 19.8287},
++          {"mjd": 61111.29464119999, "fid": 2, "diffmaglim": 20.2638},
++          {"mjd": 61111.352580999956, "fid": 1, "diffmaglim": 20.0611},
++          {"mjd": 61112.263171299826, "fid": 3, "diffmaglim": 19.7228},
++          {"mjd": 61112.295509300195, "fid": 2, "diffmaglim": 20.1674},
++          {"mjd": 61113.231250000186, "fid": 1, "diffmaglim": 20.006},
++          {"mjd": 61113.29681710014, "fid": 3, "diffmaglim": 19.2272},
++          {"mjd": 61113.35153939994, "fid": 2, "diffmaglim": 17.2324},
++          {"mjd": 61114.25710650021, "fid": 1, "diffmaglim": 20.4453},
++          {"mjd": 61114.2738541998, "fid": 3, "diffmaglim": 19.7654},
++          {"mjd": 61114.34143520007, "fid": 2, "diffmaglim": 20.25},
++          {"mjd": 61115.27716440009, "fid": 2, "diffmaglim": 20.1226},
++          {"mjd": 61115.305937500205, "fid": 3, "diffmaglim": 19.6337},
++          {"mjd": 61115.31994209997, "fid": 1, "diffmaglim": 19.949},
++          {"mjd": 61116.216955999844, "fid": 2, "diffmaglim": 20.1526},
++          {"mjd": 61116.24240740016, "fid": 3, "diffmaglim": 19.6784},
++          {"mjd": 61116.29454859998, "fid": 1, "diffmaglim": 20.0686},
++          {"mjd": 61117.27652780013, "fid": 2, "diffmaglim": 20.3881},
++          {"mjd": 61117.33230319992, "fid": 3, "diffmaglim": 19.7978},
++          {"mjd": 61117.33999999985, "fid": 1, "diffmaglim": 20.2869},
++          {"mjd": 61118.30327549996, "fid": 2, "diffmaglim": 20.3008},
++          {"mjd": 61118.35407410003, "fid": 1, "diffmaglim": 20.228},
++          {"mjd": 61119.21001160005, "fid": 2, "diffmaglim": 20.1378},
++          {"mjd": 61119.28042820003, "fid": 1, "diffmaglim": 20.4926},
++          {"mjd": 61119.32987269992, "fid": 3, "diffmaglim": 19.7053},
++          {"mjd": 61120.310069399886, "fid": 2, "diffmaglim": 20.3221},
++          {"mjd": 61120.337534700055, "fid": 1, "diffmaglim": 20.2211},
++          {"mjd": 61121.300162000116, "fid": 2, "diffmaglim": 19.6075},
++          {"mjd": 61123.31805559993, "fid": 3, "diffmaglim": 19.7861},
++          {"mjd": 61127.19017359987, "fid": 2, "diffmaglim": 15.7099},
++          {"mjd": 61170.20877309982, "fid": 1, "diffmaglim": 20.2126}
++        ]
++      }
++    },
++    {
++      "broker": "alerce",
++      "origin": "ztf",
++      "endpoint": "query_lightcurve",
++      "params": {"oid": "ZTF26abbrrpr", "format": "json", "survey": "ztf"},
++      "payload": {
++        "detections": [
++          {"candid": "3451275386315015013", "mjd": 61205.275381899904, "fid": 2, "magpsf": 18.975933, "sigmapsf": 0.08413545},
++          {"candid": "3452356786315025017", "mjd": 61206.35678240005, "fid": 2, "magpsf": 18.7524, "sigmapsf": 0.080536},
++          {"candid": "3452356786315015017", "mjd": 61206.35678240005, "fid": 2, "magpsf": 18.752445, "sigmapsf": 0.08053557},
++          {"candid": "3453228396315015014", "mjd": 61207.22839119984, "fid": 2, "magpsf": 18.591045, "sigmapsf": 0.09295964},
++          {"candid": "3455310496315015023", "mjd": 61209.31049769977, "fid": 2, "magpsf": 18.433971, "sigmapsf": 0.09280731},
++          {"candid": "3456209286315015017", "mjd": 61210.20928240009, "fid": 2, "magpsf": 18.196304, "sigmapsf": 0.0773732},
++          {"candid": "3457335066315015015", "mjd": 61211.33506939979, "fid": 2, "magpsf": 18.396145, "sigmapsf": 0.05927593},
++          {"candid": "3462265566315015015", "mjd": 61216.26556710014, "fid": 2, "magpsf": 18.289345, "sigmapsf": 0.10275695},
++          {"candid": "3463286606315015013", "mjd": 61217.286608799826, "fid": 2, "magpsf": 18.347158, "sigmapsf": 0.09510787},
++          {"candid": "3469272236315015011", "mjd": 61223.27223380003, "fid": 2, "magpsf": 18.787176, "sigmapsf": 0.12674457},
++          {"candid": "3472295946315015017", "mjd": 61226.29594910005, "fid": 2, "magpsf": 18.921574, "sigmapsf": 0.11352956},
++          {"candid": "3473311826315015017", "mjd": 61227.311828699894, "fid": 2, "magpsf": 18.865353, "sigmapsf": 0.12570879},
++          {"candid": "3479330566315015012", "mjd": 61233.330567100085, "fid": 2, "magpsf": 18.93965, "sigmapsf": 0.15686119},
++          {"candid": "3486272766315015016", "mjd": 61240.272766199894, "fid": 2, "magpsf": 19.269918, "sigmapsf": 0.14141048}
++        ],
++        "non_detections": [
++          {"mjd": 61175.37008100003, "fid": 3, "diffmaglim": 19.5752},
++          {"mjd": 61175.4146412001, "fid": 1, "diffmaglim": 20.5345},
++          {"mjd": 61175.4971758998, "fid": 2, "diffmaglim": 18.4857},
++          {"mjd": 61179.30405090004, "fid": 3, "diffmaglim": 19.0917},
++          {"mjd": 61179.35704859998, "fid": 1, "diffmaglim": 19.9771},
++          {"mjd": 61179.417928200215, "fid": 2, "diffmaglim": 19.8052},
++          {"mjd": 61181.49530090019, "fid": 2, "diffmaglim": 18.5643},
++          {"mjd": 61182.294976899866, "fid": 2, "diffmaglim": 20.1283},
++          {"mjd": 61183.32878470002, "fid": 1, "diffmaglim": 20.2011},
++          {"mjd": 61184.312384299934, "fid": 1, "diffmaglim": 19.9626},
++          {"mjd": 61185.3324190001, "fid": 1, "diffmaglim": 20.0139},
++          {"mjd": 61185.34965279978, "fid": 2, "diffmaglim": 20.0295},
++          {"mjd": 61193.32523149997, "fid": 2, "diffmaglim": 19.3063},
++          {"mjd": 61194.334942100104, "fid": 2, "diffmaglim": 19.5525},
++          {"mjd": 61196.35817130003, "fid": 3, "diffmaglim": 19.3578},
++          {"mjd": 61196.455578700174, "fid": 2, "diffmaglim": 19.4768},
++          {"mjd": 61197.37207179982, "fid": 2, "diffmaglim": 19.2627},
++          {"mjd": 61197.39575230004, "fid": 3, "diffmaglim": 19.4601},
++          {"mjd": 61197.418587999884, "fid": 1, "diffmaglim": 19.699},
++          {"mjd": 61198.357152800076, "fid": 2, "diffmaglim": 20.2385},
++          {"mjd": 61198.41954859998, "fid": 1, "diffmaglim": 19.5336},
++          {"mjd": 61199.31412040023, "fid": 1, "diffmaglim": 20.3704},
++          {"mjd": 61199.38421300007, "fid": 2, "diffmaglim": 20.2082},
++          {"mjd": 61200.34141199989, "fid": 3, "diffmaglim": 19.6008},
++          {"mjd": 61200.43587959977, "fid": 1, "diffmaglim": 19.6496},
++          {"mjd": 61201.359525499865, "fid": 2, "diffmaglim": 20.1755},
++          {"mjd": 61202.288113399874, "fid": 1, "diffmaglim": 20.3841},
++          {"mjd": 61202.3108333, "fid": 3, "diffmaglim": 19.7338},
++          {"mjd": 61202.36021990003, "fid": 2, "diffmaglim": 20.2449},
++          {"mjd": 61204.29423609981, "fid": 3, "diffmaglim": 19.5545},
++          {"mjd": 61204.35657409998, "fid": 1, "diffmaglim": 20.0272},
++          {"mjd": 61205.29395829979, "fid": 3, "diffmaglim": 19.5083},
++          {"mjd": 61205.352928199805, "fid": 1, "diffmaglim": 20.1021},
++          {"mjd": 61206.27245370019, "fid": 1, "diffmaglim": 20.3632},
++          {"mjd": 61207.2901504999, "fid": 3, "diffmaglim": 19.7895},
++          {"mjd": 61207.29503470007, "fid": 1, "diffmaglim": 20.2418},
++          {"mjd": 61208.31115739979, "fid": 3, "diffmaglim": 19.6468},
++          {"mjd": 61209.28962960001, "fid": 3, "diffmaglim": 19.6084},
++          {"mjd": 61210.27237269981, "fid": 1, "diffmaglim": 20.2931},
++          {"mjd": 61212.21047449997, "fid": 2, "diffmaglim": 19.9406},
++          {"mjd": 61212.287766200025, "fid": 1, "diffmaglim": 20.0095},
++          {"mjd": 61213.3583217999, "fid": 3, "diffmaglim": 19.6103},
++          {"mjd": 61214.21666669985, "fid": 3, "diffmaglim": 19.7016},
++          {"mjd": 61215.29945599986, "fid": 2, "diffmaglim": 19.9054},
++          {"mjd": 61216.29369209986, "fid": 3, "diffmaglim": 19.5634},
++          {"mjd": 61216.33243060019, "fid": 1, "diffmaglim": 19.8033},
++          {"mjd": 61217.32049770001, "fid": 3, "diffmaglim": 19.122},
++          {"mjd": 61217.35906249983, "fid": 1, "diffmaglim": 19.0964},
++          {"mjd": 61221.33206020016, "fid": 2, "diffmaglim": 19.0659},
++          {"mjd": 61221.377743099816, "fid": 1, "diffmaglim": 18.5555},
++          {"mjd": 61222.292118099984, "fid": 2, "diffmaglim": 19.1812},
++          {"mjd": 61222.3228356, "fid": 3, "diffmaglim": 18.9475},
++          {"mjd": 61222.3375694002, "fid": 1, "diffmaglim": 18.7994},
++          {"mjd": 61223.32657410018, "fid": 1, "diffmaglim": 19.3708},
++          {"mjd": 61223.331967600156, "fid": 3, "diffmaglim": 19.1157},
++          {"mjd": 61224.24774309993, "fid": 1, "diffmaglim": 19.8944},
++          {"mjd": 61224.329722200055, "fid": 2, "diffmaglim": 19.7196},
++          {"mjd": 61224.36806710018, "fid": 3, "diffmaglim": 18.9834},
++          {"mjd": 61225.27116899984, "fid": 1, "diffmaglim": 19.703},
++          {"mjd": 61225.315821799915, "fid": 3, "diffmaglim": 19.442},
++          {"mjd": 61225.35795139987, "fid": 2, "diffmaglim": 19.5092},
++          {"mjd": 61226.33828700008, "fid": 1, "diffmaglim": 19.7877},
++          {"mjd": 61227.20423609996, "fid": 3, "diffmaglim": 19.5676},
++          {"mjd": 61227.354618099984, "fid": 1, "diffmaglim": 19.5248},
++          {"mjd": 61228.23177079996, "fid": 1, "diffmaglim": 20.4381},
++          {"mjd": 61228.29138890002, "fid": 3, "diffmaglim": 19.8881},
++          {"mjd": 61228.29378469987, "fid": 2, "diffmaglim": 20.2336},
++          {"mjd": 61229.198611100204, "fid": 3, "diffmaglim": 19.5436},
++          {"mjd": 61229.25226850016, "fid": 2, "diffmaglim": 20.2734},
++          {"mjd": 61229.31531250011, "fid": 1, "diffmaglim": 20.0533},
++          {"mjd": 61230.29878470022, "fid": 3, "diffmaglim": 19.7179},
++          {"mjd": 61231.27843749989, "fid": 3, "diffmaglim": 19.8721},
++          {"mjd": 61231.29456020007, "fid": 1, "diffmaglim": 20.2322},
++          {"mjd": 61232.255914399866, "fid": 3, "diffmaglim": 19.9733},
++          {"mjd": 61233.295023099985, "fid": 3, "diffmaglim": 19.4052},
++          {"mjd": 61235.252175900154, "fid": 3, "diffmaglim": 19.7492},
++          {"mjd": 61236.27349539986, "fid": 2, "diffmaglim": 20.1451},
++          {"mjd": 61237.21068290016, "fid": 1, "diffmaglim": 20.3672},
++          {"mjd": 61237.232164400164, "fid": 3, "diffmaglim": 19.6714},
++          {"mjd": 61237.272696800064, "fid": 2, "diffmaglim": 20.1397},
++          {"mjd": 61238.211631900165, "fid": 1, "diffmaglim": 20.2532},
++          {"mjd": 61238.252719900105, "fid": 2, "diffmaglim": 20.1559},
++          {"mjd": 61240.200347200036, "fid": 3, "diffmaglim": 19.6786},
++          {"mjd": 61240.22467589984, "fid": 1, "diffmaglim": 20.2234}
++        ]
++      }
++    },
++    {
++      "broker": "alerce",
++      "origin": "ztf",
++      "endpoint": "query_lightcurve",
++      "params": {"oid": "ZTF20aaywnna", "format": "json", "survey": "ztf"},
++      "payload": {
++        "detections": [
++          {"candid": "1201252540115015018", "mjd": 58955.25254630018, "fid": 2, "magpsf": 15.485, "sigmapsf": 0.070922},
++          {"candid": "1224247880115015013", "mjd": 58978.24788190005, "fid": 2, "magpsf": 15.770948, "sigmapsf": 0.19450451},
++          {"candid": "1923364910115010006", "mjd": 59677.36491899984, "fid": 2, "magpsf": 16.9708, "sigmapsf": 0.360542},
++          {"candid": "1935322770115015005", "mjd": 59689.322777799796, "fid": 1, "magpsf": 16.70038, "sigmapsf": 0.089140736}
++        ],
++        "non_detections": [
++          {"mjd": 58955.29603009997, "fid": 1, "diffmaglim": 20.2861},
++          {"mjd": 58962.230682900175, "fid": 1, "diffmaglim": 20.5107},
++          {"mjd": 58962.27893520007, "fid": 2, "diffmaglim": 20.2782},
++          {"mjd": 58965.230474499986, "fid": 1, "diffmaglim": 20.6274},
++          {"mjd": 58965.2875926001, "fid": 2, "diffmaglim": 20.4236},
++          {"mjd": 58967.24939810019, "fid": 1, "diffmaglim": 20.4072},
++          {"mjd": 58968.20413189987, "fid": 2, "diffmaglim": 20.3873},
++          {"mjd": 58968.27237269981, "fid": 1, "diffmaglim": 20.3953},
++          {"mjd": 58971.2105556, "fid": 2, "diffmaglim": 19.7719},
++          {"mjd": 58971.27512730006, "fid": 1, "diffmaglim": 19.7542},
++          {"mjd": 58975.20255789999, "fid": 2, "diffmaglim": 19.1557},
++          {"mjd": 58975.2501968001, "fid": 1, "diffmaglim": 19.0546},
++          {"mjd": 58978.19204859994, "fid": 1, "diffmaglim": 20.2634},
++          {"mjd": 59672.29701389978, "fid": 1, "diffmaglim": 20.8292},
++          {"mjd": 59675.205902799964, "fid": 2, "diffmaglim": 20.1826},
++          {"mjd": 59675.331446799915, "fid": 1, "diffmaglim": 20.4184},
++          {"mjd": 59677.295925899874, "fid": 1, "diffmaglim": 20.1484},
++          {"mjd": 59679.25598380016, "fid": 1, "diffmaglim": 19.9865},
++          {"mjd": 59682.211342600174, "fid": 1, "diffmaglim": 19.1619},
++          {"mjd": 59682.29392360011, "fid": 2, "diffmaglim": 19.5032},
++          {"mjd": 59687.358379600104, "fid": 2, "diffmaglim": 19.1979}
++        ]
++      }
++    },
++    {
++      "broker": "alerce",
++      "origin": "ztf",
++      "endpoint": "query_lightcurve",
++      "params": {"oid": "ZTF26aahjpbx", "format": "json", "survey": "ztf"},
++      "payload": {
++        "detections": [
++          {"candid": "3340417244915015006", "mjd": 61094.41724540014, "fid": 2, "magpsf": 20.4551, "sigmapsf": 0.340479},
++          {"candid": "3345427404915015007", "mjd": 61099.42740740022, "fid": 2, "magpsf": 20.2422, "sigmapsf": 0.367826},
++          {"candid": "3345497784915015006", "mjd": 61099.497789400164, "fid": 1, "magpsf": 20.1331, "sigmapsf": 0.280173},
++          {"candid": "3351402454915015008", "mjd": 61105.40245370008, "fid": 2, "magpsf": 19.4687, "sigmapsf": 0.318824},
++          {"candid": "3352234364915015000", "mjd": 61106.23436339991, "fid": 1, "magpsf": 19.1431, "sigmapsf": 0.395321},
++          {"candid": "3352441964915015001", "mjd": 61106.441967600025, "fid": 2, "magpsf": 19.7686, "sigmapsf": 0.228524},
++          {"candid": "3353437754915015001", "mjd": 61107.43775459984, "fid": 1, "magpsf": 19.5965, "sigmapsf": 0.270099},
++          {"candid": "3353468254915015032", "mjd": 61107.46825229982, "fid": 2, "magpsf": 19.7559, "sigmapsf": 0.267732},
++          {"candid": "3354254974915015005", "mjd": 61108.25497689983, "fid": 1, "magpsf": 19.6731, "sigmapsf": 0.224768},
++          {"candid": "3354428024915015014", "mjd": 61108.4280208, "fid": 2, "magpsf": 19.8989, "sigmapsf": 0.249502},
++          {"candid": "3356398554915015002", "mjd": 61110.398553200066, "fid": 1, "magpsf": 19.799744, "sigmapsf": 0.15986417},
++          {"candid": "3357357914915015008", "mjd": 61111.35791670019, "fid": 1, "magpsf": 19.878319, "sigmapsf": 0.15268487},
++          {"candid": "3357449974915015005", "mjd": 61111.44997690013, "fid": 2, "magpsf": 19.649939, "sigmapsf": 0.15785256},
++          {"candid": "3358319724915015003", "mjd": 61112.31972219981, "fid": 2, "magpsf": 19.74977, "sigmapsf": 0.20036909},
++          {"candid": "3359320564915015003", "mjd": 61113.32056709984, "fid": 3, "magpsf": 19.7023, "sigmapsf": 0.281142},
++          {"candid": "3360321254915015002", "mjd": 61114.32125000004, "fid": 3, "magpsf": 20.0412, "sigmapsf": 0.314238},
++          {"candid": "3360357804915015005", "mjd": 61114.357800900005, "fid": 2, "magpsf": 19.82333, "sigmapsf": 0.17773058},
++          {"candid": "3360413494915015004", "mjd": 61114.41349539999, "fid": 1, "magpsf": 19.9964, "sigmapsf": 0.227277},
++          {"candid": "3361336714915015000", "mjd": 61115.3367130002, "fid": 1, "magpsf": 19.9553, "sigmapsf": 0.249416},
++          {"candid": "3361398984915015000", "mjd": 61115.39898149995, "fid": 2, "magpsf": 19.777466, "sigmapsf": 0.20188805},
++          {"candid": "3362325674915015004", "mjd": 61116.325671299826, "fid": 1, "magpsf": 19.9809, "sigmapsf": 0.308441},
++          {"candid": "3363382954915015005", "mjd": 61117.38295139978, "fid": 1, "magpsf": 19.847286, "sigmapsf": 0.16698503},
++          {"candid": "3363402264915015006", "mjd": 61117.40226850007, "fid": 2, "magpsf": 19.885267, "sigmapsf": 0.18162873},
++          {"candid": "3364315714915015003", "mjd": 61118.31571759982, "fid": 2, "magpsf": 19.978897, "sigmapsf": 0.17423162},
++          {"candid": "3364362874915015003", "mjd": 61118.36287039984, "fid": 1, "magpsf": 20.1341, "sigmapsf": 0.223057},
++          {"candid": "3365320784915015003", "mjd": 61119.320787000004, "fid": 3, "magpsf": 19.9799, "sigmapsf": 0.27455},
++          {"candid": "3365345574915015005", "mjd": 61119.34557869984, "fid": 2, "magpsf": 20.131, "sigmapsf": 0.233701},
++          {"candid": "3365383944915015001", "mjd": 61119.38394680014, "fid": 1, "magpsf": 20.04764, "sigmapsf": 0.18702005}
++        ],
++        "non_detections": [
++          {"mjd": 61080.41747689992, "fid": 1, "diffmaglim": 20.0029},
++          {"mjd": 61080.42203699984, "fid": 1, "diffmaglim": 20.0892},
++          {"mjd": 61080.48491899995, "fid": 2, "diffmaglim": 20.2112},
++          {"mjd": 61080.48899309989, "fid": 2, "diffmaglim": 20.1954},
++          {"mjd": 61081.440497700125, "fid": 1, "diffmaglim": 19.9488},
++          {"mjd": 61081.48954859981, "fid": 2, "diffmaglim": 19.681},
++          {"mjd": 61081.50093750004, "fid": 2, "diffmaglim": 19.87},
++          {"mjd": 61083.5219676001, "fid": 2, "diffmaglim": 20.247},
++          {"mjd": 61085.407349499874, "fid": 3, "diffmaglim": 19.7342},
++          {"mjd": 61085.4082986, "fid": 3, "diffmaglim": 19.8301},
++          {"mjd": 61085.44025459979, "fid": 1, "diffmaglim": 20.3411},
++          {"mjd": 61085.44071759982, "fid": 1, "diffmaglim": 20.477},
++          {"mjd": 61085.48819439998, "fid": 2, "diffmaglim": 20.3237},
++          {"mjd": 61085.4886690001, "fid": 2, "diffmaglim": 20.427},
++          {"mjd": 61086.3499305998, "fid": 3, "diffmaglim": 15.5872},
++          {"mjd": 61086.350868099835, "fid": 3, "diffmaglim": 15.3683},
++          {"mjd": 61086.40114580002, "fid": 1, "diffmaglim": 19.7524},
++          {"mjd": 61093.55901619978, "fid": 1, "diffmaglim": 19.5422},
++          {"mjd": 61094.38797450019, "fid": 3, "diffmaglim": 19.6982},
++          {"mjd": 61094.388449099846, "fid": 3, "diffmaglim": 19.5257},
++          {"mjd": 61094.43383099977, "fid": 1, "diffmaglim": 19.997},
++          {"mjd": 61094.44412040012, "fid": 1, "diffmaglim": 20.2956},
++          {"mjd": 61095.36762729986, "fid": 1, "diffmaglim": 20.4041},
++          {"mjd": 61095.36858800007, "fid": 1, "diffmaglim": 20.3801},
++          {"mjd": 61095.40795140015, "fid": 3, "diffmaglim": 19.9367},
++          {"mjd": 61095.4207870001, "fid": 2, "diffmaglim": 20.2474},
++          {"mjd": 61095.42844909988, "fid": 2, "diffmaglim": 20.3286},
++          {"mjd": 61096.41769680008, "fid": 1, "diffmaglim": 19.9803},
++          {"mjd": 61096.42273150012, "fid": 1, "diffmaglim": 20.2922},
++          {"mjd": 61096.441620400175, "fid": 3, "diffmaglim": 19.5974},
++          {"mjd": 61096.44350690022, "fid": 3, "diffmaglim": 19.4958},
++          {"mjd": 61096.47329859994, "fid": 2, "diffmaglim": 19.9822},
++          {"mjd": 61097.39822919993, "fid": 1, "diffmaglim": 19.8814},
++          {"mjd": 61097.4213657002, "fid": 2, "diffmaglim": 19.9088},
++          {"mjd": 61097.42184029985, "fid": 2, "diffmaglim": 20.0729},
++          {"mjd": 61097.46359949978, "fid": 3, "diffmaglim": 19.6586},
++          {"mjd": 61097.46646990022, "fid": 3, "diffmaglim": 19.878},
++          {"mjd": 61097.48541670013, "fid": 1, "diffmaglim": 20.3714},
++          {"mjd": 61098.34223379986, "fid": 2, "diffmaglim": 19.9156},
++          {"mjd": 61099.28728009993, "fid": 3, "diffmaglim": 18.2965},
++          {"mjd": 61099.422870399896, "fid": 2, "diffmaglim": 20.1086},
++          {"mjd": 61099.49731480004, "fid": 1, "diffmaglim": 20.0604},
++          {"mjd": 61100.399166699965, "fid": 1, "diffmaglim": 19.4125},
++          {"mjd": 61100.40371529991, "fid": 1, "diffmaglim": 19.3881},
++          {"mjd": 61100.44149310002, "fid": 2, "diffmaglim": 19.7387},
++          {"mjd": 61100.46876160009, "fid": 2, "diffmaglim": 19.6643},
++          {"mjd": 61100.50734949997, "fid": 3, "diffmaglim": 19.3676},
++          {"mjd": 61100.50782410009, "fid": 3, "diffmaglim": 19.5182},
++          {"mjd": 61101.32946760021, "fid": 1, "diffmaglim": 19.1427},
++          {"mjd": 61101.33890049998, "fid": 1, "diffmaglim": 19.1065},
++          {"mjd": 61101.36021990003, "fid": 3, "diffmaglim": 18.5929},
++          {"mjd": 61101.37057870021, "fid": 3, "diffmaglim": 19.1936},
++          {"mjd": 61101.41232640017, "fid": 2, "diffmaglim": 19.4974},
++          {"mjd": 61101.41998839984, "fid": 2, "diffmaglim": 19.399},
++          {"mjd": 61105.36702550016, "fid": 3, "diffmaglim": 18.6949},
++          {"mjd": 61105.36750000017, "fid": 3, "diffmaglim": 18.8474},
++          {"mjd": 61105.40291670011, "fid": 2, "diffmaglim": 19.3695},
++          {"mjd": 61105.46027779998, "fid": 1, "diffmaglim": 19.2853},
++          {"mjd": 61105.4911342999, "fid": 1, "diffmaglim": 19.2454},
++          {"mjd": 61106.23577550007, "fid": 1, "diffmaglim": 19.0098},
++          {"mjd": 61106.38682870008, "fid": 3, "diffmaglim": 19.0422},
++          {"mjd": 61106.436400500126, "fid": 2, "diffmaglim": 19.5022},
++          {"mjd": 61107.38398149982, "fid": 2, "diffmaglim": 19.6662},
++          {"mjd": 61107.430092600174, "fid": 1, "diffmaglim": 19.5255},
++          {"mjd": 61107.45853010006, "fid": 3, "diffmaglim": 18.9522},
++          {"mjd": 61107.47184030013, "fid": 3, "diffmaglim": 18.9909},
++          {"mjd": 61108.2678704001, "fid": 1, "diffmaglim": 20.1587},
++          {"mjd": 61108.3835880002, "fid": 3, "diffmaglim": 19.3918},
++          {"mjd": 61108.384062500205, "fid": 3, "diffmaglim": 19.7621},
++          {"mjd": 61108.42848380003, "fid": 2, "diffmaglim": 19.918},
++          {"mjd": 61110.3474653, "fid": 3, "diffmaglim": 19.9452},
++          {"mjd": 61110.373078700155, "fid": 3, "diffmaglim": 19.8752},
++          {"mjd": 61110.39608799992, "fid": 1, "diffmaglim": 20.397},
++          {"mjd": 61111.35744210007, "fid": 1, "diffmaglim": 20.479},
++          {"mjd": 61111.39013889991, "fid": 3, "diffmaglim": 20.0263},
++          {"mjd": 61111.398912000004, "fid": 3, "diffmaglim": 19.7121},
++          {"mjd": 61111.45043980004, "fid": 2, "diffmaglim": 20.4631},
++          {"mjd": 61112.321620400064, "fid": 2, "diffmaglim": 20.2872},
++          {"mjd": 61113.3219792, "fid": 3, "diffmaglim": 19.8828},
++          {"mjd": 61113.358622699976, "fid": 2, "diffmaglim": 17.826},
++          {"mjd": 61113.41670140019, "fid": 1, "diffmaglim": 18.7359},
++          {"mjd": 61114.319837999996, "fid": 3, "diffmaglim": 20.0713},
++          {"mjd": 61114.377476899885, "fid": 2, "diffmaglim": 20.4783},
++          {"mjd": 61114.41302079987, "fid": 1, "diffmaglim": 20.372},
++          {"mjd": 61115.3121181, "fid": 3, "diffmaglim": 19.5373},
++          {"mjd": 61115.33625000017, "fid": 1, "diffmaglim": 20.1053},
++          {"mjd": 61115.35876160022, "fid": 3, "diffmaglim": 19.5126},
++          {"mjd": 61115.41240740009, "fid": 2, "diffmaglim": 19.5704},
++          {"mjd": 61116.32520829979, "fid": 1, "diffmaglim": 19.4376},
++          {"mjd": 61116.37004629988, "fid": 2, "diffmaglim": 19.0485},
++          {"mjd": 61116.37052079989, "fid": 2, "diffmaglim": 18.4471},
++          {"mjd": 61116.39930560021, "fid": 3, "diffmaglim": 17.5893},
++          {"mjd": 61116.402129599825, "fid": 3, "diffmaglim": 18.516},
++          {"mjd": 61117.32193290023, "fid": 3, "diffmaglim": 19.9208},
++          {"mjd": 61117.32240739977, "fid": 3, "diffmaglim": 20.0268},
++          {"mjd": 61117.38342589978, "fid": 1, "diffmaglim": 20.5198},
++          {"mjd": 61117.40274310019, "fid": 2, "diffmaglim": 20.3361},
++          {"mjd": 61118.28712960007, "fid": 3, "diffmaglim": 19.881},
++          {"mjd": 61118.28807870019, "fid": 3, "diffmaglim": 19.8382},
++          {"mjd": 61118.316192099825, "fid": 2, "diffmaglim": 20.5173},
++          {"mjd": 61118.3881019, "fid": 1, "diffmaglim": 20.3905},
++          {"mjd": 61119.30461810017, "fid": 3, "diffmaglim": 19.9285},
++          {"mjd": 61119.345115699805, "fid": 2, "diffmaglim": 20.4471},
++          {"mjd": 61119.38347220002, "fid": 1, "diffmaglim": 20.3072}
++        ]
++      }
++    }
++  ]
++}
+diff --git a/tests/test_collection_detection_completeness.py b/tests/test_collection_detection_completeness.py
+index c1bd846..09fcaa6 100644
+--- a/tests/test_collection_detection_completeness.py
++++ b/tests/test_collection_detection_completeness.py
+@@ -69,6 +69,8 @@ def selected(graph, condition, executor=None):
+     f"count({COLLECTION} where not (photometry.g.upper_limit = true)) = 2",
+     f"count({COLLECTION} where photometry.g.upper_limit != true) = 2",
+     f"count({COLLECTION} where photometry.g.upper_limit = false and photometry.g.psf.mag < 0) = 0",
++    f"every {COLLECTION}.photometry.g.psf.mag > 0",
++    f"not (any {COLLECTION}.photometry.g.psf.mag < 16mag)",
+     "for every {band} in [g, r]: (count(" + COLLECTION
+         + " where photometry.{band}.upper_limit = false) >= 1)",
+ ])
+@@ -83,7 +85,7 @@ def test_detection_conditions_close_only_their_population(graph, condition):
+ @pytest.mark.parametrize("condition", [
+     f"count({COLLECTION}) = 4",
+     f"count(measurement@ztf:alerce) = 4",
+-    f"every {COLLECTION}.photometry.g.psf.mag > 0",
++    f"every {COLLECTION}: (photometry.g.psf.mag < 30mag or photometry.g.limit.mag < 30mag)",
+     f"count({COLLECTION} where photometry.g.upper_limit = false or time.mjd > 0) = 3",
+     f"count({COLLECTION} where photometry.i.upper_limit = false) = 0",
+     "for every {band}: (count(" + COLLECTION + " where photometry.{band}.upper_limit = false) >= 1)",
+@@ -110,6 +112,13 @@ def test_saved_history_closes_detection_count_without_removing_limit_points(grap
+     points = [point for record in result.portfolios[0].records
+               if record.semantic_type == "lightcurve@ztf:alerce" for point in record.fields.get("points", ())]
+     assert len(points) == len(executor.payload["detections"]) + len(executor.payload["non_detections"])
++    assert len(selected(graph, f"every {COLLECTION}.photometry.g.psf.mag < 30mag", executor).portfolios) == 1
++
++
++def test_missing_psf_magnitude_remains_unknown_on_a_complete_detection_route(graph):
++    executor = Executor()
++    del executor.payload["detections"][0]["magpsf"]
++    assert selected(graph, f"every {COLLECTION}.photometry.g.psf.mag < 30mag", executor).portfolios == ()
+ 
+ 
+ @pytest.mark.parametrize("row", [
+diff --git a/tests/test_orchestration_collection_admission.py b/tests/test_orchestration_collection_admission.py
+index 5dfb917..22b183b 100644
+--- a/tests/test_orchestration_collection_admission.py
++++ b/tests/test_orchestration_collection_admission.py
+@@ -2,6 +2,8 @@
+ from copy import deepcopy
+ from dataclasses import replace
+ from itertools import count
++import json
++from pathlib import Path
+ 
+ import pytest
+ 
+@@ -554,3 +556,55 @@ def test_collection_where_capabilities_match_the_requests_in_canonical_lowering(
+     assert implicit_workflow == explicit_workflow.model_copy(update={
+         'steps': [explicit_workflow.steps[0], expected, explicit_workflow.steps[2]],
+     })
++
++
++def test_magnitude_quantifiers_on_the_17_december_alerce_capture(graph):
++    collection = "lightcurve@ztf:alerce.points"
++    capture = Path(__file__).parent / "fixtures/alerce/ztf/lightcurve_20261217.json"
++    document = json.loads(capture.read_text(encoding="utf-8"))
++    calls = {(row["broker"], row["origin"], row["endpoint"], row["params"]["oid"]): row
++             for row in document["raw_calls"]}
++
++    class Replay:
++        def __init__(self):
++            self.calls = []
++
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            supplied = dict(params or {})
++            call = (broker, origin, endpoint, supplied["oid"])
++            self.calls.append(call)
++            row = calls[call]
++            assert supplied.items() <= row["params"].items()
++            return ExecutionResult(payload=deepcopy(row["payload"]), execution_provenance=InternalExecutionProvenance(
++                InternalExecutionId(f"capture:{len(self.calls)}"), broker, origin, endpoint, params=row["params"],
++            ))
++
++    executor = Replay()
++    parent = execute_dsl(document["dsl"], graph=graph, executor=executor, continue_from=None)
++    assert len(executor.calls) == len(calls) and set(executor.calls) == set(calls)
++
++    def kept(condition):
++        result = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=parent)
++        assert len(executor.calls) == len(calls)
++        return set(identities(result.portfolios))
++
++    detections = {"ZTF23aaklqou": 87, "ZTF26aaonmha": 13, "ZTF26abbrrpr": 0, "ZTF20aaywnna": 1, "ZTF26aahjpbx": 12}
++    g_objects = {oid for oid, size in detections.items() if size}
++    g = f"{collection}.photometry.g.psf.mag"
++    assert kept(f"every {g} < 30mag") == g_objects
++    assert kept(f"not (every {g} < 30mag)") == set()
++    assert kept(f"any {g} < 16mag") == {"ZTF23aaklqou"}
++    assert kept(f"not (any {g} < 16mag)") == g_objects - {"ZTF23aaklqou"}
++    assert "ZTF26abbrrpr" in kept(f"for any {{band}} in [g, r]: (any {collection}.photometry.{{band}}.psf.mag < 19mag)")
++    for oid, size in detections.items():
++        assert kept(f"count({collection} where photometry.g.upper_limit = false) = {size}") == {oid}
++    assert kept(f"count({collection} where photometry.g.psf.mag < 30mag) = 0") == {"ZTF26abbrrpr"}
++    assert kept(f"count({collection} where photometry.g.psf.mag < 16mag) = 13") == {"ZTF23aaklqou"}
++
++    bright = "ZTF20aaywnna"
++    assert kept(f"every {g} < 19mag") == {bright}
++    deep_limits = calls[("alerce", "ztf", "query_lightcurve", bright)]["payload"]["non_detections"]
++    assert sum(row["fid"] == 1 and row["diffmaglim"] >= 19 for row in deep_limits) == 13
++    limit_condition = "photometry.g.upper_limit = true and photometry.g.limit.mag >= 19mag"
++    including_limits = f"every {g} < 19mag and not any {collection}: ({limit_condition})"
++    assert bright in kept(f"not ({including_limits})")
+diff --git a/tests/test_orchestration_collection_evaluation.py b/tests/test_orchestration_collection_evaluation.py
+index ce04a62..2b25b3a 100644
+--- a/tests/test_orchestration_collection_evaluation.py
++++ b/tests/test_orchestration_collection_evaluation.py
+@@ -137,7 +137,7 @@ def test_default_six_band_domain_short_band_is_unknown_until_complete():
+ 
+ @pytest.mark.parametrize('known,expected', [(5, True), (4, None)])
+ def test_count_range_includes_unknown_members_and_unseen_members(known, expected):
+-    p = candidate(curve([point() for _ in range(known)] + [point(score=ABSENT)]))
++    p = candidate(curve([point() for _ in range(known)] + [{**point(score=ABSENT), 'quality': {}}]))
+     text = f'count({LC}.points where quality.real_bogus >= 0.8)'
+     assert truth(p, text + ' >= 5') is expected
+     assert truth(p, text + ' >= 5', proof(p)) is expected
+@@ -230,13 +230,48 @@ def test_branch_membership_is_not_shared_across_bands_even_under_not(nested):
+ 
+ 
+ def test_missing_leaf_in_present_branch_is_unknown_but_other_band_is_not_a_member():
+-    p = candidate(curve([point('g'), {'photometry.r.upper_limit': False}]))
++    p = candidate(curve([point('g'), {'photometry.r.psf.mag.error': 0.1, 'photometry.r.upper_limit': False}]))
+     expression = f'count({LC}.points where photometry.r.psf.mag < 19)'
+     assert truth(p, expression + ' >= 1', proof(p)) is None
+     assert truth(p, expression + ' > 1', proof(p)) is False
+     assert truth(p, expression + ' = 0', proof(p)) is None
+ 
+ 
++@pytest.mark.parametrize('nested', [False, True])
++def test_value_quantifiers_include_limits_when_the_limit_branch_is_requested(nested):
++    limit = ({'photometry': {'g': {'upper_limit': True, 'limit': {'mag': 20.4}}}} if nested else
++             {'photometry.g.upper_limit': True, 'photometry.g.limit.mag': 20.4})
++    p = candidate(curve([point('g', mag=18.5, nested=nested), limit]))
++    collection = f'{LC}.points'
++    evidence = proof(p)
++    assert truth(p, f'every {collection}.photometry.g.psf.mag < 30mag', evidence) is True
++    assert truth(p, f'any {collection}.photometry.g.psf.mag < 16mag', evidence) is False
++    assert truth(p, f'count({collection} where photometry.g.psf.mag < 30mag) = 1', evidence) is True
++    assert truth(p, f'count({collection}) = 2', evidence) is True
++    assert truth(p, f'every {collection}: (photometry.g.psf.mag < 19mag '
++                    'or photometry.g.limit.mag < 19mag)', evidence) is None
++    assert truth(p, f'every {collection}: (photometry.g.psf.mag < 30mag '
++                    'or photometry.g.limit.mag < 30mag)', evidence) is True
++    assert truth(p, f'every {collection}.photometry.g.psf.mag < 19mag and not any {collection}: '
++                    '(photometry.g.upper_limit = true and photometry.g.limit.mag >= 19mag)', evidence) is False
++
++
++def test_proven_empty_value_quantification_is_unknown_even_under_negation():
++    p = candidate(curve([point('r')]))
++    collection = f'{LC}.points'
++    evidence = proof(p)
++    for quantifier in ('any ', 'every ', ''):
++        comparison = f'{quantifier}{collection}.photometry.g.psf.mag < 19mag'
++        assert truth(p, comparison, evidence) is None
++        assert truth(p, f'not ({comparison})', evidence) is None
++        condition = predicate(comparison)
++        assert condition.left.require_members
++        assert ComparisonPredicate.model_validate_json(condition.model_dump_json()) == condition
++    count = f'count({collection} where photometry.g.psf.mag < 19mag) = 0'
++    assert truth(p, count, evidence) is True
++    assert "require_members" not in predicate(count).model_dump()["left"]
++
++
+ def test_no_implicit_censoring_or_quality_policy_and_missing_flags_stay_unknown():
+     p = candidate(curve([point(mag=None, limit=True), point(mag=18, limit=ABSENT), point(mag=20, score=0.1)]))
+     expression = f'count({LC}.points where photometry.g.psf.mag exists and photometry.g.upper_limit = false)'
+@@ -605,12 +640,8 @@ def test_value_quantifiers_on_the_17_december_crossmatch_capture():
+     assert truth(bright, "every " + expression) is False
+     assert truth(faint, "any " + expression) is None
+     assert truth(faint, "any " + expression.replace(":fink", ":lasair")) is True
+-    assert predicate("any " + expression) == predicate(
+-        "count(crossmatch@*:fink where separation.total < 4.5arcsec) >= 1"
+-    )
+-    assert predicate("every " + expression) == predicate(
+-        "count(crossmatch@*:fink where not (separation.total < 4.5arcsec)) = 0"
+-    )
++    assert truth(bright, "count(crossmatch@*:fink where separation.total < 4.5arcsec) >= 1") is True
++    assert truth(bright, "count(crossmatch@*:fink where not (separation.total < 4.5arcsec)) = 0") is False
+ 
+ 
+ def test_value_quantifiers_keep_scoped_witnesses_and_pool_points_without_deduplicating():
