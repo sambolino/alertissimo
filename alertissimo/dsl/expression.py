@@ -75,6 +75,13 @@ class LiteralExpression(ExpressionModel):
     value: str | int | float | bool
 
 
+class UnitLiteralExpression(ExpressionModel):
+    kind: Literal["unit_literal"] = "unit_literal"
+    value: float
+    unit: str
+    text: str
+
+
 class AggregateExpression(ExpressionModel):
     kind: Literal["aggregate"] = "aggregate"
     function: Literal["count", "min", "max"]
@@ -89,7 +96,7 @@ class AggregateExpression(ExpressionModel):
 
 
 OperandExpression: TypeAlias = Annotated[
-    ReferenceExpression | LiteralExpression | AggregateExpression,
+    ReferenceExpression | LiteralExpression | UnitLiteralExpression | AggregateExpression,
     Field(discriminator="kind"),
 ]
 
@@ -104,8 +111,9 @@ class ComparisonExpression(ExpressionModel):
     def numeric_aggregate_comparison(self):
         for aggregate, other in ((self.left, self.right), (self.right, self.left)):
             if isinstance(aggregate, AggregateExpression) and not (
-                isinstance(other, LiteralExpression)
-                and (type(other.value) is int or type(other.value) is float and math.isfinite(other.value))
+                isinstance(other, UnitLiteralExpression)
+                or (isinstance(other, LiteralExpression)
+                    and (type(other.value) is int or type(other.value) is float and math.isfinite(other.value)))
             ):
                 raise ValueError("an aggregate must be compared with a finite numeric literal")
         return self
@@ -214,6 +222,11 @@ class _ExpressionTransformer(Transformer):
             else int(raw)
         )
         return LiteralExpression(value=value)
+
+    def unit_number(self, items):
+        text = str(items[0])
+        unit = re.search(r"[A-Za-z]+(?:/[A-Za-z]+)?$", text)
+        return UnitLiteralExpression(value=float(text[:unit.start()]), unit=unit.group(), text=text)
 
     def true(self, _items):
         return LiteralExpression(value=True)
@@ -418,11 +431,26 @@ def contains_collection_expression(expression: ExpressionModel) -> bool:
     return False
 
 
+
+def contains_unit_literal_expression(expression: ExpressionModel) -> bool:
+    if isinstance(expression, UnitLiteralExpression):
+        return True
+    if isinstance(expression, ComparisonExpression):
+        return contains_unit_literal_expression(expression.left) or contains_unit_literal_expression(expression.right)
+    if isinstance(expression, BooleanExpression):
+        return any(contains_unit_literal_expression(item) for item in expression.operands)
+    if isinstance(expression, (NotExpression, QuantifierExpression)):
+        return contains_unit_literal_expression(expression.operand)
+    if isinstance(expression, AggregateExpression) and expression.condition is not None:
+        return contains_unit_literal_expression(expression.condition)
+    return False
+
+
 def map_references(expression: ExpressionModel, mapper):
     """Map every syntactic reference, preserving aggregate and quantifier scope."""
     if isinstance(expression, ReferenceExpression):
         return mapper(expression)
-    if isinstance(expression, LiteralExpression):
+    if isinstance(expression, (LiteralExpression, UnitLiteralExpression)):
         return expression
     if isinstance(expression, AggregateExpression):
         return expression.model_copy(update={
@@ -452,6 +480,7 @@ __all__ = [
     "ExpressionModel",
     "ExpressionParseError",
     "LiteralExpression",
+    "UnitLiteralExpression",
     "NotExpression",
     "OperandExpression",
     "ReferenceExpression",

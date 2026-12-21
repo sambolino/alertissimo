@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 42
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 43
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 42
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 43
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 42
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 43
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -849,7 +849,7 @@ def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_reject
              'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
     current = validate_dsl(query, continue_from=None)
     assert current.plan is not None
-    assert current.compilation.workflow.dsl_version == 42
+    assert current.compilation.workflow.dsl_version == 43
     old = query.replace('transient.classification.best.taxon = "snia"',
                         'classification.assessment.sherlock.class = "SN"')
     rejected = validate_dsl(old, continue_from=None)
@@ -873,7 +873,7 @@ def test_v38_rubin_forced_flux_predicates_require_recompilation(expression):
     result = validate_dsl(program, continue_from=None)
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 42
+    assert workflow.dsl_version == 43
     raw = workflow.model_dump(mode="json")
     raw["dsl_version"] = 38
     with pytest.raises(ValidationError, match="version 39; recompile"):
@@ -917,7 +917,7 @@ def test_legacy_dr8_photoz_requires_the_v42_paths(old_field):
     new_field = old_field.replace("redshift", "redshift.photometric", 1)
     current = validate_dsl(f"{scope}\nfilter {qualifier}.{new_field} < 1", continue_from=None)
     assert current.is_runnable, current.lowering_error
-    assert current.compilation.workflow.dsl_version == 42
+    assert current.compilation.workflow.dsl_version == 43
 
     legacy = validate_dsl(f"{scope}\nfilter {qualifier}.{old_field} < 1", continue_from=None)
     assert any(f"{qualifier}.{new_field}" in issue.message for issue in legacy.semantic.issues)
@@ -935,3 +935,24 @@ def test_legacy_dr8_photoz_requires_the_v42_paths(old_field):
 
     reference["producer"] = "tns"
     assert WorkflowIR.model_validate(raw).dsl_version == 41
+
+
+def test_only_continuations_with_unit_literals_upgrade_a_version_42_workflow():
+    from alertissimo.api import validate_dsl
+    from alertissimo.dsl import compile_surface_fragment, parse_surface_fragment
+
+    program = "object ZTF23aaklqou from ztf via alerce\nfilter summary.position.ra > 3"
+    validation = validate_dsl(program, continue_from=None)
+    assert validation.is_runnable
+    raw = validation.compilation.workflow.model_dump()
+    assert raw["steps"][-1]["predicate"]["right"] == {"kind": "literal", "value": 3}
+    base = WorkflowIR.model_validate({**raw, "dsl_version": 42})
+    ordinary = compile_surface_fragment(parse_surface_fragment("filter summary.position.ra > 1"), base).workflow
+    assert ordinary.dsl_version == 42
+
+    extended = compile_surface_fragment(parse_surface_fragment("filter summary.position.ra > 6arcmin"), base).workflow
+    assert extended.dsl_version == 43
+    assert extended.steps[:len(base.steps)] == base.steps
+    assert extended.steps[-1].predicate.right.value == pytest.approx(0.1)
+    with pytest.raises(ValidationError, match="unit literals require dsl_version 43"):
+        WorkflowIR.model_validate({**extended.model_dump(), "dsl_version": 42})

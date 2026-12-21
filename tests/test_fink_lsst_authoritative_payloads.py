@@ -515,7 +515,7 @@ def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch()
         "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
     )
     result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
-    assert result.workflow.dsl_version == 42
+    assert result.workflow.dsl_version == 43
     assert len(result.portfolios) == 1
 
 

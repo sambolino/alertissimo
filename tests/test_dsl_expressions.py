@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
-    assert result.workflow.dsl_version == 42
+    assert result.workflow.dsl_version == 43
     from alertissimo.api import validate_dsl
     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
     validation = validate_dsl(lower, continue_from=result)
@@ -333,3 +333,128 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
     calls = list(executor.calls)
     assert not execute_dsl(lower, executor=executor, continue_from=result).portfolios
     assert executor.calls == calls  # A hint never aliases or retrieves another output.
+
+
+@pytest.mark.parametrize(("path", "literal", "expected"), [
+    ("crossmatch.separation.total", "2deg", 7200),
+    ("crossmatch.separation.total", "2arcmin", 120),
+    ("crossmatch.separation.total", "2arcsec", 2),
+    ("crossmatch.separation.total", "2mas", 0.002),
+    ("measurement.time.exposure", "2s", 2),
+    ("measurement.time.exposure", "2min", 120),
+    ("measurement.time.exposure", "2h", 7200),
+    ("measurement.time.delta", "2d", 2),
+    ("measurement.photometry.g.psf.flux", "2nJy", 2),
+    ("measurement.photometry.g.psf.flux", "2uJy", 2000),
+    ("measurement.photometry.g.psf.flux", "-2e-3mJy", -2000),
+    ("measurement.photometry.g.psf.flux", "2Jy", 2e9),
+    ("measurement.photometry.g.psf.mag", "19mag", 19),
+    ("crossmatch.separation.projected", "2pc", 0.002),
+    ("crossmatch.separation.projected", "2kpc", 2),
+    ("crossmatch.separation.projected", "2Mpc", 2000),
+    ("crossmatch.kinematics.radial_velocity", "-2km/s", -2),
+    ("spectrum.wavelength_min", "2Angstrom", 2),
+    ("spectrum.wavelength_min", "2nm", 20),
+    ("spectrum.wavelength_min", "2um", 20000),
+    ("measurement.xray.energy_min", "2eV", 0.002),
+    ("measurement.xray.energy_min", "2keV", 2),
+    ("measurement.radio.frequency", "2Hz", 2),
+    ("measurement.radio.frequency", "2MHz", 2e6),
+    ("measurement.radio.frequency", "2GHz", 2e9),
+    ("crossmatch.astrometric_solution.proper_motion.ra", "2mas/yr", 2),
+])
+def test_comparison_units_use_the_ontology_conversion(path, literal, expected):
+    from alertissimo.data_layer.semantic_model import SemanticPathModel
+    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+
+    ontology = SemanticPathModel.from_ontology()
+    predicate = lower_expression_predicate(f"{path} >= {literal}", ontology.record_types, semantic_paths=ontology)
+
+    assert predicate.operator == ">="
+    assert predicate.right.value == pytest.approx(expected)
+    assert predicate.right.authored_literal == literal
+
+
+@pytest.mark.parametrize(("expression", "reason"), [
+    ("summary.detection_count > 2d", "no declared unit"),
+    ("summary.position.ra > 2s", "not convertible"),
+    ("summary.position.ra > 2rad", "unsupported comparison unit"),
+    ("summary.position.ra > 2DEG", "unsupported comparison unit"),
+    ("summary.time.last_mjd > 2d", "cannot compare"),
+    ("summary.position.ra > 1e309deg", "must be finite"),
+    ("crossmatch.separation.total > 1e308deg", "not finite after conversion"),
+    ("min(lightcurve.points.photometry.g.psf.mag) < 2nJy", "catalogue magnitude"),
+    ("count(lightcurve.points) > 2s", "count has no declared unit"),
+    ("2s > 1", "requires a comparison with an ontology field"),
+    ("2s > 1s", "requires a comparison with an ontology field"),
+])
+def test_invalid_unit_comparison_has_a_specific_diagnostic(expression, reason):
+    from alertissimo.api import validate_dsl
+
+    result = validate_dsl("object ZTF23aaklqou from ztf via alerce\nfilter " + expression, continue_from=None)
+
+    assert not result.is_runnable
+    assert any(issue.code == "invalid_unit_literal" and reason in issue.message for issue in result.semantic.errors)
+
+
+@pytest.mark.parametrize("expression", [
+    "summary.position.ra > 1",
+    "summary.position.ra > 1e3and(summary.position.dec < 20)",
+    "summary.position.ra > 1or(summary.position.dec < 20)",
+    "summary.position.ra > 1andnot(summary.position.dec < 20)",
+])
+def test_plain_scientific_literals_keep_their_original_shape(expression):
+    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+
+    assert "authored_literal" not in lower_expression_predicate(expression, _RECORD_TYPES).model_dump_json()
+
+
+def test_ab_magnitude_threshold_inside_count_keeps_the_flux_operator():
+    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+
+    predicate = lower_expression_predicate(
+        "count(lightcurve.points where photometry.g.psf.flux > 19mag) >= 1", _RECORD_TYPES, origins=("ztf",)
+    )
+    condition = predicate.left.condition
+    assert condition.operator == ">"
+    assert condition.right.value == pytest.approx(1e9 * 10 ** ((8.9 - 19) / 2.5))
+    assert condition.right.authored_literal == "19mag"
+    assert predicate.right.value == 1
+
+
+@pytest.mark.parametrize(("comparison", "side", "expected"), [
+    ("min(lightcurve@ztf:alerce.points.photometry.g.psf.mag) < +1.9e1mag", "right", 19),
+    ("+1.9e1mag > max(lightcurve@ztf:alerce.points.photometry.g.psf.mag)", "left", 19),
+])
+def test_unit_extrema_validate_and_serialize_the_authored_threshold(comparison, side, expected):
+    from alertissimo.api import validate_dsl
+    from alertissimo.orchestration.ir import WorkflowIR
+
+    source = ("object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\nfilter " + comparison)
+    result = validate_dsl(source, continue_from=None)
+
+    assert result.is_runnable, result.lowering_error
+    workflow = result.compilation.workflow
+    assert workflow.dsl_version == 43
+    restored = WorkflowIR.model_validate_json(workflow.model_dump_json())
+    literal = getattr(restored.steps[-1].predicate, side)
+    assert literal.value == expected
+    assert literal.authored_literal == "+1.9e1mag"
+
+
+def test_scoped_equivalent_unit_comparisons_keep_one_confirmation_proposition():
+    from alertissimo.api import validate_dsl
+
+    source = (
+        "object ZTF23aaklqou from ztf via alerce\n"
+        "with summary via alerce where position.ra > 60arcmin\n"
+        "with summary via alerce where position.ra > 1deg\n"
+        "confirm by 1 via alerce"
+    )
+    result = validate_dsl(source, continue_from=None)
+
+    assert result.is_runnable, result.lowering_error
+    predicate = result.compilation.workflow.steps[-1].predicate
+    assert predicate.left.channel == "alerce"
+    assert predicate.right.value == pytest.approx(1)
+    assert predicate.right.authored_literal == "60arcmin"

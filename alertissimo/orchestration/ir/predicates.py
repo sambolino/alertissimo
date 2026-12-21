@@ -14,7 +14,7 @@ from pathlib import Path
 import math
 import re
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
 
 from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
 
@@ -73,6 +73,22 @@ class SemanticReference(PredicateModel):
 class PredicateLiteral(PredicateModel):
     kind: Literal["literal"] = "literal"
     value: str | int | float | bool | tuple[StrictInt, ...]
+    authored_literal: NonEmptyStr | None = None
+
+    @model_validator(mode="after")
+    def authored_unit_requires_number(self):
+        if self.authored_literal is not None and not (
+            type(self.value) is int or type(self.value) is float and math.isfinite(self.value)
+        ):
+            raise ValueError("an authored unit literal requires a finite canonical value")
+        return self
+
+    @model_serializer(mode="wrap")
+    def serialize_literal(self, handler, info):
+        data = handler(self)
+        if self.authored_literal is None or (info.context or {}).get("canonical_predicate"):
+            data.pop("authored_literal", None)
+        return data
 
     @field_validator("value")
     @classmethod
@@ -304,39 +320,44 @@ def contains_collection_predicate(predicate) -> bool:
     return False
 
 
-def _iter_collection_nodes(predicate):
+def _iter_predicate_operands(predicate):
     if isinstance(predicate, AggregateOperand):
         yield predicate
-        yield from _iter_collection_nodes(predicate.condition)
+        yield from _iter_predicate_operands(predicate.condition)
     elif isinstance(predicate, ComparisonPredicate):
         yield predicate
-        yield from _iter_collection_nodes(predicate.left)
-        yield from _iter_collection_nodes(predicate.right)
+        yield from _iter_predicate_operands(predicate.left)
+        yield from _iter_predicate_operands(predicate.right)
     elif isinstance(predicate, ExistsPredicate):
-        yield from _iter_collection_nodes(predicate.reference)
-    elif isinstance(predicate, ElementReference):
+        yield from _iter_predicate_operands(predicate.reference)
+    elif isinstance(predicate, (ElementReference, PredicateLiteral)):
         yield predicate
     elif isinstance(predicate, (NotPredicate, QuantifierPredicate)):
         if isinstance(predicate, QuantifierPredicate):
             yield predicate
-        yield from _iter_collection_nodes(predicate.operand)
+        yield from _iter_predicate_operands(predicate.operand)
     elif isinstance(predicate, BooleanPredicate):
         for child in predicate.operands:
-            yield from _iter_collection_nodes(child)
+            yield from _iter_predicate_operands(child)
 
 
 def iter_aggregate_operands(predicate):
-    return (node for node in _iter_collection_nodes(predicate) if isinstance(node, AggregateOperand))
+    return (node for node in _iter_predicate_operands(predicate) if isinstance(node, AggregateOperand))
 
 
 def iter_quantifiers(predicate):
-    return (node for node in _iter_collection_nodes(predicate) if isinstance(node, QuantifierPredicate))
+    return (node for node in _iter_predicate_operands(predicate) if isinstance(node, QuantifierPredicate))
+
+
+def contains_unit_literal(predicate) -> bool:
+    return any(isinstance(item, PredicateLiteral) and item.authored_literal is not None
+               for item in _iter_predicate_operands(predicate))
 
 
 def uses_extended_count_scope(predicate) -> bool:
     """Identify counts whose element paths or resolved taxa need the newer DSL."""
     for aggregate in iter_aggregate_operands(predicate):
-        for node in _iter_collection_nodes(aggregate.condition):
+        for node in _iter_predicate_operands(aggregate.condition):
             if isinstance(node, ElementReference) and node.field_path.split(".", 1)[0] in _collection_paths().record_types:
                 return True
             if isinstance(node, ComparisonPredicate) and any(
