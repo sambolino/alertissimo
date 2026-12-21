@@ -19,29 +19,29 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
-| `query_objects` | object | Page size | 200 rows per page | Alertissimo asks for up to 200 rows per page and follows full pages. The provider rejects more than 200 | Unavailable (2026-12-17). Probe unavailable. Failure class: HTTP 504. Last verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422). |
+| `query_objects` | object | Page size | 200 rows per page | Alertissimo asks for up to 200 rows per page and follows full pages. The provider rejects more than 200 | Unavailable (2026-12-21). Probe unavailable. Failure class: HTTP 504. Last verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422). |
 | `query_objects` | object | Pages followed | 200 × 3 = 600 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
 
 ## alerce / ZTF
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
-| `query_objects` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-17). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
+| `query_objects` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-21). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
 | `query_objects` | object | Pages followed | 1000 × 3 = 3000 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
 
 ## antares / LSST
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
-| `cone_search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-17). Availability probe succeeded. |
-| `search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-17). Availability probe succeeded. |
+| `cone_search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-21). Availability probe succeeded. |
+| `search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-21). Availability probe succeeded. |
 
 ## antares / ZTF
 
 | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
 |---|---|---|---|---|---|
-| `cone_search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-17). Availability probe succeeded. |
-| `search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-17). Availability probe succeeded. |
+| `cone_search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-21). Availability probe succeeded. |
+| `search` | locus | Client-managed paging | Provider iterator, local ceiling of 3000 loci | Follow the iterator to exhaustion or fail at the local result ceiling | Not measurable (2026-12-21). Availability probe succeeded. |
 
 ## fink / LSST
 
@@ -50,7 +50,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 | `sources` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `objects` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `fp` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
-| `conesearch` | alert | Scan cap | `n` = 100 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-17). Availability probe succeeded. |
+| `conesearch` | alert | Scan cap | `n` = 100 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-21). Availability probe succeeded. |
 | `conesearch` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `sso` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `skymap` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
@@ -64,12 +64,12 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 |---|---|---|---|---|---|
 | `objects` | alert | Oldest data served | 2019-11-01 (documented start of the Fink ZTF archive) | Provider declaration | Declared ([source](https://fink-broker.org/news/2020-11-11-science-portal/)) |
 | `objects` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
-| `conesearch` | alert | Scan cap | `n` = 10000 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-17). Availability probe succeeded. |
+| `conesearch` | alert | Scan cap | `n` = 10000 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-21). Availability probe succeeded. |
 | `conesearch` | alert | Oldest data served | 2019-11-01 (documented start of the Fink ZTF archive) | Provider declaration | Declared ([source](https://fink-broker.org/news/2020-11-11-science-portal/)) |
 | `conesearch` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
-| `latests` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Verified (2026-12-17). Requested 3, received 3 alert rows. |
+| `latests` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Verified (2026-12-21). Requested 3, received 3 alert rows. |
 | `latests` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
-| `anomaly` | alert | Result ceiling | `n` = 1000 | Fail when the returned row count reaches the ceiling | Verified (2026-12-17). Requested 3, received 3 alert rows. |
+| `anomaly` | alert | Result ceiling | `n` = 1000 | Fail when the returned row count reaches the ceiling | Verified (2026-12-21). Requested 3, received 3 alert rows. |
 | `anomaly` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `sso` | alert | Data availability | Database updated daily after the observing night | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 
@@ -81,7 +81,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 | `latest_image_links` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
 | `object` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
 | `cone` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
-| `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-17). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
+| `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-21). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
 | `query` | object | Pages followed | 1000 × 3 = 3000 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
 | `query` | object | Batch size | `conditions` = 100 | Split identity requests into declared batch sizes | Declared (endpoint binding) |
 | `query` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair-lsst.readthedocs.io/en/main/core_functions/rest-api.html)) |
@@ -103,7 +103,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 | `lightcurves` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
 | `cone` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
 | `cone` | object | Oldest data served | 2018 (documented start year of the Lasair ZTF archive) | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/main/more_info/faqs.html)) |
-| `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-17). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
+| `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-21). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows). |
 | `query` | object | Pages followed | 1000 × 3 = 3000 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
 | `query` | object | Batch size | `conditions` = 100 | Split identity requests into declared batch sizes | Declared (endpoint binding) |
 | `query` | object | Rate limit | 100 calls per hour per standard API account | Provider declaration | Declared ([source](https://lasair.readthedocs.io/en/develop/core_functions/rest-api.html)) |
