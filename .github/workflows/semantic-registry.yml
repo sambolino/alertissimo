@@ -68,6 +68,8 @@ on:
       - 'tests/test_alerce_ztf_authoritative_payloads.py'
       - 'tests/test_alerce_reference_distance_units.py'
       - 'tests/test_payload_mapping_coverage.py'
+      - 'tools/audit_payload_mapping_coverage.py'
+      - 'tools/inspect_payload_shape.py'
       - 'tests/test_ui_fixtures.py'
       - 'examples/build_lasair_portfolio_from_payload.py'
       - 'scripts/build_ui_fixtures.py'
