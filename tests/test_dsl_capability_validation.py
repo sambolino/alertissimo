@@ -9,6 +9,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     SemanticRecordCapability,
     build_capability_graph,
 )
+from alertissimo.dsl.capability_validation import SurfaceCapabilityValidationError
 from alertissimo.dsl import (
     SurfaceCapabilityStatus,
     parse_surface_script,
@@ -213,17 +214,16 @@ def test_dynamic_classification_producer_is_supported_with_explicit_classifier_s
     } == {"classification@{producer}:alerce"}
 
 
-def test_scoped_classifier_cannot_use_a_leaf_missing_from_discovery_mappings():
+def test_capability_validation_refuses_scoped_classifier_leaf_absent_from_all_mappings():
     graph = _graph()
     graph = replace(graph, field_mapping_capabilities=tuple(
         field for field in graph.field_mapping_capabilities if field.relative_field_path != "best.probability"
     ))
-    report = validate_surface_capabilities(parse_surface_script(
-        "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND best.probability >= 0.8\n'
-    ), graph=graph, semantic_paths=_FakeSemanticPaths())
-    assert report.status is SurfaceCapabilityStatus.DEFERRED
-    assert any("initial evidence" in check.reason for check in report.deferred)
+    with pytest.raises(SurfaceCapabilityValidationError, match="undeliverable_condition_path"):
+        validate_surface_capabilities(parse_surface_script(
+            "objects from lsst via alerce\n"
+            'with classification from lc_classifier where best.class = "SN" AND best.probability >= 0.8\n'
+        ), graph=graph, semantic_paths=_FakeSemanticPaths())
 
 
 def test_fully_qualified_general_where_implies_same_classification_capability():

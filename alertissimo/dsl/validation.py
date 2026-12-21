@@ -5,6 +5,7 @@ from __future__ import annotations
 from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
 
 from enum import Enum
+from functools import lru_cache
 import re
 from typing import Protocol
 
@@ -457,6 +458,126 @@ def _slash_feature_hint(expression, model, *, offset, origins, brokers, scoped_n
     return None
 
 
+def _condition_delivery(surface, base_workflow, model, graph):
+    """Check declared availability before the planner proves physical routes."""
+    from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+    from alertissimo.orchestration.ir import ConeSearchStep, ExistsPredicate, GetLightcurveStep, LightcurveStep
+    from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
+    from alertissimo.orchestration.ir.predicates import cone_separation_reference
+    from alertissimo.orchestration.validation import _crossmatch_catalog_relation, predicate_material_gaps
+    from .surface import ConfirmClause, MatchClause
+
+    origins = surface.candidates.origins
+    authored_brokers = surface.candidates.effective_brokers
+    prefix = base_workflow.steps if base_workflow else ()
+    initial_end = next(
+        (index for index, clause in enumerate(surface.clauses) if isinstance(clause, FilterClause)),
+        len(surface.clauses),
+    )
+
+    @lru_cache(maxsize=1)
+    def delivery_sources():
+        capabilities = graph if graph is not None else build_capability_graph()
+        endpoints = {(item.origin, item.broker, item.endpoint): item for item in capabilities.endpoint_capabilities}
+        registered = {(origin, broker) for origin, broker, _ in endpoints}
+        candidates = {(origin, broker) for origin, broker in registered
+                      if origin in origins and (not authored_brokers or broker in authored_brokers)}
+        pairs = candidates | {(source.origin, source.broker) for step in prefix for source in step.sources}
+        for clause in surface.clauses:
+            if isinstance(clause, RequirementClause):
+                pairs.update((origin, req.via) for req in clause.broker_requirements() if req.via for origin in origins)
+            elif isinstance(clause, ConfirmClause):
+                pairs.update((origin, broker) for origin in origins for broker in clause.brokers)
+            elif isinstance(clause, MatchClause) and clause.counterpart_origin:
+                brokers = (clause.via,) if clause.via else {broker for _, broker in candidates}
+                pairs.update((clause.counterpart_origin, broker) for broker in brokers)
+        return capabilities, endpoints, registered, candidates, pairs
+
+    @lru_cache(maxsize=None)
+    def derived_material(stop):
+        _, _, registered, candidates, _ = delivery_sources()
+        clauses = surface.clauses[:stop]
+        cones = {(source.origin, source.broker) for step in prefix if isinstance(step, ConeSearchStep)
+                 for source in step.sources}
+        if any(isinstance(clause, InsideClause) for clause in clauses):
+            cones.update(candidates)
+        native = set()
+        lightcurves = set()
+        for step in prefix:
+            if isinstance(step, GetLightcurveStep):
+                native.update((source.origin or origin, source.broker or broker)
+                              for source in step.sources for origin, broker in candidates)
+            elif isinstance(step, LightcurveStep) and step.method == LIGHTCURVE_DERIVATION_METHOD:
+                lightcurves.update(native)
+        for clause in clauses:
+            if not isinstance(clause, RequirementClause):
+                continue
+            if resolve_record_type(clause.product, model.record_types) != "lightcurve":
+                continue
+            if clause.method == LIGHTCURVE_DERIVATION_METHOD:
+                lightcurves.update(native)
+            elif clause.method is None:
+                native.update((origin, req.via or broker) for req in clause.broker_requirements()
+                              for origin, broker in candidates)
+        return cones & registered, lightcurves & registered
+
+    @lru_cache(maxsize=None)
+    def delivers_catalog(origin, broker, endpoint, producer):
+        capabilities, endpoints, _, _, _ = delivery_sources()
+        declared_endpoint = endpoints.get((origin, broker, endpoint))
+        return (declared_endpoint is not None
+                and _crossmatch_catalog_relation(capabilities, declared_endpoint, producer) == "exact")
+
+    def check(reference, index, *, scoped_brokers=()):
+        capabilities, _, registered, _, pairs = delivery_sources()
+        if set(origins) - {origin for origin, _ in registered}:
+            return None  # Candidate capability validation owns unsupported surveys.
+        # A named channel is an explicit source constraint. Unqualified paths
+        # use the program's pairs (or the inline requirement's broker list).
+        if reference.channel:
+            available_origins = set(origins) | {origin for origin, _ in pairs if origin}
+            pairs = {(origin, reference.channel) for origin in available_origins}
+        elif scoped_brokers:
+            pairs = {(origin, broker) for origin in origins for broker in scoped_brokers}
+        if not pairs:
+            return None  # Candidate capability validation owns unknown brokers.
+
+        clause = surface.clauses[index]
+        stop = index + 1
+        if isinstance(clause, WhereClause):
+            stop = initial_end
+        elif isinstance(clause, OrderByClause):
+            stop = len(surface.clauses)
+        cones, lightcurves = derived_material(stop)
+        if cone_separation_reference(reference) and cones & pairs:
+            return None
+        if (reference.semantic_type == "lightcurve" and reference.producer in (None, "alertissimo")
+                and (not reference.field_path or reference.field_path in LIGHTCURVE_DERIVATION_ARRAYS)
+                and lightcurves & pairs):
+            return None
+
+        def fields():
+            for origin, broker in pairs:
+                for field in capabilities.fields_for_source(origin, broker, reference.semantic_type):
+                    producer = field.semantic_record_type.partition("@")[2].partition(":")[0]
+                    if (reference.semantic_type == "crossmatch" and reference.producer is not None
+                            and producer.startswith("{") and producer.endswith("}")
+                            and not delivers_catalog(origin, broker, field.endpoint, reference.producer)):
+                        continue
+                    yield field
+
+        if not predicate_material_gaps(ExistsPredicate(reference=reference), tuple(fields()), broker=""):
+            return None
+        checked = ", ".join(sorted({broker for _, broker in pairs if broker}))
+        path = reference.qualified_record_type + ("." + reference.field_path if reference.field_path else "")
+        return SurfaceValidationIssue(
+            severity=ValidationSeverity.ERROR, code="undeliverable_condition_path", clause_index=index,
+            message=f"condition path {path!r} is not delivered by the brokers in scope ({checked})",
+        )
+
+    return check
+
+
 def _validate_expression_paths(
     expression: str,
     model: _SemanticPaths,
@@ -468,6 +589,8 @@ def _validate_expression_paths(
     scoped_channel: str | None = None,
     origins: tuple[str, ...] = (),
     brokers: tuple[str, ...] = (),
+    scoped_brokers: tuple[str, ...] = (),
+    delivery=None,
 ) -> list[SurfaceValidationIssue]:
     try:
         resolved = resolve_expression_references(
@@ -581,6 +704,19 @@ def _validate_expression_paths(
                     severity=ValidationSeverity.WARNING, code="output_spelling_hint", clause_index=clause_index,
                     message=f"output {output!r} is case-sensitive; did you mean {next(iter(suggestions))!r}?",
                 ))
+    if delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
+        from alertissimo.orchestration.ir import SemanticReference
+        seen = set()
+        for ref in iter_references(resolved, include_collections=False):
+            if ref.record_type is None:
+                continue
+            reference = SemanticReference(semantic_type=ref.record_type, field_path=ref.field_path,
+                                          producer=ref.producer, channel=ref.channel)
+            key = reference.qualified_record_type, reference.field_path
+            if key not in seen:
+                seen.add(key)
+                if issue := delivery(reference, clause_index, scoped_brokers=scoped_brokers):
+                    issues.append(issue)
     return issues
 
 
@@ -646,7 +782,7 @@ def validate_surface_semantics(
     base_workflow: WorkflowIR | None = None,
     graph=None,
 ) -> SurfaceValidationReport:
-    """Validate ontology-grounded intent and declared collection-product ambiguity.
+    """Validate ontology-grounded intent and field delivery in the declared scope.
 
     This stage deliberately does not reject unknown origins, brokers, algorithms,
     external counterpart streams, or ranking methods. Those belong to capability
@@ -657,6 +793,7 @@ def validate_surface_semantics(
 
     model = semantic_paths or _semantic_path_model()
     issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
+    delivery = _condition_delivery(surface, base_workflow, model, graph)
 
     from alertissimo.orchestration.ir import GetLightcurveStep, LightcurveStep
     native_material = set()
@@ -755,6 +892,7 @@ def validate_surface_semantics(
                             origins=surface.candidates.origins,
                             brokers=clause.brokers or surface.candidates.effective_brokers,
                             scoped_producer=clause.source,
+                            delivery=delivery, scoped_brokers=clause.brokers,
                             scoped_channel=(
                                 None if clause.brokers else clause.via or surface.candidates.broker
                             ),
@@ -764,7 +902,7 @@ def validate_surface_semantics(
         if isinstance(clause, OrderByClause):
             try:
                 from alertissimo.orchestration.results import ResultViewSpec, ResultOrderSpec
-                ResultViewSpec(order_by=tuple(ResultOrderSpec(
+                view = ResultViewSpec(order_by=tuple(ResultOrderSpec(
                     expression=resolve_order_reference(key.expression, surface, model, base_workflow=base_workflow),
                     direction=key.direction,
                 ) for key in clause.keys))
@@ -773,6 +911,10 @@ def validate_surface_semantics(
                     severity=ValidationSeverity.ERROR, code="invalid_order_path",
                     message=str(error), clause_index=index,
                 ))
+            else:
+                for key in view.order_by:
+                    if issue := delivery(key.reference, index):
+                        issues.append(issue)
 
         if isinstance(clause, (WhereClause, FilterClause)):
             issues.extend(
@@ -783,6 +925,7 @@ def validate_surface_semantics(
                     code="invalid_condition_path",
                     origins=surface.candidates.origins,
                     brokers=surface.candidates.effective_brokers,
+                    delivery=delivery,
                 )
             )
 

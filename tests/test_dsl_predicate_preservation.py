@@ -253,10 +253,10 @@ def test_later_explicit_request_does_not_suppress_initial_evidence_retrieval(gra
 def test_initial_cross_broker_predicate_requires_mapped_get_fields(graph):
     source = CONE + "with classification via fink where best.probability >= 0.8\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
-    assert validation.is_valid and not validation.is_runnable
-    assert "unmapped by its targeted retrieval" in str(validation.lowering_error)
+    assert not validation.is_runnable
+    assert [issue.code for issue in validation.semantic.errors] == ["undeliverable_condition_path"]
     executor = ReplayExecutor()
-    with pytest.raises(SurfaceLoweringError, match="unmapped by its targeted retrieval"):
+    with pytest.raises(SurfaceLoweringError, match="ontology_undeliverable_condition_path"):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == []
 

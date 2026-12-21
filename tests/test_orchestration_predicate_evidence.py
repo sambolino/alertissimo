@@ -16,7 +16,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph, EndpointCapability, RequestConstraintCapability, build_capability_graph,
 )
 from alertissimo.data_layer.semantic_model import SemanticPathModel
-from alertissimo.dsl import lower_surface, parse_surface_script
+from alertissimo.dsl.predicate_lowering import lower_expression_predicate
 from alertissimo.orchestration.confirmation import confirm_step_portfolios
 from alertissimo.orchestration.ir import ConfirmStep, Source
 from alertissimo.orchestration.normalization import (
@@ -42,9 +42,9 @@ def semantic_paths():
 
 @lru_cache(maxsize=128)
 def predicate(text):
-    return lower_surface(parse_surface_script(
-        f"object {OBJECT} from ztf via alerce\nfilter {text}\n"
-    ), semantic_paths=semantic_paths()).workflow.steps[-1].predicate
+    # These fixtures exercise evaluation of synthetic records independently of broker delivery.
+    paths = semantic_paths()
+    return lower_expression_predicate(text, paths.record_types, semantic_paths=paths, origins=("ztf",))
 
 
 def portfolio(*assertions, broker="alerce", name="candidate"):

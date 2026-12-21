@@ -378,7 +378,8 @@ def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
     return residual or None, (str(kind).lower(), payload)
 
 
-def iter_references(expression: ExpressionModel, _collection: ReferenceExpression | None = None):
+def iter_references(expression: ExpressionModel, _collection: ReferenceExpression | None = None, *,
+                    include_collections: bool = True):
     """Yield material references; element leaves inherit their aggregate's root."""
     if isinstance(expression, ReferenceExpression):
         if _collection is None:
@@ -387,20 +388,22 @@ def iter_references(expression: ExpressionModel, _collection: ReferenceExpressio
             yield _collection.model_copy(update={
                 "path": (*_collection.path, expression.root, *expression.path),
             })
-    elif isinstance(expression, AggregateExpression):
+    elif isinstance(expression, AggregateExpression) and include_collections:
         yield expression.reference
         if expression.condition is not None:
             yield from iter_references(expression.condition, expression.reference)
     elif isinstance(expression, ComparisonExpression):
-        yield from iter_references(expression.left, _collection)
-        yield from iter_references(expression.right, _collection)
+        yield from iter_references(expression.left, _collection, include_collections=include_collections)
+        yield from iter_references(expression.right, _collection, include_collections=include_collections)
     elif isinstance(expression, BooleanExpression):
         for operand in expression.operands:
-            yield from iter_references(operand, _collection)
-    elif isinstance(expression, (NotExpression, QuantifierExpression)):
-        yield from iter_references(expression.operand, _collection)
+            yield from iter_references(operand, _collection, include_collections=include_collections)
+    elif isinstance(expression, NotExpression) or (
+        isinstance(expression, QuantifierExpression) and include_collections
+    ):
+        yield from iter_references(expression.operand, _collection, include_collections=include_collections)
     elif isinstance(expression, ExistsExpression):
-        yield from iter_references(expression.operand, _collection)
+        yield from iter_references(expression.operand, _collection, include_collections=include_collections)
 
 
 def contains_collection_expression(expression: ExpressionModel) -> bool:

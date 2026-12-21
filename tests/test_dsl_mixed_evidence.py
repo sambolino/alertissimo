@@ -241,7 +241,7 @@ def test_legacy_classifier_producer_does_not_borrow_another_calls_broker(graph):
     altered = replace(graph, recipe_capabilities=recipes)
     source = program(f"{SUMMARY} >= 5 and classification@fink:fink.best.probability >= 0.8")
     executor = Executor()
-    with pytest.raises(SurfaceLoweringError, match="unmapped.*best.probability"):
+    with pytest.raises(SurfaceLoweringError, match=r"best\.probability.*ontology_undeliverable_condition_path"):
         execute_dsl(source, graph=altered, executor=executor, continue_from=None)
     assert executor.calls == []
 

@@ -232,14 +232,13 @@ def test_wrong_channel_classification_is_rejected_before_transport(graph, monkey
     with pytest.raises(PlanningDeferredError, match="classification@lc_classifier:fink.best.class"):
         plan_step(search("ztf", predicate=condition), graph)
     client = RecordedClient("ztf")
-    # Public compilation rejects the unavailable classifier recipe before the
-    # planner's residual-material guard is reached.
-    with pytest.raises(SurfaceLoweringError, match="no classification recipe maps the requested classifier") as caught:
+    # The public DSL verifies mapped material before the planner is called.
+    with pytest.raises(SurfaceLoweringError, match=r"classification@lc_classifier:fink\.best\.class") as caught:
         execute_dsl(
             population + 'where classification@lc_classifier:fink.best.class = "SN"\n',
             graph=graph, executor=install_client(monkeypatch, client), continue_from=None,
         )
-    assert caught.value.code == "unsupported_capability"
+    assert caught.value.code == "ontology_undeliverable_condition_path"
     assert caught.value.clause_index == clause_index
     assert client.calls == []
 
