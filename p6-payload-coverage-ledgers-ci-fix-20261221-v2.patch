@@ -1,0 +1,78 @@
+diff --git a/.github/workflows/semantic-registry.yml b/.github/workflows/semantic-registry.yml
+index 36b9291..8d852a3 100644
+--- a/.github/workflows/semantic-registry.yml
++++ b/.github/workflows/semantic-registry.yml
+@@ -87,6 +87,7 @@ on:
+       - 'tests/fixtures/lasair/ztf/**'
+       - 'tests/fixtures/lasair/lsst/**'
+       - 'tests/fixtures/alerce/**'
++      - 'tests/fixtures/payload_coverage/**'
+       - 'tests/fixtures/ui/**'
+       - '.github/workflows/semantic-registry.yml'
+   workflow_dispatch:
+diff --git a/tests/fixtures/alerce/lsst/payload_coverage/query_object.json b/tests/fixtures/payload_coverage/alerce/lsst/query_object.json
+similarity index 100%
+rename from tests/fixtures/alerce/lsst/payload_coverage/query_object.json
+rename to tests/fixtures/payload_coverage/alerce/lsst/query_object.json
+diff --git a/tests/fixtures/antares/lsst/payload_coverage/cone_search.json b/tests/fixtures/payload_coverage/antares/lsst/cone_search.json
+similarity index 100%
+rename from tests/fixtures/antares/lsst/payload_coverage/cone_search.json
+rename to tests/fixtures/payload_coverage/antares/lsst/cone_search.json
+diff --git a/tests/fixtures/antares/lsst/payload_coverage/get_by_lsst_dia_object_id.json b/tests/fixtures/payload_coverage/antares/lsst/get_by_lsst_dia_object_id.json
+similarity index 100%
+rename from tests/fixtures/antares/lsst/payload_coverage/get_by_lsst_dia_object_id.json
+rename to tests/fixtures/payload_coverage/antares/lsst/get_by_lsst_dia_object_id.json
+diff --git a/tests/fixtures/antares/ztf/payload_coverage/cone_search.json b/tests/fixtures/payload_coverage/antares/ztf/cone_search.json
+similarity index 100%
+rename from tests/fixtures/antares/ztf/payload_coverage/cone_search.json
+rename to tests/fixtures/payload_coverage/antares/ztf/cone_search.json
+diff --git a/tests/fixtures/antares/ztf/payload_coverage/get_by_ztf_object_id.json b/tests/fixtures/payload_coverage/antares/ztf/get_by_ztf_object_id.json
+similarity index 100%
+rename from tests/fixtures/antares/ztf/payload_coverage/get_by_ztf_object_id.json
+rename to tests/fixtures/payload_coverage/antares/ztf/get_by_ztf_object_id.json
+diff --git a/tests/fixtures/fink/lsst/payload_coverage/sources.json b/tests/fixtures/payload_coverage/fink/lsst/sources.json
+similarity index 100%
+rename from tests/fixtures/fink/lsst/payload_coverage/sources.json
+rename to tests/fixtures/payload_coverage/fink/lsst/sources.json
+diff --git a/tests/fixtures/fink/ztf/payload_coverage/objects.json b/tests/fixtures/payload_coverage/fink/ztf/objects.json
+similarity index 100%
+rename from tests/fixtures/fink/ztf/payload_coverage/objects.json
+rename to tests/fixtures/payload_coverage/fink/ztf/objects.json
+diff --git a/tests/fixtures/lasair/lsst/payload_coverage/object.json b/tests/fixtures/payload_coverage/lasair/lsst/object.json
+similarity index 100%
+rename from tests/fixtures/lasair/lsst/payload_coverage/object.json
+rename to tests/fixtures/payload_coverage/lasair/lsst/object.json
+diff --git a/tests/fixtures/lasair/lsst/payload_coverage/sherlock_object.json b/tests/fixtures/payload_coverage/lasair/lsst/sherlock_object.json
+similarity index 100%
+rename from tests/fixtures/lasair/lsst/payload_coverage/sherlock_object.json
+rename to tests/fixtures/payload_coverage/lasair/lsst/sherlock_object.json
+diff --git a/tests/fixtures/lasair/ztf/payload_coverage/objects.json b/tests/fixtures/payload_coverage/lasair/ztf/objects.json
+similarity index 100%
+rename from tests/fixtures/lasair/ztf/payload_coverage/objects.json
+rename to tests/fixtures/payload_coverage/lasair/ztf/objects.json
+diff --git a/tests/fixtures/lasair/ztf/payload_coverage/sherlock_objects.json b/tests/fixtures/payload_coverage/lasair/ztf/sherlock_objects.json
+similarity index 100%
+rename from tests/fixtures/lasair/ztf/payload_coverage/sherlock_objects.json
+rename to tests/fixtures/payload_coverage/lasair/ztf/sherlock_objects.json
+diff --git a/tests/test_payload_mapping_coverage.py b/tests/test_payload_mapping_coverage.py
+index 68d0bb0..9c14b8e 100644
+--- a/tests/test_payload_mapping_coverage.py
++++ b/tests/test_payload_mapping_coverage.py
+@@ -7,6 +7,8 @@ from tools.audit_payload_mapping_coverage import _leaf_paths, audit_payload
+ 
+ FIXTURE_ROOT = Path(__file__).parent / "fixtures"
+ FIXTURES = FIXTURE_ROOT / "lasair"
++# Raw leaf-audit evidence is independent of the reviewed classifier fixture inventory.
++CAPTURE_FIXTURES = FIXTURE_ROOT / "payload_coverage"
+ CAPTURE_ENDPOINTS = {
+     ("alerce", "lsst"): ("query_object",),
+     ("antares", "lsst"): ("cone_search", "get_by_lsst_dia_object_id"),
+@@ -43,7 +45,7 @@ def test_every_registered_lasair_endpoint_fixture_is_fully_accounted(origin, end
+      for (broker, origin), endpoints in CAPTURE_ENDPOINTS.items() for endpoint in endpoints],
+ )
+ def test_trimmed_december_capture_is_fully_accounted(broker, origin, endpoint):
+-    path = FIXTURE_ROOT / broker / origin / "payload_coverage" / f"{endpoint}.json"
++    path = CAPTURE_FIXTURES / broker / origin / f"{endpoint}.json"
+     capture = json.loads(path.read_text(encoding="utf-8"))
+     assert (capture["broker"], capture["origin"], capture["endpoint"]) == (broker, origin, endpoint)
+     report = audit_payload(
