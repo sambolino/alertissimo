@@ -1,6 +1,7 @@
 """Classifier audit contracts: frozen responses and fake transports/publication only."""
 from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
+from difflib import SequenceMatcher
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -87,8 +88,8 @@ def test_new_antares_model_with_three_labels_suggested_without_changing_headline
     assert any("possible headline for antares/ztf" in f for f in result["findings"])
     updated, unresolved = audit.candidate_policy(policy, result["additions"])
     assert not unresolved and updated["headline"] == []
-    assert policy["classifiers"] == updated["classifiers"][:-1]
-    assert all(row["status"] == "unreviewed" and row["codes"] is None for row in updated["classifiers"][-1]["vocabulary"])
+    assert policy["classifiers"] == updated["classifiers"][1:]
+    assert all(row["status"] == "unreviewed" and row["codes"] is None for row in updated["classifiers"][0]["vocabulary"])
 
 
 def test_unknown_kind_is_reported_for_manual_review_safe_labels_still_drafted():
@@ -108,7 +109,7 @@ def test_unknown_kind_is_reported_for_manual_review_safe_labels_still_drafted():
     assert audit.candidate_policy(updated, again["additions"])[1] == ["mystery"]
     report = audit.render({"antares/ztf": {**again, "coverage": "probe-only"}})
     assert "### Headline suggestions" in report and "kind unknown, needs review" in report
-    assert updated["classifiers"][0]["vocabulary"][-1]["status"] == "unreviewed"
+    assert updated["classifiers"][0]["vocabulary"][0]["status"] == "unreviewed"
     assert policy == snapshot
 
 
@@ -162,8 +163,56 @@ def test_new_labels_never_change_reviewed_rows_sentinels_versions_or_selection()
     assert not unresolved and updated["headline"] == policy["headline"]
     for before, after in zip(policy["classifiers"], updated["classifiers"]):
         assert {k:v for k,v in before.items() if k != "vocabulary"} == {k:v for k,v in after.items() if k != "vocabulary"}
-        assert after["vocabulary"][:len(before["vocabulary"])] == before["vocabulary"]
+        assert [row for row in after["vocabulary"] if row["label"] != "new label"] == before["vocabulary"]
     assert policy == snapshot
+
+
+@pytest.mark.parametrize("path", sorted(audit.PROVIDERS_ROOT.glob("*/*/classifiers.yaml")),
+                         ids=lambda path: f"{path.parent.parent.name}/{path.parent.name}")
+def test_classifier_inventory_noop_round_trip_is_byte_identical(path):
+    policy = load_policy(path.parent.parent.name, path.parent.name)
+    updated, unresolved = audit.candidate_policy(policy, {})
+    assert not unresolved
+    assert audit.render_inventory(path, policy, updated).encode("utf-8") == path.read_bytes()
+
+
+@pytest.mark.parametrize("broker,producer,label", [
+    ("antares", "tags", "lantern_xgboost_t2.0.7_c0.95"),
+    ("alerce", "stamp_classifier", "Future label: #1"),
+])
+def test_classifier_inventory_drift_inserts_only_new_lines(broker, producer, label):
+    path = audit.PROVIDERS_ROOT / broker / "ztf" / "classifiers.yaml"
+    policy = load_policy(broker, "ztf")
+    updated, unresolved = audit.candidate_policy(policy, observed(producer, (label,)))
+    assert not unresolved
+    source, rendered = path.read_text(), audit.render_inventory(path, policy, updated)
+    after = yaml.safe_load(rendered)
+    assert after == updated
+    diffs = SequenceMatcher(None, source.splitlines(), rendered.splitlines(), autojunk=False).get_opcodes()
+    assert [tag for tag, *_ in diffs if tag != "equal"] == ["insert"]
+    assert label in rendered
+    if broker == "alerce":
+        classifiers = {method["producer"]: method for method in after["classifiers"]}
+        assert classifiers["stamp_classifier"]["vocabulary"][1] is classifiers["lc_classifier"]["vocabulary"][0]
+    else:
+        assert json.loads(rendered.split("\n", 1)[1]) == after
+
+
+@pytest.mark.parametrize("broker,producer", [("antares", "desoto"), ("alerce", "stamp_classifier")])
+def test_classifier_inventory_can_add_a_method_and_extend_an_existing_one(broker, producer):
+    path = audit.PROVIDERS_ROOT / broker / "ztf" / "classifiers.yaml"
+    policy = load_policy(broker, "ztf")
+    additions = {**observed(producer, ("new label",)), **observed("new_method", (17,), kind="model")}
+    updated, unresolved = audit.candidate_policy(policy, additions)
+    assert not unresolved
+    assert yaml.safe_load(audit.render_inventory(path, policy, updated)) == updated
+
+
+def test_classifier_inventory_rejects_nonadditive_edits():
+    path = audit.PROVIDERS_ROOT / "antares/ztf/classifiers.yaml"
+    policy = load_policy("antares", "ztf")
+    with pytest.raises(ValueError, match="only insert"):
+        audit.render_inventory(path, policy, {**policy, "mapping_version": "invalid"})
 
 
 def test_probe_reader_preserves_numeric_label_types_and_detects_new_fink_sources():
@@ -464,7 +513,7 @@ def test_unresolved_only_issue_is_created_without_branch_or_pr(monkeypatch):
 def test_drift_dry_run_writes_report_without_publication(monkeypatch,capsys):
     def collect(policy):
         result={"coverage":"offline", "findings":["kind unknown, needs review"]}
-        return result,{**policy,"note":"safe synthetic amendment"}
+        return result, audit.candidate_policy(policy, observed("synthetic", ("Other",), kind="model"))[0]
     monkeypatch.setattr(audit,"collect",collect)
     monkeypatch.setattr(audit,"publish",lambda *a,**k:pytest.fail("dry run wrote to GitHub"))
     assert audit.main(["--dry-run"])==0
