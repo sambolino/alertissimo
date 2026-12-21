@@ -61,6 +61,12 @@
         "cone_loci#tags"
       ],
       "vocabulary": [
+        {
+          "label": "lantern_xgboost_t2.0.7_c0.95",
+          "codes": null,
+          "scope": "candidate",
+          "status": "unreviewed"
+        },
         {"label": "LAISS_RFC_AD_filter", "codes": null, "scope": "candidate", "status": "unreviewed"},
         {"label": "dimmers", "codes": null, "scope": "candidate", "status": "unreviewed"},
         {"label": "high_amplitude_transient_candidate", "codes": null, "scope": "candidate", "status": "unreviewed"},
