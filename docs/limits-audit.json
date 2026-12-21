@@ -1,41 +1,44 @@
 {
   "alerce/lsst/query_objects": {
-    "date": "2026-12-17",
-    "failure": "HTTP 504",
+    "date": "2026-12-21",
     "last_verified": {
-      "date": "2026-12-13",
-      "observed": "Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422)."
+      "date": "2026-12-21",
+      "observed": "Pages returned 200 and 200 rows with 0 overlapping rows. 201 rejected (HTTP 422)."
     },
-    "observed": "Probe unavailable.",
-    "status": "unavailable"
+    "observed": "Pages returned 200 and 200 rows with 0 overlapping rows. 201 rejected (HTTP 422).",
+    "status": "verified"
   },
   "alerce/ztf/query_objects": {
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "last_verified": {
-      "date": "2026-12-17",
+      "date": "2026-12-21",
       "observed": "Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows)."
     },
     "observed": "Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).",
     "status": "verified"
   },
   "antares/lsst/cone_search": {
-    "date": "2026-12-17",
-    "observed": "Availability probe succeeded.",
+    "date": "2026-12-21",
+    "failure": "AntaresException",
+    "observed": "Probe unavailable.",
     "status": "not measurable"
   },
   "antares/lsst/search": {
-    "date": "2026-12-17",
-    "observed": "Availability probe succeeded.",
+    "date": "2026-12-21",
+    "failure": "AntaresException",
+    "observed": "Probe unavailable.",
     "status": "not measurable"
   },
   "antares/ztf/cone_search": {
-    "date": "2026-12-17",
-    "observed": "Availability probe succeeded.",
+    "date": "2026-12-21",
+    "failure": "AntaresException",
+    "observed": "Probe unavailable.",
     "status": "not measurable"
   },
   "antares/ztf/search": {
-    "date": "2026-12-17",
-    "observed": "Availability probe succeeded.",
+    "date": "2026-12-21",
+    "failure": "AntaresException",
+    "observed": "Probe unavailable.",
     "status": "not measurable"
   },
   "data_availability": {
@@ -2363,46 +2366,46 @@
     }
   },
   "fink/lsst/conesearch": {
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "observed": "Availability probe succeeded.",
     "status": "not measurable"
   },
   "fink/ztf/anomaly": {
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "last_verified": {
-      "date": "2026-12-17",
+      "date": "2026-12-21",
       "observed": "Requested 3, received 3 alert rows."
     },
     "observed": "Requested 3, received 3 alert rows.",
     "status": "verified"
   },
   "fink/ztf/conesearch": {
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "observed": "Availability probe succeeded.",
     "status": "not measurable"
   },
   "fink/ztf/latests": {
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "last_verified": {
-      "date": "2026-12-17",
+      "date": "2026-12-21",
       "observed": "Requested 3, received 3 alert rows."
     },
     "observed": "Requested 3, received 3 alert rows.",
     "status": "verified"
   },
   "lasair/lsst/query": {
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "last_verified": {
-      "date": "2026-12-17",
+      "date": "2026-12-21",
       "observed": "Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows)."
     },
     "observed": "Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).",
     "status": "verified"
   },
   "lasair/ztf/query": {
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "last_verified": {
-      "date": "2026-12-17",
+      "date": "2026-12-21",
       "observed": "Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows)."
     },
     "observed": "Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).",
