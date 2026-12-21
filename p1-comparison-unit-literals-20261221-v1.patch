@@ -1,0 +1,1165 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 65f8490..5749531 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -66,6 +66,16 @@ uncertainties when assessing an association. Use the field in `where`,
+ summary@alertissimo:lasair.separation.total` selects Lasair's distance
+ for display order.
+ 
++DSL version 43 accepts attached unit literals such as `2arcmin` in comparisons,
++including extrema and element conditions inside `count`. The compiler resolves
++the ontology unit for the field and uses Astropy to convert the threshold.
++For flux-density fields, a `mag` threshold gives the corresponding AB flux.
++The comparison operator stays as authored. WorkflowIR stores the canonical
++number in `value` and the exact input spelling in `authored_literal`, which
++travels with the workflow receipt. Planning and evaluation consume the number.
++Earlier serialized workflows keep their original version. A continuation
++that appends a unit comparison uses version 43 for the extended workflow.
++
+ DSL version 41 stores an explicit `where native` or `where topic` as an
+ opaque candidate source on the search step. A native query's text or the saved
+ topic name is preserved verbatim after decoding the DSL string. Both double
+@@ -694,7 +704,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+   completeness remain open. Required-component receipts independently prove explicit
+   empty arrays; no persisted result fields are added.
+   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+-  `dsl_version`: new construction uses 34; unversioned serialized IR loads as 1,
++  `dsl_version`: new construction uses 43; unversioned serialized IR loads as 1,
+   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+   versions, except the refused pre-version-5 combination of confirm and latest;
+   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
+diff --git a/alertissimo/data_layer/transforms/astropy.py b/alertissimo/data_layer/transforms/astropy.py
+index f978284..aec328c 100644
+--- a/alertissimo/data_layer/transforms/astropy.py
++++ b/alertissimo/data_layer/transforms/astropy.py
+@@ -38,4 +38,18 @@ def angular_separation_arcsec(left, right):
+     return float(degrees(angular_separation(0, radians(dec1), delta_ra, radians(dec2))) * 3600)
+ 
+ 
+-__all__ = ["angle_arcsec", "angular_separation_arcsec", "skycoord_icrs_degrees"]
++def convert_comparison_quantity(value: float, source: str, target: str) -> float:
++    """Convert to an ontology unit, interpreting a magnitude as AB for flux."""
++    from astropy import units as u
++
++    aliases = {"days": u.d, "sec": u.s, "dimensionless": u.dimensionless_unscaled}
++    source_unit = u.Unit(source)
++    target_unit = aliases[target] if target in aliases else u.Unit(target)
++    if source_unit == u.mag and target_unit.is_equivalent(u.Jy):
++        return float(u.Magnitude(value, u.ABmag).to_value(target_unit))
++    if target_unit == u.mag and source_unit.is_equivalent(u.Jy):
++        raise ValueError("a flux-density literal cannot be compared with a catalogue magnitude")
++    return float(source_unit.to(target_unit, value))
++
++
++__all__ = ["angle_arcsec", "angular_separation_arcsec", "convert_comparison_quantity", "skycoord_icrs_degrees"]
+diff --git a/alertissimo/dsl/__init__.py b/alertissimo/dsl/__init__.py
+index 9ee5cc6..e11dcba 100644
+--- a/alertissimo/dsl/__init__.py
++++ b/alertissimo/dsl/__init__.py
+@@ -19,6 +19,7 @@ from .expression import (
+     ExpressionModel,
+     ExpressionParseError,
+     LiteralExpression,
++    UnitLiteralExpression,
+     NotExpression,
+     OperandExpression,
+     ReferenceExpression,
+@@ -89,6 +90,7 @@ __all__ = (
+     "LatestClause",
+     "LookupCandidateSet",
+     "LiteralExpression",
++    "UnitLiteralExpression",
+     "MatchClause",
+     "MonitorClause",
+     "NotExpression",
+diff --git a/alertissimo/dsl/expression.lark b/alertissimo/dsl/expression.lark
+index 3e5abf6..b0a08d0 100644
+--- a/alertissimo/dsl/expression.lark
++++ b/alertissimo/dsl/expression.lark
+@@ -48,6 +48,7 @@ DOMAIN_VALUE: /[A-Za-z][A-Za-z0-9_-]*/
+ reference: REFERENCE
+ 
+ ?literal: STRING                                -> string
++        | UNIT_NUMBER                           -> unit_number
+         | SIGNED_NUMBER                         -> number
+         | TRUE                                  -> true
+         | FALSE                                 -> false
+@@ -68,6 +69,9 @@ REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" PRODUCER_NAME (":" /[A-Za-z][A-Za-z0-
+ STRING: /"(?:\\.|[^"\\])*"/ | SINGLE_QUOTED_STRING
+ SINGLE_QUOTED_STRING: /'(?:\\.|[^'\\])*'/
+ 
++// The number and unit form a single token. Leave bare exponents and Boolean operators to their own tokens.
++UNIT_NUMBER.2: SIGNED_NUMBER /(?![eE][+-][0-9]|(?i:and|or))[A-Za-z]+(?:\/[A-Za-z]+)?(?![A-Za-z0-9_])/
++
+ %import common.SIGNED_NUMBER
+ %import common.ESCAPED_STRING
+ %import common.WS
+diff --git a/alertissimo/dsl/expression.py b/alertissimo/dsl/expression.py
+index 47423b7..51e8ab0 100644
+--- a/alertissimo/dsl/expression.py
++++ b/alertissimo/dsl/expression.py
+@@ -75,6 +75,13 @@ class LiteralExpression(ExpressionModel):
+     value: str | int | float | bool
+ 
+ 
++class UnitLiteralExpression(ExpressionModel):
++    kind: Literal["unit_literal"] = "unit_literal"
++    value: float
++    unit: str
++    text: str
++
++
+ class AggregateExpression(ExpressionModel):
+     kind: Literal["aggregate"] = "aggregate"
+     function: Literal["count", "min", "max"]
+@@ -89,7 +96,7 @@ class AggregateExpression(ExpressionModel):
+ 
+ 
+ OperandExpression: TypeAlias = Annotated[
+-    ReferenceExpression | LiteralExpression | AggregateExpression,
++    ReferenceExpression | LiteralExpression | UnitLiteralExpression | AggregateExpression,
+     Field(discriminator="kind"),
+ ]
+ 
+@@ -104,8 +111,9 @@ class ComparisonExpression(ExpressionModel):
+     def numeric_aggregate_comparison(self):
+         for aggregate, other in ((self.left, self.right), (self.right, self.left)):
+             if isinstance(aggregate, AggregateExpression) and not (
+-                isinstance(other, LiteralExpression)
+-                and (type(other.value) is int or type(other.value) is float and math.isfinite(other.value))
++                isinstance(other, UnitLiteralExpression)
++                or (isinstance(other, LiteralExpression)
++                    and (type(other.value) is int or type(other.value) is float and math.isfinite(other.value)))
+             ):
+                 raise ValueError("an aggregate must be compared with a finite numeric literal")
+         return self
+@@ -215,6 +223,11 @@ class _ExpressionTransformer(Transformer):
+         )
+         return LiteralExpression(value=value)
+ 
++    def unit_number(self, items):
++        text = str(items[0])
++        unit = re.search(r"[A-Za-z]+(?:/[A-Za-z]+)?$", text)
++        return UnitLiteralExpression(value=float(text[:unit.start()]), unit=unit.group(), text=text)
++
+     def true(self, _items):
+         return LiteralExpression(value=True)
+ 
+@@ -418,11 +431,26 @@ def contains_collection_expression(expression: ExpressionModel) -> bool:
+     return False
+ 
+ 
++
++def contains_unit_literal_expression(expression: ExpressionModel) -> bool:
++    if isinstance(expression, UnitLiteralExpression):
++        return True
++    if isinstance(expression, ComparisonExpression):
++        return contains_unit_literal_expression(expression.left) or contains_unit_literal_expression(expression.right)
++    if isinstance(expression, BooleanExpression):
++        return any(contains_unit_literal_expression(item) for item in expression.operands)
++    if isinstance(expression, (NotExpression, QuantifierExpression)):
++        return contains_unit_literal_expression(expression.operand)
++    if isinstance(expression, AggregateExpression) and expression.condition is not None:
++        return contains_unit_literal_expression(expression.condition)
++    return False
++
++
+ def map_references(expression: ExpressionModel, mapper):
+     """Map every syntactic reference, preserving aggregate and quantifier scope."""
+     if isinstance(expression, ReferenceExpression):
+         return mapper(expression)
+-    if isinstance(expression, LiteralExpression):
++    if isinstance(expression, (LiteralExpression, UnitLiteralExpression)):
+         return expression
+     if isinstance(expression, AggregateExpression):
+         return expression.model_copy(update={
+@@ -452,6 +480,7 @@ __all__ = [
+     "ExpressionModel",
+     "ExpressionParseError",
+     "LiteralExpression",
++    "UnitLiteralExpression",
+     "NotExpression",
+     "OperandExpression",
+     "ReferenceExpression",
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 6d09c36..8d3abe5 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -58,7 +58,7 @@ from alertissimo.orchestration.ir import (
+ )
+ from alertissimo.orchestration.ir.models import (
+     CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, DELIVERY_LANGUAGE_VERSION, SUMMARY_RETRIEVAL_VERSION,
+-    WITH_AND_COUNT_VERSION,
++    UNIT_LITERAL_VERSION, WITH_AND_COUNT_VERSION,
+ )
+ from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
+ 
+@@ -68,7 +68,7 @@ from .capability_validation import (
+     validate_surface_capabilities,
+ )
+ from .fragment import fragment_surface_context
+-from .predicate_lowering import PredicateLoweringError, lower_expression_predicate
++from .predicate_lowering import PredicateLoweringError, UnitLiteralError, lower_expression_predicate
+ from .surface import (
+     ConfirmClause,
+     Duration,
+@@ -268,7 +268,7 @@ def _semantic_predicate(
+     except PredicateLoweringError as exc:
+         raise SurfaceLoweringError(
+             str(exc),
+-            code="ungrounded_predicate",
++            code="invalid_unit_literal" if isinstance(exc, UnitLiteralError) else "ungrounded_predicate",
+             clause_index=clause_index,
+         ) from exc
+ 
+@@ -627,6 +627,7 @@ def _confirmation_scope(
+             pending.append(index)
+         elif isinstance(clause, ConfirmClause):
+             conditions: list[Predicate] = []
++            canonical_conditions = []
+             for owner in pending:
+                 condition = surface.clauses[owner]
+                 if isinstance(condition, WhereClause):
+@@ -643,8 +644,11 @@ def _confirmation_scope(
+                     predicate = _scoped_requirement_predicate(
+                         surface, condition, noun=noun, record_types=record_types, clause_index=owner,
+                     )
+-                if predicate is not None and predicate not in conditions:
+-                    conditions.append(predicate)
++                if predicate is not None:
++                    canonical = predicate.model_dump(context={"canonical_predicate": True})
++                    if canonical not in canonical_conditions:
++                        canonical_conditions.append(canonical)
++                        conditions.append(predicate)
+             if len(conditions) > 1:
+                 raise SurfaceLoweringError(
+                     "confirm has multiple preceding conditions; state one explicit proposition "
+@@ -1777,7 +1781,9 @@ def _lower_fragment_intent(
+     delivery = _lower_delivery(context)
+     steps.extend(delivery)
+     try:
+-        from alertissimo.orchestration.ir.predicates import _collection_paths, iter_quantifiers, uses_extended_count_scope
++        from alertissimo.orchestration.ir.predicates import (
++            _collection_paths, contains_unit_literal, iter_quantifiers, uses_extended_count_scope,
++        )
+         paths = semantic_paths if hasattr(semantic_paths, "parameter_scopes") else _collection_paths()
+ 
+         def literal_parameters(path):
+@@ -1842,6 +1848,8 @@ def _lower_fragment_intent(
+             name=name if name is not None else base_workflow.name,
+             description=base_workflow.description,
+             dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, contest_version,
++                            UNIT_LITERAL_VERSION if any(contains_unit_literal(getattr(step, "predicate", None))
++                                                        for step in new_steps) else 1,
+                             DELIVERY_LANGUAGE_VERSION if delivery else 1,
+                             WITH_AND_COUNT_VERSION if extended_with_or_count else 1,
+                             SUMMARY_RETRIEVAL_VERSION if any(isinstance(step, GetSummaryStep) for step in new_steps) else 1,
+diff --git a/alertissimo/dsl/predicate_lowering.py b/alertissimo/dsl/predicate_lowering.py
+index 1cbd0c3..43e6faa 100644
+--- a/alertissimo/dsl/predicate_lowering.py
++++ b/alertissimo/dsl/predicate_lowering.py
+@@ -2,6 +2,8 @@
+ 
+ from __future__ import annotations
+ 
++import math
++
+ from alertissimo.orchestration.ir import (
+     BooleanPredicate,
+     ComparisonPredicate,
+@@ -28,14 +30,26 @@ from .expression import (
+     LiteralExpression,
+     NotExpression,
+     ReferenceExpression,
++    UnitLiteralExpression,
+ )
+ from .validation import resolve_expression_references
+ 
+ 
++_COMPARISON_UNITS = frozenset({
++    "deg", "arcmin", "arcsec", "mas", "s", "min", "h", "d", "nJy", "uJy", "mJy", "Jy",
++    "mag", "pc", "kpc", "Mpc", "km/s", "Angstrom", "nm", "um", "eV", "keV",
++    "Hz", "MHz", "GHz", "mas/yr",
++})
++
++
+ class PredicateLoweringError(ValueError):
+     """A syntactically valid expression is not ontology-grounded enough for IR."""
+ 
+ 
++class UnitLiteralError(PredicateLoweringError):
++    """A threshold could not be converted to the field's declared unit."""
++
++
+ def _reference(reference: ReferenceExpression) -> SemanticReference:
+     if reference.record_type is None:
+         raise PredicateLoweringError(
+@@ -62,6 +76,43 @@ def _operand(value: ReferenceExpression | LiteralExpression):
+     return PredicateLiteral(value=value.value)
+ 
+ 
++
++def _unit_literal(literal: UnitLiteralExpression, other, collection, semantic_paths) -> PredicateLiteral:
++    from alertissimo.data_layer.transforms.astropy import convert_comparison_quantity
++    from alertissimo.orchestration.ir.predicates import _collection_paths
++
++    if literal.unit not in _COMPARISON_UNITS:
++        raise UnitLiteralError(f"unsupported comparison unit {literal.unit!r} in {literal.text!r}")
++    if not math.isfinite(literal.value):
++        raise UnitLiteralError(f"unit literal {literal.text!r} must be finite")
++
++    if isinstance(other, AggregateOperand) and other.function == "count":
++        raise UnitLiteralError(f"count has no declared unit for {literal.text!r}")
++    if isinstance(other, AggregateOperand):
++        other = other.reference
++    if isinstance(other, SemanticReference):
++        path = other.qualified_record_type + "." + other.field_path
++    elif isinstance(other, ElementReference):
++        path = collection.qualified_record_type + "." + collection.field_path
++        path = path.rstrip(".") + "." + other.field_path
++    else:
++        raise UnitLiteralError(f"unit literal {literal.text!r} requires a comparison with an ontology field")
++
++    paths = semantic_paths if callable(getattr(semantic_paths, "field_unit", None)) else _collection_paths()
++    target = paths.field_unit(path)
++    if target is None:
++        raise UnitLiteralError(f"field {path!r} has no declared unit for {literal.text!r}")
++    try:
++        value = convert_comparison_quantity(literal.value, literal.unit, target)
++    except ValueError as error:
++        raise UnitLiteralError(
++            f"cannot compare {literal.text!r} with {path!r} in {target!r}: {error}"
++        ) from error
++    if not math.isfinite(value):
++        raise UnitLiteralError(f"unit literal {literal.text!r} is not finite after conversion to {target!r}")
++    return PredicateLiteral(value=value, authored_literal=literal.text)
++
++
+ def lower_expression_predicate(
+     expression: Expression | str,
+     record_types: frozenset[str],
+@@ -100,8 +151,15 @@ def lower_expression_predicate(
+             return QuantifierPredicate(quantifier=node.quantifier, parameter=node.parameter,
+                                        values=node.values, operand=lower(node.operand, collection=collection))
+         if isinstance(node, ComparisonExpression):
+-            left = operand(node.left, collection=collection)
+-            right = operand(node.right, collection=collection)
++            if isinstance(node.left, UnitLiteralExpression):
++                right = None if isinstance(node.right, UnitLiteralExpression) else operand(node.right, collection=collection)
++                left = _unit_literal(node.left, right, collection, semantic_paths)
++            elif isinstance(node.right, UnitLiteralExpression):
++                left = operand(node.left, collection=collection)
++                right = _unit_literal(node.right, left, collection, semantic_paths)
++            else:
++                left = operand(node.left, collection=collection)
++                right = operand(node.right, collection=collection)
+             for reference, literal in ((left, right), (right, left)):
+                 path = (reference.ontology_path if isinstance(reference, SemanticReference) else
+                         collection.ontology_path + "." + reference.field_path
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index e769643..d08df5d 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -592,6 +592,9 @@ def _validate_expression_paths(
+     scoped_brokers: tuple[str, ...] = (),
+     delivery=None,
+ ) -> list[SurfaceValidationIssue]:
++    from .expression import contains_collection_expression, contains_unit_literal_expression
++    from .predicate_lowering import UnitLiteralError, lower_expression_predicate
++
+     try:
+         resolved = resolve_expression_references(
+             expression,
+@@ -601,9 +604,7 @@ def _validate_expression_paths(
+             scoped_channel=scoped_channel,
+             semantic_paths=model,
+         )
+-        from .expression import contains_collection_expression
+-        if contains_collection_expression(resolved):
+-            from .predicate_lowering import lower_expression_predicate
++        if contains_collection_expression(resolved) or contains_unit_literal_expression(resolved):
+             lower_expression_predicate(
+                 resolved, model.record_types, semantic_paths=model, origins=origins,
+                 scoped_noun=scoped_noun, scoped_producer=scoped_producer,
+@@ -614,6 +615,7 @@ def _validate_expression_paths(
+             SurfaceValidationIssue(
+                 severity=ValidationSeverity.ERROR,
+                 code=("invalid_expression_syntax" if isinstance(exc, ExpressionParseError)
++                      else "invalid_unit_literal" if isinstance(exc, UnitLiteralError)
+                       else "invalid_collection_expression"),
+                 message=str(exc),
+                 clause_index=clause_index,
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index c657054..86be6b0 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -29,7 +29,8 @@ SUMMARY_RETRIEVAL_VERSION = 37
+ WITH_AND_COUNT_VERSION = 38
+ FIXED_BAND_VALIDATION_VERSION = 40
+ DELIVERY_LANGUAGE_VERSION = 41
+-CURRENT_DSL_VERSION = FINK_RUBIN_PHOTOZ_VERSION
++UNIT_LITERAL_VERSION = 43
++CURRENT_DSL_VERSION = UNIT_LITERAL_VERSION
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -675,7 +676,9 @@ class WorkflowIR(IRModel):
+ 
+     @model_validator(mode="after")
+     def collection_contract(self):
+-        from .predicates import contains_collection_predicate, uses_extended_count_scope, validate_collection_predicate
++        from .predicates import (
++            contains_collection_predicate, contains_unit_literal, uses_extended_count_scope, validate_collection_predicate,
++        )
+         origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
+                                       for source in step.sources if source.origin))
+         for index, step in enumerate(self.steps):
+@@ -698,6 +701,8 @@ class WorkflowIR(IRModel):
+             if isinstance(step, GetStep) and step.required_components and self.dsl_version < 3:
+                 raise ValueError("required components require dsl_version 3")
+             predicate = getattr(step, "predicate", None)
++            if self.dsl_version < UNIT_LITERAL_VERSION and contains_unit_literal(predicate):
++                raise ValueError("unit literals require dsl_version 43")
+             if predicate is not None and contains_collection_predicate(predicate):
+                 if self.dsl_version < 2:
+                     raise ValueError("collection predicates require dsl_version 2")
+diff --git a/alertissimo/orchestration/ir/predicates.py b/alertissimo/orchestration/ir/predicates.py
+index 0f635f9..3ea6e71 100644
+--- a/alertissimo/orchestration/ir/predicates.py
++++ b/alertissimo/orchestration/ir/predicates.py
+@@ -14,7 +14,7 @@ from pathlib import Path
+ import math
+ import re
+ 
+-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
++from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
+ 
+ from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
+ 
+@@ -73,6 +73,22 @@ class SemanticReference(PredicateModel):
+ class PredicateLiteral(PredicateModel):
+     kind: Literal["literal"] = "literal"
+     value: str | int | float | bool | tuple[StrictInt, ...]
++    authored_literal: NonEmptyStr | None = None
++
++    @model_validator(mode="after")
++    def authored_unit_requires_number(self):
++        if self.authored_literal is not None and not (
++            type(self.value) is int or type(self.value) is float and math.isfinite(self.value)
++        ):
++            raise ValueError("an authored unit literal requires a finite canonical value")
++        return self
++
++    @model_serializer(mode="wrap")
++    def serialize_literal(self, handler, info):
++        data = handler(self)
++        if self.authored_literal is None or (info.context or {}).get("canonical_predicate"):
++            data.pop("authored_literal", None)
++        return data
+ 
+     @field_validator("value")
+     @classmethod
+@@ -304,39 +320,44 @@ def contains_collection_predicate(predicate) -> bool:
+     return False
+ 
+ 
+-def _iter_collection_nodes(predicate):
++def _iter_predicate_operands(predicate):
+     if isinstance(predicate, AggregateOperand):
+         yield predicate
+-        yield from _iter_collection_nodes(predicate.condition)
++        yield from _iter_predicate_operands(predicate.condition)
+     elif isinstance(predicate, ComparisonPredicate):
+         yield predicate
+-        yield from _iter_collection_nodes(predicate.left)
+-        yield from _iter_collection_nodes(predicate.right)
++        yield from _iter_predicate_operands(predicate.left)
++        yield from _iter_predicate_operands(predicate.right)
+     elif isinstance(predicate, ExistsPredicate):
+-        yield from _iter_collection_nodes(predicate.reference)
+-    elif isinstance(predicate, ElementReference):
++        yield from _iter_predicate_operands(predicate.reference)
++    elif isinstance(predicate, (ElementReference, PredicateLiteral)):
+         yield predicate
+     elif isinstance(predicate, (NotPredicate, QuantifierPredicate)):
+         if isinstance(predicate, QuantifierPredicate):
+             yield predicate
+-        yield from _iter_collection_nodes(predicate.operand)
++        yield from _iter_predicate_operands(predicate.operand)
+     elif isinstance(predicate, BooleanPredicate):
+         for child in predicate.operands:
+-            yield from _iter_collection_nodes(child)
++            yield from _iter_predicate_operands(child)
+ 
+ 
+ def iter_aggregate_operands(predicate):
+-    return (node for node in _iter_collection_nodes(predicate) if isinstance(node, AggregateOperand))
++    return (node for node in _iter_predicate_operands(predicate) if isinstance(node, AggregateOperand))
+ 
+ 
+ def iter_quantifiers(predicate):
+-    return (node for node in _iter_collection_nodes(predicate) if isinstance(node, QuantifierPredicate))
++    return (node for node in _iter_predicate_operands(predicate) if isinstance(node, QuantifierPredicate))
++
++
++def contains_unit_literal(predicate) -> bool:
++    return any(isinstance(item, PredicateLiteral) and item.authored_literal is not None
++               for item in _iter_predicate_operands(predicate))
+ 
+ 
+ def uses_extended_count_scope(predicate) -> bool:
+     """Identify counts whose element paths or resolved taxa need the newer DSL."""
+     for aggregate in iter_aggregate_operands(predicate):
+-        for node in _iter_collection_nodes(aggregate.condition):
++        for node in _iter_predicate_operands(aggregate.condition):
+             if isinstance(node, ElementReference) and node.field_path.split(".", 1)[0] in _collection_paths().record_types:
+                 return True
+             if isinstance(node, ComparisonPredicate) and any(
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index c0541ac..2a02d57 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -141,6 +141,15 @@ uncertainties when assessing an association. Use the field in <code>where</code>
+ <code>filter</code>, or <code>order by</code>. For example, <code>order by
+ summary@alertissimo:lasair.separation.total</code> selects Lasair's distance
+ for display order.</p>
++<p>DSL version 43 accepts attached unit literals such as <code>2arcmin</code> in comparisons,
++including extrema and element conditions inside <code>count</code>. The compiler resolves
++the ontology unit for the field and uses Astropy to convert the threshold.
++For flux-density fields, a <code>mag</code> threshold gives the corresponding AB flux.
++The comparison operator stays as authored. WorkflowIR stores the canonical
++number in <code>value</code> and the exact input spelling in <code>authored_literal</code>, which
++travels with the workflow receipt. Planning and evaluation consume the number.
++Earlier serialized workflows keep their original version. A continuation
++that appends a unit comparison uses version 43 for the extended workflow.</p>
+ <p>DSL version 41 stores an explicit <code>where native</code> or <code>where topic</code> as an
+ opaque candidate source on the search step. A native query's text or the saved
+ topic name is preserved verbatim after decoding the DSL string. Both double
+@@ -759,7 +768,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+   completeness remain open. Required-component receipts independently prove explicit
+   empty arrays; no persisted result fields are added.
+   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+-  <code>dsl_version</code>: new construction uses 34; unversioned serialized IR loads as 1,
++  <code>dsl_version</code>: new construction uses 43; unversioned serialized IR loads as 1,
+   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+   versions, except the refused pre-version-5 combination of confirm and latest;
+   <code>get_measurement</code> requires 3 and cannot implicitly upgrade continuation.
+diff --git a/docs/html/language.html b/docs/html/language.html
+index 52ca5d3..a1557cf 100644
+--- a/docs/html/language.html
++++ b/docs/html/language.html
+@@ -72,7 +72,7 @@
+   <main class="content">
+     <article>
+ <h1 id="language-reference">Language reference<a class="headerlink" href="#language-reference" title="Link to this section">#</a></h1>
+-<p>An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 42. The formal grammar is <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/dsl/grammar.lark"><code>alertissimo/dsl/grammar.lark</code></a>; the chapters linked from each section give the details and worked examples.</p>
++<p>An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 43. The formal grammar is <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/dsl/grammar.lark"><code>alertissimo/dsl/grammar.lark</code></a>; the chapters linked from each section give the details and worked examples.</p>
+ <p>Every program on this page is checked against the current code when the documentation is built.</p>
+ <h2 id="1-the-shape-of-a-program">1. The shape of a program<a class="headerlink" href="#1-the-shape-of-a-program" title="Link to this section">#</a></h2>
+ <p>The first line selects candidates. Each further clause goes on its own line:</p>
+@@ -206,7 +206,7 @@
+ <li>Named element bindings, general arithmetic and nested aggregates in conditions.</li>
+ </ul>
+ <h2 id="10-versions">10. Versions<a class="headerlink" href="#10-versions" title="Link to this section">#</a></h2>
+-<p>Every compiled program records the language version it was written for; the current version is 42. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the <a href="architecture.html">architecture notes</a>, under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to <code>crossmatch@legacy_survey_dr8:fink.redshift.photometric</code>.</p>
++<p>Every compiled program records the language version it was written for; the current version is 43. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the <a href="architecture.html">architecture notes</a>, under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to <code>crossmatch@legacy_survey_dr8:fink.redshift.photometric</code>.</p>
+     </article>
+     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/language.md"><code>docs/language.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+   </main>
+diff --git a/docs/language.md b/docs/language.md
+index d51560f..0aacea7 100644
+--- a/docs/language.md
++++ b/docs/language.md
+@@ -1,6 +1,6 @@
+ # Language reference
+ 
+-An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 42. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
++An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 43. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
+ 
+ Every program on this page is checked against the current code when the documentation is built.
+ 
+@@ -162,4 +162,4 @@ ranked by classification@headline:alerce.best.probability desc
+ 
+ ## 10. Versions
+ 
+-Every compiled program records the language version it was written for; the current version is 42. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`.
++Every compiled program records the language version it was written for; the current version is 43. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`.
+diff --git a/tests/test_antares_locus_summary.py b/tests/test_antares_locus_summary.py
+index 6b67342..83b4311 100644
+--- a/tests/test_antares_locus_summary.py
++++ b/tests/test_antares_locus_summary.py
+@@ -261,7 +261,7 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
+     snapshot = first.to_dict()
+     child = execute_dsl(f"filter {NEW} > 0.1", executor=executor, continue_from=first)
+     assert len(child.portfolios) == 1
+-    assert child.workflow.dsl_version == 42
++    assert child.workflow.dsl_version == 43
+     assert calls == [("antares", "lsst", "cone_search")]
+     assert first.to_dict() == snapshot
+     assert not validate_dsl(f"filter {OLD} > 0.1", continue_from=first).is_valid
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index ac357f6..4bfcf27 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -970,7 +970,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 42 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 43 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1155,7 +1155,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 42 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 43 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 25bab17..c15d8d7 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -276,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 42
++    assert validation.compilation.workflow.dsl_version == 43
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 42 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 43 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -436,7 +436,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 42
++    assert WorkflowIR(steps=steps).dsl_version == 43
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_features.py b/tests/test_dsl_alerce_features.py
+index 16b7df5..e1fa792 100644
+--- a/tests/test_dsl_alerce_features.py
++++ b/tests/test_dsl_alerce_features.py
+@@ -86,7 +86,7 @@ def test_feature_retrieval_uses_exact_version_and_replays_original_receipts(
+         "with summary.color.g-r.feature via alerce",
+         executor=executor, continue_from=None,
+     )
+-    assert result.workflow.dsl_version == 42
++    assert result.workflow.dsl_version == 43
+     assert executor.calls == [
+         (origin, "query_object", {"oid": oid}),
+         (origin, "query_features", {"oid": oid, **({"version": "27.9.0"} if origin == "lsst" else {})}),
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 87a650f..55fa460 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 42
++    assert current.workflow.dsl_version == 43
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_cone_separation.py b/tests/test_dsl_cone_separation.py
+index d5f9bd6..678d96b 100644
+--- a/tests/test_dsl_cone_separation.py
++++ b/tests/test_dsl_cone_separation.py
+@@ -122,10 +122,13 @@ def test_multi_broker_where_filter_order_and_continuation(graph):
+     assert near["alerce"].get("separation.total") == pytest.approx(1.5)
+ 
+     calls = tuple(executor.calls)
+-    filtered = api.execute_dsl("filter summary@alertissimo:alerce.separation.total < 0.5", graph=graph,
++    filtered = api.execute_dsl("filter summary@alertissimo:alerce.separation.total < 500mas", graph=graph,
+                                executor=executor, continue_from=result)
+     assert [summary_object_identity(item) for item in filtered.portfolios] == [("ztf", FIRST)]
+     assert tuple(executor.calls) == calls
++    literal = filtered.to_dict()["workflow"]["steps"][-1]["predicate"]["right"]
++    assert literal["value"] == pytest.approx(0.5)
++    assert literal["authored_literal"] == "500mas"
+ 
+     where = api.execute_dsl(program + "\nwhere summary@alertissimo:lasair.separation.total < 0.5",
+                             graph=graph, executor=executor, continue_from=None)
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 57cd3da..8de9366 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 42
++    assert result.compilation.workflow.dsl_version == 43
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index ea6a68d..b8a8ae3 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 42
++    assert workflow.dsl_version == 43
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 42
++    assert workflow.dsl_version == 43
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 5c90710..74bf459 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 42
++    assert result.workflow.dsl_version == 43
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index 08d9df6..1d70882 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -873,7 +873,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
+                              graph=graph, continue_from=None)
+     assert execution.is_runnable
+     raw = execution.compilation.workflow.model_dump(mode="json")
+-    assert raw["dsl_version"] == 42
++    assert raw["dsl_version"] == 43
+     raw["dsl_version"] = 35
+     raw["steps"][-1]["catalog"] = old
+     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):
+diff --git a/tests/test_dsl_delivery.py b/tests/test_dsl_delivery.py
+index ff03fbb..8b68141 100644
+--- a/tests/test_dsl_delivery.py
++++ b/tests/test_dsl_delivery.py
+@@ -53,7 +53,7 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
+         assert "where topic requires monitor batch or monitor live" in str(result.lowering_error)
+     workflow = result.compilation.workflow
+     discovery, local = workflow.steps
+-    assert workflow.dsl_version == 42
++    assert workflow.dsl_version == 43
+     assert discovery.provider_selection.model_dump() == {"kind": kind, "text": text}
+     assert (discovery.sources[0].broker, discovery.sources[0].origin) == (broker, origin)
+     assert discovery.predicate is None
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index 1f8ab07..defe4af 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 42
++    assert result.workflow.dsl_version == 43
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+@@ -333,3 +333,128 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+     calls = list(executor.calls)
+     assert not execute_dsl(lower, executor=executor, continue_from=result).portfolios
+     assert executor.calls == calls  # A hint never aliases or retrieves another output.
++
++
++@pytest.mark.parametrize(("path", "literal", "expected"), [
++    ("crossmatch.separation.total", "2deg", 7200),
++    ("crossmatch.separation.total", "2arcmin", 120),
++    ("crossmatch.separation.total", "2arcsec", 2),
++    ("crossmatch.separation.total", "2mas", 0.002),
++    ("measurement.time.exposure", "2s", 2),
++    ("measurement.time.exposure", "2min", 120),
++    ("measurement.time.exposure", "2h", 7200),
++    ("measurement.time.delta", "2d", 2),
++    ("measurement.photometry.g.psf.flux", "2nJy", 2),
++    ("measurement.photometry.g.psf.flux", "2uJy", 2000),
++    ("measurement.photometry.g.psf.flux", "-2e-3mJy", -2000),
++    ("measurement.photometry.g.psf.flux", "2Jy", 2e9),
++    ("measurement.photometry.g.psf.mag", "19mag", 19),
++    ("crossmatch.separation.projected", "2pc", 0.002),
++    ("crossmatch.separation.projected", "2kpc", 2),
++    ("crossmatch.separation.projected", "2Mpc", 2000),
++    ("crossmatch.kinematics.radial_velocity", "-2km/s", -2),
++    ("spectrum.wavelength_min", "2Angstrom", 2),
++    ("spectrum.wavelength_min", "2nm", 20),
++    ("spectrum.wavelength_min", "2um", 20000),
++    ("measurement.xray.energy_min", "2eV", 0.002),
++    ("measurement.xray.energy_min", "2keV", 2),
++    ("measurement.radio.frequency", "2Hz", 2),
++    ("measurement.radio.frequency", "2MHz", 2e6),
++    ("measurement.radio.frequency", "2GHz", 2e9),
++    ("crossmatch.astrometric_solution.proper_motion.ra", "2mas/yr", 2),
++])
++def test_comparison_units_use_the_ontology_conversion(path, literal, expected):
++    from alertissimo.data_layer.semantic_model import SemanticPathModel
++    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++
++    ontology = SemanticPathModel.from_ontology()
++    predicate = lower_expression_predicate(f"{path} >= {literal}", ontology.record_types, semantic_paths=ontology)
++
++    assert predicate.operator == ">="
++    assert predicate.right.value == pytest.approx(expected)
++    assert predicate.right.authored_literal == literal
++
++
++@pytest.mark.parametrize(("expression", "reason"), [
++    ("summary.detection_count > 2d", "no declared unit"),
++    ("summary.position.ra > 2s", "not convertible"),
++    ("summary.position.ra > 2rad", "unsupported comparison unit"),
++    ("summary.position.ra > 2DEG", "unsupported comparison unit"),
++    ("summary.time.last_mjd > 2d", "cannot compare"),
++    ("summary.position.ra > 1e309deg", "must be finite"),
++    ("crossmatch.separation.total > 1e308deg", "not finite after conversion"),
++    ("min(lightcurve.points.photometry.g.psf.mag) < 2nJy", "catalogue magnitude"),
++    ("count(lightcurve.points) > 2s", "count has no declared unit"),
++    ("2s > 1", "requires a comparison with an ontology field"),
++    ("2s > 1s", "requires a comparison with an ontology field"),
++])
++def test_invalid_unit_comparison_has_a_specific_diagnostic(expression, reason):
++    from alertissimo.api import validate_dsl
++
++    result = validate_dsl("object ZTF23aaklqou from ztf via alerce\nfilter " + expression, continue_from=None)
++
++    assert not result.is_runnable
++    assert any(issue.code == "invalid_unit_literal" and reason in issue.message for issue in result.semantic.errors)
++
++
++@pytest.mark.parametrize("expression", [
++    "summary.position.ra > 1",
++    "summary.position.ra > 1e3and(summary.position.dec < 20)",
++    "summary.position.ra > 1or(summary.position.dec < 20)",
++    "summary.position.ra > 1andnot(summary.position.dec < 20)",
++])
++def test_plain_scientific_literals_keep_their_original_shape(expression):
++    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++
++    assert "authored_literal" not in lower_expression_predicate(expression, _RECORD_TYPES).model_dump_json()
++
++
++def test_ab_magnitude_threshold_inside_count_keeps_the_flux_operator():
++    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++
++    predicate = lower_expression_predicate(
++        "count(lightcurve.points where photometry.g.psf.flux > 19mag) >= 1", _RECORD_TYPES, origins=("ztf",)
++    )
++    condition = predicate.left.condition
++    assert condition.operator == ">"
++    assert condition.right.value == pytest.approx(1e9 * 10 ** ((8.9 - 19) / 2.5))
++    assert condition.right.authored_literal == "19mag"
++    assert predicate.right.value == 1
++
++
++@pytest.mark.parametrize(("comparison", "side", "expected"), [
++    ("min(lightcurve@ztf:alerce.points.photometry.g.psf.mag) < +1.9e1mag", "right", 19),
++    ("+1.9e1mag > max(lightcurve@ztf:alerce.points.photometry.g.psf.mag)", "left", 19),
++])
++def test_unit_extrema_validate_and_serialize_the_authored_threshold(comparison, side, expected):
++    from alertissimo.api import validate_dsl
++    from alertissimo.orchestration.ir import WorkflowIR
++
++    source = ("object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\nfilter " + comparison)
++    result = validate_dsl(source, continue_from=None)
++
++    assert result.is_runnable, result.lowering_error
++    workflow = result.compilation.workflow
++    assert workflow.dsl_version == 43
++    restored = WorkflowIR.model_validate_json(workflow.model_dump_json())
++    literal = getattr(restored.steps[-1].predicate, side)
++    assert literal.value == expected
++    assert literal.authored_literal == "+1.9e1mag"
++
++
++def test_scoped_equivalent_unit_comparisons_keep_one_confirmation_proposition():
++    from alertissimo.api import validate_dsl
++
++    source = (
++        "object ZTF23aaklqou from ztf via alerce\n"
++        "with summary via alerce where position.ra > 60arcmin\n"
++        "with summary via alerce where position.ra > 1deg\n"
++        "confirm by 1 via alerce"
++    )
++    result = validate_dsl(source, continue_from=None)
++
++    assert result.is_runnable, result.lowering_error
++    predicate = result.compilation.workflow.steps[-1].predicate
++    assert predicate.left.channel == "alerce"
++    assert predicate.right.value == pytest.approx(1)
++    assert predicate.right.authored_literal == "60arcmin"
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+index fa1e9d7..d9a6788 100644
+--- a/tests/test_dsl_fink_classifier_remodel.py
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -271,7 +271,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
+     executor = Executor()
+     result = execute_dsl(source, executor=executor, continue_from=None)
+     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
+-    assert result.workflow.dsl_version == 42
++    assert result.workflow.dsl_version == 43
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
+     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index e4ec2fd..fa92888 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 42 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 43 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 7f3abbe..8b4435d 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 42
++    assert workflow.dsl_version == 43
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index bb3ea4c..7abdf16 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 42
++    assert result.workflow.dsl_version == 43
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 2bc0687..7174862 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 42
++    assert workflow.dsl_version == 43
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 7a2268a..73301ce 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 42
++    assert result.workflow.dsl_version == 43
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index a76655b..0048513 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 42
++    assert workflow.dsl_version == 43
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -240,7 +240,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 42
++    assert extended.dsl_version == 43
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -584,7 +584,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 42
++    assert result.workflow.dsl_version == 43
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index 6b427d9..331cd5f 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -515,7 +515,7 @@ def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch()
+         "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
+     )
+     result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
+-    assert result.workflow.dsl_version == 42
++    assert result.workflow.dsl_version == 43
+     assert len(result.portfolios) == 1
+ 
+ 
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 6685dad..19d7612 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 42
++    assert result.compilation.workflow.dsl_version == 43
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_fink_time.py b/tests/test_orchestration_fink_time.py
+index aca841d..ba2ab9e 100644
+--- a/tests/test_orchestration_fink_time.py
++++ b/tests/test_orchestration_fink_time.py
+@@ -338,7 +338,7 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
+     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
+     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
+     result = execute(anomaly_program(), graph, transport)
+-    assert result.workflow.dsl_version == 42
++    assert result.workflow.dsl_version == 43
+     assert [step.op for step in result.workflow.steps] == ["semantic_search"]
+     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
+     assert len(transport.calls) == 1
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 4922f0a..c52e3e9 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 42
++    assert workflow.dsl_version == 43
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_lasair_classification.py b/tests/test_orchestration_lasair_classification.py
+index e0511d9..6d5ffd3 100644
+--- a/tests/test_orchestration_lasair_classification.py
++++ b/tests/test_orchestration_lasair_classification.py
+@@ -123,7 +123,7 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
+     executor = Executor("lsst")
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == ["object"]
+-    assert result.workflow.dsl_version == 42
++    assert result.workflow.dsl_version == 43
+     with pytest.raises(ValidationError, match="version 30; recompile"):
+         WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
+     legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index c72ce35..89b2297 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 42
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 43
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 42
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 43
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 42
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 43
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -849,7 +849,7 @@ def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_reject
+              'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
+     current = validate_dsl(query, continue_from=None)
+     assert current.plan is not None
+-    assert current.compilation.workflow.dsl_version == 42
++    assert current.compilation.workflow.dsl_version == 43
+     old = query.replace('transient.classification.best.taxon = "snia"',
+                         'classification.assessment.sherlock.class = "SN"')
+     rejected = validate_dsl(old, continue_from=None)
+@@ -873,7 +873,7 @@ def test_v38_rubin_forced_flux_predicates_require_recompilation(expression):
+     result = validate_dsl(program, continue_from=None)
+     assert result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 42
++    assert workflow.dsl_version == 43
+     raw = workflow.model_dump(mode="json")
+     raw["dsl_version"] = 38
+     with pytest.raises(ValidationError, match="version 39; recompile"):
+@@ -917,7 +917,7 @@ def test_legacy_dr8_photoz_requires_the_v42_paths(old_field):
+     new_field = old_field.replace("redshift", "redshift.photometric", 1)
+     current = validate_dsl(f"{scope}\nfilter {qualifier}.{new_field} < 1", continue_from=None)
+     assert current.is_runnable, current.lowering_error
+-    assert current.compilation.workflow.dsl_version == 42
++    assert current.compilation.workflow.dsl_version == 43
+ 
+     legacy = validate_dsl(f"{scope}\nfilter {qualifier}.{old_field} < 1", continue_from=None)
+     assert any(f"{qualifier}.{new_field}" in issue.message for issue in legacy.semantic.issues)
+@@ -935,3 +935,24 @@ def test_legacy_dr8_photoz_requires_the_v42_paths(old_field):
+ 
+     reference["producer"] = "tns"
+     assert WorkflowIR.model_validate(raw).dsl_version == 41
++
++
++def test_only_continuations_with_unit_literals_upgrade_a_version_42_workflow():
++    from alertissimo.api import validate_dsl
++    from alertissimo.dsl import compile_surface_fragment, parse_surface_fragment
++
++    program = "object ZTF23aaklqou from ztf via alerce\nfilter summary.position.ra > 3"
++    validation = validate_dsl(program, continue_from=None)
++    assert validation.is_runnable
++    raw = validation.compilation.workflow.model_dump()
++    assert raw["steps"][-1]["predicate"]["right"] == {"kind": "literal", "value": 3}
++    base = WorkflowIR.model_validate({**raw, "dsl_version": 42})
++    ordinary = compile_surface_fragment(parse_surface_fragment("filter summary.position.ra > 1"), base).workflow
++    assert ordinary.dsl_version == 42
++
++    extended = compile_surface_fragment(parse_surface_fragment("filter summary.position.ra > 6arcmin"), base).workflow
++    assert extended.dsl_version == 43
++    assert extended.steps[:len(base.steps)] == base.steps
++    assert extended.steps[-1].predicate.right.value == pytest.approx(0.1)
++    with pytest.raises(ValidationError, match="unit literals require dsl_version 43"):
++        WorkflowIR.model_validate({**extended.model_dump(), "dsl_version": 42})
