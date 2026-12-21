@@ -1,0 +1,455 @@
+diff --git a/alertissimo/data_layer/runtime/capability_graph.py b/alertissimo/data_layer/runtime/capability_graph.py
+index d204729..0eca1bb 100644
+--- a/alertissimo/data_layer/runtime/capability_graph.py
++++ b/alertissimo/data_layer/runtime/capability_graph.py
+@@ -8,7 +8,7 @@ always grounded in the same ontology paths used by response mappings.
+ from __future__ import annotations
+ 
+ from dataclasses import dataclass, replace
+-from functools import lru_cache
++from functools import cached_property, lru_cache
+ import hashlib
+ from pathlib import Path
+ from types import MappingProxyType
+@@ -238,6 +238,18 @@ class CapabilityGraph:
+             )
+         )
+ 
++    @cached_property
++    def _fields_by_source_and_noun(self):
++        index = {}
++        for field in self.field_mapping_capabilities:
++            key = field.origin, field.broker, canonical_semantic_noun(field.semantic_record_type)
++            index.setdefault(key, []).append(field)
++        return MappingProxyType({key: tuple(fields) for key, fields in index.items()})
++
++    def fields_for_source(self, origin: str, broker: str, noun: str) -> tuple[FieldMappingCapability, ...]:
++        """Look up possible fields across endpoints of one broker/survey pair."""
++        return self._fields_by_source_and_noun.get((origin, broker, noun), ())
++
+     def fields_for_record(self, semantic_record_type: str) -> tuple[FieldMappingCapability, ...]:
+         return tuple(
+             item for item in self.field_mapping_capabilities
+diff --git a/alertissimo/dsl/expression.py b/alertissimo/dsl/expression.py
+index 0f2caa7..47423b7 100644
+--- a/alertissimo/dsl/expression.py
++++ b/alertissimo/dsl/expression.py
+@@ -378,7 +378,8 @@ def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
+     return residual or None, (str(kind).lower(), payload)
+ 
+ 
+-def iter_references(expression: ExpressionModel, _collection: ReferenceExpression | None = None):
++def iter_references(expression: ExpressionModel, _collection: ReferenceExpression | None = None, *,
++                    include_collections: bool = True):
+     """Yield material references; element leaves inherit their aggregate's root."""
+     if isinstance(expression, ReferenceExpression):
+         if _collection is None:
+@@ -387,20 +388,22 @@ def iter_references(expression: ExpressionModel, _collection: ReferenceExpressio
+             yield _collection.model_copy(update={
+                 "path": (*_collection.path, expression.root, *expression.path),
+             })
+-    elif isinstance(expression, AggregateExpression):
++    elif isinstance(expression, AggregateExpression) and include_collections:
+         yield expression.reference
+         if expression.condition is not None:
+             yield from iter_references(expression.condition, expression.reference)
+     elif isinstance(expression, ComparisonExpression):
+-        yield from iter_references(expression.left, _collection)
+-        yield from iter_references(expression.right, _collection)
++        yield from iter_references(expression.left, _collection, include_collections=include_collections)
++        yield from iter_references(expression.right, _collection, include_collections=include_collections)
+     elif isinstance(expression, BooleanExpression):
+         for operand in expression.operands:
+-            yield from iter_references(operand, _collection)
+-    elif isinstance(expression, (NotExpression, QuantifierExpression)):
+-        yield from iter_references(expression.operand, _collection)
++            yield from iter_references(operand, _collection, include_collections=include_collections)
++    elif isinstance(expression, NotExpression) or (
++        isinstance(expression, QuantifierExpression) and include_collections
++    ):
++        yield from iter_references(expression.operand, _collection, include_collections=include_collections)
+     elif isinstance(expression, ExistsExpression):
+-        yield from iter_references(expression.operand, _collection)
++        yield from iter_references(expression.operand, _collection, include_collections=include_collections)
+ 
+ 
+ def contains_collection_expression(expression: ExpressionModel) -> bool:
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index 618f1ce..e769643 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -5,6 +5,7 @@ from __future__ import annotations
+ from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
+ 
+ from enum import Enum
++from functools import lru_cache
+ import re
+ from typing import Protocol
+ 
+@@ -457,6 +458,126 @@ def _slash_feature_hint(expression, model, *, offset, origins, brokers, scoped_n
+     return None
+ 
+ 
++def _condition_delivery(surface, base_workflow, model, graph):
++    """Check declared availability before the planner proves physical routes."""
++    from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++    from alertissimo.orchestration.ir import ConeSearchStep, ExistsPredicate, GetLightcurveStep, LightcurveStep
++    from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
++    from alertissimo.orchestration.ir.predicates import cone_separation_reference
++    from alertissimo.orchestration.validation import _crossmatch_catalog_relation, predicate_material_gaps
++    from .surface import ConfirmClause, MatchClause
++
++    origins = surface.candidates.origins
++    authored_brokers = surface.candidates.effective_brokers
++    prefix = base_workflow.steps if base_workflow else ()
++    initial_end = next(
++        (index for index, clause in enumerate(surface.clauses) if isinstance(clause, FilterClause)),
++        len(surface.clauses),
++    )
++
++    @lru_cache(maxsize=1)
++    def delivery_sources():
++        capabilities = graph if graph is not None else build_capability_graph()
++        endpoints = {(item.origin, item.broker, item.endpoint): item for item in capabilities.endpoint_capabilities}
++        registered = {(origin, broker) for origin, broker, _ in endpoints}
++        candidates = {(origin, broker) for origin, broker in registered
++                      if origin in origins and (not authored_brokers or broker in authored_brokers)}
++        pairs = candidates | {(source.origin, source.broker) for step in prefix for source in step.sources}
++        for clause in surface.clauses:
++            if isinstance(clause, RequirementClause):
++                pairs.update((origin, req.via) for req in clause.broker_requirements() if req.via for origin in origins)
++            elif isinstance(clause, ConfirmClause):
++                pairs.update((origin, broker) for origin in origins for broker in clause.brokers)
++            elif isinstance(clause, MatchClause) and clause.counterpart_origin:
++                brokers = (clause.via,) if clause.via else {broker for _, broker in candidates}
++                pairs.update((clause.counterpart_origin, broker) for broker in brokers)
++        return capabilities, endpoints, registered, candidates, pairs
++
++    @lru_cache(maxsize=None)
++    def derived_material(stop):
++        _, _, registered, candidates, _ = delivery_sources()
++        clauses = surface.clauses[:stop]
++        cones = {(source.origin, source.broker) for step in prefix if isinstance(step, ConeSearchStep)
++                 for source in step.sources}
++        if any(isinstance(clause, InsideClause) for clause in clauses):
++            cones.update(candidates)
++        native = set()
++        lightcurves = set()
++        for step in prefix:
++            if isinstance(step, GetLightcurveStep):
++                native.update((source.origin or origin, source.broker or broker)
++                              for source in step.sources for origin, broker in candidates)
++            elif isinstance(step, LightcurveStep) and step.method == LIGHTCURVE_DERIVATION_METHOD:
++                lightcurves.update(native)
++        for clause in clauses:
++            if not isinstance(clause, RequirementClause):
++                continue
++            if resolve_record_type(clause.product, model.record_types) != "lightcurve":
++                continue
++            if clause.method == LIGHTCURVE_DERIVATION_METHOD:
++                lightcurves.update(native)
++            elif clause.method is None:
++                native.update((origin, req.via or broker) for req in clause.broker_requirements()
++                              for origin, broker in candidates)
++        return cones & registered, lightcurves & registered
++
++    @lru_cache(maxsize=None)
++    def delivers_catalog(origin, broker, endpoint, producer):
++        capabilities, endpoints, _, _, _ = delivery_sources()
++        declared_endpoint = endpoints.get((origin, broker, endpoint))
++        return (declared_endpoint is not None
++                and _crossmatch_catalog_relation(capabilities, declared_endpoint, producer) == "exact")
++
++    def check(reference, index, *, scoped_brokers=()):
++        capabilities, _, registered, _, pairs = delivery_sources()
++        if set(origins) - {origin for origin, _ in registered}:
++            return None  # Candidate capability validation owns unsupported surveys.
++        # A named channel is an explicit source constraint. Unqualified paths
++        # use the program's pairs (or the inline requirement's broker list).
++        if reference.channel:
++            available_origins = set(origins) | {origin for origin, _ in pairs if origin}
++            pairs = {(origin, reference.channel) for origin in available_origins}
++        elif scoped_brokers:
++            pairs = {(origin, broker) for origin in origins for broker in scoped_brokers}
++        if not pairs:
++            return None  # Candidate capability validation owns unknown brokers.
++
++        clause = surface.clauses[index]
++        stop = index + 1
++        if isinstance(clause, WhereClause):
++            stop = initial_end
++        elif isinstance(clause, OrderByClause):
++            stop = len(surface.clauses)
++        cones, lightcurves = derived_material(stop)
++        if cone_separation_reference(reference) and cones & pairs:
++            return None
++        if (reference.semantic_type == "lightcurve" and reference.producer in (None, "alertissimo")
++                and (not reference.field_path or reference.field_path in LIGHTCURVE_DERIVATION_ARRAYS)
++                and lightcurves & pairs):
++            return None
++
++        def fields():
++            for origin, broker in pairs:
++                for field in capabilities.fields_for_source(origin, broker, reference.semantic_type):
++                    producer = field.semantic_record_type.partition("@")[2].partition(":")[0]
++                    if (reference.semantic_type == "crossmatch" and reference.producer is not None
++                            and producer.startswith("{") and producer.endswith("}")
++                            and not delivers_catalog(origin, broker, field.endpoint, reference.producer)):
++                        continue
++                    yield field
++
++        if not predicate_material_gaps(ExistsPredicate(reference=reference), tuple(fields()), broker=""):
++            return None
++        checked = ", ".join(sorted({broker for _, broker in pairs if broker}))
++        path = reference.qualified_record_type + ("." + reference.field_path if reference.field_path else "")
++        return SurfaceValidationIssue(
++            severity=ValidationSeverity.ERROR, code="undeliverable_condition_path", clause_index=index,
++            message=f"condition path {path!r} is not delivered by the brokers in scope ({checked})",
++        )
++
++    return check
++
++
+ def _validate_expression_paths(
+     expression: str,
+     model: _SemanticPaths,
+@@ -468,6 +589,8 @@ def _validate_expression_paths(
+     scoped_channel: str | None = None,
+     origins: tuple[str, ...] = (),
+     brokers: tuple[str, ...] = (),
++    scoped_brokers: tuple[str, ...] = (),
++    delivery=None,
+ ) -> list[SurfaceValidationIssue]:
+     try:
+         resolved = resolve_expression_references(
+@@ -581,6 +704,19 @@ def _validate_expression_paths(
+                     severity=ValidationSeverity.WARNING, code="output_spelling_hint", clause_index=clause_index,
+                     message=f"output {output!r} is case-sensitive; did you mean {next(iter(suggestions))!r}?",
+                 ))
++    if delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
++        from alertissimo.orchestration.ir import SemanticReference
++        seen = set()
++        for ref in iter_references(resolved, include_collections=False):
++            if ref.record_type is None:
++                continue
++            reference = SemanticReference(semantic_type=ref.record_type, field_path=ref.field_path,
++                                          producer=ref.producer, channel=ref.channel)
++            key = reference.qualified_record_type, reference.field_path
++            if key not in seen:
++                seen.add(key)
++                if issue := delivery(reference, clause_index, scoped_brokers=scoped_brokers):
++                    issues.append(issue)
+     return issues
+ 
+ 
+@@ -646,7 +782,7 @@ def validate_surface_semantics(
+     base_workflow: WorkflowIR | None = None,
+     graph=None,
+ ) -> SurfaceValidationReport:
+-    """Validate ontology-grounded intent and declared collection-product ambiguity.
++    """Validate ontology-grounded intent and field delivery in the declared scope.
+ 
+     This stage deliberately does not reject unknown origins, brokers, algorithms,
+     external counterpart streams, or ranking methods. Those belong to capability
+@@ -657,6 +793,7 @@ def validate_surface_semantics(
+ 
+     model = semantic_paths or _semantic_path_model()
+     issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
++    delivery = _condition_delivery(surface, base_workflow, model, graph)
+ 
+     from alertissimo.orchestration.ir import GetLightcurveStep, LightcurveStep
+     native_material = set()
+@@ -755,6 +892,7 @@ def validate_surface_semantics(
+                             origins=surface.candidates.origins,
+                             brokers=clause.brokers or surface.candidates.effective_brokers,
+                             scoped_producer=clause.source,
++                            delivery=delivery, scoped_brokers=clause.brokers,
+                             scoped_channel=(
+                                 None if clause.brokers else clause.via or surface.candidates.broker
+                             ),
+@@ -764,7 +902,7 @@ def validate_surface_semantics(
+         if isinstance(clause, OrderByClause):
+             try:
+                 from alertissimo.orchestration.results import ResultViewSpec, ResultOrderSpec
+-                ResultViewSpec(order_by=tuple(ResultOrderSpec(
++                view = ResultViewSpec(order_by=tuple(ResultOrderSpec(
+                     expression=resolve_order_reference(key.expression, surface, model, base_workflow=base_workflow),
+                     direction=key.direction,
+                 ) for key in clause.keys))
+@@ -773,6 +911,10 @@ def validate_surface_semantics(
+                     severity=ValidationSeverity.ERROR, code="invalid_order_path",
+                     message=str(error), clause_index=index,
+                 ))
++            else:
++                for key in view.order_by:
++                    if issue := delivery(key.reference, index):
++                        issues.append(issue)
+ 
+         if isinstance(clause, (WhereClause, FilterClause)):
+             issues.extend(
+@@ -783,6 +925,7 @@ def validate_surface_semantics(
+                     code="invalid_condition_path",
+                     origins=surface.candidates.origins,
+                     brokers=surface.candidates.effective_brokers,
++                    delivery=delivery,
+                 )
+             )
+ 
+diff --git a/tests/test_dsl_capability_validation.py b/tests/test_dsl_capability_validation.py
+index 7bbf821..8b22648 100644
+--- a/tests/test_dsl_capability_validation.py
++++ b/tests/test_dsl_capability_validation.py
+@@ -9,6 +9,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
+     SemanticRecordCapability,
+     build_capability_graph,
+ )
++from alertissimo.dsl.capability_validation import SurfaceCapabilityValidationError
+ from alertissimo.dsl import (
+     SurfaceCapabilityStatus,
+     parse_surface_script,
+@@ -213,17 +214,16 @@ def test_dynamic_classification_producer_is_supported_with_explicit_classifier_s
+     } == {"classification@{producer}:alerce"}
+ 
+ 
+-def test_scoped_classifier_cannot_use_a_leaf_missing_from_discovery_mappings():
++def test_capability_validation_refuses_scoped_classifier_leaf_absent_from_all_mappings():
+     graph = _graph()
+     graph = replace(graph, field_mapping_capabilities=tuple(
+         field for field in graph.field_mapping_capabilities if field.relative_field_path != "best.probability"
+     ))
+-    report = validate_surface_capabilities(parse_surface_script(
+-        "objects from lsst via alerce\n"
+-        'with classification from lc_classifier where best.class = "SN" AND best.probability >= 0.8\n'
+-    ), graph=graph, semantic_paths=_FakeSemanticPaths())
+-    assert report.status is SurfaceCapabilityStatus.DEFERRED
+-    assert any("initial evidence" in check.reason for check in report.deferred)
++    with pytest.raises(SurfaceCapabilityValidationError, match="undeliverable_condition_path"):
++        validate_surface_capabilities(parse_surface_script(
++            "objects from lsst via alerce\n"
++            'with classification from lc_classifier where best.class = "SN" AND best.probability >= 0.8\n'
++        ), graph=graph, semantic_paths=_FakeSemanticPaths())
+ 
+ 
+ def test_fully_qualified_general_where_implies_same_classification_capability():
+diff --git a/tests/test_dsl_expression_public_api.py b/tests/test_dsl_expression_public_api.py
+index ab6f615..b8c653c 100644
+--- a/tests/test_dsl_expression_public_api.py
++++ b/tests/test_dsl_expression_public_api.py
+@@ -1,3 +1,6 @@
++import pytest
++
++from alertissimo.api import validate_dsl
+ from alertissimo.dsl import (
+     BooleanExpression,
+     ExistsExpression,
+@@ -12,3 +15,49 @@ def test_expression_public_api_parses_boolean_existence_predicate():
+ 
+     assert isinstance(expression, BooleanExpression)
+     assert isinstance(expression.operands[0], ExistsExpression)
++
++
++@pytest.mark.parametrize("clause,noun_path", [
++    ("where summary.photometry.g.mag < 19", "summary.photometry.g.mag"),
++    ("filter summary.photometry.g.mag < 19", "summary.photometry.g.mag"),
++    ("order by summary.photometry.g.mag", "summary@ztf:alerce.photometry.g.mag"),
++    ("with summary via alerce where photometry.g.mag < 19", "summary@*:alerce.photometry.g.mag"),
++    ("filter exists summary.photometry.g.mag", "summary.photometry.g.mag"),
++    ("with lightcurve via alerce\nfilter count(measurement) > 0 and summary.photometry.g.mag < 19",
++     "summary.photometry.g.mag"),
++])
++def test_scalar_condition_requires_a_mapped_leaf(clause, noun_path):
++    result = validate_dsl("object ZTF23aaklqou from ztf via alerce\n" + clause, continue_from=None)
++
++    assert not result.is_runnable
++    [issue] = result.semantic.errors
++    assert issue.code == "undeliverable_condition_path"
++    assert repr(noun_path) in issue.message
++    assert issue.message.endswith("(alerce)")
++
++
++def test_qualified_condition_cannot_borrow_another_brokers_classifier():
++    program = ('object ZTF23aaklqou from ztf via alerce\n'
++               'filter classification@lc_classifier:{broker}.best.class = "SN"')
++
++    assert validate_dsl(program.format(broker="alerce"), continue_from=None).is_runnable
++    result = validate_dsl(program.format(broker="fink"), continue_from=None)
++    [issue] = result.semantic.errors
++    assert issue.code == "undeliverable_condition_path"
++    assert "classification@lc_classifier:fink.best.class" in issue.message
++    assert issue.message.endswith("(fink)")
++
++
++@pytest.mark.parametrize("setup,condition", [
++    ("objects from ztf via alerce\ninside (124.88, -6.02, 5arcsec)\n",
++     "summary@alertissimo:alerce.separation.total < 1"),
++    ("object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\nwith lightcurve using photometry_v1\n",
++     "exists lightcurve@alertissimo:alerce"),
++])
++def test_local_condition_material_requires_its_derivation(setup, condition):
++    query = f"filter {condition}"
++    assert validate_dsl(setup + query, continue_from=None).is_runnable
++
++    result = validate_dsl("object ZTF23aaklqou from ztf via alerce\n" + query, continue_from=None)
++    [issue] = result.semantic.errors
++    assert issue.code == "undeliverable_condition_path"
+diff --git a/tests/test_dsl_mixed_evidence.py b/tests/test_dsl_mixed_evidence.py
+index e903e3c..6139e3e 100644
+--- a/tests/test_dsl_mixed_evidence.py
++++ b/tests/test_dsl_mixed_evidence.py
+@@ -241,7 +241,7 @@ def test_legacy_classifier_producer_does_not_borrow_another_calls_broker(graph):
+     altered = replace(graph, recipe_capabilities=recipes)
+     source = program(f"{SUMMARY} >= 5 and classification@fink:fink.best.probability >= 0.8")
+     executor = Executor()
+-    with pytest.raises(SurfaceLoweringError, match="unmapped.*best.probability"):
++    with pytest.raises(SurfaceLoweringError, match=r"best\.probability.*ontology_undeliverable_condition_path"):
+         execute_dsl(source, graph=altered, executor=executor, continue_from=None)
+     assert executor.calls == []
+ 
+diff --git a/tests/test_dsl_predicate_preservation.py b/tests/test_dsl_predicate_preservation.py
+index adba84b..4fb8338 100644
+--- a/tests/test_dsl_predicate_preservation.py
++++ b/tests/test_dsl_predicate_preservation.py
+@@ -253,10 +253,10 @@ def test_later_explicit_request_does_not_suppress_initial_evidence_retrieval(gra
+ def test_initial_cross_broker_predicate_requires_mapped_get_fields(graph):
+     source = CONE + "with classification via fink where best.probability >= 0.8\n"
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+-    assert validation.is_valid and not validation.is_runnable
+-    assert "unmapped by its targeted retrieval" in str(validation.lowering_error)
++    assert not validation.is_runnable
++    assert [issue.code for issue in validation.semantic.errors] == ["undeliverable_condition_path"]
+     executor = ReplayExecutor()
+-    with pytest.raises(SurfaceLoweringError, match="unmapped by its targeted retrieval"):
++    with pytest.raises(SurfaceLoweringError, match="ontology_undeliverable_condition_path"):
+         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == []
+ 
+diff --git a/tests/test_dsl_temporal_evidence.py b/tests/test_dsl_temporal_evidence.py
+index 3c9fb38..2e69591 100644
+--- a/tests/test_dsl_temporal_evidence.py
++++ b/tests/test_dsl_temporal_evidence.py
+@@ -278,9 +278,10 @@ def test_absolute_interval_does_not_move_with_a_later_reference_time(graph, monk
+ def test_temporal_composition_still_requires_mapped_classification_fields(graph, monkeypatch, spatial):
+     source = program(spatial=spatial).replace('best.class = "SN candidate"', "best.probability >= 0.8")
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+-    assert validation.is_valid and not validation.is_runnable
++    assert not validation.is_runnable
++    assert [issue.code for issue in validation.semantic.errors] == ["undeliverable_condition_path"]
+     transport = TemporalTransport()
+-    with pytest.raises(SurfaceLoweringError, match="unmapped by its targeted retrieval"):
++    with pytest.raises(SurfaceLoweringError, match="ontology_undeliverable_condition_path"):
+         execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport), continue_from=None)
+     assert transport.calls == []
+ 
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 1c8c720..c72ce35 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -884,7 +884,7 @@ def test_v38_ztf_forced_photometry_stays_loadable():
+     from alertissimo.api import validate_dsl
+ 
+     program = ("object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\n"
+-               "filter exists measurement@ztf:alerce.forced_photometry.r.psf.flux")
++               "filter exists measurement@ztf:alerce.forced_photometry.r.mag")
+     result = validate_dsl(program, continue_from=None)
+     assert result.is_runnable, result.lowering_error
+     raw = result.compilation.workflow.model_dump(mode="json")
