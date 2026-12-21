@@ -137,7 +137,7 @@ def test_default_six_band_domain_short_band_is_unknown_until_complete():
 
 @pytest.mark.parametrize('known,expected', [(5, True), (4, None)])
 def test_count_range_includes_unknown_members_and_unseen_members(known, expected):
-    p = candidate(curve([point() for _ in range(known)] + [point(score=ABSENT)]))
+    p = candidate(curve([point() for _ in range(known)] + [{**point(score=ABSENT), 'quality': {}}]))
     text = f'count({LC}.points where quality.real_bogus >= 0.8)'
     assert truth(p, text + ' >= 5') is expected
     assert truth(p, text + ' >= 5', proof(p)) is expected
@@ -230,11 +230,46 @@ def test_branch_membership_is_not_shared_across_bands_even_under_not(nested):
 
 
 def test_missing_leaf_in_present_branch_is_unknown_but_other_band_is_not_a_member():
-    p = candidate(curve([point('g'), {'photometry.r.upper_limit': False}]))
+    p = candidate(curve([point('g'), {'photometry.r.psf.mag.error': 0.1, 'photometry.r.upper_limit': False}]))
     expression = f'count({LC}.points where photometry.r.psf.mag < 19)'
     assert truth(p, expression + ' >= 1', proof(p)) is None
     assert truth(p, expression + ' > 1', proof(p)) is False
     assert truth(p, expression + ' = 0', proof(p)) is None
+
+
+@pytest.mark.parametrize('nested', [False, True])
+def test_value_quantifiers_include_limits_when_the_limit_branch_is_requested(nested):
+    limit = ({'photometry': {'g': {'upper_limit': True, 'limit': {'mag': 20.4}}}} if nested else
+             {'photometry.g.upper_limit': True, 'photometry.g.limit.mag': 20.4})
+    p = candidate(curve([point('g', mag=18.5, nested=nested), limit]))
+    collection = f'{LC}.points'
+    evidence = proof(p)
+    assert truth(p, f'every {collection}.photometry.g.psf.mag < 30mag', evidence) is True
+    assert truth(p, f'any {collection}.photometry.g.psf.mag < 16mag', evidence) is False
+    assert truth(p, f'count({collection} where photometry.g.psf.mag < 30mag) = 1', evidence) is True
+    assert truth(p, f'count({collection}) = 2', evidence) is True
+    assert truth(p, f'every {collection}: (photometry.g.psf.mag < 19mag '
+                    'or photometry.g.limit.mag < 19mag)', evidence) is None
+    assert truth(p, f'every {collection}: (photometry.g.psf.mag < 30mag '
+                    'or photometry.g.limit.mag < 30mag)', evidence) is True
+    assert truth(p, f'every {collection}.photometry.g.psf.mag < 19mag and not any {collection}: '
+                    '(photometry.g.upper_limit = true and photometry.g.limit.mag >= 19mag)', evidence) is False
+
+
+def test_proven_empty_value_quantification_is_unknown_even_under_negation():
+    p = candidate(curve([point('r')]))
+    collection = f'{LC}.points'
+    evidence = proof(p)
+    for quantifier in ('any ', 'every ', ''):
+        comparison = f'{quantifier}{collection}.photometry.g.psf.mag < 19mag'
+        assert truth(p, comparison, evidence) is None
+        assert truth(p, f'not ({comparison})', evidence) is None
+        condition = predicate(comparison)
+        assert condition.left.require_members
+        assert ComparisonPredicate.model_validate_json(condition.model_dump_json()) == condition
+    count = f'count({collection} where photometry.g.psf.mag < 19mag) = 0'
+    assert truth(p, count, evidence) is True
+    assert "require_members" not in predicate(count).model_dump()["left"]
 
 
 def test_no_implicit_censoring_or_quality_policy_and_missing_flags_stay_unknown():
@@ -605,12 +640,8 @@ def test_value_quantifiers_on_the_17_december_crossmatch_capture():
     assert truth(bright, "every " + expression) is False
     assert truth(faint, "any " + expression) is None
     assert truth(faint, "any " + expression.replace(":fink", ":lasair")) is True
-    assert predicate("any " + expression) == predicate(
-        "count(crossmatch@*:fink where separation.total < 4.5arcsec) >= 1"
-    )
-    assert predicate("every " + expression) == predicate(
-        "count(crossmatch@*:fink where not (separation.total < 4.5arcsec)) = 0"
-    )
+    assert truth(bright, "count(crossmatch@*:fink where separation.total < 4.5arcsec) >= 1") is True
+    assert truth(bright, "count(crossmatch@*:fink where not (separation.total < 4.5arcsec)) = 0") is False
 
 
 def test_value_quantifiers_keep_scoped_witnesses_and_pool_points_without_deduplicating():

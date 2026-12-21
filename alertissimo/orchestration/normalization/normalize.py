@@ -748,6 +748,27 @@ def _detection_collection_evidence(run, results, portfolios, before_step, graph,
             return None
         return time, flags[0][0], flags[0][1]
 
+    def record_proof(owner, path, collection, bands, call, payload):
+        key = (owner, path, "detections")
+        evidence[key] = (True, frozenset(bands))
+        prefix = collection + "."
+        mapped = tuple(field for field in call.outputs if field.semantic_path.startswith(prefix))
+        # A shared alert-row payload may contain limits as well as detections.
+        # Only a split payload whose status branches are independently mapped
+        # can use mapping ownership to prove that a whole branch is detection-only.
+        flags = {field.payload_key for field in mapped if field.semantic_path.endswith(".upper_limit")}
+        if payload not in flags or len(flags) < 2:
+            return
+        by_payload = {True: set(), False: set()}
+        for field in mapped:
+            parts = field.semantic_path[len(prefix):].split(".")
+            by_payload[field.payload_key == payload].update(
+                ".".join(parts[:depth]) for depth in range(1, len(parts) + 1)
+            )
+        for branch in by_payload[True] - by_payload[False]:
+            for band in bands:
+                evidence[(*key, branch.replace("{band}", band))] = evidence[key]
+
     for index, result in enumerate(results[:before_step]):
         step_run = run.steps[index]
         if step_run.state is not StepRunState.SUCCEEDED:
@@ -810,9 +831,8 @@ def _detection_collection_evidence(run, results, portfolios, before_step, graph,
                     for portfolio in portfolios:
                         if summary_object_identity(portfolio) == (plan.origin, object_id):
                             for collection, bands in call.delivered_bands:
-                                evidence[(portfolio.internal_portfolio_id.value, collection, "detections")] = (
-                                    True, frozenset(bands),
-                                )
+                                record_proof(portfolio.internal_portfolio_id.value, collection, collection,
+                                             bands, call, proof.payload)
                 for portfolio in normalized_cache.get(execution.internal_execution_id.value, ()):
                     identity = summary_object_identity(portfolio)
                     if identity not in populations or identity[0] != plan.origin or identity[1] not in raw_by_id:
@@ -878,7 +898,7 @@ def _detection_collection_evidence(run, results, portfolios, before_step, graph,
                             continue  # Opaque/nonscalar mapped values cannot prove row equivalence.
                         if actual_fields != expected_fields:
                             continue
-                        evidence[(record.internal_record_id.value, path, "detections")] = (True, frozenset(bands))
+                        record_proof(record.internal_record_id.value, path, collection, bands, call, proof.payload)
     return evidence
 
 

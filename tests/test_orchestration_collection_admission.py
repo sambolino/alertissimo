@@ -2,6 +2,8 @@
 from copy import deepcopy
 from dataclasses import replace
 from itertools import count
+import json
+from pathlib import Path
 
 import pytest
 
@@ -554,3 +556,55 @@ def test_collection_where_capabilities_match_the_requests_in_canonical_lowering(
     assert implicit_workflow == explicit_workflow.model_copy(update={
         'steps': [explicit_workflow.steps[0], expected, explicit_workflow.steps[2]],
     })
+
+
+def test_magnitude_quantifiers_on_the_17_december_alerce_capture(graph):
+    collection = "lightcurve@ztf:alerce.points"
+    capture = Path(__file__).parent / "fixtures/alerce/ztf/lightcurve_20261217.json"
+    document = json.loads(capture.read_text(encoding="utf-8"))
+    calls = {(row["broker"], row["origin"], row["endpoint"], row["params"]["oid"]): row
+             for row in document["raw_calls"]}
+
+    class Replay:
+        def __init__(self):
+            self.calls = []
+
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            supplied = dict(params or {})
+            call = (broker, origin, endpoint, supplied["oid"])
+            self.calls.append(call)
+            row = calls[call]
+            assert supplied.items() <= row["params"].items()
+            return ExecutionResult(payload=deepcopy(row["payload"]), execution_provenance=InternalExecutionProvenance(
+                InternalExecutionId(f"capture:{len(self.calls)}"), broker, origin, endpoint, params=row["params"],
+            ))
+
+    executor = Replay()
+    parent = execute_dsl(document["dsl"], graph=graph, executor=executor, continue_from=None)
+    assert len(executor.calls) == len(calls) and set(executor.calls) == set(calls)
+
+    def kept(condition):
+        result = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=parent)
+        assert len(executor.calls) == len(calls)
+        return set(identities(result.portfolios))
+
+    detections = {"ZTF23aaklqou": 87, "ZTF26aaonmha": 13, "ZTF26abbrrpr": 0, "ZTF20aaywnna": 1, "ZTF26aahjpbx": 12}
+    g_objects = {oid for oid, size in detections.items() if size}
+    g = f"{collection}.photometry.g.psf.mag"
+    assert kept(f"every {g} < 30mag") == g_objects
+    assert kept(f"not (every {g} < 30mag)") == set()
+    assert kept(f"any {g} < 16mag") == {"ZTF23aaklqou"}
+    assert kept(f"not (any {g} < 16mag)") == g_objects - {"ZTF23aaklqou"}
+    assert "ZTF26abbrrpr" in kept(f"for any {{band}} in [g, r]: (any {collection}.photometry.{{band}}.psf.mag < 19mag)")
+    for oid, size in detections.items():
+        assert kept(f"count({collection} where photometry.g.upper_limit = false) = {size}") == {oid}
+    assert kept(f"count({collection} where photometry.g.psf.mag < 30mag) = 0") == {"ZTF26abbrrpr"}
+    assert kept(f"count({collection} where photometry.g.psf.mag < 16mag) = 13") == {"ZTF23aaklqou"}
+
+    bright = "ZTF20aaywnna"
+    assert kept(f"every {g} < 19mag") == {bright}
+    deep_limits = calls[("alerce", "ztf", "query_lightcurve", bright)]["payload"]["non_detections"]
+    assert sum(row["fid"] == 1 and row["diffmaglim"] >= 19 for row in deep_limits) == 13
+    limit_condition = "photometry.g.upper_limit = true and photometry.g.limit.mag >= 19mag"
+    including_limits = f"every {g} < 19mag and not any {collection}: ({limit_condition})"
+    assert bright in kept(f"not ({including_limits})")

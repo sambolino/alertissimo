@@ -124,17 +124,21 @@ class AggregateOperand(PredicateModel):
     reference: SemanticReference
     condition: "Predicate | None" = None
     combine: bool = False
+    # Set by value quantifiers so a proven empty member set has no truth value.
+    require_members: bool = False
 
     @model_serializer(mode="wrap")
     def serialize_aggregate(self, handler):
         data = handler(self)
         if not self.combine:
             data.pop("combine", None)
+        if not self.require_members:
+            data.pop("require_members", None)
         return data
 
     @model_validator(mode="after")
     def count_condition_only(self):
-        if (self.condition is not None or self.combine) and self.function != "count":
+        if (self.condition is not None or self.combine or self.require_members) and self.function != "count":
             raise ValueError("only count accepts an element condition")
         model = _collection_paths()
         path = self.reference.ontology_path

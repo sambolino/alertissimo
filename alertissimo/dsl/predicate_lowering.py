@@ -153,7 +153,8 @@ def lower_expression_predicate(
             )
         return ComparisonPredicate(
             operator="=" if every else ">=",
-            left=AggregateOperand(function="count", reference=reference, condition=condition, combine=True),
+            left=AggregateOperand(function="count", reference=reference, condition=condition,
+                                  combine=True, require_members=True),
             right=PredicateLiteral(value=0 if every else 1),
         )
 

@@ -295,8 +295,9 @@ def evaluate_portfolio_predicate_truth(
     ``collection_evidence`` is transient explicit evidence keyed by record ID and
     exact array path, with (complete, delivered bands) values. A successful required
     component may also supply (Portfolio ID, qualified array) for an empty receipt.
-    A third key member, "detections", restricts a proof to count conditions that
-    entail upper_limit = false. Record collections always retain open completeness.
+    A third key member, "detections", restricts the proof to detections. A fourth
+    key member names a branch whose mappings restrict its members to detections.
+    Record collections always retain open completeness.
     ``record_execution_ids`` retains transient receipt ownership for collections
     assembled from multiple payloads of one execution. It narrows declaration
     lookup without inspecting array contents or inventing a single payload source.
@@ -340,11 +341,21 @@ def evaluate_portfolio_predicate_truth(
             channel = execution.broker if execution is not None else None
         return noun + ("@" + producer if producer else "") + (":" + channel if producer and channel else "")
 
-    def empty_products(reference, *, detection_only=False):
+    def collection_proof(owner, path, groups, detection_only):
+        proof = evidence.get((owner, path), (False, frozenset()))
+        scoped = evidence.get((owner, path, "detections"))
+        if scoped is not None and scoped[0] is True and (detection_only or any(
+            all((owner, path, "detections", branch) in evidence for branch in alternatives)
+            for alternatives in groups
+        )):
+            return scoped
+        return proof
+
+    def empty_products(reference, groups, detection_only):
         path = substitute(reference.field_path)
         result = set()
         for key, proof in evidence.items():
-            if len(key) != 2 and not (detection_only and len(key) == 3 and key[2] == "detections"):
+            if len(key) > 3:
                 continue
             owner, qualified = key[:2]
             if owner != portfolio.internal_portfolio_id.value or proof[0] is not True:
@@ -353,7 +364,8 @@ def evaluate_portfolio_predicate_truth(
             noun, _, qualifiers = head.partition("@")
             producer, _, channel = qualifiers.partition(":")
             if (noun == reference.semantic_type and field == path
-                and reference.producer in (None, producer) and reference.channel in (None, channel)):
+                and reference.producer in (None, producer) and reference.channel in (None, channel)
+                and collection_proof(owner, qualified, groups, detection_only)[0]):
                 result.add(head)
         return result
 
@@ -387,9 +399,9 @@ def evaluate_portfolio_predicate_truth(
         if diagnostics is not None and message not in diagnostics:
             diagnostics.append(message)
 
-    def branch_requirements(collection, paths):
+    def branch_requirements(collection, paths, *, leaf_membership=True):
         paths = tuple(paths)
-        cache_key = (collection, paths, tuple(sorted(parameters.items())))
+        cache_key = (collection, paths, leaf_membership, tuple(sorted(parameters.items())))
         if cache_key in branch_cache:
             return branch_cache[cache_key]
         absolute = collection.ontology_path
@@ -397,6 +409,10 @@ def evaluate_portfolio_predicate_truth(
         model = _collection_paths()
         for path in paths:
             full = absolute + ("." + path if path else "")
+            relative_path = substitute(path)
+            use_parent = leaf_membership and collection.field_path and relative_path is not None
+            parent = relative_path.rpartition(".")[0] if use_parent else None
+            scoped = False
             for prefix, parameter in model.parameter_scopes(full):
                 resolved = substitute(prefix)
                 if resolved is None:
@@ -404,19 +420,25 @@ def evaluate_portfolio_predicate_truth(
                 if parameter == "band":
                     bands.add(resolved.rsplit(".", 1)[-1])
                 if prefix.startswith(absolute + "."):
+                    scoped = True
                     relative = resolved[len(absolute) + 1:]
-                    groups.setdefault(parameter, set()).add(relative)
+                    groups.setdefault(parameter, set()).add(parent or relative)
+            if use_parent and not scoped:
+                groups.setdefault(None, set()).add(parent)
+        if len(groups) > 1:
+            # Ancillary conditions on a band-scoped member still see missing values.
+            groups.pop(None, None)
         result = tuple(tuple(paths) for paths in groups.values()), frozenset(bands)
         branch_cache[cache_key] = result
         return result
 
     def member(item, groups):
-        return all(any(_branch_present(item, path) for path in alternatives) for alternatives in groups)
+        return all(any(not path or _branch_present(item, path) for path in alternatives) for alternatives in groups)
 
-    def absent_element_branch(operand, element, collection):
+    def absent_parameter_branch(operand, element, collection):
         if not isinstance(operand, ElementReference) or collection is None:
             return False
-        groups, _ = branch_requirements(collection, (operand.field_path,))
+        groups, _ = branch_requirements(collection, (operand.field_path,), leaf_membership=False)
         return not member(element, groups)
 
     def detection_condition(node, negate=False):
@@ -505,7 +527,7 @@ def evaluate_portfolio_predicate_truth(
         return any(noun == n and producer == p and channel in (None, c) and root in arrays
                    for n, p, c, _, arrays in declared_collection_products(mapped_fields(record)))
 
-    def combined_array_members(collection, matches, empties, detection_only):
+    def combined_array_members(collection, matches, empties, groups, detection_only):
         path = substitute(collection.field_path)
         if path is None:
             return None, False, frozenset()
@@ -515,12 +537,7 @@ def evaluate_portfolio_predicate_truth(
         nonempty_products = set()
         for record in matches:
             members, valid = _array_members(record, path)
-            key = (record.internal_record_id.value, path)
-            proof = evidence.get(key, (False, frozenset()))
-            if detection_only:
-                scoped = evidence.get((*key, "detections"))
-                if scoped is not None and scoped[0] is True:
-                    proof = scoped
+            proof = collection_proof(record.internal_record_id.value, path, groups, detection_only)
             if members or not valid and _lookup(record, path) is not _MISSING:
                 nonempty_products.add(product_key(record))
             if not members and product_key(record) in empties and (
@@ -531,11 +548,9 @@ def evaluate_portfolio_predicate_truth(
             delivered.append(frozenset(proof[1]))
             items.extend(members or ())
         for product in empties - nonempty_products:
-            key = (portfolio.internal_portfolio_id.value, product + "." + path)
-            proof = (evidence.get((*key, "detections"), evidence.get(key)) if detection_only
-                     else evidence.get(key))
-            if proof is not None:
-                delivered.append(frozenset(proof[1]))
+            proof = collection_proof(portfolio.internal_portfolio_id.value, product + "." + path,
+                                     groups, detection_only)
+            delivered.append(frozenset(proof[1]))
         bands = frozenset.intersection(*delivered) if delivered else frozenset()
         return tuple(items), complete, bands
 
@@ -555,6 +570,7 @@ def evaluate_portfolio_predicate_truth(
         detection_only = node.function == "count" and detection_condition(node.condition)
         relative_paths = (projection,) if projection is not None else tuple(_element_paths(
             node.condition, declared_filters(node.condition, collection) if node.condition is not None else None))
+        groups, bands = branch_requirements(collection, relative_paths, leaf_membership=node.function == "count")
         matches = matching(reference)
         if collection.field_path:
             matches = tuple(record for record in matches if array_candidate(record, collection.field_path))
@@ -563,7 +579,7 @@ def evaluate_portfolio_predicate_truth(
                 record.semantic_type.startswith("lightcurve@alertissimo:")
                 or mapped_condition(record, collection, relative_paths)
             ))
-        empties = empty_products(collection, detection_only=detection_only) if collection.field_path else set()
+        empties = empty_products(collection, groups, detection_only) if collection.field_path else set()
         if not pool and empties and (len({product_key(r) for r in matches} | empties) > 1 or len(matches) > 1):
             ambiguous(collection, tuple(matches) + tuple(empties))
             aggregate_cache[cache_key] = None
@@ -574,7 +590,7 @@ def evaluate_portfolio_predicate_truth(
             # Record counts never pool lightcurve point representations.
             items = matches if matches else None
         elif pool:
-            items, complete, delivered = combined_array_members(collection, matches, empties, detection_only)
+            items, complete, delivered = combined_array_members(collection, matches, empties, groups, detection_only)
         elif len(matches) > 1:
             ambiguous(collection, matches)
             aggregate_cache[cache_key] = None
@@ -589,28 +605,24 @@ def evaluate_portfolio_predicate_truth(
             else:
                 items, shape_valid = _array_members(record, path)
                 malformed_array = not shape_valid and _lookup(record, path) is not _MISSING
-                proof = evidence.get((record.internal_record_id.value, path), (False, frozenset()))
+                proof = collection_proof(record.internal_record_id.value, path, groups, detection_only)
                 complete = proof[0] is True and shape_valid and items is not None
                 delivered = frozenset(proof[1])
-                if detection_only:
-                    scoped = evidence.get((record.internal_record_id.value, path, "detections"))
-                    if scoped is not None and scoped[0] is True and shape_valid and items is not None:
-                        complete, delivered = True, frozenset(scoped[1])
         if not pool and empties and not malformed_array and (items is None or not items):
             items, complete, delivered = (), True, frozenset()
-            if detection_only:
-                for product in empties:
-                    receipt = evidence.get((portfolio.internal_portfolio_id.value,
-                                            product + "." + substitute(collection.field_path), "detections"))
-                    if receipt is not None and receipt[0] is True:
-                        delivered |= frozenset(receipt[1])
-        groups, bands = branch_requirements(collection, relative_paths)
+            for product in empties:
+                receipt = collection_proof(portfolio.internal_portfolio_id.value,
+                                           product + "." + substitute(collection.field_path),
+                                           groups, detection_only)
+                delivered |= frozenset(receipt[1])
         complete = complete and bands <= delivered
         if items is None:
             result = (0, math.inf) if node.function == "count" else (-math.inf, math.inf)
         else:
             items = tuple(item for item in items if member(item, groups))
-            if node.function == "count":
+            if node.require_members and complete and not items:
+                result = None
+            elif node.function == "count":
                 lower = unknown = 0
                 for item in items:
                     evaluated = item
@@ -779,10 +791,10 @@ def evaluate_portfolio_predicate_truth(
                 }[node.operator]
                 value = _compare_interval(aggregate(selected), operation, literal.value,
                                           integer=selected.function == "count")
-            elif (absent_element_branch(node.left, element, collection)
-                  or absent_element_branch(node.right, element, collection)):
-                # An absent band branch is a non-member, distinct from a missing
-                # scalar within an existing branch, which remains unknown.
+            elif (absent_parameter_branch(node.left, element, collection)
+                  or absent_parameter_branch(node.right, element, collection)):
+                # A different band is outside this operand's scope. Missing
+                # values within the selected band still use Kleene logic.
                 value = False
             elif isinstance(node.right, PredicateLiteral) and isinstance(node.right.value, tuple):
                 value = compare_taxa(operand_value(node.left, element, taxon_collection=collection), node.right.value, node.operator)
@@ -803,7 +815,10 @@ def evaluate_portfolio_predicate_truth(
                     record, reference, portfolio, value=operand_value(node.reference, element)))
             else:
                 field = operand_value(node.reference, element)
-                value = None if combining and not _available(field) else _available(field)
+                if absent_parameter_branch(node.reference, element, collection):
+                    value = False
+                else:
+                    value = None if combining and not _available(field) else _available(field)
         elif isinstance(node, BooleanPredicate):
             conjunction = (node.operator == "and") != negate
             unknown = False
