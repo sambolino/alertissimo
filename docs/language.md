@@ -1,6 +1,6 @@
 # Language reference
 
-An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 43. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
+An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 44. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
 
 Every program on this page is checked against the current code when the documentation is built.
 
@@ -74,7 +74,7 @@ where classification@headline:alerce.best.taxon = "supernova"
 
 Conditions compare record paths with `=`, `!=`, `<`, `<=`, `>`, `>=`, test presence with `exists <path>` or `<path> exists`, and combine with `and`, `or`, `not` and parentheses. The logic has three values: a condition on data a broker didn't deliver is *unknown*, never false, and `not` of unknown is still unknown. A program keeps only the objects for which the condition is true.
 
-**Record paths** name the noun, its producer and channel, and the field: `classification@lc_classifier:alerce.best.taxon`, `crossmatch@gaia_dr3:antares.astrometric_solution.parallax`, `summary@ztf:alerce.time.first_mjd`. `classification@headline:<broker>` is each broker's normalized headline classification. The [glossary](diversity/glossary.md) explains the notation, and the three diversity chapters show what each broker delivers: [crossmatches](diversity/crossmatch.md), [classifications](diversity/classification.md), [measurements and light curves](diversity/measurement.md).
+**Record paths** name the noun, its producer and channel, and the field: `classification@lc_classifier:alerce.best.taxon`, `crossmatch@gaia_dr3:antares.astrometric_solution.parallax`, `summary@ztf:alerce.time.first_mjd`. `classification@headline:<broker>` is each broker's normalized headline classification. A path may be qualified partly: `crossmatch.redshift` covers every crossmatch record that has a redshift, `crossmatch@gaia_dr3.photometry.G.mag` one producer through any broker, and `crossmatch@*:fink.separation.total` every producer delivered through Fink. The [glossary](diversity/glossary.md) explains the notation, and the three diversity chapters show what each broker delivers: [crossmatches](diversity/crossmatch.md), [classifications](diversity/classification.md), [measurements and light curves](diversity/measurement.md).
 
 A path in `where`, `filter` or `order by` must be one that a broker in scope delivers for the program's survey. The ontology declares more fields than any single broker fills: ALeRCE's ZTF summary carries the mean and median g-band PSF magnitude, for example, but no single value at `photometry.g.psf.mag`. A condition on such a path would be unknown for every object, so the program is refused when it is checked:
 
@@ -107,12 +107,12 @@ with crossmatch via alerce
 filter crossmatch.separation.total < 2arcsec and summary.time.timespan_days > 30d
 ```
 
-A magnitude compared with a flux-density field is read as an AB magnitude. Rubin light curves carry PSF flux in nJy, and 19 mag AB corresponds to 10^((31.4 − 19)/2.5) ≈ 91,201 nJy. Since the operator is kept, a brighter flux is a larger number: the program below keeps the object if its brightest g-band point is brighter than 19 mag.
+A magnitude compared with a flux-density field is read as an AB magnitude. Rubin light curves carry PSF flux in nJy, and 19 mag AB corresponds to 10^((31.4 − 19)/2.5) ≈ 91,201 nJy. Since the operator is kept, a brighter flux is a larger number: the program below keeps the object if at least one g-band point is brighter than 19 mag.
 
 ```dsl
 object 170587117485817955 from lsst via fink
 with lightcurve via fink
-filter max(lightcurve@lsst:fink.points.photometry.g.psf.flux) > 19mag
+filter any lightcurve@lsst:fink.points.photometry.g.psf.flux > 19mag
 ```
 
 A unit that cannot be converted to the field's unit is refused: a magnitude against an angle, any unit on a field with no declared unit (such as a redshift) or on a `count`, a flux density against a catalogue magnitude, and a duration against an epoch such as `first_mjd`.
@@ -126,15 +126,44 @@ filter crossmatch.separation.total < 19mag
 
 The compiled workflow keeps both the converted number, which planning and evaluation use, and the literal as written, which appears in the workflow receipt.
 
-**Collections** such as light-curve points and classifier outputs take `count`, `min`, `max`, and the quantifiers `for any` and `for every`:
+**Several values.** A path can reach more than one value. An object has several crossmatch records, measurements and classifications, and a light curve has many points. A path denotes every value it reaches, whether the values come from several records, from the elements of one record, or from both, and a condition on it is quantified:
+
+- `any <path> <op> <value>` holds when at least one value satisfies the comparison. A comparison written without a quantifier means the same.
+- `every <path> <op> <value>` holds when every value satisfies it.
+- `count(<collection> where <condition>) <op> <N>` compares the number of elements that satisfy the condition.
+- `any <collection>: (<condition>)` and `every <collection>: (<condition>)` apply several conditions to the same element. The paths inside the parentheses start from the element.
+
+When the values are known to be absent, as for the g-band detections of an object detected only in r, `any` and `every` are both unknown: an empty set qualifies for neither. `count` gives 0, so `count(…) = 0` states absence.
+
+```dsl
+objects ZTF23aaklqou from ztf via alerce
+with lightcurve via alerce
+filter any lightcurve@ztf:alerce.points: (photometry.g.psf.mag < 16mag and quality.real_bogus > 0.9)
+```
+
+`any … < 16mag and any … > 0.9` written as two separate comparisons could be satisfied by two different points; the parentheses require one point to satisfy both.
+
+An unqualified path combines records from every producer and broker in scope. With `with lightcurve via alerce, lasair`, `count(lightcurve.points where …)` counts the points of both light curves, and a detection delivered by both brokers is counted twice; `lightcurve@*:alerce.points` restricts the count to ALeRCE.
+
+`for any` and `for every` bind a parameter. `{band}` ranges over the survey's bands (ZTF g, r, i; Rubin u, g, r, i, z, y) or over a list given with `in [ … ]`, and `{output}` over a classifier's outputs:
 
 ```dsl
 objects ZTF23aaklqou from ztf via fink
 with lightcurve via fink
-filter for every {filter} in [g, r]: (min(lightcurve@ztf:fink.points.photometry.{filter}.psf.mag) < 16)
+filter for every {band} in [g, r]: (any lightcurve@ztf:fink.points.photometry.{band}.psf.mag < 16mag)
 ```
 
-[Collection expressions](dsl_collections.md) gives the full rules.
+This keeps the object if, in each of g and r, at least one point is brighter than 16 mag. Fink's ZTF histories are not proven complete, so an object whose points seen so far are all fainter than 16 is unknown rather than dropped: one bright point proves `any`, but proving that no point is bright needs the complete history.
+
+An element takes part in a condition on a field only when the branch holding that field exists. A ZTF non-detection carries a limiting magnitude (`photometry.g.limit.mag`) and no PSF measurement, so it takes no part in conditions on `photometry.g.psf.mag`, and `every …psf.mag < 19mag` is a statement about detections. An element whose branch exists but whose value is missing makes the condition unknown. Non-detections carry information of their own: a limiting magnitude L means the source was fainter than L that night, so a non-detection with L of 19 or more contradicts "always brighter than 19". To include them, state it:
+
+```dsl
+objects ZTF23aaklqou from ztf via alerce
+with lightcurve via alerce
+filter every lightcurve@ztf:alerce.points.photometry.g.psf.mag < 19mag and not any lightcurve@ztf:alerce.points: (photometry.g.upper_limit = true and photometry.g.limit.mag >= 19mag)
+```
+
+[Collection expressions](dsl_collections.md) gives the full rules, including completeness and how unknown values combine.
 
 **Broker queries.** `where native "<text>"` passes a Lasair SQL condition or an ANTARES Elasticsearch query through unchanged, and `where topic "<name>"` reads a saved Lasair filter's stream. Both are described in [Monitoring, native queries and delivery](monitoring.md).
 
@@ -216,7 +245,15 @@ ranked by classification@headline:alerce.best.probability desc
 - `ranked by`, a custom score ranking; derive a product with `using` and sort with `order by` instead.
 - `match … within <duration>`, matching in time, and matching across messengers.
 - Named element bindings, general arithmetic and nested aggregates in conditions.
+- `min` and `max`, which are reserved for arithmetic. A program using them is refused with the equivalent quantified form: `min(x) < c` is `any x < c`, and `min(x) > c` is `every x > c`.
+
+<!-- dsl-check: expect-error "min/max are retired" -->
+```dsl
+objects ZTF23aaklqou from ztf via fink
+with lightcurve via fink
+filter min(lightcurve@ztf:fink.points.photometry.g.psf.mag) < 16mag
+```
 
 ## 10. Versions
 
-Every compiled program records the language version it was written for; the current version is 43. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning; saved workflows keep the version they were compiled with.
+Every compiled program records the language version it was written for; the current version is 44. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning; saved workflows keep the version they were compiled with. Version 44 added the value quantifiers `any` and `every`, extended the implicit `any` from records to the elements of a record, allowed a count to combine products, added the channel-only qualifier `@*:<channel>`, removed `min` and `max`, and renamed the band parameter from `{filter}` to `{band}`. Programs that use `min`, `max` or `{filter}` are refused with a message giving the new form; saved workflows of earlier versions load unchanged.
