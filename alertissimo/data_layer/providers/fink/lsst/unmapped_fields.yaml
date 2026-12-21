@@ -70,3 +70,15 @@ unmapped:
 - cutouts_array#sources:
     reason: bookkeeping
     note: Native source history retained to prove latest detection and stamp ownership.
+
+# Additional native leaves observed in the 12 and 17 December 2026 captures.
+- sources#f:xm_milliquas_redshift: &p6_packet_fields
+    reason: "specialist detail: kept raw, mapped on request"
+    note: Native packet or association detail. Verify applicability and sentinels on this endpoint.
+- sources#r:mixedInstruments: &p6_rubin_template_provenance
+    reason: bookkeeping
+    note: Native Rubin instrument or template-version provenance.
+- sources#r:pixelFlags_spike: *p6_packet_fields
+- sources#r:templateInstrument: *p6_rubin_template_provenance
+- sources#r:templateMjdMean: *p6_packet_fields
+- sources#r:templateVersion: *p6_rubin_template_provenance

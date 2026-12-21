@@ -299,3 +299,22 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Cone query-centre offset in degrees; it is not an assertion-relative transient association separation. Retained in raw
       receipts after retiring separation.from_search_center; no replacement offset is inferred. https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c
+
+# Additional native leaves observed in the 12 and 17 December 2026 captures.
+- objects#d:DR3Name: &p6_packet_fields
+    reason: "specialist detail: kept raw, mapped on request"
+    note: Native packet or association detail. Verify applicability and sentinels on this endpoint.
+- objects#d:Plx: *p6_packet_fields
+- objects#d:anomaly_score: &p6_ztf_derived_selector
+    reason: unestablished meaning
+    note: Verify the producing algorithm, threshold or history selection rule for this derived field.
+- objects#d:e_Plx: *p6_packet_fields
+- objects#d:gaiaClass: *p6_packet_fields
+- objects#d:gaiaVarFlag: *p6_packet_fields
+- objects#d:gcvs: *p6_packet_fields
+- objects#d:is_transient: *p6_ztf_derived_selector
+- objects#d:jd_first_real_det: *p6_ztf_derived_selector
+- objects#d:jdstarthist_dt: *p6_packet_fields
+- objects#d:spicy_class: *p6_packet_fields
+- objects#d:spicy_id: *p6_packet_fields
+- objects#d:vsx: *p6_packet_fields
