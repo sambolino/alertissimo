@@ -388,20 +388,30 @@ placement rules below without changing these scientific decisions.</p>
    result unknown. Existing completeness proofs apply to each contributing
    collection. Negation preserves the duality of the two quantifiers.</li>
 <li><strong>Empty domains.</strong> An explicit parameter domain must be nonempty. Empty
-   data-derived parameter domains remain unknown. On a complete empty value
-   collection the count equivalences give false for <code>any</code> and true for <code>every</code>.</li>
+   data-derived parameter domains remain unknown. A value collection proven
+   empty is treated the same way: <code>any</code> and <code>every</code> are both unknown, so an
+   empty set qualifies for neither, and <code>not every P = any not P</code> holds. The
+   g detections of an object detected only in r are such a set. <code>count</code> stays
+   exact and gives 0, so <code>count(C) = 0</code> states absence.</li>
 <li><strong>Threshold comparisons replace extrema.</strong> One bright g value establishes
    <code>any lightcurve.points.photometry.g.psf.mag &lt; 19</code>. Use
    <code>every lightcurve.points.photometry.g.psf.mag &gt; 19</code> to require every known
    member to be fainter than 19, with a completeness proof. The opposite
    comparison operators express maximum-threshold questions. Saved workflows
-   with extrema retain their original meaning.</li>
+   with extrema retain their original meaning. A ZTF non-detection with
+   limiting magnitude L shows that the source was fainter than L at that epoch,
+   so a limit of 19 or deeper contradicts "always brighter than 19", while a
+   shallower limit decides nothing. To take limits into account, state it:
+   <code>every lightcurve.points.photometry.g.psf.mag &lt; 19mag and not any lightcurve.points: (photometry.g.upper_limit = true and photometry.g.limit.mag &gt;= 19mag)</code>.</li>
 <li>
-<p><strong>Projection membership is branch-local.</strong> An array element belongs when
-   its branch exists down to the quantified component. A g point and an r
-   point belong to their own band branches. Inside an existing branch a
-   missing leaf contributes unknown. A record is eligible when its mappings
-   can deliver the referenced path.</p>
+<p><strong>Projection membership is branch-local.</strong> An array element belongs to a
+   quantification or count over a leaf when the branch holding that leaf
+   exists: <code>photometry.g.psf</code> for <code>photometry.g.psf.mag</code>. A g point and an r
+   point belong to their own band branches, and a ZTF non-detection, which
+   carries <code>photometry.g.limit</code> and no <code>photometry.g.psf</code>, takes no part in a
+   condition on <code>photometry.g.psf.mag</code>. A missing or null leaf inside an
+   existing branch contributes unknown. A record is eligible when its
+   mappings can deliver the referenced path.</p>
 </li>
 <li>
 <p><strong>Declared and delivered bands differ.</strong> The default filter domain is the
