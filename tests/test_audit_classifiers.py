@@ -88,8 +88,8 @@ def test_new_antares_model_with_three_labels_suggested_without_changing_headline
     assert any("possible headline for antares/ztf" in f for f in result["findings"])
     updated, unresolved = audit.candidate_policy(policy, result["additions"])
     assert not unresolved and updated["headline"] == []
-    assert policy["classifiers"] == updated["classifiers"][1:]
-    assert all(row["status"] == "unreviewed" and row["codes"] is None for row in updated["classifiers"][0]["vocabulary"])
+    assert policy["classifiers"] == updated["classifiers"][:-1]
+    assert all(row["status"] == "unreviewed" and row["codes"] is None for row in updated["classifiers"][-1]["vocabulary"])
 
 
 def test_unknown_kind_is_reported_for_manual_review_safe_labels_still_drafted():
@@ -109,7 +109,7 @@ def test_unknown_kind_is_reported_for_manual_review_safe_labels_still_drafted():
     assert audit.candidate_policy(updated, again["additions"])[1] == ["mystery"]
     report = audit.render({"antares/ztf": {**again, "coverage": "probe-only"}})
     assert "### Headline suggestions" in report and "kind unknown, needs review" in report
-    assert updated["classifiers"][0]["vocabulary"][0]["status"] == "unreviewed"
+    assert updated["classifiers"][0]["vocabulary"][-1]["status"] == "unreviewed"
     assert policy == snapshot
 
 
@@ -163,7 +163,7 @@ def test_new_labels_never_change_reviewed_rows_sentinels_versions_or_selection()
     assert not unresolved and updated["headline"] == policy["headline"]
     for before, after in zip(policy["classifiers"], updated["classifiers"]):
         assert {k:v for k,v in before.items() if k != "vocabulary"} == {k:v for k,v in after.items() if k != "vocabulary"}
-        assert [row for row in after["vocabulary"] if row["label"] != "new label"] == before["vocabulary"]
+        assert after["vocabulary"][:len(before["vocabulary"])] == before["vocabulary"]
     assert policy == snapshot
 
 
@@ -187,15 +187,19 @@ def test_classifier_inventory_drift_inserts_only_new_lines(broker, producer, lab
     assert not unresolved
     source, rendered = path.read_text(), audit.render_inventory(path, policy, updated)
     after = yaml.safe_load(rendered)
-    assert after == updated
+    classifiers = {method["producer"]: method for method in after["classifiers"]}
+    new_row = next(method["vocabulary"][-1] for method in updated["classifiers"] if method["producer"] == producer)
+    assert classifiers[producer]["vocabulary"][0] == new_row
     diffs = SequenceMatcher(None, source.splitlines(), rendered.splitlines(), autojunk=False).get_opcodes()
     assert [tag for tag, *_ in diffs if tag != "equal"] == ["insert"]
     assert label in rendered
     if broker == "alerce":
-        classifiers = {method["producer"]: method for method in after["classifiers"]}
         assert classifiers["stamp_classifier"]["vocabulary"][1] is classifiers["lc_classifier"]["vocabulary"][0]
     else:
         assert json.loads(rendered.split("\n", 1)[1]) == after
+    vocabulary = classifiers[producer]["vocabulary"]
+    vocabulary.append(vocabulary.pop(0))
+    assert after == updated
 
 
 @pytest.mark.parametrize("broker,producer", [("antares", "desoto"), ("alerce", "stamp_classifier")])
@@ -205,7 +209,14 @@ def test_classifier_inventory_can_add_a_method_and_extend_an_existing_one(broker
     additions = {**observed(producer, ("new label",)), **observed("new_method", (17,), kind="model")}
     updated, unresolved = audit.candidate_policy(policy, additions)
     assert not unresolved
-    assert yaml.safe_load(audit.render_inventory(path, policy, updated)) == updated
+    rendered = yaml.safe_load(audit.render_inventory(path, policy, updated))
+    methods = rendered["classifiers"]
+    assert methods[0]["producer"] == "new_method"
+    methods.append(methods.pop(0))
+    vocabulary = next(method["vocabulary"] for method in methods if method["producer"] == producer)
+    assert vocabulary[0]["label"] == "new label"
+    vocabulary.append(vocabulary.pop(0))
+    assert rendered == updated
 
 
 def test_classifier_inventory_rejects_nonadditive_edits():

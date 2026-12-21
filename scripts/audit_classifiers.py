@@ -354,7 +354,6 @@ def compare(policy, observed, *, listed=None, complete_models=False, baseline=No
 def candidate_policy(policy, additions):
     """Add non-voting rows only. Never edit/remove reviewed content or headline."""
     updated, unresolved = deepcopy(policy), []
-    new_methods = []
     methods = {m["producer"]: m for m in updated["classifiers"]}
     for producer, item in sorted(additions.items()):
         method = methods.get(producer)
@@ -366,15 +365,13 @@ def candidate_policy(policy, additions):
             method = {"producer": producer, "kind": item["kind"],
                       "description": "Discovered by classifier audit; upstream kind supplied, scientific meaning unreviewed.",
                       "vocabulary": [], "sentinels": []}
-            new_methods.append(method)
+            updated["classifiers"].append(method)
             methods[producer] = method
         # Shared YAML anchors must not add this classifier's new label to peers.
         existing = {key(row["label"]) for row in method["vocabulary"]} | {key(v) for v in method["sentinels"]}
         rows = [{"label": label, "codes": None, "scope": "candidate", "status": "unreviewed"}
                 for k, label in sorted(item["labels"].items()) if k not in existing]
-        method["vocabulary"] = rows + method["vocabulary"]
-    # Insert before the reviewed rows, so JSON's commas stay on their original lines.
-    updated["classifiers"] = new_methods + updated["classifiers"]
+        method["vocabulary"] = method["vocabulary"] + rows
     validate_policy(updated)
     return updated, unresolved
 
@@ -424,20 +421,26 @@ def render_inventory(path, policy, updated):
     document = yaml.compose(source, Loader=yaml.SafeLoader)
     sequence = child(document, "classifiers")
     before, after = policy["classifiers"], updated["classifiers"]
-    added_methods = len(after) - len(before)
+    # Insert before reviewed rows in the document, keeping JSON commas on
+    # their original lines. The audit's in-memory inventory still appends.
+    new_methods = after[len(before):]
+    expected = {**updated, "classifiers": list(new_methods)}
     insertions = []
-    if added_methods > 0:
-        insertions.append(_inventory_insertion(source, sequence, after[:added_methods],
+    if new_methods:
+        insertions.append(_inventory_insertion(source, sequence, new_methods,
                                                json_layout=document.flow_style))
-    for node, old, new in zip(sequence.value, before, after[max(added_methods, 0):], strict=False):
-        added_labels = len(new["vocabulary"]) - len(old["vocabulary"])
-        if added_labels > 0:
+    for node, old, new in zip(sequence.value, before, after):
+        split = len(old["vocabulary"])
+        vocabulary = new["vocabulary"]
+        new_labels = vocabulary[split:]
+        if new_labels:
             insertions.append(_inventory_insertion(source, child(node, "vocabulary"),
-                                                   new["vocabulary"][:added_labels],
+                                                   new_labels,
                                                    json_layout=document.flow_style))
+        expected["classifiers"].append({**new, "vocabulary": new_labels + vocabulary[:split]})
     for index, addition in sorted(insertions, reverse=True):
         source = source[:index] + addition + source[index:]
-    if safe_load_yaml(source, source=path) != updated:
+    if safe_load_yaml(source, source=path) != expected:
         raise ValueError(f"{path}: classifier audit can only insert new inventory entries")
     return source
 
