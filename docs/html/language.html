@@ -144,6 +144,85 @@
 </div>
 <p>Conditions compare record paths with <code>=</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>, test presence with <code>exists &lt;path&gt;</code> or <code>&lt;path&gt; exists</code>, and combine with <code>and</code>, <code>or</code>, <code>not</code> and parentheses. The logic has three values: a condition on data a broker didn't deliver is <em>unknown</em>, never false, and <code>not</code> of unknown is still unknown. A program keeps only the objects for which the condition is true.</p>
 <p><strong>Record paths</strong> name the noun, its producer and channel, and the field: <code>classification@lc_classifier:alerce.best.taxon</code>, <code>crossmatch@gaia_dr3:antares.astrometric_solution.parallax</code>, <code>summary@ztf:alerce.time.first_mjd</code>. <code>classification@headline:&lt;broker&gt;</code> is each broker's normalized headline classification. The <a href="glossary.html">glossary</a> explains the notation, and the three diversity chapters show what each broker delivers: <a href="crossmatch-diversity.html">crossmatches</a>, <a href="classification-diversity.html">classifications</a>, <a href="measurement-diversity.html">measurements and light curves</a>.</p>
+<p>A path in <code>where</code>, <code>filter</code> or <code>order by</code> must be one that a broker in scope delivers for the program's survey. The ontology declares more fields than any single broker fills: ALeRCE's ZTF summary carries the mean and median g-band PSF magnitude, for example, but no single value at <code>photometry.g.psf.mag</code>. A condition on such a path would be unknown for every object, so the program is refused when it is checked:</p>
+<!-- dsl-check: expect-error "is not delivered by the brokers in scope" -->
+
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">summary</span><span class="nd">@ztf:alerce</span>.<span class="n">photometry.g.psf.mag</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">19</span>
+</code></pre></div>
+</div>
+<p>Records that Alertissimo derives count as delivered when the program produces them: the distance from the cone centre in a program with <code>inside</code>, and light-curve products derived with <code>using</code>.</p>
+<p><strong>Units.</strong> A number in a comparison may carry a unit, written directly after it without a space: <code>2arcsec</code>, <code>30d</code>, <code>19mag</code>. Alertissimo converts the number with Astropy to the unit the ontology declares for the field and compares in that unit; the comparison operator stays as written. A number without a unit is read in the field's declared unit. The accepted units are:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Units</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>angle</td>
+<td><code>deg</code>, <code>arcmin</code>, <code>arcsec</code>, <code>mas</code></td>
+</tr>
+<tr>
+<td>duration</td>
+<td><code>s</code>, <code>min</code>, <code>h</code>, <code>d</code></td>
+</tr>
+<tr>
+<td>flux density</td>
+<td><code>nJy</code>, <code>uJy</code>, <code>mJy</code>, <code>Jy</code></td>
+</tr>
+<tr>
+<td>magnitude</td>
+<td><code>mag</code></td>
+</tr>
+<tr>
+<td>distance</td>
+<td><code>pc</code>, <code>kpc</code>, <code>Mpc</code></td>
+</tr>
+<tr>
+<td>velocity</td>
+<td><code>km/s</code></td>
+</tr>
+<tr>
+<td>wavelength</td>
+<td><code>Angstrom</code>, <code>nm</code>, <code>um</code></td>
+</tr>
+<tr>
+<td>energy</td>
+<td><code>eV</code>, <code>keV</code></td>
+</tr>
+<tr>
+<td>frequency</td>
+<td><code>Hz</code>, <code>MHz</code>, <code>GHz</code></td>
+</tr>
+<tr>
+<td>proper motion</td>
+<td><code>mas/yr</code></td>
+</tr>
+</tbody>
+</table>
+</div><div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">filter</span><span class="w"> </span><span class="n">crossmatch.separation.total</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">2arcsec</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">summary.time.timespan_days</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">30d</span>
+</code></pre></div>
+</div>
+<p>A magnitude compared with a flux-density field is read as an AB magnitude. Rubin light curves carry PSF flux in nJy, and 19 mag AB corresponds to 10^((31.4 − 19)/2.5) ≈ 91,201 nJy. Since the operator is kept, a brighter flux is a larger number: the program below keeps the object if its brightest g-band point is brighter than 19 mag.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">object</span><span class="w"> </span><span class="m">170587117485817955</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">filter</span><span class="w"> </span><span class="n">max</span><span class="p">(</span><span class="nb">lightcurve</span><span class="nd">@lsst:fink</span>.<span class="n">points.photometry.g.psf.flux</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">19</span><span class="n">mag</span>
+</code></pre></div>
+</div>
+<p>A unit that cannot be converted to the field's unit is refused: a magnitude against an angle, any unit on a field with no declared unit (such as a redshift) or on a <code>count</code>, a flux density against a catalogue magnitude, and a duration against an epoch such as <code>first_mjd</code>.</p>
+<!-- dsl-check: expect-error "are not convertible" -->
+
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">filter</span><span class="w"> </span><span class="n">crossmatch.separation.total</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">19</span><span class="n">mag</span>
+</code></pre></div>
+</div>
+<p>The compiled workflow keeps both the converted number, which planning and evaluation use, and the literal as written, which appears in the workflow receipt.</p>
 <p><strong>Collections</strong> such as light-curve points and classifier outputs take <code>count</code>, <code>min</code>, <code>max</code>, and the quantifiers <code>for any</code> and <code>for every</code>:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
 <span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
@@ -164,10 +243,15 @@
 </code></pre></div>
 </div>
 <h2 id="6-agreement-between-brokers-confirm-and-match">6. Agreement between brokers: <code>confirm</code> and <code>match</code><a class="headerlink" href="#6-agreement-between-brokers-confirm-and-match" title="Link to this section">#</a></h2>
-<p><strong><code>confirm by &lt;N&gt; [via &lt;voice&gt;, …]</code></strong> requires at least N independent voices to support the classification condition in <code>where</code>. A voice is a broker or a classifier at a broker (<code>lc_classifier_bhrf_forced_phot:alerce</code>). Without <code>via</code>, the brokers on the first line are the voices. <a href="classification-diversity.html">Classification diversity</a> explains what counts as support.</p>
+<p><strong><code>confirm by &lt;N&gt; [via &lt;voice&gt;, …]</code></strong> keeps an object only if at least N voices support the <code>where</code> condition. A voice is a broker or a classifier at a broker (<code>lc_classifier_bhrf_forced_phot:alerce</code>). Without <code>via</code>, the brokers on the first line are the voices. Each voice must establish the whole condition from its own data, whatever the condition is about: a classification, a measurement or both. A voice without the data needed casts no vote. Voices are counted as written; Alertissimo does not test whether two classifiers are methodologically independent. <a href="classification-diversity.html">Classification diversity</a> explains how classifications from different brokers are compared.</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span>
 <span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
 <span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span>
+</code></pre></div>
+</div>
+<p>Without a <code>where</code> condition, <code>confirm</code> asks about existence: a voice supports an object when its broker has a record of that exact object. <code>filter</code>, <code>match</code> and an earlier <code>confirm</code> end the reach of a <code>where</code> condition, so a <code>confirm</code> written after any of them is also an existence confirmation.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">3</span>
 </code></pre></div>
 </div>
 <p><strong><code>match [from &lt;survey&gt; [via &lt;broker&gt;]] on position inside &lt;radius&gt;</code></strong> finds each object's counterpart in the other survey and links the pair:</p>
@@ -206,7 +290,7 @@
 <li>Named element bindings, general arithmetic and nested aggregates in conditions.</li>
 </ul>
 <h2 id="10-versions">10. Versions<a class="headerlink" href="#10-versions" title="Link to this section">#</a></h2>
-<p>Every compiled program records the language version it was written for; the current version is 43. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the <a href="architecture.html">architecture notes</a>, under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to <code>crossmatch@legacy_survey_dr8:fink.redshift.photometric</code>.</p>
+<p>Every compiled program records the language version it was written for; the current version is 43. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the <a href="architecture.html">architecture notes</a>, under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to <code>crossmatch@legacy_survey_dr8:fink.redshift.photometric</code>. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning; saved workflows keep the version they were compiled with.</p>
     </article>
     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/language.md"><code>docs/language.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
   </main>

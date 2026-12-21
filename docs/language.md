@@ -76,6 +76,56 @@ Conditions compare record paths with `=`, `!=`, `<`, `<=`, `>`, `>=`, test prese
 
 **Record paths** name the noun, its producer and channel, and the field: `classification@lc_classifier:alerce.best.taxon`, `crossmatch@gaia_dr3:antares.astrometric_solution.parallax`, `summary@ztf:alerce.time.first_mjd`. `classification@headline:<broker>` is each broker's normalized headline classification. The [glossary](diversity/glossary.md) explains the notation, and the three diversity chapters show what each broker delivers: [crossmatches](diversity/crossmatch.md), [classifications](diversity/classification.md), [measurements and light curves](diversity/measurement.md).
 
+A path in `where`, `filter` or `order by` must be one that a broker in scope delivers for the program's survey. The ontology declares more fields than any single broker fills: ALeRCE's ZTF summary carries the mean and median g-band PSF magnitude, for example, but no single value at `photometry.g.psf.mag`. A condition on such a path would be unknown for every object, so the program is refused when it is checked:
+
+<!-- dsl-check: expect-error "is not delivered by the brokers in scope" -->
+```dsl
+objects ZTF23aaklqou from ztf via alerce
+filter summary@ztf:alerce.photometry.g.psf.mag < 19
+```
+
+Records that Alertissimo derives count as delivered when the program produces them: the distance from the cone centre in a program with `inside`, and light-curve products derived with `using`.
+
+**Units.** A number in a comparison may carry a unit, written directly after it without a space: `2arcsec`, `30d`, `19mag`. Alertissimo converts the number with Astropy to the unit the ontology declares for the field and compares in that unit; the comparison operator stays as written. A number without a unit is read in the field's declared unit. The accepted units are:
+
+| Quantity | Units |
+|---|---|
+| angle | `deg`, `arcmin`, `arcsec`, `mas` |
+| duration | `s`, `min`, `h`, `d` |
+| flux density | `nJy`, `uJy`, `mJy`, `Jy` |
+| magnitude | `mag` |
+| distance | `pc`, `kpc`, `Mpc` |
+| velocity | `km/s` |
+| wavelength | `Angstrom`, `nm`, `um` |
+| energy | `eV`, `keV` |
+| frequency | `Hz`, `MHz`, `GHz` |
+| proper motion | `mas/yr` |
+
+```dsl
+objects ZTF23aaklqou, ZTF26aaonmha from ztf via alerce
+with crossmatch via alerce
+filter crossmatch.separation.total < 2arcsec and summary.time.timespan_days > 30d
+```
+
+A magnitude compared with a flux-density field is read as an AB magnitude. Rubin light curves carry PSF flux in nJy, and 19 mag AB corresponds to 10^((31.4 − 19)/2.5) ≈ 91,201 nJy. Since the operator is kept, a brighter flux is a larger number: the program below keeps the object if its brightest g-band point is brighter than 19 mag.
+
+```dsl
+object 170587117485817955 from lsst via fink
+with lightcurve via fink
+filter max(lightcurve@lsst:fink.points.photometry.g.psf.flux) > 19mag
+```
+
+A unit that cannot be converted to the field's unit is refused: a magnitude against an angle, any unit on a field with no declared unit (such as a redshift) or on a `count`, a flux density against a catalogue magnitude, and a duration against an epoch such as `first_mjd`.
+
+<!-- dsl-check: expect-error "are not convertible" -->
+```dsl
+objects ZTF23aaklqou from ztf via alerce
+with crossmatch via alerce
+filter crossmatch.separation.total < 19mag
+```
+
+The compiled workflow keeps both the converted number, which planning and evaluation use, and the literal as written, which appears in the workflow receipt.
+
 **Collections** such as light-curve points and classifier outputs take `count`, `min`, `max`, and the quantifiers `for any` and `for every`:
 
 ```dsl
@@ -107,12 +157,19 @@ with lightcurve via fink where count(points) >= 10
 
 ## 6. Agreement between brokers: `confirm` and `match`
 
-**`confirm by <N> [via <voice>, …]`** requires at least N independent voices to support the classification condition in `where`. A voice is a broker or a classifier at a broker (`lc_classifier_bhrf_forced_phot:alerce`). Without `via`, the brokers on the first line are the voices. [Classification diversity](diversity/classification.md) explains what counts as support.
+**`confirm by <N> [via <voice>, …]`** keeps an object only if at least N voices support the `where` condition. A voice is a broker or a classifier at a broker (`lc_classifier_bhrf_forced_phot:alerce`). Without `via`, the brokers on the first line are the voices. Each voice must establish the whole condition from its own data, whatever the condition is about: a classification, a measurement or both. A voice without the data needed casts no vote. Voices are counted as written; Alertissimo does not test whether two classifiers are methodologically independent. [Classification diversity](diversity/classification.md) explains how classifications from different brokers are compared.
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr from ztf via alerce, fink, lasair
 where classification.best.taxon = "supernova"
 confirm by 2
+```
+
+Without a `where` condition, `confirm` asks about existence: a voice supports an object when its broker has a record of that exact object. `filter`, `match` and an earlier `confirm` end the reach of a `where` condition, so a `confirm` written after any of them is also an existence confirmation.
+
+```dsl
+objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr from ztf via alerce, fink, lasair
+confirm by 3
 ```
 
 **`match [from <survey> [via <broker>]] on position inside <radius>`** finds each object's counterpart in the other survey and links the pair:
@@ -162,4 +219,4 @@ ranked by classification@headline:alerce.best.probability desc
 
 ## 10. Versions
 
-Every compiled program records the language version it was written for; the current version is 43. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`.
+Every compiled program records the language version it was written for; the current version is 43. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning; saved workflows keep the version they were compiled with.
