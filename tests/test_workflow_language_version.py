@@ -884,7 +884,7 @@ def test_v38_ztf_forced_photometry_stays_loadable():
     from alertissimo.api import validate_dsl
 
     program = ("object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\n"
-               "filter exists measurement@ztf:alerce.forced_photometry.r.psf.flux")
+               "filter exists measurement@ztf:alerce.forced_photometry.r.mag")
     result = validate_dsl(program, continue_from=None)
     assert result.is_runnable, result.lowering_error
     raw = result.compilation.workflow.model_dump(mode="json")

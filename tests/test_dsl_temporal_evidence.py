@@ -278,9 +278,10 @@ def test_absolute_interval_does_not_move_with_a_later_reference_time(graph, monk
 def test_temporal_composition_still_requires_mapped_classification_fields(graph, monkeypatch, spatial):
     source = program(spatial=spatial).replace('best.class = "SN candidate"', "best.probability >= 0.8")
     validation = validate_dsl(source, graph=graph, continue_from=None)
-    assert validation.is_valid and not validation.is_runnable
+    assert not validation.is_runnable
+    assert [issue.code for issue in validation.semantic.errors] == ["undeliverable_condition_path"]
     transport = TemporalTransport()
-    with pytest.raises(SurfaceLoweringError, match="unmapped by its targeted retrieval"):
+    with pytest.raises(SurfaceLoweringError, match="ontology_undeliverable_condition_path"):
         execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport), continue_from=None)
     assert transport.calls == []
 

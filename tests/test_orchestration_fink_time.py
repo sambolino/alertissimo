@@ -379,7 +379,6 @@ def test_anomaly_empty_array_is_a_complete_empty_population(graph):
 
 @pytest.mark.parametrize("source,reason", [
     (anomaly_program() + "\nlatest 1", "latest requires a declared recency ordering"),
-    (anomaly_program(origin="lsst"), "fink/lsst: no discovery route for " + ANOMALY_FLAG),
     (anomaly_program(window=""), "time_context"),
     (anomaly_program(window="first within 2d"), "first within"),
     (anomaly_program(window="last within 2d"), "last within"),
@@ -390,3 +389,13 @@ def test_anomaly_route_blocks_unproven_populations_and_recency(graph, source, re
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert not result.is_runnable
     assert any(reason in issue.reason for issue in result.capabilities.checks)
+
+
+def test_rubin_anomaly_discovery_requires_a_mapped_condition_path(graph):
+    result = validate_dsl(anomaly_program(origin="lsst"), graph=graph, continue_from=None)
+
+    assert not result.is_runnable
+    [issue] = result.semantic.errors
+    assert issue.code == "undeliverable_condition_path"
+    assert ANOMALY_FLAG in issue.message
+    assert issue.message.endswith("(fink)")
