@@ -7,6 +7,8 @@ from tools.audit_payload_mapping_coverage import _leaf_paths, audit_payload
 
 FIXTURE_ROOT = Path(__file__).parent / "fixtures"
 FIXTURES = FIXTURE_ROOT / "lasair"
+# Raw leaf-audit evidence is independent of the reviewed classifier fixture inventory.
+CAPTURE_FIXTURES = FIXTURE_ROOT / "payload_coverage"
 CAPTURE_ENDPOINTS = {
     ("alerce", "lsst"): ("query_object",),
     ("antares", "lsst"): ("cone_search", "get_by_lsst_dia_object_id"),
@@ -43,7 +45,7 @@ def test_every_registered_lasair_endpoint_fixture_is_fully_accounted(origin, end
      for (broker, origin), endpoints in CAPTURE_ENDPOINTS.items() for endpoint in endpoints],
 )
 def test_trimmed_december_capture_is_fully_accounted(broker, origin, endpoint):
-    path = FIXTURE_ROOT / broker / origin / "payload_coverage" / f"{endpoint}.json"
+    path = CAPTURE_FIXTURES / broker / origin / f"{endpoint}.json"
     capture = json.loads(path.read_text(encoding="utf-8"))
     assert (capture["broker"], capture["origin"], capture["endpoint"]) == (broker, origin, endpoint)
     report = audit_payload(
