@@ -1,0 +1,220 @@
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 6f9eca8..c52b069 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -21,6 +21,8 @@ import tempfile
+ from urllib.error import HTTPError, URLError
+ from urllib.request import urlopen
+ 
++import yaml
++
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.runtime import safe_load_yaml
+ from alertissimo.data_layer.runtime.classification_headline import load_policy, load_taxonomy, validate_policy
+@@ -352,6 +354,7 @@ def compare(policy, observed, *, listed=None, complete_models=False, baseline=No
+ def candidate_policy(policy, additions):
+     """Add non-voting rows only. Never edit/remove reviewed content or headline."""
+     updated, unresolved = deepcopy(policy), []
++    new_methods = []
+     methods = {m["producer"]: m for m in updated["classifiers"]}
+     for producer, item in sorted(additions.items()):
+         method = methods.get(producer)
+@@ -363,18 +366,82 @@ def candidate_policy(policy, additions):
+             method = {"producer": producer, "kind": item["kind"],
+                       "description": "Discovered by classifier audit; upstream kind supplied, scientific meaning unreviewed.",
+                       "vocabulary": [], "sentinels": []}
+-            updated["classifiers"].append(method)
++            new_methods.append(method)
+             methods[producer] = method
+         # Shared YAML anchors must not add this classifier's new label to peers.
+-        method["vocabulary"] = deepcopy(method["vocabulary"])
+         existing = {key(row["label"]) for row in method["vocabulary"]} | {key(v) for v in method["sentinels"]}
+-        for k, label in sorted(item["labels"].items()):
+-            if k not in existing:
+-                method["vocabulary"].append({"label": label, "codes": None, "scope": "candidate", "status": "unreviewed"})
++        rows = [{"label": label, "codes": None, "scope": "candidate", "status": "unreviewed"}
++                for k, label in sorted(item["labels"].items()) if k not in existing]
++        method["vocabulary"] = rows + method["vocabulary"]
++    # Insert before the reviewed rows, so JSON's commas stay on their original lines.
++    updated["classifiers"] = new_methods + updated["classifiers"]
+     validate_policy(updated)
+     return updated, unresolved
+ 
+ 
++def _inventory_insertion(source, sequence, rows, *, json_layout):
++    """Return a source insertion for the sequence, keeping existing row text."""
++    mark = sequence.start_mark
++    newline = "\r\n" if "\r\n" in source else "\n"
++    if not sequence.flow_style:
++        if sequence.value[0].flow_style:
++            lines = ["- " + yaml.safe_dump(row, default_flow_style=True, sort_keys=False,
++                                          allow_unicode=True, width=float("inf")).strip() for row in rows]
++        else:
++            lines = yaml.safe_dump(rows, sort_keys=False, allow_unicode=True).splitlines()
++        return mark.index - mark.column, "".join(" " * mark.column + line + newline for line in lines)
++
++    start = mark.index + 1
++    if not json_layout:
++        entries = [yaml.safe_dump(row, default_flow_style=True, sort_keys=False,
++                                  allow_unicode=True, width=float("inf")).strip() for row in rows]
++        return start, ", ".join(entries) + (", " if sequence.value else "")
++    if sequence.value and sequence.value[0].start_mark.line == mark.line:
++        return start, ", ".join(json.dumps(row, ensure_ascii=False) for row in rows) + ", "
++    if sequence.value:
++        first = sequence.value[0].start_mark
++        index, indent = first.index - first.column, first.column
++    else:
++        line = source[mark.index - mark.column:mark.index]
++        indent = len(line) - len(line.lstrip()) + 2
++        index = start
++    encoded = json.dumps(rows, ensure_ascii=False, indent=2).splitlines()[1:-1]
++    addition = newline.join(" " * (indent - 2) + line for line in encoded)
++    if sequence.value:
++        return index, addition + "," + newline
++    return index, newline + addition + newline + " " * (indent - 2)
++
++
++def render_inventory(path, policy, updated):
++    """Render additive audit changes while retaining headers, layout and aliases."""
++    source = path.read_bytes().decode("utf-8")
++    if policy == updated:
++        return source
++
++    def child(mapping, key):
++        return next(value for name, value in mapping.value if name.value == key)
++
++    document = yaml.compose(source, Loader=yaml.SafeLoader)
++    sequence = child(document, "classifiers")
++    before, after = policy["classifiers"], updated["classifiers"]
++    added_methods = len(after) - len(before)
++    insertions = []
++    if added_methods > 0:
++        insertions.append(_inventory_insertion(source, sequence, after[:added_methods],
++                                               json_layout=document.flow_style))
++    for node, old, new in zip(sequence.value, before, after[max(added_methods, 0):], strict=False):
++        added_labels = len(new["vocabulary"]) - len(old["vocabulary"])
++        if added_labels > 0:
++            insertions.append(_inventory_insertion(source, child(node, "vocabulary"),
++                                                   new["vocabulary"][:added_labels],
++                                                   json_layout=document.flow_style))
++    for index, addition in sorted(insertions, reverse=True):
++        source = source[:index] + addition + source[index:]
++    if safe_load_yaml(source, source=path) != updated:
++        raise ValueError(f"{path}: classifier audit can only insert new inventory entries")
++    return source
++
++
+ def sherlock_catalogue_findings(origin, payloads, providers_root=PROVIDERS_ROOT):
+     """Report native catalogue drift separately from classifier inventories."""
+     path = providers_root / "lasair" / origin / "mappings.yaml"
+@@ -845,8 +912,7 @@ def main(argv=None):
+         result, updated = collect(policy, **({"pending": pending[pair]} if pair in pending else {}))
+         results[pair] = result
+         if updated != policy:
+-            import yaml
+-            changes[path.relative_to(ROOT).as_posix()] = yaml.safe_dump(updated, sort_keys=False, allow_unicode=True)
++            changes[path.relative_to(ROOT).as_posix()] = render_inventory(path, policy, updated)
+     report = render(results)
+     notice = leap_second_notice()
+     if notice:
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index 240d504..8abe884 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -1,6 +1,7 @@
+ """Classifier audit contracts: frozen responses and fake transports/publication only."""
+ from copy import deepcopy
+ from datetime import date, datetime, timedelta, timezone
++from difflib import SequenceMatcher
+ import json
+ from pathlib import Path
+ from types import SimpleNamespace
+@@ -87,8 +88,8 @@ def test_new_antares_model_with_three_labels_suggested_without_changing_headline
+     assert any("possible headline for antares/ztf" in f for f in result["findings"])
+     updated, unresolved = audit.candidate_policy(policy, result["additions"])
+     assert not unresolved and updated["headline"] == []
+-    assert policy["classifiers"] == updated["classifiers"][:-1]
+-    assert all(row["status"] == "unreviewed" and row["codes"] is None for row in updated["classifiers"][-1]["vocabulary"])
++    assert policy["classifiers"] == updated["classifiers"][1:]
++    assert all(row["status"] == "unreviewed" and row["codes"] is None for row in updated["classifiers"][0]["vocabulary"])
+ 
+ 
+ def test_unknown_kind_is_reported_for_manual_review_safe_labels_still_drafted():
+@@ -108,7 +109,7 @@ def test_unknown_kind_is_reported_for_manual_review_safe_labels_still_drafted():
+     assert audit.candidate_policy(updated, again["additions"])[1] == ["mystery"]
+     report = audit.render({"antares/ztf": {**again, "coverage": "probe-only"}})
+     assert "### Headline suggestions" in report and "kind unknown, needs review" in report
+-    assert updated["classifiers"][0]["vocabulary"][-1]["status"] == "unreviewed"
++    assert updated["classifiers"][0]["vocabulary"][0]["status"] == "unreviewed"
+     assert policy == snapshot
+ 
+ 
+@@ -162,10 +163,58 @@ def test_new_labels_never_change_reviewed_rows_sentinels_versions_or_selection()
+     assert not unresolved and updated["headline"] == policy["headline"]
+     for before, after in zip(policy["classifiers"], updated["classifiers"]):
+         assert {k:v for k,v in before.items() if k != "vocabulary"} == {k:v for k,v in after.items() if k != "vocabulary"}
+-        assert after["vocabulary"][:len(before["vocabulary"])] == before["vocabulary"]
++        assert [row for row in after["vocabulary"] if row["label"] != "new label"] == before["vocabulary"]
+     assert policy == snapshot
+ 
+ 
++@pytest.mark.parametrize("path", sorted(audit.PROVIDERS_ROOT.glob("*/*/classifiers.yaml")),
++                         ids=lambda path: f"{path.parent.parent.name}/{path.parent.name}")
++def test_classifier_inventory_noop_round_trip_is_byte_identical(path):
++    policy = load_policy(path.parent.parent.name, path.parent.name)
++    updated, unresolved = audit.candidate_policy(policy, {})
++    assert not unresolved
++    assert audit.render_inventory(path, policy, updated).encode("utf-8") == path.read_bytes()
++
++
++@pytest.mark.parametrize("broker,producer,label", [
++    ("antares", "tags", "lantern_xgboost_t2.0.7_c0.95"),
++    ("alerce", "stamp_classifier", "Future label: #1"),
++])
++def test_classifier_inventory_drift_inserts_only_new_lines(broker, producer, label):
++    path = audit.PROVIDERS_ROOT / broker / "ztf" / "classifiers.yaml"
++    policy = load_policy(broker, "ztf")
++    updated, unresolved = audit.candidate_policy(policy, observed(producer, (label,)))
++    assert not unresolved
++    source, rendered = path.read_text(), audit.render_inventory(path, policy, updated)
++    after = yaml.safe_load(rendered)
++    assert after == updated
++    diffs = SequenceMatcher(None, source.splitlines(), rendered.splitlines(), autojunk=False).get_opcodes()
++    assert [tag for tag, *_ in diffs if tag != "equal"] == ["insert"]
++    assert label in rendered
++    if broker == "alerce":
++        classifiers = {method["producer"]: method for method in after["classifiers"]}
++        assert classifiers["stamp_classifier"]["vocabulary"][1] is classifiers["lc_classifier"]["vocabulary"][0]
++    else:
++        assert json.loads(rendered.split("\n", 1)[1]) == after
++
++
++@pytest.mark.parametrize("broker,producer", [("antares", "desoto"), ("alerce", "stamp_classifier")])
++def test_classifier_inventory_can_add_a_method_and_extend_an_existing_one(broker, producer):
++    path = audit.PROVIDERS_ROOT / broker / "ztf" / "classifiers.yaml"
++    policy = load_policy(broker, "ztf")
++    additions = {**observed(producer, ("new label",)), **observed("new_method", (17,), kind="model")}
++    updated, unresolved = audit.candidate_policy(policy, additions)
++    assert not unresolved
++    assert yaml.safe_load(audit.render_inventory(path, policy, updated)) == updated
++
++
++def test_classifier_inventory_rejects_nonadditive_edits():
++    path = audit.PROVIDERS_ROOT / "antares/ztf/classifiers.yaml"
++    policy = load_policy("antares", "ztf")
++    with pytest.raises(ValueError, match="only insert"):
++        audit.render_inventory(path, policy, {**policy, "mapping_version": "invalid"})
++
++
+ def test_probe_reader_preserves_numeric_label_types_and_detects_new_fink_sources():
+     values = audit.observe_probe("fink", "lsst", [{"f:clf_cats_class":11,"f:clf_brandNew_score":0.8}], audit.mapping_outputs("fink", "lsst"))
+     assert values["cats"]["labels"] == {"11":11}
+@@ -464,7 +513,7 @@ def test_unresolved_only_issue_is_created_without_branch_or_pr(monkeypatch):
+ def test_drift_dry_run_writes_report_without_publication(monkeypatch,capsys):
+     def collect(policy):
+         result={"coverage":"offline", "findings":["kind unknown, needs review"]}
+-        return result,{**policy,"note":"safe synthetic amendment"}
++        return result, audit.candidate_policy(policy, observed("synthetic", ("Other",), kind="model"))[0]
+     monkeypatch.setattr(audit,"collect",collect)
+     monkeypatch.setattr(audit,"publish",lambda *a,**k:pytest.fail("dry run wrote to GitHub"))
+     assert audit.main(["--dry-run"])==0
