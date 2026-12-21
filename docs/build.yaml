@@ -97,6 +97,11 @@ documents:
     title: Provider field coverage
     group: Data and semantics
     summary: Per-pair evidence for what each broker delivers and how it is mapped.
+  - source: docs/unmapped_fields.md
+    output: unmapped-fields.html
+    title: Unmapped broker fields
+    group: Data and semantics
+    summary: Every broker field that is not mapped, with the reason, and the open questions that keep fields unmapped.
   - source: docs/recipe_runtime.md
     output: recipe-runtime.html
     title: Recipe runtime
