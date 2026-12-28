@@ -17,8 +17,20 @@ from alertissimo.data_layer.runtime.record_builder import (
 from alertissimo.data_layer.runtime.classification_headline import (
     classification_derived_reference, is_headline_record, materialize_headlines, materialize_native_classifications,
 )
-from alertissimo.orchestration.ir import (
-    ConfirmStep, DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, LightcurveStep, SearchStep, Step, and_predicates,
+from alertissimo.orchestration.ir.legacy import (
+    ConfirmStep,
+    DeriveStep,
+    FilterStep,
+    GetClassificationStep,
+    GetStep,
+    LookupStep,
+    MatchStep,
+    LightcurveStep,
+    SearchStep,
+    Step,
+)
+from alertissimo.orchestration.ir.predicates import (
+    and_predicates,
 )
 from alertissimo.orchestration.ir.predicates import (
     Predicate, contains_collection_predicate, contains_container_reference, iter_semantic_references,
@@ -259,7 +271,7 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
 
 def summary_completion_ids(step, plan, source, graph):
     """Keep only objects missing a summary field this call can provide."""
-    from alertissimo.orchestration.ir import ExistsPredicate
+    from alertissimo.orchestration.ir.predicates import ExistsPredicate
     from alertissimo.orchestration.validation import predicate_material_gaps
 
     fields = graph.fields_for_endpoint(plan.broker, plan.origin, plan.endpoint, semantic_record_noun="summary")

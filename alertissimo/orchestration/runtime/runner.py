@@ -17,7 +17,13 @@ from alertissimo.orchestration.binding.models import (
     BoundEndpointCall,
     StepBindingResult,
 )
-from alertissimo.orchestration.ir.models import ConfirmStep, DeriveStep, GetStep, MatchStep, SearchStep
+from alertissimo.orchestration.ir.legacy import (
+    ConfirmStep,
+    DeriveStep,
+    GetStep,
+    MatchStep,
+    SearchStep,
+)
 
 from .models import EndpointPlan, StepRun, StepRunState, WorkflowRun
 

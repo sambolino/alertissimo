@@ -18,8 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, m
 
 from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
 
-
-NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+from .operations import Bound, Cone, NonEmptyStr, Region, SkyMap, Source, Subject
 
 
 class PredicateModel(BaseModel):
@@ -153,8 +152,14 @@ class AggregateOperand(PredicateModel):
         return self
 
 
+class Expression(PredicateModel):
+    kind: Literal["expression"] = "expression"
+    operator: Literal["plus", "minus", "times", "divide"]
+    operands: Annotated[tuple["PredicateOperand", ...], Field(min_length=2)]
+
+
 PredicateOperand: TypeAlias = Annotated[
-    SemanticReference | ElementReference | PredicateLiteral | AggregateOperand,
+    SemanticReference | ElementReference | PredicateLiteral | AggregateOperand | Expression,
     Field(discriminator="kind"),
 ]
 
@@ -220,12 +225,24 @@ class BooleanPredicate(PredicateModel):
 class QuantifierPredicate(PredicateModel):
     kind: Literal["quantifier"] = "quantifier"
     quantifier: Literal["any", "every"]
-    parameter: Literal["band", "filter", "output"] | tuple[Literal["positive"], Literal["reference"]]
+    parameter: Literal["band", "filter", "output"] | tuple[Literal["positive"], Literal["reference"]] | None = None
+    subject: Subject | None = None
     values: tuple[NonEmptyStr, ...] | None = None
     operand: "Predicate"
 
+    @model_serializer(mode="wrap")
+    def serialize_quantifier(self, handler):
+        data = handler(self)
+        data.pop("parameter" if self.subject is not None else "subject", None)
+        return data
+
     @model_validator(mode="after")
     def explicit_domain(self):
+        if (self.parameter is None) == (self.subject is None):
+            raise ValueError("quantifier must select a parameter or a subject")
+        if self.subject is not None and (self.subject.grain != "measurement"
+                                         or self.subject.element is not None or self.values is not None):
+            raise ValueError("subject quantifier needs a measurement subject and takes no explicit domain")
         if isinstance(self.parameter, tuple) and self.values is not None:
             raise ValueError("contest quantifiers use delivered pairs and do not take an explicit domain")
         if self.values is not None and (not self.values or len(set(self.values)) != len(self.values)):
@@ -233,16 +250,89 @@ class QuantifierPredicate(PredicateModel):
         return self
 
 
+class TemporalRelation(PredicateModel):
+    kind: Literal["temporal"] = "temporal"
+    subject: Subject
+    start: Bound | None = None
+    end: Bound | None = None
+
+    @model_validator(mode="after")
+    def validate_bounds(self) -> TemporalRelation:
+        if self.start is None and self.end is None:
+            raise ValueError("a temporal relation needs at least one bound")
+        if self.start is not None and self.end is not None:
+            if self.start.anchor == self.end.anchor:
+                reversed_bounds = self.start.offset > self.end.offset
+            elif self.start.anchor.at is not None and self.end.anchor.at is not None:
+                reversed_bounds = self.start.anchor.at - self.end.anchor.at > self.end.offset - self.start.offset
+            else:
+                reversed_bounds = False
+            if reversed_bounds:
+                raise ValueError("temporal start must be before or equal to end")
+        return self
+
+
+class SpatialRelation(PredicateModel):
+    kind: Literal["spatial"] = "spatial"
+    subject: Subject
+    region: Region
+
+
+class NativeQuery(PredicateModel):
+    kind: Literal["native"] = "native"
+    form: Literal["query", "topic"]
+    text: NonEmptyStr
+    source: Source
+
+
 Predicate: TypeAlias = Annotated[
-    ComparisonPredicate | BooleanPredicate | NotPredicate | ExistsPredicate | QuantifierPredicate,
+    ComparisonPredicate | BooleanPredicate | NotPredicate | ExistsPredicate | QuantifierPredicate
+    | TemporalRelation | SpatialRelation | NativeQuery,
     Field(discriminator="kind"),
 ]
 
 AggregateOperand.model_rebuild()
+Expression.model_rebuild()
 ComparisonPredicate.model_rebuild()
 NotPredicate.model_rebuild()
 BooleanPredicate.model_rebuild()
 QuantifierPredicate.model_rebuild()
+
+
+def predicate_children(node):
+    """Yield immediate children of a predicate or operand."""
+    if isinstance(node, (BooleanPredicate, Expression)):
+        yield from node.operands
+    elif isinstance(node, (QuantifierPredicate, NotPredicate)):
+        yield node.operand
+    elif isinstance(node, ComparisonPredicate):
+        yield node.left
+        yield node.right
+    elif isinstance(node, AggregateOperand) and node.condition is not None:
+        yield node.condition
+
+
+def require_legacy_predicate(node):
+    if isinstance(node, (TemporalRelation, SpatialRelation, NativeQuery, Expression)) or (
+        isinstance(node, QuantifierPredicate) and node.subject is not None
+    ):
+        raise ValueError("operation predicates require IR version 46")
+    for child in predicate_children(node):
+        require_legacy_predicate(child)
+
+
+def relation_subjects(node):
+    if isinstance(node, TemporalRelation):
+        yield node.subject
+        for bound in (node.start, node.end):
+            if bound is not None and bound.anchor.of is not None:
+                yield bound.anchor.of
+    elif isinstance(node, SpatialRelation):
+        yield node.subject
+        if isinstance(node.region, SkyMap):
+            yield node.region.of
+        elif isinstance(node.region, Cone) and isinstance(node.region.center, Subject):
+            yield node.region.center
 
 
 def _positive_references(predicate: Predicate | None) -> tuple[SemanticReference, ...]:
@@ -301,6 +391,9 @@ def iter_semantic_references(predicate: Predicate, _collection: SemanticReferenc
         elif isinstance(value, ElementReference) and _collection is not None:
             path = ".".join(p for p in (_collection.field_path, value.field_path) if p)
             yield _collection.model_copy(update={"field_path": path})
+        elif isinstance(value, Expression):
+            for child in value.operands:
+                yield from reference(child)
         elif isinstance(value, AggregateOperand):
             yield value.reference
             if value.condition is not None:
@@ -327,7 +420,7 @@ def contains_collection_predicate(predicate) -> bool:
         return contains_collection_predicate(predicate.reference)
     if isinstance(predicate, NotPredicate):
         return contains_collection_predicate(predicate.operand)
-    if isinstance(predicate, BooleanPredicate):
+    if isinstance(predicate, (BooleanPredicate, Expression)):
         return any(contains_collection_predicate(item) for item in predicate.operands)
     return False
 
@@ -348,7 +441,7 @@ def _iter_predicate_operands(predicate):
         if isinstance(predicate, QuantifierPredicate):
             yield predicate
         yield from _iter_predicate_operands(predicate.operand)
-    elif isinstance(predicate, BooleanPredicate):
+    elif isinstance(predicate, (BooleanPredicate, Expression)):
         for child in predicate.operands:
             yield from _iter_predicate_operands(child)
 
@@ -489,6 +582,9 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
 
     def visit(node, bound=frozenset(), collection=None):
         if isinstance(node, QuantifierPredicate):
+            if node.subject is not None:
+                visit(node.operand, bound, collection)
+                return
             names = node.parameter if isinstance(node.parameter, tuple) else ("band" if node.parameter == "filter" else node.parameter,)
             if shadowed := bound.intersection(names):
                 raise ValueError(f"quantifier parameter {sorted(shadowed)[0]!r} shadows an enclosing quantifier")
@@ -595,7 +691,7 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
             visit(node.reference, bound, collection)
         elif isinstance(node, NotPredicate):
             visit(node.operand, bound, collection)
-        elif isinstance(node, BooleanPredicate):
+        elif isinstance(node, (BooleanPredicate, Expression)):
             for child in node.operands:
                 visit(child, bound, collection)
 
@@ -603,6 +699,7 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
 
 
 __all__ = [
+    "Expression", "NativeQuery", "SpatialRelation", "TemporalRelation",
     "AggregateOperand", "ElementReference", "QuantifierPredicate",
     "contains_collection_predicate", "contains_container_reference", "validate_collection_predicate",
     "iter_aggregate_operands", "validate_collection_selectors",

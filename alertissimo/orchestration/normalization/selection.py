@@ -5,7 +5,8 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 
-from alertissimo.orchestration.ir import LookupStep, SearchStep, Step, WorkflowIR
+from alertissimo.orchestration.ir.legacy import LookupStep, SearchStep, Step
+from alertissimo.orchestration.ir.models import WorkflowIR
 from alertissimo.orchestration.runtime.models import StepRun
 
 from .models import StepPortfolioResult, summary_object_identity

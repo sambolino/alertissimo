@@ -155,3 +155,23 @@ def test_filter_cannot_be_the_first_turn_without_an_active_workflow(monkeypatch)
         api.execute_dsl(CONTINUATION, executor=executor)
 
     assert not executor.calls
+
+
+def test_v46_load_does_not_replace_active_workflow_or_change_its_receipt():
+    from alertissimo.orchestration.ir import WorkflowIRV46
+    from alertissimo.orchestration.runtime.models import WorkflowRun
+
+    executor = _executor()
+    first = api.execute_dsl(FIRST_PASS, executor=executor)
+    original = first.run.model_dump_json()
+    saved = first.workflow.model_dump_json()
+
+    upgraded = WorkflowIRV46.model_validate_json(saved)
+
+    assert [step.op for step in upgraded.steps] == ["population", "get_lightcurve"]
+    assert api._active_workflow is first.staged
+    assert first.run.model_dump_json() == original
+    assert WorkflowRun.model_validate_json(original).model_dump_json() == original
+    second = api.execute_dsl(CONTINUATION, executor=executor)
+    assert second.workflow.steps[:len(first.workflow.steps)] == first.workflow.steps
+    assert second.portfolios and len(executor.calls) == 4

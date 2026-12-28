@@ -1,20 +1,32 @@
 """Public orchestration intermediate-representation models."""
 
-from .models import (
+from .legacy import (
     ActionStep, AggregateStep, AnalyzeStep, ClassifyStep, ColorColorStep,
     ColorMagnitudeStep, CompareStep, ConeSearchStep, ConfirmStep, DeriveStep,
     ExportStep, FilterStep, FollowupRequestStep, GetClassificationStep,
     GetCrossmatchStep, GetCutoutStep, GetDataProductStep, GetForcedPhotometryStep,
     GetLightcurveStep, GetMeasurementStep, GetSummaryStep, GetSpectrumStep, GetStep, LightcurveStep, LookupStep,
     MatchStep, MethodAnalysisStep, MonitorStep, NotifyStep, ProviderSelection, SearchSelection,
-    SearchStep, SemanticSearchStep, Source, SqlQueryStep, Step, StepUnion,
-    TargetKind, TargetSelector, TimeContext, UtilityScoreStep, WorkflowIR,
+    SearchStep, SemanticSearchStep, SqlQueryStep, Step, StepUnion,
+    TimeContext, UtilityScoreStep,
+)
+from .models import WorkflowIR, WorkflowIRV46
+from .operations import (
+    Binding, Bound, Cone, Instant, Position, Quantity, Region, SkyMap, Source,
+    Subject, TargetKind, TargetSelector,
+)
+from .steps import (
+    DeriveColorColorStep, DeriveColorMagnitudeStep, DeriveLightcurveStep,
+    EnrichStep, PruneStep, RecencyStep, RetrieveClassificationStep,
+    RetrieveCrossmatchStep, RetrieveCutoutStep, RetrieveDataProductStep,
+    RetrieveForcedPhotometryStep, RetrieveLightcurveStep, RetrieveMeasurementStep,
+    RetrievePopulationStep, RetrieveSpectrumStep, RetrieveStep, RetrieveSummaryStep,
 )
 from .predicates import (
     AggregateOperand, ElementReference, QuantifierPredicate,
     BooleanPredicate,
     ComparisonPredicate,
-    ExistsPredicate,
+    ExistsPredicate, Expression, NativeQuery, SpatialRelation, TemporalRelation,
     NotPredicate,
     Predicate,
     PredicateLiteral,
@@ -25,6 +37,14 @@ from .predicates import (
 )
 
 __all__ = [
+    "Binding", "Bound", "Cone", "Instant", "Position", "Quantity", "Region",
+    "SkyMap", "Subject", "Expression", "NativeQuery", "SpatialRelation", "TemporalRelation",
+    "DeriveColorColorStep", "DeriveColorMagnitudeStep", "DeriveLightcurveStep",
+    "EnrichStep", "PruneStep", "RecencyStep", "RetrieveClassificationStep",
+    "RetrieveCrossmatchStep", "RetrieveCutoutStep", "RetrieveDataProductStep",
+    "RetrieveForcedPhotometryStep", "RetrieveLightcurveStep", "RetrieveMeasurementStep",
+    "RetrievePopulationStep", "RetrieveSpectrumStep", "RetrieveStep", "RetrieveSummaryStep",
+    "WorkflowIRV46",
     "AggregateOperand", "ElementReference", "QuantifierPredicate",
     "ActionStep", "AggregateStep", "AnalyzeStep", "BooleanPredicate",
     "ClassifyStep", "ColorColorStep", "ColorMagnitudeStep", "CompareStep",

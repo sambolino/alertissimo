@@ -19,7 +19,7 @@ from alertissimo.data_layer.representations import (
     SemanticRecord,
 )
 from alertissimo.data_layer.semantic_model import validate_portfolio_against_semantic_model
-from alertissimo.orchestration.ir import (
+from alertissimo.orchestration.ir.legacy import (
     ColorColorStep,
     ColorMagnitudeStep,
     ConeSearchStep,

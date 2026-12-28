@@ -958,3 +958,130 @@ def test_only_continuations_with_unit_literals_upgrade_a_version_42_workflow():
     assert extended.steps[-1].predicate.right.value == pytest.approx(0.1)
     with pytest.raises(ValidationError, match="unit literals require dsl_version 43"):
         WorkflowIR.model_validate({**extended.model_dump(), "dsl_version": 42})
+
+
+def test_v46_load_migrates_legacy_stage_order_and_reindexes_evidence():
+    from alertissimo.orchestration.ir import WorkflowIRV46
+    from alertissimo.orchestration.ir.steps import EnrichStep
+
+    condition = {"kind": "exists", "reference": {
+        "kind": "reference", "semantic_type": "summary", "field_path": "time.last_mjd",
+    }}
+    raw = {
+        "dsl_version": 45,
+        "steps": [
+            {"op": "lookup", "target": {"ids": ["ZTF1"], "kind": "object"}, "selection": {"latest": 5}},
+            {"op": "get_summary", "evidence_for": 2},
+            {"op": "filter", "predicate": condition},
+            {"op": "cone_search", "semantic_type": "summary", "ra": 42, "dec": -15, "radius": 2,
+             "sources": [{"broker": "lasair", "origin": "ztf"}],
+             "time_context": {"mode": "first", "window": "P7D", "relative_to": "now"},
+             "selection": {"latest": 10, "after_step": 4}},
+            {"op": "filter", "predicate": condition},
+        ],
+    }
+    before = json.dumps(raw)
+    upgraded = WorkflowIRV46.model_validate_json(before)
+    assert upgraded.dsl_version == 46
+    assert [step.op for step in upgraded.steps] == [
+        "population", "latest", "get_summary", "prune", "population", "prune", "latest",
+    ]
+    assert upgraded.steps[1].count == 5 and upgraded.steps[-1].count == 10
+    assert isinstance(upgraded.steps[2], EnrichStep)
+    assert upgraded.steps[2].evidence_for == 3
+    spatial, temporal = upgraded.steps[4].where.operands
+    assert spatial.region.center.ra == 42
+    assert spatial.region.radius.unit == "arcsec"
+    assert temporal.subject.element == "first"
+    assert temporal.start.anchor.kind == "now"
+    assert temporal.start.offset.days == -7
+    assert temporal.end.offset.total_seconds() == 0
+    assert json.dumps(raw) == before
+    adapter = TypeAdapter(list[WorkflowIRV46])
+    assert adapter.validate_python([raw, upgraded.model_dump()]) == [upgraded, upgraded]
+    assert WorkflowIRV46.model_validate_json(upgraded.model_dump_json()) == upgraded
+
+
+def test_v46_load_preserves_native_text_temporal_intent_and_match_geometry():
+    from alertissimo.orchestration.ir import WorkflowIRV46
+
+    native = "  SELECT objects.objectId\nFROM objects   "
+    raw = {"dsl_version": 45, "steps": [
+        {"op": "sql_query", "semantic_type": "summary", "query": native,
+         "sources": [{"broker": "lasair", "origin": "ztf"}]},
+        {"op": "match", "sources": [{"broker": "lasair", "origin": "lsst"}],
+         "params": {"candidate_origins": ["ztf"], "counterpart_origin": "lsst",
+                    "predicate": "position inside 1arcmin"}},
+        {"op": "lightcurve", "bands": ["g"], "time_context": {
+            "start_time": "2026-12-12T00:00:00Z", "end_time": "2026-12-17T00:00:00Z",
+        }},
+        {"op": "analyze", "method": "periodicity", "params": {"period_min": 1},
+         "time_context": {"window": "P7D", "relative_to": "now"}},
+        {"op": "get_crossmatch", "catalog": "ned"},
+    ]}
+    workflow = WorkflowIRV46.model_validate(raw)
+    population, counterparts, match, derive, analysis, crossmatch = workflow.steps
+    assert population.where.text == native
+    assert population.where.source == population.sources[0]
+    assert counterparts.where is None and counterparts.sources[0].origin == "lsst"
+    assert [binding.set for binding in match.bindings] == [population.name, counterparts.name]
+    assert match.where.region.center.set == match.bindings[0].alias
+    assert match.where.region.radius.value == 60
+    assert derive.bands == ["g"] and derive.window.start.anchor.at.day == 12
+    assert analysis.method == "periodicity" and analysis.window.start.offset.days == -7
+    assert crossmatch.catalog == "ned"
+
+
+@pytest.mark.parametrize("step,field", [
+    ({"op": "semantic_search", "semantic_type": "summary", "criteria": {"tag": True}}, "criteria"),
+    ({"op": "semantic_search", "semantic_type": "summary", "time_context": {"offset": "P1D"}}, "offset"),
+    ({"op": "semantic_search", "semantic_type": "summary", "time_context": {"sampling": "daily"}}, "sampling"),
+    ({"op": "cone_search", "semantic_type": "summary", "ra": 1, "dec": 2, "radius": 3, "magnitude_limit": 18},
+     "magnitude_limit"),
+    ({"op": "get_lightcurve", "time_context": {}}, "time_context"),
+    ({"op": "monitor", "time_context": {}}, "time_context"),
+    ({"op": "monitor", "stream": "alerts"}, "stream"),
+    ({"op": "filter", "sources": [{"broker": "lasair"}]}, "FilterStep.sources"),
+])
+def test_v46_migration_names_fields_with_no_translation(step, field):
+    from alertissimo.orchestration.ir import WorkflowIRV46
+
+    raw = {"dsl_version": 45, "steps": [step]}
+    assert WorkflowIR.model_validate(raw).dsl_version == 45
+    with pytest.raises(ValidationError, match=field):
+        WorkflowIRV46.model_validate(raw)
+
+
+def test_v46_load_preserves_earlier_refusals_and_refuses_future_versions():
+    from alertissimo.orchestration.ir import WorkflowIRV46
+
+    with pytest.raises(ValidationError, match="newer than supported version 46"):
+        WorkflowIRV46.model_validate({"dsl_version": 47, "steps": []})
+    with pytest.raises(ValidationError, match="summary retrieval requires version 37"):
+        WorkflowIRV46.model_validate({"dsl_version": 36, "steps": [{"op": "get_summary"}]})
+    with pytest.raises(ValidationError, match="operation predicates require IR version 46"):
+        WorkflowIR.model_validate({"dsl_version": 45, "steps": [{
+            "op": "filter", "predicate": {
+                "kind": "temporal", "subject": {"grain": "object"}, "start": {"anchor": {"kind": "now"}},
+            },
+        }]})
+
+
+def test_v46_load_wraps_detection_windows_and_preserves_batch_monitor_settings():
+    from alertissimo.orchestration.ir import WorkflowIRV46
+
+    source = {"broker": "lasair", "origin": "ztf"}
+    raw = {"dsl_version": 45, "steps": [
+        {"op": "semantic_search", "semantic_type": "summary", "sources": [source],
+         "provider_selection": {"kind": "topic", "text": "transients", "broker": "lasair"},
+         "time_context": {"window": "P1D", "relative_to": "now"}},
+        {"op": "monitor", "sources": [source], "mode": "batch", "interval": "PT1H"},
+    ]}
+    workflow = WorkflowIRV46.model_validate(raw)
+    population, monitor = workflow.steps
+    window, native = population.where.operands
+    assert window.quantifier == "any" and window.subject.grain == "measurement"
+    assert window.operand.subject == window.subject
+    assert native.form == "topic" and native.text == "transients"
+    assert monitor.mode == "batch" and monitor.interval.total_seconds() == 3600
+    assert WorkflowIRV46.model_validate_json(workflow.model_dump_json()) == workflow

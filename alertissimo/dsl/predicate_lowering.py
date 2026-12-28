@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from alertissimo.orchestration.ir import (
+from alertissimo.orchestration.ir.predicates import (
     BooleanPredicate,
     ComparisonPredicate,
     ExistsPredicate,

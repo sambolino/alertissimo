@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
-from alertissimo.orchestration.ir.models import ProviderSelection
+from alertissimo.orchestration.ir.legacy import ProviderSelection
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
 from .expression import ExpressionParseError, parse_expression

@@ -331,3 +331,101 @@ def test_version_six_runtime_refuses_version_seven_producer_workflow(monkeypatch
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 6)
     with pytest.raises(ValidationError, match="newer than supported"):
         WorkflowIR.model_validate_json(saved)
+
+
+def test_v46_retrieval_owns_sources_and_confirmation_owns_voices():
+    from alertissimo.orchestration.ir import steps
+
+    source = Source(broker="lasair", origin="ztf")
+    voice = Source(broker="fink", origin="ztf", producer="supernnova")
+    population = steps.RetrievePopulationStep(
+        sources=[source],
+        target=TargetSelector(ids=["ZTF1"], kind="object"),
+        where={"kind": "native", "form": "query", "source": source, "text": "  SELECT *\nFROM objects "},
+    )
+    assert isinstance(population, steps.RetrieveStep)
+    assert population.where.text == "  SELECT *\nFROM objects "
+
+    confirm = steps.ConfirmStep(voices=[source, voice], required_agreement=2)
+    assert confirm.voices == [source, voice]
+    with pytest.raises(ValidationError, match="distinct voice count"):
+        steps.ConfirmStep(voices=[source, source], required_agreement=2)
+    with pytest.raises(ValidationError, match="extra"):
+        steps.ConfirmStep(voices=[source], sources=[source])
+    with pytest.raises(ValidationError, match="extra"):
+        steps.ExportStep(sources=[])
+    with pytest.raises(ValidationError, match="ConfirmStep voices"):
+        steps.RetrieveSummaryStep(sources=[voice])
+    with pytest.raises(ValidationError, match="sources, target and where"):
+        steps.RetrievePopulationStep()
+    with pytest.raises(ValidationError, match="target kind"):
+        steps.RetrievePopulationStep(target=TargetSelector(ids=["source"], kind="source"))
+    assert steps.RetrieveMeasurementStep(target=TargetSelector(ids=["source"], kind="source"))
+
+
+def test_v46_native_query_source_is_checked_inside_the_condition_tree():
+    from alertissimo.orchestration.ir import NativeQuery, RetrievePopulationStep
+    from alertissimo.orchestration.ir.predicates import NotPredicate
+
+    origin = Source(origin="ztf")
+    broker = Source(broker="lasair", origin="ztf")
+    other = Source(broker="fink", origin="ztf")
+    native = NativeQuery(form="topic", text="saved_filter", source=origin)
+    with pytest.raises(ValidationError, match="among the step's sources"):
+        RetrievePopulationStep(sources=[broker], where=NotPredicate(operand=native))
+    with pytest.raises(ValidationError, match="explicit broker"):
+        RetrievePopulationStep(sources=[origin, broker, other], where=NotPredicate(operand=native))
+
+
+def test_v46_operation_values_and_measurement_scope():
+    from alertissimo.orchestration.ir import Bound, Cone, Instant, Position, Quantity, SkyMap, Subject
+    from alertissimo.orchestration.ir import PruneStep, QuantifierPredicate, TemporalRelation
+
+    measurement = Subject(grain="measurement")
+    now = Bound(anchor=Instant(kind="now"))
+    relation = TemporalRelation(subject=measurement, end=now)
+    with pytest.raises(ValidationError, match="requires a quantifier"):
+        PruneStep(where=relation)
+    assert PruneStep(where=QuantifierPredicate(quantifier="any", subject=measurement, operand=relation))
+    assert PruneStep(where=TemporalRelation(subject=Subject(grain="measurement", element="last"), end=now))
+    with pytest.raises(ValidationError, match="measurement grain"):
+        Subject(grain="object", element="first")
+    with pytest.raises(ValidationError, match="at least one bound"):
+        TemporalRelation(subject=measurement)
+    with pytest.raises(ValidationError, match="timezone-aware"):
+        Instant(kind="at", at=datetime(2026, 12, 12))
+    with pytest.raises(ValidationError, match="Instant.of"):
+        Instant(kind="of")
+    with pytest.raises(ValidationError, match="Instant.at"):
+        Instant(kind="previous_run", at=datetime(2026, 12, 12, tzinfo=timezone.utc))
+    with pytest.raises(ValidationError, match="at most one"):
+        SkyMap(of=Subject(grain="object"), level=0.9, version="v1",
+               as_of=datetime(2026, 12, 12, tzinfo=timezone.utc))
+    with pytest.raises(ValidationError, match="angular quantity"):
+        Cone(center=Position(ra=40, dec=-30), radius=Quantity(value=1, unit="day"))
+
+
+def test_v46_match_binds_both_spatial_subjects_and_expression_round_trips():
+    from alertissimo.orchestration.ir import (
+        Binding, ComparisonPredicate, Cone, Expression, PredicateLiteral, Quantity,
+        SpatialRelation, Subject, WorkflowIRV46,
+    )
+    from alertissimo.orchestration.ir import steps
+
+    spatial = SpatialRelation(
+        subject=Subject(set="right", grain="object"),
+        region=Cone(center=Subject(set="left", grain="object"), radius=Quantity(value=1, unit="arcsec")),
+    )
+    left = Binding(set="population", alias="left", grain="object")
+    right = Binding(set="counterparts", alias="right", grain="object")
+    with pytest.raises(ValidationError, match="must name a binding"):
+        steps.MatchStep(bindings=[left, Binding(set="unrelated", grain="object")], where=spatial)
+    with pytest.raises(ValidationError, match="must be distinct"):
+        steps.MatchStep(bindings=[left, left], where=spatial)
+
+    one = PredicateLiteral(value=1)
+    two = PredicateLiteral(value=2)
+    expr = Expression(operator="plus", operands=[one, one])
+    prune = steps.PruneStep(where=ComparisonPredicate(operator="=", left=expr, right=two))
+    workflow = WorkflowIRV46(steps=[steps.MatchStep(bindings=[left, right], where=spatial), prune])
+    assert WorkflowIRV46.model_validate_json(workflow.model_dump_json()) == workflow

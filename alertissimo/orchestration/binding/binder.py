@@ -37,7 +37,7 @@ from alertissimo.data_layer.transforms.request import (
     transform_collection,
 )
 from alertissimo.data_layer.transforms.sql import conjoin_ordered_conditions
-from alertissimo.orchestration.ir.models import Step
+from alertissimo.orchestration.ir.legacy import Step
 from alertissimo.orchestration.runtime.models import (
     EndpointPlan,
     StepRunState,
@@ -564,7 +564,7 @@ def bind_endpoint_calls(
             "conflicts with explicit WorkflowIR value"
         )
     target_ids = runtime_ids if runtime_ids is not None else explicit_ids
-    from alertissimo.orchestration.ir.models import FilterStep
+    from alertissimo.orchestration.ir.legacy import FilterStep
     if isinstance(step, FilterStep) and step.provider_selection is not None:
         from alertissimo.data_layer.transforms.sql import intersect_native_condition
 

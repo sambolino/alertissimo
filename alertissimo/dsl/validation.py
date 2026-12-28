@@ -9,7 +9,7 @@ from functools import lru_cache
 import re
 from typing import Protocol
 
-from alertissimo.orchestration.ir import WorkflowIR
+from alertissimo.orchestration.ir.models import WorkflowIR
 
 from pydantic import BaseModel, ConfigDict
 
@@ -332,7 +332,7 @@ def extract_semantic_record_references(
 def resolve_order_reference(expression, surface, semantic_paths, *, base_workflow=None):
     """Resolve one scalar in the final material scope; never choose a broker."""
     from alertissimo.orchestration.results import ResultOrderSpec
-    from alertissimo.orchestration.ir import ConeSearchStep, GetStep, SearchStep, LookupStep
+    from alertissimo.orchestration.ir.legacy import ConeSearchStep, GetStep, SearchStep, LookupStep
     from alertissimo.orchestration.ir.predicates import cone_separation_reference
 
     key = ResultOrderSpec(expression=expression)
@@ -476,7 +476,12 @@ def _slash_feature_hint(expression, model, *, offset, origins, brokers, scoped_n
 def _condition_delivery(surface, base_workflow, model, graph):
     """Check declared availability before the planner proves physical routes."""
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
-    from alertissimo.orchestration.ir import ConeSearchStep, ExistsPredicate, GetLightcurveStep, LightcurveStep
+    from alertissimo.orchestration.ir.legacy import (
+        ConeSearchStep,
+        GetLightcurveStep,
+        LightcurveStep,
+    )
+    from alertissimo.orchestration.ir.predicates import ExistsPredicate
     from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
     from alertissimo.orchestration.ir.predicates import cone_separation_reference
     from alertissimo.orchestration.validation import _crossmatch_catalog_relation, predicate_material_gaps
@@ -723,7 +728,7 @@ def _validate_expression_paths(
                     message=f"output {output!r} is case-sensitive; did you mean {next(iter(suggestions))!r}?",
                 ))
     if delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
-        from alertissimo.orchestration.ir import SemanticReference
+        from alertissimo.orchestration.ir.predicates import SemanticReference
         seen = set()
         for ref in iter_references(resolved, include_collections=False):
             if ref.record_type is None:
@@ -736,7 +741,7 @@ def _validate_expression_paths(
                 if issue := delivery(reference, clause_index, scoped_brokers=scoped_brokers):
                     issues.append(issue)
     if collection_delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
-        from alertissimo.orchestration.ir import SemanticReference
+        from alertissimo.orchestration.ir.predicates import SemanticReference
         for ref in iter_references(resolved):
             if ref.record_type is None or ref.record_type == "summary":
                 continue
@@ -753,7 +758,7 @@ def _delivery_issues(surface: SurfaceScript):
     from email.headerregistry import Address
     from email.errors import HeaderParseError
     from alertissimo.data_layer.runtime.serialization import EXPORT_FORMATS
-    from alertissimo.orchestration.ir.models import Source
+    from alertissimo.orchestration.ir.operations import Source
     from alertissimo.orchestration.validation import provider_selection_issue
 
     def issue(code, message, index=None):
@@ -823,8 +828,8 @@ def validate_surface_semantics(
     issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
     delivery = _condition_delivery(surface, base_workflow, model, graph)
 
-    from alertissimo.orchestration.ir import GetLightcurveStep, LightcurveStep
-    from alertissimo.orchestration.ir.models import GetStep
+    from alertissimo.orchestration.ir.legacy import GetLightcurveStep, LightcurveStep
+    from alertissimo.orchestration.ir.legacy import GetStep
 
     def require_product(reference, index):
         noun = reference.semantic_type

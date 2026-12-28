@@ -11,7 +11,7 @@ from typing import Literal
 from lark import Lark, Transformer, UnexpectedInput, v_args
 from lark.exceptions import VisitError
 
-from alertissimo.orchestration.ir.models import ProviderSelection
+from alertissimo.orchestration.ir.legacy import ProviderSelection
 
 from .expression import ExpressionParseError, parse_expression, parse_initial_where
 

@@ -15,7 +15,8 @@ from dataclasses import replace
 from alertissimo.data_layer.representations import Portfolio
 from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, materialize_headlines
 from alertissimo.orchestration.ir.predicates import iter_semantic_references
-from alertissimo.orchestration.ir import ConfirmStep, Source
+from alertissimo.orchestration.ir.legacy import ConfirmStep
+from alertissimo.orchestration.ir.operations import Source
 from .capability import reviewed_classifier_voice, voice_predicate
 from alertissimo.orchestration.normalization.models import (
     StepPortfolioResult,
@@ -89,7 +90,7 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
     complete earlier classification recipe may settle either truth or unknown.
     No invented execution or derived negative classification is stored.
     """
-    from alertissimo.orchestration.ir import GetClassificationStep, FilterStep
+    from alertissimo.orchestration.ir.legacy import GetClassificationStep, FilterStep
     from alertissimo.orchestration.runtime import StepRunState
     from alertissimo.data_layer.runtime.record_builder import _bound_target_ids
     refs = plan.discovery_evidence_from

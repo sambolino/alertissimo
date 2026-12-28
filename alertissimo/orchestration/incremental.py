@@ -19,7 +19,7 @@ from typing import Any
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
 from alertissimo.data_layer.execution.models import OUTPUT_WARNING_PREFIXES
-from alertissimo.orchestration.ir import GetStep, MatchStep
+from alertissimo.orchestration.ir.legacy import GetStep, MatchStep
 from alertissimo.orchestration.pipeline import (
     EndpointExecutor,
     StagedWorkflowResult,

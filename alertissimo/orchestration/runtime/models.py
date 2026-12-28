@@ -8,7 +8,16 @@ from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
 
-from alertissimo.orchestration.ir.models import CLAUSE_CONDITION_VERSION, ConfirmStep, FilterStep, GetStep, LookupStep, MatchStep, SearchStep, Step, WorkflowIR
+from alertissimo.orchestration.ir.models import CLAUSE_CONDITION_VERSION, WorkflowIR
+from alertissimo.orchestration.ir.legacy import (
+    ConfirmStep,
+    FilterStep,
+    GetStep,
+    LookupStep,
+    MatchStep,
+    SearchStep,
+    Step,
+)
 from alertissimo.orchestration.ir.predicates import Predicate
 
 
