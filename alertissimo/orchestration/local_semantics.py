@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
 from alertissimo.orchestration.derivation import derive_step_portfolios
-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, ExportStep, FilterStep, MatchStep, LightcurveStep, NotifyStep
+from alertissimo.orchestration.ir.legacy import (
+    ConfirmStep,
+    DeriveStep,
+    ExportStep,
+    FilterStep,
+    MatchStep,
+    LightcurveStep,
+    NotifyStep,
+)
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import (
     StepPortfolioResult,

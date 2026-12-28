@@ -43,7 +43,7 @@ from alertissimo.orchestration.ir.predicates import (
     iter_semantic_references, predicate_requires_reference,
 )
 
-from .ir.models import (
+from .ir.legacy import (
     ActionStep,
     AnalyzeStep,
     ConeSearchStep,
@@ -66,10 +66,14 @@ from .ir.models import (
     MonitorStep,
     SemanticSearchStep,
     SearchStep,
-    Source,
     SqlQueryStep,
     Step,
+)
+from .ir.operations import (
+    Source,
     TargetSelector,
+)
+from .ir.models import (
     WorkflowIR,
 )
 
@@ -1823,7 +1827,7 @@ def classification_material_capabilities(
     still comes from validate_step_capabilities. Empty evidence means this proof
     cannot establish an owner for every requested source.
     """
-    from .ir import ExistsPredicate
+    from .ir.predicates import ExistsPredicate
 
     if step.target is not None or step.classifier is None or not step.sources:
         return ()

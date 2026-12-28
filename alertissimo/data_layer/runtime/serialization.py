@@ -185,7 +185,8 @@ def _export_path_values(fields, path):
 
 
 def _export_references(results):
-    from alertissimo.orchestration.ir import ConfirmStep, FilterStep, SearchStep, iter_semantic_references
+    from alertissimo.orchestration.ir.legacy import ConfirmStep, FilterStep, SearchStep
+    from alertissimo.orchestration.ir.predicates import iter_semantic_references
 
     references = set()
     for result in results:

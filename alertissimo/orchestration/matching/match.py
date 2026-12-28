@@ -16,7 +16,7 @@ from alertissimo.data_layer.representations import (
     SemanticEdge,
 )
 from alertissimo.data_layer.semantic_model import validate_portfolio_against_semantic_model
-from alertissimo.orchestration.ir import ConeSearchStep, MatchStep
+from alertissimo.orchestration.ir.legacy import ConeSearchStep, MatchStep
 from alertissimo.orchestration.normalization.models import (
     ExecutionPortfolioResult,
     StepPortfolioResult,

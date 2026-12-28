@@ -34,7 +34,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     build_capability_graph,
 )
-from alertissimo.orchestration.ir import ConeSearchStep
+from alertissimo.orchestration.ir.legacy import ConeSearchStep
 from alertissimo.orchestration.planner import PlanningError
 from alertissimo.orchestration.runtime import WorkflowExecutionError
 from alertissimo.ui_portfolios import (

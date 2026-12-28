@@ -277,7 +277,7 @@ class WorkflowPortfolioResult:
 
     def found_by(self, portfolio: Portfolio) -> tuple[str, ...]:
         """Brokers whose root discovery executions returned this exact survey/ID."""
-        from alertissimo.orchestration.ir import SearchStep, LookupStep
+        from alertissimo.orchestration.ir.legacy import SearchStep, LookupStep
         identity = summary_object_identity(portfolio)
         if identity is None:
             return ()

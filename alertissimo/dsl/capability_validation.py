@@ -22,7 +22,16 @@ from alertissimo.data_layer.runtime.capability_graph import (
     SemanticRecordCapability,
     build_capability_graph,
 )
-from alertissimo.orchestration.ir import ConfirmStep, GetClassificationStep, GetMeasurementStep, GetStep, GetSummaryStep, Predicate, Source, WorkflowIR
+from alertissimo.orchestration.ir.legacy import (
+    ConfirmStep,
+    GetClassificationStep,
+    GetMeasurementStep,
+    GetStep,
+    GetSummaryStep,
+)
+from alertissimo.orchestration.ir.predicates import Predicate
+from alertissimo.orchestration.ir.operations import Source
+from alertissimo.orchestration.ir.models import WorkflowIR
 from alertissimo.orchestration.validation import (
     _crossmatch_catalog_relation, classification_material_capabilities, collection_workflow_issues,
     predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
@@ -255,7 +264,7 @@ def _candidate_checks(
     # Import lazily: lowering calls this validator before building the workflow.
     # These helpers only construct IR; they never resolve or execute providers.
     from .lowering import SurfaceLoweringError, _candidate_sources, _lower_surface_intent, _lower_delivery
-    from alertissimo.orchestration.ir.models import SearchStep, TimeContext
+    from alertissimo.orchestration.ir.legacy import SearchStep, TimeContext
 
     try:
         step = _lower_surface_intent(surface, record_types=record_types, graph=graph, semantic_paths=semantic_paths).workflow.steps[0]
@@ -334,7 +343,7 @@ def _initial_material_gaps(
     constructing their Cartesian product. Predicate evaluation stays whole.
     """
     from .lowering import _first_filter_index, _lower_surface_intent
-    from alertissimo.orchestration.ir import FilterStep, GetClassificationStep
+    from alertissimo.orchestration.ir.legacy import FilterStep, GetClassificationStep
 
     initial = surface.model_copy(update={"clauses": surface.clauses[:_first_filter_index(surface)]})
     workflow = _lower_surface_intent(initial, record_types=record_types, graph=graph,
@@ -442,7 +451,7 @@ def _retrieval_requirement_checks(
     def material_gaps(item):
         if scheduled_predicate is None or item.status != "supported":
             return ()
-        from alertissimo.orchestration.ir import iter_semantic_references
+        from alertissimo.orchestration.ir.predicates import iter_semantic_references
         channels = {ref.channel for ref in iter_semantic_references(scheduled_predicate)
                     if ref.semantic_type == "classification"}
         if item.source is None or (None not in channels and item.source.broker not in channels):

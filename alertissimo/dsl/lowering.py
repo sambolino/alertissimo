@@ -19,9 +19,15 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph
 from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, headline_reference
 from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path, renamed_output_path
-from alertissimo.orchestration.ir.predicates import cone_separation_reference
-from alertissimo.orchestration.ir import (
+from alertissimo.orchestration.ir.predicates import (
     BooleanPredicate,
+    Predicate,
+    SemanticReference,
+    and_predicates,
+    cone_separation_reference,
+    iter_semantic_references,
+)
+from alertissimo.orchestration.ir.legacy import (
     ClassifyStep,
     ColorColorStep,
     ColorMagnitudeStep,
@@ -44,20 +50,17 @@ from alertissimo.orchestration.ir import (
     MatchStep,
     MonitorStep,
     NotifyStep,
-    Predicate,
     SearchSelection,
     SearchStep,
     SemanticSearchStep,
-    Source,
-    SemanticReference,
-    TargetSelector,
     TimeContext,
-    WorkflowIR,
-    and_predicates,
-    iter_semantic_references,
+)
+from alertissimo.orchestration.ir.operations import (
+    Source,
+    TargetSelector,
 )
 from alertissimo.orchestration.ir.models import (
-    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, DELIVERY_LANGUAGE_VERSION, SUMMARY_RETRIEVAL_VERSION,
+    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, DELIVERY_LANGUAGE_VERSION, SUMMARY_RETRIEVAL_VERSION, WorkflowIR,
     CLAUSE_CONDITION_VERSION, UNIT_LITERAL_VERSION, VALUE_QUANTIFICATION_VERSION, WITH_AND_COUNT_VERSION,
 )
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
@@ -1305,7 +1308,7 @@ def _append_condition(steps, predicate, graph):
         for source in root.sources:
             if not source.broker or not source.origin:
                 continue
-            from alertissimo.orchestration.ir import ExistsPredicate
+            from alertissimo.orchestration.ir.predicates import ExistsPredicate
             mapped = graph.fields_for_source(source.origin, source.broker, "summary")
             components = tuple(ref for ref in references
                                if ref.channel in (None, source.broker)

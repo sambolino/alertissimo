@@ -26,12 +26,9 @@ from alertissimo.data_layer.runtime.capability_graph import (
     RequestConstraintCapability,
     canonical_semantic_noun,
 )
-from alertissimo.orchestration.ir.models import (
+from alertissimo.orchestration.ir.legacy import (
     ConeSearchStep,
-    CLAUSE_CONDITION_VERSION,
     ConfirmStep,
-    DELIVERY_LANGUAGE_VERSION,
-    VALUE_QUANTIFICATION_VERSION,
     DeriveStep,
     ExportStep,
     FilterStep,
@@ -46,10 +43,17 @@ from alertissimo.orchestration.ir.models import (
     MonitorStep,
     NotifyStep,
     SearchStep,
-    Source,
     Step,
-    TargetSelector,
+)
+from alertissimo.orchestration.ir.models import (
+    CLAUSE_CONDITION_VERSION,
+    DELIVERY_LANGUAGE_VERSION,
+    VALUE_QUANTIFICATION_VERSION,
     WorkflowIR,
+)
+from alertissimo.orchestration.ir.operations import (
+    Source,
+    TargetSelector,
 )
 from alertissimo.orchestration.ir.predicates import (
     ExistsPredicate, SemanticReference, and_predicates,
@@ -799,7 +803,7 @@ def _mark_candidate_dependencies(
 
 def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
     """Declare pair-local evidence inputs without replacing physical call ownership."""
-    from alertissimo.orchestration.ir import ComparisonPredicate
+    from alertissimo.orchestration.ir.predicates import ComparisonPredicate
     if workflow.dsl_version < 9 or initial_discovery_steps(workflow, graph) is None:
         return steps  # The optional format extension is absent in saved older plans.
     rewritten = list(steps)

@@ -67,7 +67,16 @@ from alertissimo.orchestration.incremental import (
     IncrementalExecutionError,
     execute_incremental_workflow_run,
 )
-from alertissimo.orchestration.ir import ExportStep, LookupStep, MonitorStep, NotifyStep, SearchStep, TargetSelector, TimeContext, WorkflowIR
+from alertissimo.orchestration.ir.legacy import (
+    ExportStep,
+    LookupStep,
+    MonitorStep,
+    NotifyStep,
+    SearchStep,
+    TimeContext,
+)
+from alertissimo.orchestration.ir.operations import TargetSelector
+from alertissimo.orchestration.ir.models import WorkflowIR
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from alertissimo.orchestration.normalization import WorkflowPortfolioResult
 from alertissimo.orchestration.normalization.models import summary_object_identity

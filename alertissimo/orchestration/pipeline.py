@@ -34,7 +34,14 @@ from alertissimo.orchestration.normalization.normalize import (
 from alertissimo.orchestration.confirmation.confirm import (
     confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
 )
-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, FilterStep, GetStep, MatchStep, LightcurveStep
+from alertissimo.orchestration.ir.legacy import (
+    ConfirmStep,
+    DeriveStep,
+    FilterStep,
+    GetStep,
+    MatchStep,
+    LightcurveStep,
+)
 from alertissimo.orchestration.ir.predicates import contains_collection_predicate
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import (
@@ -482,7 +489,8 @@ def execute_staged_workflow_run(
                         ids = _candidate_ids_by_origin_from_view(StepPortfolioResult(
                             step_index=step_index, executions=(), materialized_portfolios=portfolios,
                         )).get(plan.origin, ())
-                        from alertissimo.orchestration.ir import LookupStep, TargetSelector
+                        from alertissimo.orchestration.ir.legacy import LookupStep
+                        from alertissimo.orchestration.ir.operations import TargetSelector
                         context = LookupStep(sources=step.sources,
                             target=TargetSelector(kind="object", ids=list(ids))) if ids else None
                         inputs = [(context, {"target_id": ids}, None)] if ids else []
@@ -1090,7 +1098,7 @@ class _RecencyOrderViolation(ValueError):
 
 
 def _walk_eligible(run, graph):
-    from alertissimo.orchestration.ir import SearchStep
+    from alertissimo.orchestration.ir.legacy import SearchStep
     if not run.steps or not isinstance(run.workflow.steps[0], SearchStep):
         return False
     search = run.workflow.steps[0]
@@ -1160,7 +1168,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
     import heapq
     from alertissimo.data_layer.execution import ExecutionPolicyLimitError
     from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
-    from alertissimo.orchestration.ir import SearchStep
+    from alertissimo.orchestration.ir.legacy import SearchStep
     from alertissimo.orchestration.runtime.models import LatestWalkCutoff, LatestWalkReceipt
     from alertissimo.orchestration.normalization.normalize import _normalize_planned_step
     from alertissimo.orchestration.normalization.selection import SearchSelectionError, walk_position

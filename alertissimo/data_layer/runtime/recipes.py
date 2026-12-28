@@ -164,7 +164,7 @@ def _keys(value: dict, allowed: set[str], required: set[str], where: str) -> Non
 
 def _step_models() -> dict[str, type[BaseModel]]:
     # Lazy: registries without recipes retain their current import footprint.
-    from alertissimo.orchestration.ir.models import StepUnion
+    from alertissimo.orchestration.ir.legacy import StepUnion
 
     union = get_args(StepUnion)[0]
     return {
@@ -598,7 +598,7 @@ def _latest_selections(
     *, broker: str, origin: str, defaults: Mapping[str, Any],
     predicates: tuple[RequestConstraintCapability, ...],
 ) -> tuple[LatestSelectionCapability, ...]:
-    from alertissimo.orchestration.ir.models import SearchSelection
+    from alertissimo.orchestration.ir.legacy import SearchSelection
     from .capability_graph import canonical_semantic_path
 
     compiled = []
@@ -984,7 +984,7 @@ def load_provider_capabilities(
         ):
             raise RecipeRegistryError("selection parameters conflict with predicate bindings")
         models = _step_models()
-        from alertissimo.orchestration.ir.models import SearchStep
+        from alertissimo.orchestration.ir.legacy import SearchStep
         compiled = []
         for op, alternatives in sorted(recipes.items()):
             if op not in models:
