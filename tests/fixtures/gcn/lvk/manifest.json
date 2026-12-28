@@ -1,0 +1,331 @@
+{
+  "base": "https://gracedb.ligo.org/api/",
+  "captured_at": "2026-12-28T14:14:05Z",
+  "events": [
+    {
+      "notices": [
+        {
+          "alert_type": "PRELIMINARY",
+          "embedded_skymap_bytes": 777600,
+          "embedded_skymap_sha256": "14e55e9626de9cbe103955a1235030b72c62aceb64a892fc9cab3a48414ff86b",
+          "file": "S250206dm/notices/S250206dm-preliminary.json_v0.gz",
+          "name": "S250206dm-preliminary.json,0",
+          "type": "preliminary",
+          "version": 0
+        },
+        {
+          "alert_type": "PRELIMINARY",
+          "embedded_skymap_bytes": 777600,
+          "embedded_skymap_sha256": "86e3cffb412d031ee45e729cdd6fe5605ea792a176c7a259084d9de24f5a37ad",
+          "file": "S250206dm/notices/S250206dm-preliminary.json_v1.gz",
+          "name": "S250206dm-preliminary.json,1",
+          "type": "preliminary",
+          "version": 1
+        },
+        {
+          "alert_type": "INITIAL",
+          "embedded_skymap_bytes": 777600,
+          "embedded_skymap_sha256": "86e3cffb412d031ee45e729cdd6fe5605ea792a176c7a259084d9de24f5a37ad",
+          "file": "S250206dm/notices/S250206dm-initial.json_v0.gz",
+          "name": "S250206dm-initial.json,0",
+          "type": "initial",
+          "version": 0
+        },
+        {
+          "alert_type": "UPDATE",
+          "embedded_skymap_bytes": 869760,
+          "embedded_skymap_sha256": "42af41f65296f7e60d2e4fd791fdb67c8add438be7270c1a3ce00cf362f24e4a",
+          "file": "S250206dm/notices/S250206dm-update.json_v0.gz",
+          "name": "S250206dm-update.json,0",
+          "type": "update",
+          "version": 0
+        },
+        {
+          "alert_type": "UPDATE",
+          "embedded_skymap_bytes": 869760,
+          "embedded_skymap_sha256": "42af41f65296f7e60d2e4fd791fdb67c8add438be7270c1a3ce00cf362f24e4a",
+          "file": "S250206dm/notices/S250206dm-update.json_v1.gz",
+          "name": "S250206dm-update.json,1",
+          "type": "update",
+          "version": 1
+        },
+        {
+          "alert_type": "UPDATE",
+          "embedded_skymap_bytes": 869760,
+          "embedded_skymap_sha256": "8d5cd2ea241b1410cbb246a4d97ee131e5cde97cd7c8176350e186d8c4026f76",
+          "file": "S250206dm/notices/S250206dm-update.json_v2.gz",
+          "name": "S250206dm-update.json,2",
+          "type": "update",
+          "version": 2
+        },
+        {
+          "alert_type": "UPDATE",
+          "embedded_skymap_bytes": 869760,
+          "embedded_skymap_sha256": "01d55242e7a874418a1bdbed81ffe1f0e21dc5da4980e7eddb694513d76b5b15",
+          "file": "S250206dm/notices/S250206dm-update.json_v3.gz",
+          "name": "S250206dm-update.json,3",
+          "type": "update",
+          "version": 3
+        }
+      ],
+      "skymaps": [],
+      "status": 200,
+      "superevent_id": "S250206dm"
+    },
+    {
+      "notices": [
+        {
+          "alert_type": "EARLYWARNING",
+          "embedded_skymap_bytes": 777600,
+          "embedded_skymap_sha256": "a329d85b02c991e1eef8ddafce1b53afa3d5dbc31f1a9d1d069916143d5d4b85",
+          "file": "S251017di/notices/S251017di-earlywarning.json_v0.gz",
+          "name": "S251017di-earlywarning.json,0",
+          "type": "earlywarning",
+          "version": 0
+        },
+        {
+          "alert_type": "RETRACTION",
+          "file": "S251017di/notices/S251017di-retraction.json_v0.gz",
+          "name": "S251017di-retraction.json,0",
+          "type": "retraction",
+          "version": 0
+        }
+      ],
+      "skymaps": [],
+      "status": 200,
+      "superevent_id": "S251017di"
+    },
+    {
+      "notices": [
+        {
+          "alert_type": "PRELIMINARY",
+          "embedded_skymap_bytes": 777600,
+          "embedded_skymap_sha256": "d36549bbb28c95d07dd552ded5653bf7ddb340e0a8890bd9748079b93f9eb3af",
+          "file": "S251028cu/notices/S251028cu-preliminary.json_v0.gz",
+          "name": "S251028cu-preliminary.json,0",
+          "type": "preliminary",
+          "version": 0
+        },
+        {
+          "alert_type": "PRELIMINARY",
+          "embedded_skymap_bytes": 777600,
+          "embedded_skymap_sha256": "d36549bbb28c95d07dd552ded5653bf7ddb340e0a8890bd9748079b93f9eb3af",
+          "file": "S251028cu/notices/S251028cu-preliminary.json_v1.gz",
+          "name": "S251028cu-preliminary.json,1",
+          "type": "preliminary",
+          "version": 1
+        }
+      ],
+      "skymaps": [],
+      "status": 200,
+      "superevent_id": "S251028cu"
+    }
+  ],
+  "requests": [
+    {
+      "bytes": 2813,
+      "file": "S250206dm/superevent.json",
+      "gzip": false,
+      "sha256": "998cbee4c353f2f92f6e88112fc109c0804a99385aa9105aabfeafa91cee4a5f",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/superevents/S250206dm/"
+    },
+    {
+      "bytes": 10454,
+      "file": "S250206dm/files.json",
+      "gzip": false,
+      "sha256": "b1a851f4ffbc88a0b668860d7a7914b70eba5206507fbfb960f4fac6da6fd776",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/superevents/S250206dm/files/"
+    },
+    {
+      "bytes": 1037433,
+      "file": "S250206dm/notices/S250206dm-preliminary.json_v0.gz",
+      "gzip": true,
+      "sha256": "aee11058a6c2229f5465fdf3a39a94ba1b001107cb1436721a7b88cb78fd538f",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S250206dm/files/S250206dm-preliminary.json,0"
+    },
+    {
+      "bytes": 1037465,
+      "file": "S250206dm/notices/S250206dm-preliminary.json_v1.gz",
+      "gzip": true,
+      "sha256": "615db0e9c2ab068801881f29bbc36155c3ed901a659f6e38f2f051586b270c04",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S250206dm/files/S250206dm-preliminary.json,1"
+    },
+    {
+      "bytes": 1037461,
+      "file": "S250206dm/notices/S250206dm-initial.json_v0.gz",
+      "gzip": true,
+      "sha256": "8962fdbd7c593761725ef33b9929360ba699dd045d73d2e97ca19a953a089de8",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S250206dm/files/S250206dm-initial.json,0"
+    },
+    {
+      "bytes": 1160340,
+      "file": "S250206dm/notices/S250206dm-update.json_v0.gz",
+      "gzip": true,
+      "sha256": "9255f5c0c21bdda5ff721cf81ec1b0404dba528d58b05e4c5d2173ad0bee3c92",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S250206dm/files/S250206dm-update.json,0"
+    },
+    {
+      "bytes": 1160354,
+      "file": "S250206dm/notices/S250206dm-update.json_v1.gz",
+      "gzip": true,
+      "sha256": "a24c4f69fc1a4309ff57b5d3b9d5dd321e34901f0afa36acc675dff6a4e1b49c",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S250206dm/files/S250206dm-update.json,1"
+    },
+    {
+      "bytes": 1160354,
+      "file": "S250206dm/notices/S250206dm-update.json_v2.gz",
+      "gzip": true,
+      "sha256": "dfe77f7fa1fc9ac4eb75c7706a4237d3fb4ab01e07851e5a3c1b9fe185e65cc1",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S250206dm/files/S250206dm-update.json,2"
+    },
+    {
+      "bytes": 1160355,
+      "file": "S250206dm/notices/S250206dm-update.json_v3.gz",
+      "gzip": true,
+      "sha256": "2eaa0c3ec190deb30a7560bbb18947d3ba26cf8d678f8ab550ebe87ddef4c8fe",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S250206dm/files/S250206dm-update.json,3"
+    },
+    {
+      "bytes": 2324,
+      "file": "S251017di/superevent.json",
+      "gzip": false,
+      "sha256": "6658ccd17750e3a430d2160a9e1a3bdb4d3ea64b5a8e313e3bbb87ba37282e05",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/superevents/S251017di/"
+    },
+    {
+      "bytes": 3744,
+      "file": "S251017di/files.json",
+      "gzip": false,
+      "sha256": "10ce36e8a2a61609e62f1307f55ce43ca7406199aeaedc560c7fe1a3c3ffdb43",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/superevents/S251017di/files/"
+    },
+    {
+      "bytes": 1037428,
+      "file": "S251017di/notices/S251017di-earlywarning.json_v0.gz",
+      "gzip": true,
+      "sha256": "732511305db37c9083131e7d15eb8ee48c8bd851858829aa67311d42de876c17",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S251017di/files/S251017di-earlywarning.json,0"
+    },
+    {
+      "bytes": 214,
+      "file": "S251017di/notices/S251017di-retraction.json_v0.gz",
+      "gzip": true,
+      "sha256": "ed76db355a707e0d188515f7aafbf89460f42285a3944ca3cd7662a88a405afd",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S251017di/files/S251017di-retraction.json,0"
+    },
+    {
+      "bytes": 2349,
+      "file": "S251028cu/superevent.json",
+      "gzip": false,
+      "sha256": "e9ee77a6c56a95cf44328383c78476e13ada7961e8238f8df84af9f731a1fb81",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/superevents/S251028cu/"
+    },
+    {
+      "bytes": 4004,
+      "file": "S251028cu/files.json",
+      "gzip": false,
+      "sha256": "217dcce56edd99cd0315a9ff9ea31d3f4bc7d3ee8589ce38dcb06f3f734ca9ad",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/superevents/S251028cu/files/"
+    },
+    {
+      "bytes": 1037427,
+      "file": "S251028cu/notices/S251028cu-preliminary.json_v0.gz",
+      "gzip": true,
+      "sha256": "c6d3bbff82b1a48ebf3a15d58d08f345a040fb82637b0312efa0a58ae22bf0ba",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S251028cu/files/S251028cu-preliminary.json,0"
+    },
+    {
+      "bytes": 1037427,
+      "file": "S251028cu/notices/S251028cu-preliminary.json_v1.gz",
+      "gzip": true,
+      "sha256": "774d364828dcf41bd7a3cf37ad2757d5faf8285c98326a37e4d1b16fdec5419d",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/v2/superevents/S251028cu/files/S251028cu-preliminary.json,1"
+    },
+    {
+      "bytes": 26963,
+      "file": "searches/S250206__p1.json",
+      "gzip": false,
+      "sha256": "a672f096c278466b3aabd24064bc9dc4fd3d8ff6c73a0996b6f6008d7420e52f",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/superevents/?query=S250206%2A&count=50"
+    },
+    {
+      "bytes": 68430,
+      "file": "searches/t_0__1422826000_.._1422999000_p1.json",
+      "gzip": false,
+      "sha256": "eb1678979d65048d9b8015d389b26ba918ece921c459c86c348e4cf232638b53",
+      "status": 200,
+      "url": "https://gracedb.ligo.org/api/superevents/?query=t_0%3A+1422826000+..+1422999000&count=50"
+    }
+  ],
+  "searches": [
+    {
+      "pages": 1,
+      "query": "S250206*",
+      "superevent_ids": [
+        "S250206ea",
+        "S250206dm",
+        "S250206dg",
+        "S250206ct",
+        "S250206cg",
+        "S250206bp",
+        "S250206ax",
+        "S250206aj",
+        "S250206z",
+        "S250206m",
+        "S250206i"
+      ]
+    },
+    {
+      "pages": 1,
+      "query": "t_0: 1422826000 .. 1422999000",
+      "superevent_ids": [
+        "S250207da",
+        "S250207cz",
+        "S250207bv",
+        "S250207bu",
+        "S250207bs",
+        "S250207bp",
+        "S250207bg",
+        "S250207bd",
+        "S250207bb",
+        "S250207az",
+        "S250207ao",
+        "S250207aa",
+        "S250207x",
+        "S250207r",
+        "S250207n",
+        "S250206ea",
+        "S250206dm",
+        "S250206dg",
+        "S250206ct",
+        "S250206cg",
+        "S250206bp",
+        "S250206ax",
+        "S250206aj",
+        "S250206z",
+        "S250206m",
+        "S250206i",
+        "S250205eq",
+        "S250205ee"
+      ]
+    }
+  ]
+}
