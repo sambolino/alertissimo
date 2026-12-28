@@ -18,7 +18,7 @@ serialization metadata, not semantic normalization; Python `None` remains JSON `
 | Fink | [`capture_fink_ztf.sh`](capture_fink_ztf.sh) | [`capture_fink_lsst.sh`](capture_fink_lsst.sh) | REST |
 | Lasair | [`capture_lasair_ztf.sh`](capture_lasair_ztf.sh) | [`capture_lasair_lsst.sh`](capture_lasair_lsst.sh) | authenticated REST |
 
-Searches by class and recency on LSST are captured across brokers by [`capture_lsst_class_search.py`](capture_lsst_class_search.py). It asks ALeRCE, Fink and Lasair for the newest supernovae in the way each one allows: ALeRCE's object search with a class and a classifier, Fink's tag search, and a Lasair query joining Sherlock's class to the objects table. For each answer it then reads the class Alertissimo uses for that broker. It also takes a sample of ALeRCE's newest objects of any class, so that supernovae the class search did not return can be counted. ALeRCE and Fink are queried anonymously; Lasair needs `LASAIR_TOKEN` and is skipped with a note without it.
+Searches by class and recency on LSST are captured across brokers by [`capture_lsst_class_search.py`](capture_lsst_class_search.py). It asks ALeRCE, Fink and Lasair for the newest supernovae in the way each one allows: ALeRCE's object search with a class and a classifier, Fink's tag search, and a Lasair query joining Sherlock's class to the objects table. For each answer it then reads the class Alertissimo uses for that broker. It then lists every ALeRCE object over the time span of the class search's answer, whatever its class, so that supernovae the class search did not return can be counted, and reads Fink's tag from before its quality cut was corrected. It also runs the same Sherlock query on Lasair/ZTF. ALeRCE and Fink are queried anonymously; Lasair reads `LASAIR_LSST_TOKEN` (or `LASAIR_TOKEN`) and `LASAIR_ZTF_TOKEN`, and a survey whose token is unset is skipped with a note.
 
 Gravitational-wave events (origin `lvk`, broker `gcn`) are captured from GraceDB's public REST API, anonymously, by [`capture_gracedb.py`](capture_gracedb.py): superevents, file lists, JSON notices with their embedded sky maps, VOEvents, the sky-map files the VOEvents name, and superevent searches.
 
@@ -27,7 +27,7 @@ Gravitational-wave events (origin `lvk`, broker `gcn`) are captured from GraceDB
 ./scripts/evidence/capture_fink_ztf.sh tests/fixtures/fink/ztf
 python scripts/evidence/capture_alerce_lsst.py
 python scripts/evidence/capture_gracedb.py --out tests/fixtures/gcn/lvk
-LASAIR_TOKEN=... python scripts/evidence/capture_lsst_class_search.py
+python scripts/evidence/capture_lsst_class_search.py
 LASAIR_TOKEN=... LASAIR_LSST_OID=... ./scripts/evidence/capture_lasair_lsst.sh
 ```
 
