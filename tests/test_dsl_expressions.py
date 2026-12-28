@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
-    assert result.workflow.dsl_version == 44
+    assert result.workflow.dsl_version == 45
     from alertissimo.api import validate_dsl
     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
     validation = validate_dsl(lower, continue_from=result)
@@ -435,7 +435,7 @@ def test_unit_extrema_validate_and_serialize_the_authored_threshold(comparison, 
 
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 44
+    assert workflow.dsl_version == 45
     restored = WorkflowIR.model_validate_json(workflow.model_dump_json())
     condition = restored.steps[-1].predicate.left.condition
     comparison = condition.operand if condition.kind == "not" else condition
@@ -444,14 +444,14 @@ def test_unit_extrema_validate_and_serialize_the_authored_threshold(comparison, 
     assert literal.authored_literal == "+1.9e1mag"
 
 
-def test_scoped_equivalent_unit_comparisons_keep_one_confirmation_proposition():
+def test_confirm_uses_its_own_authored_unit():
     from alertissimo.api import validate_dsl
 
     source = (
         "object ZTF23aaklqou from ztf via alerce\n"
         "with summary via alerce where position.ra > 60arcmin\n"
         "with summary via alerce where position.ra > 1deg\n"
-        "confirm by 1 via alerce"
+        "confirm by 1 via alerce where summary@ztf:alerce.position.ra > 60arcmin"
     )
     result = validate_dsl(source, continue_from=None)
 

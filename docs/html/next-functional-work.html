@@ -299,22 +299,22 @@ a declared order; it grants no new route admission or completeness claim.</p>
 <p>Fink's supernovae that ALeRCE confirms:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via fink
 inside (124.879961, -6.020500, 300arcsec)
-where classification.best.taxon = "supernova"
-confirm by 1 via alerce
+with classification via alerce
+confirm by 1 via alerce where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <p>Objects both call supernovae:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via fink, alerce
 inside (124.879961, -6.020500, 300arcsec)
-where classification.best.taxon = "supernova"
-confirm by 2
+with classification via fink, alerce
+confirm by 2 where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <p>An explicit classifier voice alongside a broker's headline voice:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via fink
 inside (124.879961, -6.020500, 300arcsec)
-where classification.best.taxon = "supernova"
-confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce
+with classification via alerce
+confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <p>These last two voices belong to one broker and are not independent opinions.

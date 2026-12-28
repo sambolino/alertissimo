@@ -202,7 +202,7 @@ def graph():
     return build_capability_graph()
 
 
-@pytest.mark.parametrize("window", ["10d", "[2020-06-10T02:00:00+02:00, 2020-06-20T02:00:00+02:00]"])
+@pytest.mark.parametrize("window", ["10d", "2020-06-10T02:00:00+02:00, 2020-06-20T02:00:00+02:00"])
 @pytest.mark.parametrize("cone", [False, True], ids=["coordinate", "cone"])
 def test_membership_uses_detections_closed_edges_and_keeps_full_histories(graph, monkeypatch, window, cone):
     client = NativeClient()
@@ -330,7 +330,7 @@ def test_a_time_window_alone_does_not_replace_the_required_discovery_condition(g
     ("first", {IDS[1], IDS[2], IDS[3]}, "min"),
     ("last", {IDS[0], IDS[2], IDS[3]}, "max"),
 ])
-@pytest.mark.parametrize("window", ["10d", "[2020-06-10T00:00:00Z, 2020-06-20T00:00:00Z]"])
+@pytest.mark.parametrize("window", ["10d", "2020-06-10T00:00:00Z, 2020-06-20T00:00:00Z"])
 @pytest.mark.parametrize("cone", [False, True], ids=["coordinate", "cone"])
 def test_first_last_reduce_complete_unsorted_detection_history_and_ignore_limits(graph, monkeypatch, mode, expected, reduction, window, cone):
     histories = {IDS[0]: [59012, 59005], IDS[1]: [59025, 59015],
@@ -650,7 +650,7 @@ def test_native_cone_uses_the_unchanged_316_alert_capture(graph, monkeypatch):
     start = epoch + timedelta(days=min(a["mjd"] for a in alerts) - 1)
     end = epoch + timedelta(days=max(a["mjd"] for a in alerts) + 1)
     source = (f'objects from ztf via antares\ninside ({native["ra"]},{native["dec"]},300arcsec)\n'
-              f'within ["{start.isoformat()}","{end.isoformat()}"]\nlatest 1\n')
+              f'within "{start.isoformat()}","{end.isoformat()}"\nlatest 1\n')
     result = execute_dsl(source, graph=graph, executor=executor(monkeypatch, CapturedClient()), continue_from=None)
     assert identities(result.portfolios) == {oid}
     records = [r for r in result.portfolios[0].records if r.semantic_type == "measurement@ztf:antares"]

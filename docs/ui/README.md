@@ -143,16 +143,16 @@ See [architecture](../../ARCHITECTURE.md) for family and required-call rules.
 for crossmatch. It never changes the candidate survey. Therefore
 `with lightcurve from ztf via fink` does not select ZTF candidates.
 
-A scoped condition occupies the same physical line as its requirement:
+A scoped condition follows its requirement inline or on the next line:
 
 ```text
-object 170587117485817955 from lsst via alerce
-with classification from stamp_classifier_rubin_beta_20260421 where best.class = "SN" AND best.probability >= 0.5
+object ZTF23aaklqou from ztf via alerce
+with classification from lc_classifier where best.class = "SN" and best.probability >= 0.5
 ```
 
-Do not emit Python-like `with ...:` blocks or indent a separate `where` to imply
-scope. A general initial `where` may occur before or after initial requirements;
-its scope ends at a later refinement boundary.
+Use `where` without a colon. It attaches to the preceding search, `with`,
+`latest`, or `confirm`. Use `filter` for a separate stage. Request each
+non-summary product before using it in a condition.
 
 Every retrieval product accepts a broker list drawn from the candidate's brokers.
 

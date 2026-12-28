@@ -91,15 +91,15 @@ def warnings(result):
 
 @pytest.mark.parametrize("population", [CONE, LOOKUP])
 @pytest.mark.parametrize("condition", [RAW, TAXON])
-def test_missing_classification_is_automatic_and_replay_keeps_whole_selection(graph, population, condition):
-    source = population + "where " + condition
+def test_explicit_classification_replay_keeps_whole_selection(graph, population, condition):
+    source = population + "with classification\nfilter " + condition
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
     assert [step.op for step in workflow.steps] == [
         "cone_search" if population == CONE else "lookup", "get_classification", "filter",
     ]
-    assert workflow.steps[1].evidence_for == 2
+    assert workflow.steps[1].evidence_for is None
     assert workflow.steps[1].classifier is None  # Retain the recipe's alternatives.
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
     executor = Executor()
@@ -120,50 +120,35 @@ def test_missing_classification_is_automatic_and_replay_keeps_whole_selection(gr
     ("query_objects", IDS[0], "lc_classifier"),
     ("query_objects", IDS[0], "stamp_classifier"),
 ])
-def test_every_required_classification_call_has_candidate_local_failure_semantics(graph, failed_call, population):
+def test_every_required_classification_call_is_strict(graph, failed_call, population):
     executor = Executor(fail=[failed_call])
-    source = population + "where " + TAXON + ("\nlatest 1\n" if population == CONE else "\n")
-    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    # Newest A is unavailable even if another call returned a supporting label.
-    # B passes. C has an AGN label. Failed LC evidence never triggers stamp fallback.
-    assert identities(result.portfolios) == {IDS[1]}
-    assert result.workflow.steps[1].evidence_for == 2
-    if population == CONE:
-        assert result.workflow.steps[0].selection.after_step == 2
-    warning, = warnings(result)
-    assert "ztf/alerce/get_classification" in warning and "count=1" in warning and IDS[0] in warning
-    replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
-    assert identities(replayed.steps[-1].portfolios) == {IDS[1]}
-    saved, calls = result.to_dict(), deepcopy(executor.calls)
-    child = execute_dsl("filter exists summary.identity.object_id\n", graph=graph,
-                        executor=executor, continue_from=result)
-    assert identities(child.portfolios) == {IDS[1]} and executor.calls == calls
-    assert child.workflow.steps[:len(result.workflow.steps)] == result.workflow.steps
-    assert result.to_dict() == saved
+    source = population + "with classification where " + TAXON
+    with pytest.raises(WorkflowExecutionError, match="controlled classification evidence outage"):
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
 
 
 def test_successful_empty_classification_is_unknown_under_not_without_an_outage_warning(graph):
     executor = Executor(empty=[IDS[0]])
     condition = f"not ({ASSESSMENT}.probability < 0.8)"
-    result = execute_dsl(CONE + "where " + condition, graph=graph, executor=executor, continue_from=None)
+    result = execute_dsl(CONE + "with classification\nfilter " + condition, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == {IDS[1]}  # Empty A and absent SNIa field at C stay unknown.
     assert warnings(result) == ()
 
 
 def test_scalar_headline_replay_agrees_for_optional_graph_and_registry_inputs(graph):
-    executor = Executor(fail=[("query_objects", IDS[0], "lc_classifier")])
-    result = execute_dsl(CONE + "where " + TAXON, graph=graph, executor=executor, continue_from=None)
+    executor = Executor()
+    result = execute_dsl(CONE + "with classification where " + TAXON, graph=graph, executor=executor, continue_from=None)
     calls = deepcopy(executor.calls)
     for context in ({"graph": graph}, {}, {"graph": graph, "registry": EndpointRegistry()}):
         replayed = normalize_workflow_execution(result.staged.execution, **context)
-        assert identities(replayed.steps[-1].portfolios) == {IDS[1]}
+        assert identities(replayed.steps[-1].portfolios) == set(IDS[:2])
     assert executor.calls == calls
 
 
 def test_systemic_classification_failure_is_fatal(graph):
     executor = Executor(fail=[("query_probabilities", oid, None) for oid in IDS])
-    with pytest.raises(WorkflowExecutionError, match="all requested candidates"):
-        execute_dsl(CONE + "where " + RAW, graph=graph, executor=executor, continue_from=None)
+    with pytest.raises(WorkflowExecutionError, match="controlled classification evidence outage"):
+        execute_dsl(CONE + "with classification\nfilter " + RAW, graph=graph, executor=executor, continue_from=None)
 
 
 @pytest.mark.parametrize("requirement", ["with classification", "with classification from lc_classifier"])
@@ -183,7 +168,7 @@ def test_explicit_classification_wins_once_and_stays_strict(graph, requirement):
 
 
 def test_native_temporal_population_precedes_missing_assessment(graph):
-    source = "objects from ztf via alerce\nfirst within 10d\nwhere " + RAW
+    source = "objects from ztf via alerce\nfirst within 10d\nwith classification\nfilter " + RAW
     reference = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=59005)
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None, reference_time=reference)
@@ -192,12 +177,12 @@ def test_native_temporal_population_precedes_missing_assessment(graph):
     assert discovery["firstmjd"] == [58995.0, 59005.0]
     assert "classifier" not in discovery and "class_name" not in discovery
     assert {params["oid"] for endpoint, params in executor.calls if endpoint == "query_probabilities"} == set(IDS)
-    assert result.workflow.steps[1].evidence_for == 2
+    assert result.workflow.steps[1].evidence_for is None
 
 
 def test_existing_native_class_material_needs_no_new_classification_calls(graph):
     source = ('objects from ztf via alerce\n'
-              'where classification@lc_classifier:alerce.best.class = "SNIa"')
+              'with classification from lc_classifier where best.class = "SNIa"')
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == set(IDS[:2])
@@ -205,7 +190,7 @@ def test_existing_native_class_material_needs_no_new_classification_calls(graph)
     assert all(step.evidence_for is None for step in result.workflow.steps if isinstance(step, GetClassificationStep))
 
 
-def test_explicit_measurements_that_supply_the_headline_need_no_second_get(graph):
+def test_incidental_classification_from_measurement_needs_its_own_with(graph):
     class WithFink(Executor):
         def execute(self, broker, origin, endpoint, params=None, headers=None):
             if broker != "fink":
@@ -224,37 +209,36 @@ def test_explicit_measurements_that_supply_the_headline_need_no_second_get(graph
             ))
 
     source = (CONE + "with measurement via fink\n"
-              'where classification@headline:fink.best.taxon = "supernova"\n')
+              'filter classification@headline:fink.best.taxon = "supernova"\n')
     executor = WithFink()
-    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert [step.op for step in result.workflow.steps] == ["cone_search", "get_measurement", "filter"]
-    assert result.workflow.steps[1].evidence_for is None
+    result = validate_dsl(source, graph=graph, continue_from=None)
+    assert "add `with classification` before this condition" in str(result.semantic.errors)
+    result = execute_dsl(source.replace("filter ", "with classification via fink\nfilter "),
+                         graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == set(IDS[:2])
-    assert [endpoint for endpoint, _ in executor.calls] == ["query_objects", "objects"]
 
 
 def test_composite_classification_calls_share_the_existing_hard_budget(graph):
     executor = Executor()
     executor.policy = ExecutionPolicy(2, 3, Path("small-classification-budget"), 1, 2, 2)
     with pytest.raises(WorkflowExecutionError, match="[Nn]arrow"):
-        execute_dsl(CONE + "where " + RAW, graph=graph, executor=executor, continue_from=None)
+        execute_dsl(CONE + "with classification\nfilter " + RAW, graph=graph, executor=executor, continue_from=None)
     # One discovery plus two evidence invocations; the next attempt is refused.
     assert len(executor.calls) == 3
 
 
 def test_reviewed_headline_taxon_discovery_uses_native_narrowing_before_shared_evidence(graph):
-    result = validate_dsl("objects from ztf via alerce\nwhere " + TAXON, graph=graph, continue_from=None)
+    result = validate_dsl("objects from ztf via alerce\nwith classification where " + TAXON, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable
     assert [step.op for step in result.compilation.workflow.steps] == ["semantic_search", "get_classification", "filter"]
 
 
 def test_attached_confirmation_stays_on_its_existing_strict_path(graph):
-    source = (LOOKUP + 'where classification.best.taxon = "supernova"\n'
-              'confirm by 1 via alerce\n')
+    source = LOOKUP + 'with classification\nconfirm by 1 via alerce where ' + TAXON
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    assert [step.op for step in validation.compilation.workflow.steps] == ["lookup", "confirm"]
-    assert all(not isinstance(step, GetClassificationStep) for step in validation.compilation.workflow.steps)
+    assert [step.op for step in validation.compilation.workflow.steps] == ["lookup", "get_classification", "confirm"]
+    assert validation.compilation.workflow.steps[1].evidence_for is None
 
 
 class ConfirmingExecutor(Executor):
@@ -284,8 +268,8 @@ class ConfirmingExecutor(Executor):
 
 
 @pytest.mark.parametrize("tail", [
-    "latest 1\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
-    "where " + TAXON + "\nconfirm by 1 via fink\nlatest 1\n",
+    "with classification\nfilter " + TAXON + "\nconfirm by 1 via fink where " + TAXON + "\nlatest 1\n",
+    "with classification\nwhere " + TAXON + "\nconfirm by 1 via fink where " + TAXON + "\nlatest 1\n",
 ])
 def test_missing_initial_material_precedes_attached_confirmation_and_latest(graph, tail):
     source = CONE + tail
@@ -293,9 +277,9 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
-    assert workflow.dsl_version == 44 and workflow.steps[1].evidence_for == 2
+    assert workflow.dsl_version == 45 and workflow.steps[1].evidence_for is None
     assert workflow.steps[0].selection.after_step == 3
-    assert workflow.steps[2].predicate == workflow.steps[3].predicate
+    assert workflow.steps[2].predicate is not None and workflow.steps[3].predicate is not None
     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
     assert len(checks) == 1 and checks[0].broker == "fink" and checks[0].clause_index is not None
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
@@ -313,23 +297,22 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
 
 
 def test_partial_initial_outage_is_not_asked_to_confirm_but_confirm_itself_stays_strict(graph):
-    source = CONE + "where " + TAXON + "\nconfirm by 1 via fink\nlatest 1\n"
+    source = CONE + "with classification\nfilter " + TAXON + "\nconfirm by 1 via fink where " + TAXON + "\nlatest 1\n"
     executor = ConfirmingExecutor(fail=[("query_objects", IDS[0], "lc_classifier")])
-    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert identities(result.portfolios) == {IDS[1]}
-    assert len(warnings(result)) == 1 and IDS[0] in warnings(result)[0]
-    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [IDS[1]]
+    with pytest.raises(WorkflowExecutionError, match="controlled classification evidence outage"):
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert not any(endpoint == "objects" for endpoint, _ in executor.calls)
     with pytest.raises(WorkflowExecutionError, match="controlled strict confirmation outage"):
         execute_dsl(source, graph=graph, executor=ConfirmingExecutor(confirm_fail=True), continue_from=None)
 
 
 def test_attached_evidence_serves_one_initial_filter_before_multiple_confirmations(graph):
-    source = CONE + "where " + TAXON + "\nconfirm by 1 via fink\nconfirm by 1 via fink\nlatest 1\n"
+    source = CONE + "with classification\nfilter " + TAXON + "\nconfirm by 1 via fink where " + TAXON + "\nconfirm by 1 via fink where " + TAXON + "\nlatest 1\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm", "confirm"]
-    assert workflow.steps[1].evidence_for == 2 and workflow.steps[0].selection.after_step == 4
+    assert workflow.steps[1].evidence_for is None and workflow.steps[0].selection.after_step == 4
     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
     assert len(checks) == 2 and len({check.clause_index for check in checks}) == 2
     executor = ConfirmingExecutor()
@@ -351,9 +334,9 @@ def test_explicit_initial_classification_is_strict_without_a_duplicate_before_co
 
 
 def test_systemic_initial_outage_fails_before_any_confirmation(graph):
-    source = CONE + "where " + TAXON + "\nconfirm by 1 via fink\n"
+    source = CONE + "with classification\nfilter " + TAXON + "\nconfirm by 1 via fink where " + TAXON + "\n"
     executor = ConfirmingExecutor(fail=[("query_probabilities", oid, None) for oid in IDS])
-    with pytest.raises(WorkflowExecutionError, match="all requested candidates"):
+    with pytest.raises(WorkflowExecutionError, match="controlled classification evidence outage"):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert not any(endpoint == "objects" for endpoint, _ in executor.calls)
 
@@ -365,7 +348,7 @@ def test_systemic_initial_outage_fails_before_any_confirmation(graph):
 ])
 def test_unavailable_confirmation_collection_votes_and_unaudited_taxon_make_no_calls(graph, source):
     validation = validate_dsl(source, graph=graph, continue_from=None)
-    assert validation.is_valid and not validation.is_runnable
+    assert not validation.is_runnable
     executor = ConfirmingExecutor()
     with pytest.raises(SurfaceLoweringError):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -373,10 +356,11 @@ def test_unavailable_confirmation_collection_votes_and_unaudited_taxon_make_no_c
 
 
 def test_existing_lookup_confirmation_retains_its_voter_only_proposition(graph):
-    source = LOOKUP + "where " + TAXON + "\nconfirm by 1 via fink\n"
+    source = LOOKUP + "with classification via fink\nconfirm by 1 via fink where " + TAXON
     executor = ConfirmingExecutor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert [step.op for step in result.workflow.steps] == ["lookup", "confirm"]
+    assert [step.op for step in result.workflow.steps] == ["lookup", "get_classification", "confirm"]
     assert identities(result.portfolios) == set(IDS[1:])
-    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS)]
+    assert all(set(params["objectId"].split(",")) <= set(IDS)
+               for endpoint, params in executor.calls if endpoint == "objects")
     assert not any(endpoint == "query_probabilities" for endpoint, _ in executor.calls)

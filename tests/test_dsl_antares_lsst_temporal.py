@@ -211,7 +211,7 @@ def test_original_capture_is_usable_as_identified_tai_history(graph,monkeypatch)
     from alertissimo.data_layer.transforms.temporal import mjd_to_utc
     start=datetime(1858,11,17,tzinfo=timezone.utc)+timedelta(days=mjd_to_utc(lo,"tai"))
     end=datetime(1858,11,17,tzinfo=timezone.utc)+timedelta(days=mjd_to_utc(hi,"tai"))
-    source=program(cone=True).replace("1d",f'["{start.isoformat()}","{end.isoformat()}"]')
+    source=program(cone=True).replace("1d",f'"{start.isoformat()}", "{end.isoformat()}"')
     result=execute_dsl(source,graph=graph,executor=engine(monkeypatch,client),continue_from=None)
     assert len(result.portfolios)==1
     assert len([r for r in result.portfolios[0].records if r.semantic_type=="measurement@lsst:antares"])==16

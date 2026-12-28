@@ -644,7 +644,7 @@ def initial_discovery_candidate(step, predicate, graph):
     if isinstance(step, LookupStep):
         return step
     parts = predicate.operands if isinstance(predicate, BooleanPredicate) and predicate.operator == "and" else (predicate,)
-    native, taxon_reasons = [], []
+    native, taxon_reasons, admission_reasons = [], [], []
     for part in parts:
         narrowed = part
         if any(classification_derived_reference(ref) for ref in iter_semantic_references(part)):
@@ -657,16 +657,29 @@ def initial_discovery_candidate(step, predicate, graph):
                     continue
         probe = step.model_copy(update={"predicate": narrowed, "selection": None})
         validation = validate_step_capabilities(probe, graph)
-        if validation.status == "supported" and validation.candidates and all(
-            realize_predicate(branch, endpoint=endpoint, graph=graph).pushdown is not None
-            for endpoint in validation.candidates for branch in discovery_predicate_variants(narrowed)
-        ):
+        if validation.status != "supported" or not validation.candidates:
+            admission_reasons.extend(
+                result.reason for result in validation.source_results if result.status != "supported"
+            )
+            continue
+        routes = [
+            (endpoint, call)
+            for result in validation.source_results
+            for endpoint in result.candidates
+            for call in ([recipe.calls[0] for recipe in result.recipes
+                          if recipe.calls[0].endpoint == endpoint.endpoint] or [None])
+        ]
+        if all(realize_predicate(
+            branch, endpoint=endpoint, graph=graph,
+            constraints=call.predicate_bindings if call else None,
+            sql_join=call.sql_join if call else None,
+        ).pushdown is not None
+               for endpoint, call in routes for branch in discovery_predicate_variants(narrowed)):
             native.append(narrowed)
     if not native and not isinstance(step, ConeSearchStep) and step.time_context is None:
-        raise _InitialEvidencePopulationError(
-            "item 4a: " + "; ".join(dict.fromkeys(taxon_reasons)) if taxon_reasons else
-            "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing",
-        )
+        reasons = "; ".join(dict.fromkeys(taxon_reasons or admission_reasons))
+        message = "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing"
+        raise _InitialEvidencePopulationError(f"{message}. {reasons}" if reasons else message)
     return step.model_copy(update={"predicate": and_predicates(native)})
 
 
@@ -1633,6 +1646,27 @@ def validate_step_capabilities(
     """Validate one step against provider declarations without any I/O."""
     operation = getattr(step, "op", type(step).__name__)
     semantic_type = getattr(step, "semantic_type", None)
+    if isinstance(step, FilterStep) and step.provider_selection is not None:
+        selection = step.provider_selection
+        issue = provider_selection_issue(selection.kind, tuple(step.sources))
+        if issue is None and (selection.kind != "native" or any(source.broker != "lasair" for source in step.sources)):
+            issue = "the selected broker route cannot evaluate this query against a list of object IDs"
+        if issue is None:
+            from alertissimo.data_layer.transforms.sql import validate_lasair_native_filter
+            try:
+                validate_lasair_native_filter(selection.text)
+            except ValueError as error:
+                issue = str(error)
+        if issue is None:
+            result = _native_selection_capabilities(SemanticSearchStep(
+                semantic_type="summary", sources=step.sources, provider_selection=selection,
+            ), graph)
+            if result.status != "supported" or all("target_id" in endpoint.binding_roles for endpoint in result.candidates):
+                return result
+            issue = "native filtering requires an endpoint with an object ID binding"
+        return CapabilityValidationResult(operation, "summary", "unsupported", tuple(
+            SourceCapabilityResult(source, "unsupported", (), issue) for source in step.sources
+        ), issue)
     if isinstance(step, SearchStep) and step.provider_selection is not None:
         kind = step.provider_selection.kind
         issue = provider_selection_issue(kind, tuple(step.sources))
@@ -1789,7 +1823,9 @@ def classification_material_capabilities(
     still comes from validate_step_capabilities. Empty evidence means this proof
     cannot establish an owner for every requested source.
     """
-    if step.target is not None or step.classifier is None or not step.sources or step.required_components:
+    from .ir import ExistsPredicate
+
+    if step.target is not None or step.classifier is None or not step.sources:
         return ()
     owner_index = None
     for index in range(len(earlier_steps) - 1, -1, -1):
@@ -1807,7 +1843,10 @@ def classification_material_capabilities(
     owner = earlier_steps[owner_index]
     requirement = retrieval_record_requirement(step)
     if (
-        not isinstance(owner, SearchStep) or owner.selection is not None
+        not isinstance(owner, SearchStep)
+        or owner.selection is not None and (
+            owner.selection.after_step is None or owner.selection.after_step < len(earlier_steps)
+        )
         or requirement is None or not predicate_requires_reference(owner.predicate, requirement)
     ):
         return ()
@@ -1819,6 +1858,35 @@ def classification_material_capabilities(
     for source in step.sources:
         if source.broker is None or source.origin is None:
             return ()
+        exact = []
+        for result in discovery.source_results:
+            if result.source != source or len(result.candidates) != 1:
+                continue
+            endpoint, = result.candidates
+            variants = required_material_variants(result, graph, discovery_only=True)
+            requested = and_predicates(ExistsPredicate(reference=ref) for ref in step.required_components)
+            proved = tuple({
+                field.semantic_record_type for field in fields
+                if semantic_record_noun_matches(field.semantic_record_type, "classification")
+                and (producer := _semantic_record_producer(field.semantic_record_type)) is not None
+                and (producer == requirement.producer or _DYNAMIC_QUALIFIER.fullmatch(producer))
+            } for fields in variants if requested is None
+                or not predicate_material_gaps(requested, fields, broker=source.broker))
+            common = set.intersection(*proved) if proved and len(proved) == len(variants) else set()
+            if common:
+                exact.append(ClassificationMaterialCapability(owner_index, source, endpoint, tuple(sorted(common))))
+        # Discovery-only classifiers can expose a fixed producer on a native
+        # route without a separate ID-targeted classification recipe.
+        discovery_only = len(exact) == 1 and all(
+            _semantic_record_producer(product) == requirement.producer for product in exact[0].record_types
+        ) and validate_step_capabilities(
+            step.model_copy(update={"sources": [source]}), graph,
+        ).status != "supported"
+        if step.required_components or discovery_only:
+            if len(exact) != 1:
+                return ()
+            material.extend(exact)
+            continue
         retrieval = validate_step_capabilities(
             step.model_copy(update={"classifier": None, "sources": [source]}), graph,
         )

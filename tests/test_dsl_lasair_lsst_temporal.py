@@ -271,7 +271,7 @@ def test_plain_numeric_predicates_compare_raw_tai_values(graph):
 @pytest.mark.parametrize("cone", [False, True])
 def test_classification_confirm_is_checked_before_latest(graph, cone):
     _, registry, engine = executor()
-    source = program(cone=cone, latest=1, tail='where classification.best.taxon = "supernova"\nconfirm by 1 via lasair\n')
+    source = program(cone=cone, tail='with classification via lasair\nconfirm by 1 via lasair where classification.best.taxon = "supernova"\nlatest 1\n')
     result = execute_dsl(source, graph=graph, registry=registry, executor=engine,
                          reference_time=NOW, continue_from=None)
     assert identities(result.portfolios) == {("lsst", IDS["A"])}

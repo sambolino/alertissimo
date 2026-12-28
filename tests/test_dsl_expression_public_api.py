@@ -37,7 +37,7 @@ def test_scalar_condition_requires_a_mapped_leaf(clause, noun_path):
 
 
 def test_qualified_condition_cannot_borrow_another_brokers_classifier():
-    program = ('object ZTF23aaklqou from ztf via alerce\n'
+    program = ('object ZTF23aaklqou from ztf via alerce\nwith classification via alerce\n'
                'filter classification@lc_classifier:{broker}.best.class = "SN"')
 
     assert validate_dsl(program.format(broker="alerce"), continue_from=None).is_runnable

@@ -185,7 +185,8 @@ Unknown is never treated as false. A program that keeps objects "not of type Ia"
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
-where classification@sherlock:lasair.best.taxon = "supernova"
+with classification
+filter classification@sherlock:lasair.best.taxon = "supernova"
 ```
 
 This keeps AT 2026qhm, AT 2026ekf and AT 2026pab, where Sherlock says "SN". SN 2026gzf is unknown: Sherlock calls it "NT", a nuclear transient, because it lies close to its host galaxy's centre. "NT" covers SN-like transients, tidal disruption events and AGN, so it neither confirms nor rules out a supernova.
@@ -278,7 +279,8 @@ A headline is either a class or the reason there is none. ALeRCE's `conflict` me
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-where classification@headline:alerce.best.status = "conflict"
+with classification
+filter classification@headline:alerce.best.status = "conflict"
 ```
 
 This keeps SN 2023ixf, the only object in the ZTF set on which ALeRCE's official answers conflict.
@@ -321,7 +323,8 @@ Alertissimo keeps the group with each contest, so a contest's positive side has 
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-where for any {positive}, {reference}: (
+with classification
+filter for any {positive}, {reference}: (
     classification@snn:fink.contest.{positive}.taxon = "snia"
     and classification@snn:fink.contest.{positive}.{reference}.probability >= 0.8
 )
@@ -335,7 +338,8 @@ The same idea covers star/galaxy scores. Fink and ANTARES both pass on the ZTF p
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-where classification@sextractor:fink.contest.star.galaxy.score > 0.9
+with classification
+filter classification@sextractor:fink.contest.star.galaxy.score > 0.9
 ```
 
 This keeps all four objects Fink knows, with nearly every alert above 0.9. Supernovae are point sources too, so the score describes the shape of the transient's image and says nothing about what kind of source it is.
@@ -363,8 +367,8 @@ Over the ZTF set:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce, fink, lasair, antares
-where classification.best.taxon = "supernova"
-confirm by 2
+with classification via alerce, fink, lasair, antares
+confirm by 2 where classification.best.taxon = "supernova"
 ```
 
 This confirms SN 2026gzf, AT 2026pab and AT 2026ekf. SN 2026gzf has two supporting voices, ALeRCE's SNIbc and Fink's "SN candidate"; Lasair's "NT" is broader than "supernova" and can't support. SN 2023ixf isn't confirmed: only Lasair's headline supports "supernova". ALeRCE's is `conflict`, Fink's is a catalogue type, and ANTARES has none. A catalogue type doesn't vote, because every broker that repeats SIMBAD would otherwise add a vote for the same piece of information. 3C 273 has no supporting voice.
@@ -373,8 +377,8 @@ Over the Rubin set:
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via alerce, fink, lasair, antares
-where classification.best.taxon = "supernova"
-confirm by 2
+with classification via alerce, fink, lasair, antares
+confirm by 2 where classification.best.taxon = "supernova"
 ```
 
 This confirms AT 2026qhm and AT 2026pab, each by three voices with three different methods: ALeRCE's image classifier, Fink's light-curve classifier and Lasair's host context. AT 2026ekf is confirmed by Fink and Lasair, while ALeRCE's image classifier says AGN. SN 2026gzf isn't confirmed on Rubin, although TNS lists it as a Type Ic-BL supernova: ALeRCE's image classifier says "bogus", Fink says "fast" and Lasair says "NT". TNS reports are not headline voices, so a spectroscopic class doesn't confirm an object by itself.
@@ -383,8 +387,10 @@ If the candidates come from one broker, `confirm … via` names the brokers to a
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
-where classification.best.taxon = "supernova"
-confirm by 2 via alerce, fink, lasair
+with classification via alerce
+with classification via fink
+with classification via lasair
+confirm by 2 via alerce, fink, lasair where classification.best.taxon = "supernova"
 ```
 
 The result is the same three objects: Lasair's own headline counts, together with those fetched from ALeRCE and Fink.
@@ -393,8 +399,9 @@ A voice can also be one named classifier instead of a broker's headline:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce, fink, lasair, antares
-where classification.best.taxon = "supernova"
-confirm by 2 via lasair, stamp_classifier_2025_beta:alerce
+with classification via lasair
+with classification via alerce
+confirm by 2 via lasair, stamp_classifier_2025_beta:alerce where classification.best.taxon = "supernova"
 ```
 
 This confirms SN 2023ixf, AT 2026pab and AT 2026ekf: Lasair's context and ALeRCE's newer image classifier both say supernova. SN 2026gzf drops out, because Lasair's "NT" can't support and the image classifier's highest score is "bogus" (0.55). Choosing voices is a scientific decision, and the program states it openly. Several classifiers from the same broker can be named, but they are not independent opinions: they share the broker's data and often its training.
@@ -422,7 +429,8 @@ Disagreement shows which objects deserve a closer look. ALeRCE's two light-curve
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via alerce
-where classification@stamp_classifier_rubin_beta:alerce.best.taxon = "agn" and classification@headline:alerce.best.taxon = "supernova"
+with classification
+filter classification@stamp_classifier_rubin_beta:alerce.best.taxon = "agn" and classification@headline:alerce.best.taxon = "supernova"
 ```
 
 It keeps AT 2026qhm. AT 2026ekf drops out because both versions say AGN (0.85 and 0.67).
@@ -439,7 +447,7 @@ Some classifiers don't name a class at all. They look for objects that don't res
 ```dsl
 objects from ztf via fink
 within 3d
-where classification@anomaly_detection:fink.assessment.anomaly.flag = true
+with classification from anomaly_detection where classification@anomaly_detection:fink.assessment.anomaly.flag = true
 ```
 
 This asks Fink for the alerts it tagged in the last three days. The flag is true only for alerts that came from Fink's anomaly list, and unknown everywhere else.
@@ -474,14 +482,16 @@ TNS's class, through Lasair:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-where classification@tns:lasair.best.taxon = "snia"
+with classification
+filter classification@tns:lasair.best.taxon = "snia"
 ```
 
 This keeps AT 2026pab and AT 2026ekf. SN 2023ixf (SN II) and SN 2026gzf (SN Ic-BL) are dropped, and 3C 273 is unknown because it has no TNS class. To count the records instead, which works inside any classification count:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-where count(classification@tns:lasair where best.taxon = "snii") >= 1
+with classification
+filter count(classification@tns:lasair where best.taxon = "snii") >= 1
 ```
 
 This keeps SN 2023ixf; the alias `snii` resolves to code 2224. The other four are unknown, as with every count.
@@ -492,7 +502,8 @@ ALeRCE returns one record per class and version, so count the records instead of
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-where count(classification@lc_classifier:alerce where for any {output}: (
+with classification
+filter count(classification@lc_classifier:alerce where for any {output}: (
     assessment.{output}.taxon = "supernova"
     and assessment.{output}.probability > 0.2
 )) >= 1
@@ -502,7 +513,8 @@ This keeps SN 2023ixf (version 1.1.13 gives SNII 0.21), SN 2026gzf and AT 2026ek
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-where classification@lc_classifier:alerce.best.taxon = "snii"
+with classification
+filter classification@lc_classifier:alerce.best.taxon = "snii"
 ```
 
 This keeps SN 2023ixf, where one of the two versions selects SNII. Asking ALeRCE's headline instead (`classification.best.taxon`) gives unknown for SN 2023ixf, because the versions conflict.
@@ -511,7 +523,8 @@ This keeps SN 2023ixf, where one of the two versions selects SNII. Asking ALeRCE
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-where count(classification@snn:fink where contest.SNIa.nonIa.probability >= 0.8) >= 1
+with classification
+filter count(classification@snn:fink where contest.SNIa.nonIa.probability >= 0.8) >= 1
 ```
 
 This keeps SN 2023ixf and AT 2026ekf, with four such alerts each (chapter 5).
@@ -520,7 +533,8 @@ This keeps SN 2023ixf and AT 2026ekf, with four such alerts each (chapter 5).
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via fink
-where classification@cats:fink.best.taxon = "supernova"
+with classification
+filter classification@cats:fink.best.taxon = "supernova"
 ```
 
 This keeps all four Rubin objects, because each has at least one source that CATS called "SN-like". The other sources differ: for SN 2026gzf, 94 of 128 sources were "fast", and for AT 2026ekf, 26 of 63 were "periodic".
@@ -529,7 +543,8 @@ This keeps all four Rubin objects, because each has at least one source that CAT
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via antares
-where classification@isolation_forest:antares.assessment.anomaly.score > 0.5
+with classification
+filter classification@isolation_forest:antares.assessment.anomaly.score > 0.5
 ```
 
 This keeps SN 2023ixf (0.62); the other objects have no score and are unknown. The threshold is the user's choice, and ANTARES's scale is its own.

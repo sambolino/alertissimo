@@ -89,7 +89,7 @@ def test_singular_lookup_spelling_requires_exactly_one_id():
 
 
 @pytest.mark.parametrize("clause", [
-    "inside (1, 2, 3arcsec)", "within 7d", "first within 7d", "latest 2",
+    "inside (1, 2, 3arcsec)", "within 7d", "first within 7d",
 ])
 def test_lookup_population_rejects_search_only_constraints(clause):
     with pytest.raises(DSLParseError, match="lookup candidates"):
@@ -97,19 +97,23 @@ def test_lookup_population_rejects_search_only_constraints(clause):
 
 
 @pytest.mark.parametrize("requirement", ["", "with classification via fink\n"])
-def test_lookup_population_preserves_general_where_after_initial_retrievals(requirement):
+def test_lookup_or_requirement_owns_where_by_position(requirement):
     result = parse_surface_script(
         "object ZTF20abc from ztf via fink\n" + requirement
         + 'where classification@fink:fink.best.class = "SN candidate"\n'
     )
-    assert isinstance(result.clauses[-1], WhereClause)
-    assert result.clauses[-1].condition == (
-        'classification@fink:fink.best.class = "SN candidate"'
-    )
+    clause, = result.clauses
+    condition = 'classification@fink:fink.best.class = "SN candidate"'
+    if requirement:
+        assert isinstance(clause, RequirementClause)
+        assert clause.predicates == (condition,)
+    else:
+        assert isinstance(clause, WhereClause)
+        assert clause.condition == condition
 
 
 def test_lookup_general_where_still_cannot_follow_an_explicit_filter():
-    with pytest.raises(DSLParseError, match="where belongs to the initial candidate pass"):
+    with pytest.raises(DSLParseError, match="where belongs to a search, latest, confirm, or with clause"):
         parse_surface_script(
             "object ZTF20abc from ztf via fink\nwith classification via fink\n"
             'filter summary.detection_count >= 1\nwhere classification.best.class = "SN"\n'
@@ -150,17 +154,16 @@ def test_first_pass_preserves_selection_enrichment_and_view_clauses():
     assert result.clauses[1].duration.unit == "d"
     assert isinstance(result.clauses[2], LatestClause)
     assert result.clauses[2].count == 100
-    assert isinstance(result.clauses[3], WhereClause)
-    assert result.clauses[3].condition == 'classification = "SN Ia"'
-    assert isinstance(result.clauses[4], RequirementClause)
-    assert result.clauses[4].product == "lightcurve"
-    crossmatch = result.clauses[5]
+    assert result.clauses[2].condition == 'classification = "SN Ia"'
+    assert isinstance(result.clauses[3], RequirementClause)
+    assert result.clauses[3].product == "lightcurve"
+    crossmatch = result.clauses[4]
     assert isinstance(crossmatch, RequirementClause)
     assert crossmatch.source == "gaia"
     assert crossmatch.via == "fink"
-    assert isinstance(result.clauses[6], OrderByClause)
-    assert result.clauses[6].keys[0].direction == "asc"
-    assert isinstance(result.clauses[7], RankedByClause)
+    assert isinstance(result.clauses[5], OrderByClause)
+    assert result.clauses[5].keys[0].direction == "asc"
+    assert isinstance(result.clauses[6], RankedByClause)
 
 
 def test_requirement_can_select_explicit_method_without_changing_candidate_scope():
@@ -205,7 +208,7 @@ def test_with_scoped_predicate_is_inline_and_uses_explicit_boolean_logic():
 
 
 def test_old_colon_scoped_with_syntax_is_rejected():
-    with pytest.raises(DSLParseError, match="with predicates are inline"):
+    with pytest.raises(DSLParseError, match="with predicates attach with"):
         parse_surface_script(
             """objects from lsst via alerce
 with classification from lc_classifier:
@@ -215,7 +218,7 @@ with classification from lc_classifier:
 
 
 @pytest.mark.parametrize("indent", ["", "    "])
-def test_newline_where_after_with_is_not_treated_as_scoped_predicate(indent):
+def test_newline_where_after_with_is_the_same_scoped_predicate(indent):
     condition = 'best.class = "LPV" AND best.probability >= 0.8'
     result = parse_surface_script(
         "objects from lsst via alerce\n"
@@ -223,14 +226,11 @@ def test_newline_where_after_with_is_not_treated_as_scoped_predicate(indent):
         f"{indent}where {condition}\n"
     )
 
-    assert len(result.clauses) == 2
-    requirement, where = result.clauses
+    requirement, = result.clauses
     assert isinstance(requirement, RequirementClause)
     assert requirement.product == "classification"
     assert requirement.source == "lc_classifier"
-    assert requirement.predicates == ()
-    assert isinstance(where, WhereClause)
-    assert where.condition == condition
+    assert requirement.predicates == (condition,)
 
 
 def test_filter_then_with_remains_top_level_when_indentation_is_cosmetic():
@@ -253,7 +253,7 @@ def test_filter_then_with_remains_top_level_when_indentation_is_cosmetic():
 
 
 def test_only_one_general_where_is_allowed():
-    with pytest.raises(DSLParseError, match="only one general where"):
+    with pytest.raises(DSLParseError, match="a search takes at most one where"):
         parse_surface_script(
             "objects from lsst\nwhere x = 1\nwhere y = 2\n"
         )
@@ -261,20 +261,20 @@ def test_only_one_general_where_is_allowed():
 
 def test_general_where_is_not_allowed_after_filter():
     with pytest.raises(
-        DSLParseError, match="where belongs to the initial candidate pass"
+        DSLParseError, match="where belongs to a search, latest, confirm, or with clause"
     ):
         parse_surface_script(
             "objects from lsst\nfilter decline_rate > 0.3\nwhere x = 1\n"
         )
 
 
-def test_general_where_after_with_remains_an_initial_condition():
+def test_where_after_with_belongs_to_with():
     surface = parse_surface_script(
         "objects from lsst\nwith lightcurve\nwhere summary.time.last_mjd > 60000\n"
     )
-    assert isinstance(surface.clauses[0], RequirementClause)
-    assert isinstance(surface.clauses[1], WhereClause)
-    assert surface.clauses[1].condition == "summary.time.last_mjd > 60000"
+    requirement, = surface.clauses
+    assert isinstance(requirement, RequirementClause)
+    assert requirement.predicates == ("summary.time.last_mjd > 60000",)
 
 
 def test_match_can_associate_candidate_origins_without_external_counterpart():

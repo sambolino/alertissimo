@@ -267,11 +267,11 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
     elif placement == 'crossmatch':
         retrieval = 'with crossmatch from panstarrs_dr1 via fink\n'
         condition = names + '(crossmatch@panstarrs_dr1:fink.classification.contest.{positive}.{reference}.score >= 0)'
-    source = start + ('where ' if placement == 'where' else retrieval + 'filter ') + condition
+    source = start + retrieval + ('where ' if placement == 'where' else 'filter ') + condition
     executor = Executor()
     result = execute_dsl(source, executor=executor, continue_from=None)
     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
-    assert result.workflow.dsl_version == 44
+    assert result.workflow.dsl_version == 45
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
 

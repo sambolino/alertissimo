@@ -42,8 +42,7 @@ ALERCE_SEARCH_FIXTURE = (
 OBJECT_ID = "170587117485817955"
 CLASSIFIER = "stamp_classifier_rubin_beta_20260421"
 DSL = f"""objects from lsst via alerce
-    where classification@{CLASSIFIER}.best.class = "SN" and classification@{CLASSIFIER}.best.probability >= 0.5
-    with classification from {CLASSIFIER}
+    with classification from {CLASSIFIER} where best.class = "SN" and best.probability >= 0.5
     with lightcurve via fink
 """
 
@@ -104,16 +103,17 @@ def test_staged_lightcurve_survives_failed_forced_photometry_supplement():
     assert [step.op for step in workflow.steps] == [
         "semantic_search",
         "get_classification",
+        "filter",
         "get_lightcurve",
     ]
-    lightcurve = run.steps[2]
+    lightcurve = run.steps[3]
     assert [plan.endpoint for plan in lightcurve.endpoint_plans] == ["sources", "fp"]
     assert [plan.required for plan in lightcurve.endpoint_plans] == [True, False]
 
     executor = SupplementFixtureExecutor(fail_endpoint="fp")
     staged = execute_staged_workflow_run(run, EndpointRegistry(), executor)
 
-    completed = staged.run.steps[2]
+    completed = staged.run.steps[3]
     assert completed.state is StepRunState.SUCCEEDED
     assert completed.error is None
     assert completed.execution_plan_indexes == (0,)
@@ -124,10 +124,10 @@ def test_staged_lightcurve_survives_failed_forced_photometry_supplement():
 
     assert [
         execution.execution_provenance.endpoint
-        for execution in staged.execution.steps[2].executions
+        for execution in staged.execution.steps[3].executions
     ] == ["sources"]
-    assert len(staged.normalized.steps[2].executions) == 1
-    assert staged.normalized.steps[2].executions[0].execution_id == completed.execution_ids[0]
+    assert len(staged.normalized.steps[3].executions) == 1
+    assert staged.normalized.steps[3].executions[0].execution_id == completed.execution_ids[0]
 
     assert [endpoint for _, _, endpoint, _ in executor.calls] == [
         "query_objects",

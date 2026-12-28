@@ -48,7 +48,7 @@ def graph():
 
 
 def program(label="SN candidate", reference="classification.best.class"):
-    return f'objects from ztf via fink\nwithin 7d\nwhere {reference} = "{label}"\n'
+    return f'objects from ztf via fink\nwithin 7d\nwith classification where {reference} = "{label}"\n'
 
 
 def recorded(name):
@@ -121,8 +121,7 @@ def test_recorded_class_response_partitions_objects_and_rechecks_qualified_evide
     discovery = result.result.steps[0].portfolios
     assert sum(record.semantic_type == "measurement@ztf:fink" for p in discovery for record in p.records) == 10
     assert sum(endpoint == "latests" for endpoint, _ in transport.calls) == 1
-    # General where clauses also emit the DSL's classification requirement.
-    # Its fresh objects retrieval is distinct from the class-index discovery.
+    # The explicit classification clause can use a separate objects retrieval.
     expected_ids = {row["i:objectId"] for row in rows}
     assert all(set(params["objectId"].split(",")) == expected_ids
                for endpoint, params in transport.calls if endpoint == "objects")
@@ -222,15 +221,14 @@ def test_residual_selection_feeds_only_survivor_ids_to_downstream_retrieval(grap
     transport = ReplayTransport(rows)
     source = program("Early SN Ia candidate")
     condition = "measurement@ztf:fink.position.ra > 30"
-    source = source + f"filter {condition}\n" if filter_step else source.rstrip() + f" and {condition}\n"
-    # An explicit classification clause after selection avoids the DSL's
-    # implicit retrieval being inserted ahead of the filter.
-    result = execute_dsl(source + "with lightcurve via fink\nwith classification via fink\n", graph=graph,
+    measurement = f"with measurement\nfilter {condition}\n" if filter_step else f"with measurement where {condition}\n"
+    result = execute_dsl(source + measurement + "with lightcurve via fink\n", graph=graph,
                          executor=executor(transport), continue_from=None, reference_time=NOW)
     expected = {row["i:objectId"] for row in rows if row["i:ra"] > 30}
     assert identities(result.portfolios) == {("ztf", oid) for oid in expected}
-    calls = [params for endpoint, params in transport.calls if endpoint == "objects"]
-    assert calls and all(set(params["objectId"].split(",")) == expected for params in calls)
+    lightcurve_step = next(i for i, step in enumerate(result.workflow.steps) if step.op == "get_lightcurve")
+    calls = result.staged.bindings[lightcurve_step].bound_calls
+    assert calls and all(set(call.params["objectId"].split(",")) == expected for call in calls)
 
 
 @pytest.mark.parametrize("kind", ["empty", "different-class", "missing-class", "saturated"])
@@ -270,7 +268,7 @@ def test_empty_or_unproven_populations_do_not_trigger_downstream_calls(graph, ki
 def test_missing_or_ineligible_class_is_rejected_before_transport(graph, condition):
     source = "objects from ztf via fink\nwithin 7d\n"
     if condition:
-        source += f"where {condition}\n"
+        source += f"with classification where {condition}\n"
     transport = ReplayTransport([])
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     with pytest.raises(SurfaceLoweringError):

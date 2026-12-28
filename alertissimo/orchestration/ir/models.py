@@ -31,7 +31,8 @@ FIXED_BAND_VALIDATION_VERSION = 40
 DELIVERY_LANGUAGE_VERSION = 41
 UNIT_LITERAL_VERSION = 43
 VALUE_QUANTIFICATION_VERSION = 44
-CURRENT_DSL_VERSION = VALUE_QUANTIFICATION_VERSION
+CLAUSE_CONDITION_VERSION = 45
+CURRENT_DSL_VERSION = CLAUSE_CONDITION_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -138,6 +139,14 @@ class LookupStep(Step):
 
     op: Literal["lookup"] = "lookup"
     target: TargetSelector
+    selection: SearchSelection | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_lookup(self, handler):
+        data = handler(self)
+        if self.selection is None:
+            data.pop("selection", None)
+        return data
 
     @model_validator(mode="after")
     def require_lookup_target_kind(self) -> "LookupStep":
@@ -176,6 +185,14 @@ class ProviderSelection(IRModel):
 
     kind: Literal["native", "topic"]
     text: str = Field(min_length=1)
+    broker: str | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_selection(self, handler):
+        data = handler(self)
+        if self.broker is None:
+            data.pop("broker", None)
+        return data
 
     @field_validator("text")
     @classmethod
@@ -249,6 +266,14 @@ class FilterStep(Step):
     op: Literal["filter"] = "filter"
     predicate: Predicate | None = None
     criteria: dict[str, Any] = Field(default_factory=dict)
+    provider_selection: ProviderSelection | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_filter(self, handler):
+        data = handler(self)
+        if self.provider_selection is None:
+            data.pop("provider_selection", None)
+        return data
 
 
 class GetStep(Step):
@@ -684,6 +709,13 @@ class WorkflowIR(IRModel):
         origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
                                       for source in step.sources if source.origin))
         for index, step in enumerate(self.steps):
+            if self.dsl_version < CLAUSE_CONDITION_VERSION and (
+                isinstance(step, FilterStep) and step.provider_selection is not None
+                or isinstance(step, LookupStep) and step.selection is not None
+                or isinstance(step, SearchStep) and step.provider_selection is not None
+                and step.provider_selection.broker is not None
+            ):
+                raise ValueError("broker-qualified or filtered provider selections require dsl_version 45")
             if self.dsl_version < DELIVERY_LANGUAGE_VERSION and (
                 isinstance(step, SearchStep) and step.provider_selection is not None
                 or isinstance(step, MonitorStep) and step.mode is not None
@@ -759,7 +791,8 @@ class WorkflowIR(IRModel):
             if not index < target < len(self.steps) or not isinstance(self.steps[target], FilterStep):
                 raise ValueError("evidence_for must reference a later Filter in the same workflow")
             if (population is None or self.steps[target].predicate is None or step.target is not None
-                or any(not isinstance(item, GetStep) for item in self.steps[population + 1:target])):
+                or (self.dsl_version < CLAUSE_CONDITION_VERSION or not isinstance(step, GetSummaryStep))
+                and any(not isinstance(item, GetStep) for item in self.steps[population + 1:target])):
                 raise ValueError("evidence_for must serve the first initial-condition Filter of its population")
         return self
 

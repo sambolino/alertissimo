@@ -12,8 +12,9 @@ The programs below validate against the current language. Monitors (`monitor bat
 
 ```dsl
 objects from lsst via lasair
-where native "objects.nDiaSources >= 3 and objects.lastDiaSourceMjdTai > 61390" and classification.best.taxon = "supernova"
-confirm by 2 via alerce, fink, lasair
+where native "objects.nDiaSources >= 3 and objects.lastDiaSourceMjdTai > 61390"
+with classification via lasair
+confirm by 2 via alerce, fink, lasair where classification.best.taxon = "supernova"
 ```
 
 Lasair selects Rubin objects with at least three detections and a recent one. The classification condition and `confirm` are Alertissimo's own: each candidate needs two supporting voices among ALeRCE, Fink and Lasair, and Alertissimo fetches the classifications it doesn't have yet.
@@ -55,7 +56,7 @@ A program without `monitor` runs once. `monitor` makes it repeat:
 
 ```dsl
 objects from ztf via fink
-where classification@anomaly_detection:fink.assessment.anomaly.flag = true
+with classification from anomaly_detection where classification@anomaly_detection:fink.assessment.anomaly.flag = true
 monitor batch 1d
 export as jsonl to "fink-anomalies.jsonl"
 ```

@@ -85,7 +85,7 @@ def graph():
 
 def program(window="10d", tail=""):
     return ('objects from ztf via fink\n'
-            f'within {window}\nwhere classification.best.class = "SN candidate"\n{tail}')
+            f'within {window}\nwith classification from fink where classification.best.class = "SN candidate"\n{tail}')
 
 
 def execute(source, graph, transport, **kwargs):
@@ -116,7 +116,7 @@ def test_batch_covers_the_declared_fink_ztf_daily_delay(graph, monkeypatch, tmp_
         assert not next(runner).portfolios
 
 
-@pytest.mark.parametrize("window", ["10d", "[2020-06-10T02:00:00+02:00, 2020-06-20T02:00:00+02:00]"])
+@pytest.mark.parametrize("window", ["10d", "2020-06-10T02:00:00+02:00, 2020-06-20T02:00:00+02:00"])
 def test_closed_scientific_edges_survive_native_prefix_scanning(graph, window):
     transport = ReplayTransport()
     result = execute(program(window), graph, transport)
@@ -258,16 +258,13 @@ def test_class_alert_recency_can_rank_objects_differently_from_later_history(gra
     assert max(discovery, key=discovery.get) == IDS[1]
     assert max(enriched, key=enriched.get) == IDS[0]
     assert identities(result.portfolios) == set(IDS[:2])
-    # The WHERE reference emits an implicit classification Get before the
-    # explicit lightcurve Get. These are separate occurrences, both backed by
-    # objects; repeated IDs across those occurrences are expected.
     assert [step.op for step in result.run.workflow.steps] == [
-        "semantic_search", "get_classification", "get_lightcurve",
+        "semantic_search", "get_classification", "filter", "get_lightcurve",
     ]
-    assert [name for name, _ in transport.calls] == ["latests", "objects", "objects"]
+    assert [name for name, _ in transport.calls] == ["latests", "objects"]
     for _, params in transport.calls[1:]:
         assert sorted(params["objectId"].split(",")) == sorted(IDS[:2])
-    assert [len(step.executions) for step in result.staged.execution.steps] == [1, 1, 1]
+    assert sum(len(step.executions) for step in result.staged.execution.steps) == 3
 
 
 @pytest.mark.parametrize("padding", [True, -1, "10800", float("inf"), float("nan"), 1e300])
@@ -299,13 +296,13 @@ ANOMALY_PRODUCER = "classification@anomaly_detection:fink"
 ANOMALY_FLAG = ANOMALY_PRODUCER + ".assessment.anomaly.flag"
 ANOMALY_COLUMNS = ("i:objectId", "i:candid", "i:jd", "i:fid", "i:magpsf", "d:anomaly_score")
 ANOMALIES = json.loads((Path(__file__).parent / "fixtures/fink/ztf/anomaly.json").read_text())
-ANOMALY_WINDOW = '["2023-01-25T14:00:00+02:00", "2023-01-26T08:00:00+02:00"]'
+ANOMALY_WINDOW = '"2023-01-25T14:00:00+02:00", "2023-01-26T08:00:00+02:00"'
 
 
 def anomaly_program(origin="ztf", window=None, condition=None):
     window = f"within {ANOMALY_WINDOW}" if window is None else window
     condition = condition or f"{ANOMALY_FLAG} = true"
-    return f"objects from {origin} via fink\n{window}\nwhere {condition}"
+    return f"objects from {origin} via fink\n{window}\nwith classification from anomaly_detection where {condition}"
 
 
 class AnomalyReplay:
@@ -338,8 +335,8 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
     result = execute(anomaly_program(), graph, transport)
-    assert result.workflow.dsl_version == 44
-    assert [step.op for step in result.workflow.steps] == ["semantic_search"]
+    assert result.workflow.dsl_version == 45
+    assert [step.op for step in result.workflow.steps] == ["semantic_search", "get_classification", "filter"]
     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
     assert len(transport.calls) == 1
     last_portfolio = next(p for p in result.portfolios if summary_object_identity(p)[1] == IDS[1])

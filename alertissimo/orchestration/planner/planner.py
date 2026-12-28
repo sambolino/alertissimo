@@ -28,6 +28,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
 )
 from alertissimo.orchestration.ir.models import (
     ConeSearchStep,
+    CLAUSE_CONDITION_VERSION,
     ConfirmStep,
     DELIVERY_LANGUAGE_VERSION,
     VALUE_QUANTIFICATION_VERSION,
@@ -39,6 +40,7 @@ from alertissimo.orchestration.ir.models import (
     GetLightcurveStep,
     GetMeasurementStep,
     GetStep,
+    LightcurveStep,
     LookupStep,
     MatchStep,
     MonitorStep,
@@ -383,10 +385,10 @@ def plan_step(step: Step, graph: CapabilityGraph, *, plan_offset: int = 0) -> tu
     plans: list[EndpointPlan] = []
     for source_result in validation.source_results:
         endpoint = _select_one(validation, source_result)
-        if isinstance(step, SearchStep) and step.provider_selection is not None:
+        if isinstance(step, (SearchStep, FilterStep)) and step.provider_selection is not None:
             plans.append(_check_plan_constants(EndpointPlan(
                 broker=endpoint.broker, origin=endpoint.origin, endpoint=endpoint.endpoint,
-                semantic_type=step.semantic_type, parameter_sources={},
+                semantic_type="summary", parameter_sources={},
                 request_params=native_selection_params(step.provider_selection.text, endpoint),
                 recency_time_scale="tai" if endpoint.origin == "lsst" else "utc",
             ), graph))
@@ -450,6 +452,8 @@ def _candidate_execution_guarantees(
     consumer_step: GetStep,
     consumer_plan: EndpointPlan,
     graph: CapabilityGraph,
+    *,
+    consumer_index: int | None = None,
 ) -> bool:
     # Other surveys do not feed this plan. Multiple brokers within its survey
     # can add objects absent from this particular discovery stream, however.
@@ -459,7 +463,10 @@ def _candidate_execution_guarantees(
     requirement = _get_record_requirement(consumer_step)
     if requirement is None:
         return False
-    if isinstance(candidate_step, SearchStep) and candidate_step.selection is not None:
+    if isinstance(candidate_step, SearchStep) and candidate_step.selection is not None and (
+        consumer_index is None or candidate_step.selection.after_step is None
+        or consumer_index > candidate_step.selection.after_step
+    ):
         # The full discovery execution contains candidates excluded by global
         # selection. Bind selected IDs until reuse can carry that semantic view.
         return False
@@ -564,11 +571,14 @@ def _mark_candidate_dependencies(
                     f"filter step_index {step_index} requires an earlier materialized "
                     "candidate view"
                 )
+            source = CandidateInputRef(step_index=current_material_index)
+            physical = step.provider_selection is not None
             rewritten[step_index] = rewritten[step_index].model_copy(
                 update={
-                    "candidate_input_from": CandidateInputRef(
-                        step_index=current_material_index
-                    )
+                    "candidate_input_from": None if physical else source,
+                    "material_input_from": MaterialInputRef(step_index=current_material_index) if physical else None,
+                    "endpoint_plans": tuple(plan.model_copy(update={"candidate_input_from": source})
+                                            for plan in rewritten[step_index].endpoint_plans),
                 }
             )
             current_candidate_index = step_index
@@ -706,7 +716,12 @@ def _mark_candidate_dependencies(
 
         for consumer_plan in current_run.endpoint_plans:
             owner_index = None
-            if current_candidate_index == active_search_index:
+            subset_of_search = (
+                workflow.dsl_version >= CLAUSE_CONDITION_VERSION
+                and all(isinstance(item, (GetStep, FilterStep, ConfirmStep, DeriveStep, LightcurveStep))
+                        for item in workflow.steps[active_search_index + 1:step_index])
+            )
+            if current_candidate_index == active_search_index or subset_of_search:
                 owner_index = next(
                     (
                         plan_index
@@ -717,6 +732,7 @@ def _mark_candidate_dependencies(
                             step,
                             consumer_plan,
                             graph,
+                            consumer_index=step_index,
                         )
                     ),
                     None,
@@ -860,7 +876,7 @@ def _same_forced_retrieval_input(
     )
 
 
-def _mark_equivalent_forced_reuse(
+def _mark_equivalent_retrieval_reuse(
     workflow: WorkflowIR,
     planned_steps: tuple[StepRun, ...],
 ) -> tuple[StepRun, ...]:
@@ -868,7 +884,10 @@ def _mark_equivalent_forced_reuse(
     # A new component request may add required calls without repeating an earlier
     # required call with identical inputs. Never borrow a formerly optional call.
     for index, step in enumerate(workflow.steps):
-        if not isinstance(step, GetStep) or not step.required_components:
+        if not isinstance(step, GetStep):
+            continue
+        can_reuse_product = workflow.dsl_version >= CLAUSE_CONDITION_VERSION and step.evidence_for is None
+        if not step.required_components and not can_reuse_product:
             continue
         plans = list(rewritten[index].endpoint_plans)
         for position, plan in enumerate(plans):
@@ -878,8 +897,14 @@ def _mark_equivalent_forced_reuse(
                 owner_step = workflow.steps[owner_index]
                 if not isinstance(owner_step, GetStep):
                     continue
-                if (type(owner_step) is not type(step)
-                    or owner_step.model_dump(exclude={"required_components"}) != step.model_dump(exclude={"required_components"})):
+                same_product = (type(owner_step) is type(step)
+                                and owner_step.model_dump(exclude={"required_components"})
+                                == step.model_dump(exclude={"required_components"}))
+                same_targets_only = (
+                    can_reuse_product and owner_step.evidence_for is None and bool(plan.parameter_sources)
+                    and all(path in (("target", "ids"), "target_id") for path in plan.parameter_sources.values())
+                )
+                if not same_product and not same_targets_only:
                     continue
                 for owner_position, owner in enumerate(rewritten[owner_index].endpoint_plans):
                     same_target = (step.target is not None and step.target == owner_step.target)
@@ -978,18 +1003,15 @@ def _classification_material_plans(
                 capability.endpoint.broker, capability.endpoint.origin, capability.endpoint.endpoint,
             ):
                 continue
-            if not any(
-                canonical_semantic_noun(record_type) == "classification"
-                and (producer := _semantic_record_producer(record_type)) is not None
-                and _DYNAMIC_QUALIFIER.fullmatch(producer)
-                for record_type in _candidate_record_types(owner, owner_plan, graph)
-            ):
+            if not set(capability.record_types).intersection(_candidate_record_types(owner, owner_plan, graph)):
                 continue
             material_plan = EndpointPlan(
                 broker=owner_plan.broker, origin=owner_plan.origin,
                 endpoint=owner_plan.endpoint,
+                request_params=owner_plan.request_params,
             )
-            if _candidate_execution_guarantees(owner, owner_plan, step, material_plan, graph):
+            if _candidate_execution_guarantees(owner, owner_plan, step, material_plan, graph,
+                                               consumer_index=len(earlier)):
                 matches.append(material_plan)
         if len(matches) != 1:
             return None
@@ -1054,7 +1076,7 @@ def _plan_workflow_step(
                 raise PlanningDeferredError("external counterpart acquisition requires version 12; recompile from its DSL text")
             return _counterpart_plans(step, graph)
         return ()
-    if (isinstance(step, (FilterStep, ExportStep))
+    if (isinstance(step, ExportStep) or isinstance(step, FilterStep) and step.provider_selection is None
         or isinstance(step, NotifyStep) and step.channel == "email" and step.message is None):
         return ()
     candidates = initial_discovery_steps(workflow, graph) if not earlier else None
@@ -1304,7 +1326,7 @@ def plan_workflow(
             endpoint_plans=endpoint_plans,
         ))
     planned_steps = _mark_candidate_dependencies(workflow, tuple(earlier), graph)
-    planned_steps = _mark_equivalent_forced_reuse(workflow, planned_steps)
+    planned_steps = _mark_equivalent_retrieval_reuse(workflow, planned_steps)
     planned_steps = _mark_discovery_evidence(workflow, planned_steps, graph, previous_count=previous_count)
     if previous_run is not None:
         planned_steps = tuple(step_run.model_copy(update={"endpoint_plans": tuple(

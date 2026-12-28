@@ -41,16 +41,17 @@ def test_confirm_surface_requires_explicit_unique_broker_quorum():
 def test_adjacent_where_attaches_its_canonical_predicate_to_confirm():
     surface = parse_surface_script(
         "objects from ztf via alerce\n"
-        'where classification.best.class = "SN"\n'
-        "confirm by 2 via fink, lasair\n"
+        "with classification via fink\n"
+        'confirm by 2 via fink, lasair where classification.best.class = "SN"\n'
     )
     workflow = lower_surface(surface).workflow
 
-    assert [step.op for step in workflow.steps] == ["semantic_search", "confirm"]
+    assert [step.op for step in workflow.steps] == ["semantic_search", "get_classification", "confirm"]
     search = workflow.steps[0]
     assert isinstance(search, SemanticSearchStep)
     confirm = next(step for step in workflow.steps if isinstance(step, ConfirmStep))
-    assert confirm.predicate == search.predicate
+    assert search.predicate is None
+    assert confirm.predicate is not None
     assert confirm.required_agreement == 2
     assert {(source.origin, source.broker) for source in confirm.sources} == {
         ("ztf", "fink"),
@@ -64,19 +65,19 @@ def test_adjacent_where_attaches_its_canonical_predicate_to_confirm():
 def test_initial_constraints_do_not_turn_proposition_confirmation_into_existence(constraint):
     surface = parse_surface_script(
         "objects from ztf via alerce\n"
-        'where classification.best.class = "SN"\n'
         f"{constraint}\n"
-        "confirm by 2 via fink, lasair\n"
+        "with classification via fink\n"
+        'confirm by 2 via fink, lasair where classification.best.class = "SN"\n'
     )
     workflow = lower_surface(surface).workflow
 
     assert [step.op for step in workflow.steps] == [
-        "cone_search" if constraint.startswith("inside") else "semantic_search", "confirm",
+        "cone_search" if constraint.startswith("inside") else "semantic_search", "get_classification", "confirm",
     ]
     search = workflow.steps[0]
-    assert search.predicate is not None
     confirm = next(step for step in workflow.steps if isinstance(step, ConfirmStep))
-    assert confirm.predicate == search.predicate
+    assert search.predicate is None
+    assert confirm.predicate is not None
     if constraint == "latest 1":
         assert search.selection.latest == 1
 
@@ -86,8 +87,8 @@ def test_predicate_confirm_requires_broker_endpoint_that_can_materialize_predica
     workflow = lower_surface(
         parse_surface_script(
             "objects from ztf via alerce\n"
-            'where classification.best.class = "SN"\n'
-            "confirm by 2 via fink, lasair\n"
+            "with classification via fink\n"
+            'confirm by 2 via fink, lasair where classification.best.class = "SN"\n'
         )
     ).workflow
     confirm = next(step for step in workflow.steps if isinstance(step, ConfirmStep))
@@ -107,8 +108,8 @@ def test_surface_capability_validation_uses_the_adjacent_proposition_too():
     graph = build_capability_graph()
     surface = parse_surface_script(
         "objects from ztf via alerce\n"
-        'where classification.best.class = "SN"\n'
-        "confirm by 2 via fink, lasair\n"
+        "with classification via fink\n"
+        'confirm by 2 via fink, lasair where classification.best.class = "SN"\n'
     )
 
     report = validate_surface_capabilities(surface, graph=graph)
@@ -222,7 +223,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
     )
     assert result.is_runnable, result.lowering_error
     step = result.compilation.workflow.steps[-1]
-    assert result.compilation.workflow.dsl_version == 44
+    assert result.compilation.workflow.dsl_version == 45
     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
     ]
@@ -251,8 +252,8 @@ def test_superphot_explicit_voice_is_plannable_but_no_implicit_classifier_defaul
 
     result = validate_dsl(
         'object ZTF20aaaaaaa from ztf via fink\n'
-        'where classification.best.taxon = "supernova"\n'
-        'confirm by 2 via alerce, superphot_plus:antares',
+        'with classification via fink\n'
+        'confirm by 2 via alerce, superphot_plus:antares where classification.best.taxon = "supernova"',
         continue_from=None,
     )
     assert result.is_runnable, result.lowering_error

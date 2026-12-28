@@ -869,7 +869,7 @@ def evaluate_portfolio_predicate(
 def prune_portfolios(
     portfolios: tuple[Portfolio, ...] | list[Portfolio], predicate: Predicate,
     *, diagnostics: list[str] | None = None,
-    collection_evidence=None, graph=None, record_execution_ids=None,
+    collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(),
 ) -> tuple[Portfolio, ...]:
     """Refine existing candidates without changing their scientific records."""
     from alertissimo.orchestration.ir.predicates import contains_collection_predicate
@@ -881,8 +881,40 @@ def prune_portfolios(
         portfolios = tuple(materialize_headlines(p) for p in portfolios)
     elif any(classification_derived_reference(ref) for ref in references):
         portfolios = tuple(materialize_native_classifications(p) for p in portfolios)
+
+    def condition_view(portfolio):
+        if not summary_evidence:
+            return portfolio
+        from dataclasses import replace
+        groups = {}
+        for record in portfolio.records:
+            if record.semantic_type.startswith("summary@"):
+                groups.setdefault(record.semantic_type, []).append(record)
+        completed = {}
+        for product, records in groups.items():
+            targeted = [record for record in records if record.internal_source is not None
+                        and record.internal_source.internal_execution_id.value in summary_evidence]
+            if not targeted or len(records) == 1:
+                continue
+            fields, conflicts = {}, set()
+            for record in records:
+                for path, value in record.fields.items():
+                    if not _available(value):
+                        continue
+                    if path in fields and fields[path] != value:
+                        conflicts.add(path)
+                    fields[path] = value
+            completed[product] = replace(records[0], fields={
+                path: value for path, value in fields.items() if path not in conflicts
+            })
+        if not completed:
+            return portfolio
+        return replace(portfolio, records=tuple(
+            record for record in portfolio.records if record.semantic_type not in completed
+        ) + tuple(completed.values()))
+
     return tuple(portfolio for portfolio in portfolios
-                 if evaluate_portfolio_predicate(portfolio, predicate, diagnostics=diagnostics,
+                 if evaluate_portfolio_predicate(condition_view(portfolio), predicate, diagnostics=diagnostics,
                                                   collection_evidence=collection_evidence, graph=graph,
                                                   record_execution_ids=record_execution_ids))
 

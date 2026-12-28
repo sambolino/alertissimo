@@ -169,14 +169,14 @@ def test_owned_catalog_recipe_cannot_fall_back_to_static_mapping(tmp_path):
     assert caught.value.code == "deferred_capability"
 
 
-def test_implicit_catalog_requirement_cannot_inherit_another_endpoints_mapping(graph):
+def test_explicit_catalog_requirement_cannot_inherit_another_endpoints_mapping(graph):
     source = (
         "objects from ztf via fink\ninside (34, 33, 3arcsec)\n"
-        "where exists crossmatch@gaia_dr3.identity.object_id\n"
+        "with crossmatch from gaia_dr3 where identity.object_id exists\n"
     )
     surface = parse_surface_script(source)
     report = validate_surface_capabilities(surface, graph=graph)
-    check, = (check for check in report.checks if check.subject == "requirement")
+    check, = (check for check in report.checks if check.subject == "requirement" and check.producer == "gaia_dr3")
     result = validate_step_capabilities(GetCrossmatchStep(
         catalog="gaia_dr3", sources=[Source(broker="fink", origin="ztf")],
     ), graph)
@@ -188,4 +188,4 @@ def test_implicit_catalog_requirement_cannot_inherit_another_endpoints_mapping(g
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and not validation.is_runnable
     assert validation.lowering_error.code == "unsupported_capability"
-    assert result.source_results[0].reason in str(validation.lowering_error)
+    assert "gaia_dr3" in str(validation.lowering_error)

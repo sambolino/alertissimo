@@ -142,6 +142,12 @@ uncertainties when assessing an association. Use the field in <code>where</code>
 <code>filter</code>, or <code>order by</code>. For example, <code>order by
 summary@alertissimo:lasair.separation.total</code> selects Lasair's distance
 for display order.</p>
+<p>DSL version 45 attaches <code>where</code> to its search, <code>latest</code>, <code>confirm</code>, or <code>with</code>.
+An independent <code>filter</code> selects from the working set at its authored position.
+Conditions require an explicit product retrieval for non-summary evidence.
+Missing summary fields use existing target-bound summary recipes. Native
+filters use ID-bound provider queries. Date-only bounds cover UTC calendar
+days in a closed interval.</p>
 <p>DSL version 44 adds value quantifiers and channel-only qualifiers
 (<code>crossmatch@*:fink</code>). Value quantifiers and implicit array comparisons
 lower to count predicates with element scope. Unqualified counts and value

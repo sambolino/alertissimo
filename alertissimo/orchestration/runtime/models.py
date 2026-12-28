@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
 
-from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, MatchStep, SearchStep, Step, WorkflowIR
+from alertissimo.orchestration.ir.models import CLAUSE_CONDITION_VERSION, ConfirmStep, FilterStep, GetStep, LookupStep, MatchStep, SearchStep, Step, WorkflowIR
 from alertissimo.orchestration.ir.predicates import Predicate
 
 
@@ -365,7 +365,7 @@ class WorkflowRun(RuntimeModel):
         # Full workflow validation belongs here: compiler material proofs may
         # inspect a temporary IR prefix before its initial Filter is emitted.
         for owner, step in enumerate(self.workflow.steps):
-            if not isinstance(step, SearchStep) or step.selection is None:
+            if not isinstance(step, (SearchStep, LookupStep)) or step.selection is None:
                 continue
             boundary = step.selection.after_step
             if boundary is None:
@@ -373,6 +373,14 @@ class WorkflowRun(RuntimeModel):
             if not owner < boundary < len(self.workflow.steps):
                 raise ValueError("latest after_step must reference a later existing initial Filter")
             selected_at = self.workflow.steps[boundary]
+            if self.workflow.dsl_version >= CLAUSE_CONDITION_VERSION:
+                if not isinstance(selected_at, (FilterStep, ConfirmStep)):
+                    raise ValueError("latest after_step must reference a selection stage")
+                if any(isinstance(item, (SearchStep, LookupStep))
+                       or isinstance(item, (GetStep, ConfirmStep)) and item.target is not None
+                       for item in self.workflow.steps[owner + 1:boundary + 1]):
+                    raise ValueError("latest after_step must stay within its candidate population")
+                continue
             if isinstance(selected_at, ConfirmStep):
                 initial_filter_seen = confirmation_seen = False
                 for item in self.workflow.steps[owner + 1:boundary + 1]:

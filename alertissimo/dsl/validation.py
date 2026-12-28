@@ -23,6 +23,7 @@ from .expression import (
 )
 from .fragment import fragment_surface_context
 from .surface import (
+    ConfirmClause,
     ExportClause,
     FilterClause,
     InsideClause,
@@ -605,6 +606,7 @@ def _validate_expression_paths(
     brokers: tuple[str, ...] = (),
     scoped_brokers: tuple[str, ...] = (),
     delivery=None,
+    collection_delivery=None,
 ) -> list[SurfaceValidationIssue]:
     from .expression import contains_collection_expression, contains_unit_literal_expression
     from .predicate_lowering import UnitLiteralError, lower_expression_predicate
@@ -733,6 +735,16 @@ def _validate_expression_paths(
                 seen.add(key)
                 if issue := delivery(reference, clause_index, scoped_brokers=scoped_brokers):
                     issues.append(issue)
+    if collection_delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
+        from alertissimo.orchestration.ir import SemanticReference
+        for ref in iter_references(resolved):
+            if ref.record_type is None or ref.record_type == "summary":
+                continue
+            reference = SemanticReference(semantic_type=ref.record_type, field_path=ref.field_path,
+                                          producer=ref.producer, channel=ref.channel)
+            if issue := collection_delivery(reference, clause_index):
+                issues.append(issue)
+                break
     return issues
 
 
@@ -750,14 +762,14 @@ def _delivery_issues(surface: SurfaceScript):
 
     selection = surface.provider_selection
     if selection is not None:
-        if isinstance(surface.candidates, LookupCandidateSet):
-            yield issue("provider_selection_requires_discovery", "where native and where topic require objects from")
-        else:
-            sources = tuple(Source(origin=origin, broker=broker) for origin in surface.candidates.origins
-                            for broker in surface.candidates.effective_brokers or (None,))
-            reason = provider_selection_issue(selection.kind, sources)
-            if reason:
-                yield issue("unsupported_provider_selection", reason)
+        sources = tuple(Source(origin=origin, broker=broker) for origin in surface.candidates.origins
+                        for broker in ((selection.broker,) if selection.broker
+                                       else surface.candidates.effective_brokers or (None,)))
+        reason = provider_selection_issue(selection.kind, sources)
+        if selection.broker and selection.broker not in surface.candidates.effective_brokers:
+            reason = f"native or topic broker {selection.broker!r} must be named in the set's via"
+        if reason:
+            yield issue("unsupported_provider_selection", reason)
 
     monitors = [(index, clause) for index, clause in enumerate(surface.clauses)
                 if isinstance(clause, MonitorClause)]
@@ -812,6 +824,40 @@ def validate_surface_semantics(
     delivery = _condition_delivery(surface, base_workflow, model, graph)
 
     from alertissimo.orchestration.ir import GetLightcurveStep, LightcurveStep
+    from alertissimo.orchestration.ir.models import GetStep
+
+    def require_product(reference, index):
+        noun = reference.semantic_type
+        channel = reference.channel
+        fetched = any(
+            isinstance(step, GetStep) and step.op == "get_" + noun
+            and step.evidence_for is None
+            and (reference.producer is None or (getattr(step, "classifier", None)
+                 or getattr(step, "catalog", None)) in (None, reference.producer))
+            and (channel is None or any(source.broker in (None, channel) for source in step.sources))
+            for step in base_workflow.steps if base_workflow
+        ) if base_workflow else False
+        for clause in surface.clauses[:index + 1]:
+            if not isinstance(clause, RequirementClause):
+                continue
+            if resolve_record_type(clause.product, model.record_types) != noun:
+                continue
+            if reference.producer is not None and clause.source not in (None, reference.producer):
+                continue
+            if channel is None or channel in (clause.brokers or ((clause.via,) if clause.via else surface.candidates.effective_brokers)):
+                fetched = True
+                break
+        if not fetched:
+            return SurfaceValidationIssue(
+                severity=ValidationSeverity.ERROR, code="condition_requires_product", clause_index=index,
+                message=f"add `with {noun}` before this condition",
+            )
+        return None
+
+    def condition_delivery(reference, index, **scope):
+        issue = delivery(reference, index, **scope)
+        return issue or (require_product(reference, index) if reference.semantic_type != "summary" else None)
+
     native_material = set()
     for step in base_workflow.steps if base_workflow else ():
         if isinstance(step, GetLightcurveStep):
@@ -908,7 +954,8 @@ def validate_surface_semantics(
                             origins=surface.candidates.origins,
                             brokers=clause.brokers or surface.candidates.effective_brokers,
                             scoped_producer=clause.source,
-                            delivery=delivery, scoped_brokers=clause.brokers,
+                            delivery=condition_delivery, scoped_brokers=clause.brokers,
+                            collection_delivery=require_product,
                             scoped_channel=(
                                 None if clause.brokers else clause.via or surface.candidates.broker
                             ),
@@ -932,7 +979,7 @@ def validate_surface_semantics(
                     if issue := delivery(key.reference, index):
                         issues.append(issue)
 
-        if isinstance(clause, (WhereClause, FilterClause)):
+        if isinstance(clause, (WhereClause, FilterClause, LatestClause, ConfirmClause)) and clause.condition:
             issues.extend(
                 _validate_expression_paths(
                     clause.condition,
@@ -941,7 +988,8 @@ def validate_surface_semantics(
                     code="invalid_condition_path",
                     origins=surface.candidates.origins,
                     brokers=surface.candidates.effective_brokers,
-                    delivery=delivery,
+                    delivery=condition_delivery,
+                    collection_delivery=require_product,
                 )
             )
 

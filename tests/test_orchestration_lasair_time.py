@@ -197,9 +197,8 @@ def test_reuse_and_continuation_preserve_survivors_and_do_not_repeat_history(gra
     assert identities(second.portfolios) == {IDS[0], IDS[2], IDS[3]}
     assert second.run.steps[1].endpoint_plans[0].execution_reuse_from.plan_index == (2 if cone else 1)
     assert second.run.steps[0].time_reference == NOW
-    # An existing requirement is deduplicated by continuation lowering. Starting
-    # from discovery alone instead emits a new retrieval after the filter, where
-    # the candidate barrier forbids reusing the unfiltered discovery history.
+    # An existing requirement is deduplicated. A new requirement can reuse
+    # discovery history, and its materialized view is restricted to survivors.
     parent = second if repeat_requirement else first
     third = execute_dsl("filter summary.time.last_mjd <= 59015\nwith lightcurve via lasair\n",
                         graph=graph, registry=registry, executor=executor, continue_from=parent,
@@ -209,12 +208,11 @@ def test_reuse_and_continuation_preserve_survivors_and_do_not_repeat_history(gra
         assert [step.op for step in third.workflow.steps] == [first.workflow.steps[0].op, "get_lightcurve", "filter"]
         assert third.run.steps[1].execution_ids == second.run.steps[1].execution_ids
     else:
-        assert len(transport.calls) == old_calls + 1
-        assert transport.calls[-1] == ("lightcurves", {"objectIds": IDS[3]})
+        assert len(transport.calls) == old_calls
         assert [step.op for step in third.workflow.steps] == [first.workflow.steps[0].op, "filter", "get_lightcurve"]
         plan, = third.run.steps[2].endpoint_plans
-        assert plan.execution_reuse_from is None
-        assert plan.candidate_input_from.step_index == 1
+        assert plan.execution_reuse_from.plan_index == (2 if cone else 1)
+        assert plan.candidate_input_from is None
     assert identities(third.portfolios) == {IDS[3]}
     assert third.run.steps[0].time_reference == NOW
     assert identities(first.portfolios) == identities(second.portfolios) == {IDS[0], IDS[2], IDS[3]}
@@ -306,7 +304,7 @@ def test_pagination_policy_stops_before_partial_discovery_is_accepted(graph, mon
 
 def test_historical_bounds_do_not_cap_an_objects_latest_detection(graph, monkeypatch):
     _, registry, executor = replay(monkeypatch)
-    result = execute_dsl(program(window='["2020-06-10T00:00:00Z", "2020-06-20T00:00:00Z"]'),
+    result = execute_dsl(program(window='"2020-06-10T00:00:00Z", "2020-06-20T00:00:00Z"'),
                          graph=graph, registry=registry, executor=executor, continue_from=None,
                          reference_time=datetime(2026, 10, 29, tzinfo=timezone.utc))
     assert identities(result.portfolios) == {IDS[0], IDS[2], IDS[3]}
@@ -316,7 +314,7 @@ def test_native_summary_selection_uses_unchanged_captured_object_statistics(grap
     path = Path(__file__).parent / "fixtures/lasair/ztf/capture_20260813T110413Z/query_core.json"
     row = json.loads(path.read_text())[0]
     instant = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=row["jdmax"] - 2400000.5)
-    window = f'["{(instant - timedelta(seconds=1)).isoformat()}", "{(instant + timedelta(seconds=1)).isoformat()}"]'
+    window = f'"{(instant - timedelta(seconds=1)).isoformat()}", "{(instant + timedelta(seconds=1)).isoformat()}"'
     _, registry, executor = replay(monkeypatch, rows=[row])
     result = execute_dsl(program("last", window=window), graph=graph, registry=registry,
                          executor=executor, continue_from=None)
@@ -347,7 +345,7 @@ def test_sn2023ixf_uses_full_history_for_summary_and_temporal_membership(graph, 
         assert summary.get("time.first_mjd") == pytest.approx(60083.32300, abs=0.00001)
         assert summary.get("time.last_mjd") == pytest.approx(61076.49521, abs=0.00001)
 
-    window = '["2023-05-01T00:00:00Z", "2023-06-01T00:00:00Z"]'
+    window = '"2023-05-01T00:00:00Z", "2023-06-01T00:00:00Z"'
     source = f"objects from ztf via lasair\ninside (210.910674, 54.31165, 10arcsec)\nfirst within {window}\n"
     for program_text, expected_calls in ((source, ["cone", "query", "lightcurves"]),
                                          (program(window=window), ["query", "lightcurves"])):
@@ -366,12 +364,13 @@ def test_first_within_without_a_cone_is_held(graph):
     assert "first within requires a declared candidate-time translation" in str(result.lowering_error)
 
 
-def test_unmaterialized_cone_predicates_and_latest_remain_explicitly_deferred(graph):
+def test_cone_summary_predicates_plan_targeted_completion(graph):
     sources = [program(cone=True, tail="where summary.detection_count >= 8\n"),
                program(cone=True, tail="where summary.detection_count >= 8\nlatest 1\n")]
     for source in sources:
         result = validate_dsl(source, graph=graph, continue_from=None)
-        assert not result.is_runnable
+        assert result.is_runnable, result.lowering_error
+        assert any(step.op == "get_summary" for step in result.compilation.workflow.steps)
 
 
 @pytest.mark.parametrize("ordered", [False, True])

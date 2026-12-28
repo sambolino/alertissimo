@@ -45,6 +45,26 @@ def lasair_native_params(text: str, origin: str) -> dict:
             "conditions": text, "limit": 1000, "offset": 0}
 
 
+def validate_lasair_native_filter(text: str) -> None:
+    """Require a condition that can be parenthesized with an ID restriction."""
+    tokens = _NATIVE_TOKENS.findall(text)
+    if {"order", "group", "having"}.intersection(token.lower() for token in tokens):
+        raise ValueError("a native filter takes a condition without ordering or grouping")
+    depth = 0
+    for token in tokens:
+        depth += (token == "(") - (token == ")")
+        if depth < 0:
+            break
+    if depth:
+        raise ValueError("a native filter requires balanced parentheses")
+
+
+def intersect_native_condition(text: str, membership: str) -> str:
+    """Conjoin a native SQL condition with the declared ID membership expression."""
+    validate_lasair_native_filter(text)
+    return f"({text}) AND ({membership})"
+
+
 def string_membership_condition(
     target_id: Any,
     *,

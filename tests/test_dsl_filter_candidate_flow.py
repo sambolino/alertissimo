@@ -25,7 +25,7 @@ DEC = -6.0205001
 def _dsl(threshold: float) -> str:
     return f"""objects from ztf via lasair
     inside ({RA}, {DEC}, 5arcsec)
-    with lightcurve via fink
+    with measurement via fink
     filter measurement@ztf:fink.quality.real_bogus >= {threshold}
     with lightcurve via lasair
 """
@@ -145,7 +145,7 @@ def test_filter_becomes_runtime_candidate_view_and_downstream_binding_uses_survi
 
     assert [step.op for step in workflow.steps] == [
         "cone_search",
-        "get_lightcurve",
+        "get_measurement",
         "filter",
         "get_lightcurve",
     ]

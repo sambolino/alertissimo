@@ -64,12 +64,12 @@ segment or alternative nested-classifier spelling is introduced. The reference f
 
 ```text
 object ZTF20aaaaaaa from ztf via alerce
-where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
+with classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
 ```
 
-A bounded initial condition schedules missing classification material using the
-existing evidence mechanism; a later `filter` uses preceding material. Native
-taxon/status fields are local derived evidence, never physical provider parameters.
+The `with classification` clause supplies material for its condition.
+A later `filter` can use the same material. Native taxon and status fields
+are derived locally.
 No new acquisition route or native taxon discovery is admitted by C3.
 Unqualified `classification.best.taxon` and `classification@headline:<broker>`
 continue to select the headline alone. Inventory-only embedded outputs do not
@@ -123,8 +123,9 @@ existing native-record interpretation and explicit voice mechanism apply:
 
 ```text
 object ZTF20acpwljl from ztf via fink
-where classification.best.taxon = "supernova"
-confirm by 2 via alerce, tns:lasair
+with classification via alerce
+with classification via lasair
+confirm by 2 via alerce, tns:lasair where classification.best.taxon = "supernova"
 ```
 
 A qualified condition such as `classification@tns:fink.best.taxon = "snia"`
@@ -531,14 +532,16 @@ formatting, e.g. `2222 Ia` and `9220 Asteroid (Alertissimo ext.)`.
 
 ```text
 objects ZTF20aaaaaaa from ztf via alerce
-where classification.best.taxon = "supernova"
-confirm by 2 via alerce, fink, lasair
+with classification via alerce
+with classification via fink
+with classification via lasair
+confirm by 2 via alerce, fink, lasair where classification.best.taxon = "supernova"
 ```
 
 ```text
 objects from ztf via alerce
 inside (10, 20, 5arcsec)
-where classification.best.taxon = "snia"
+with classification where classification.best.taxon = "snia"
 latest 1
 ```
 
@@ -557,12 +560,12 @@ assertion. Heterogeneous metrics are never compared to select a headline.
 
 ## Audited headline-taxon discovery (4a chunk 3)
 
-A positive headline equality can now define an ALeRCE/ZTF candidate population:
+A positive headline equality can supply native narrowing for an ALeRCE/ZTF
+search:
 
 ```text
 objects from ztf via alerce
-inside (10, 20, 300arcsec)
-where classification.best.taxon = "supernova"
+with classification where classification.best.taxon = "supernova"
 ```
 
 For each classifier in that pair's ordered `headline` list, the existing policy
@@ -584,8 +587,8 @@ has no selected/rank-1 output. An LC=AGN/stamp=SN object is discovered by the st
 stream and rejected locally. Neither an unsupported label stream nor a page-cap
 failure can be dropped to manufacture successful partial results.
 
-`latest` remains global after verification and confirmation, never a per-label
-limit. When every discovery stream explicitly declares newest-first order, the
+`latest` ranks across all label streams. Put it after verification and any
+confirmation that must run before ranking. When every discovery stream explicitly declares newest-first order, the
 version-10 walk merges the label streams and examines candidates until N pass.
 Unclaimed/composite routes evaluate the complete population before ranking.
 Broad searches still reach page/evidence caps when no walk applies or insufficient
@@ -648,7 +651,7 @@ mandatory; an overlapping/unknown code comparison supplies no discovery label.
 
 ```text
 objects from ztf via alerce
-where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
+with classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
 latest 10
 ```
 
@@ -933,16 +936,17 @@ overrides the candidate survey. For example:
 
 ```text
 object ZTF20aaaaaaa from ztf via fink
-where classification.best.taxon = "supernova"
-confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce
+with classification via alerce
+confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce where classification.best.taxon = "supernova"
 ```
 
 A conditional voice can be named explicitly as well:
 
 ```text
 object ZTF20aaaaaaa from ztf via fink
-where classification.best.taxon = "supernova"
-confirm by 2 via alerce, superphot_plus:antares
+with classification via alerce
+with classification via antares
+confirm by 2 via alerce, superphot_plus:antares where classification.best.taxon = "supernova"
 ```
 
 This is admitted syntax, not evidence of an ANTARES vote: the current captures

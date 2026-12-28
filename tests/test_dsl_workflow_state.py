@@ -23,7 +23,7 @@ FIRST_PASS = f"""objects from ztf via lasair
 inside ({RA}, {DEC}, {RADIUS_ARCSEC}arcsec)
 with lightcurve via fink
 """
-CONTINUATION = """filter measurement@ztf:fink.quality.real_bogus >= 0.8
+CONTINUATION = """filter any lightcurve@ztf:fink.points.quality.real_bogus >= 0.8
 with lightcurve via lasair
 """
 

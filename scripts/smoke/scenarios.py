@@ -35,8 +35,7 @@ DSL_PIPELINE_DEC = -48.481492749718534
 DSL_PIPELINE_RADIUS_ARCSEC = 1.0
 DSL_PIPELINE_SOURCE = f"""objects from lsst via alerce
     inside ({DSL_PIPELINE_RA}, {DSL_PIPELINE_DEC}, {DSL_PIPELINE_RADIUS_ARCSEC}arcsec)
-    where classification@{DSL_PIPELINE_CLASSIFIER}.best.class = \"SN\" and classification@{DSL_PIPELINE_CLASSIFIER}.best.probability >= 0.5
-    with classification from {DSL_PIPELINE_CLASSIFIER}
+    with classification from {DSL_PIPELINE_CLASSIFIER} where best.class = \"SN\" and best.probability >= 0.5
 """
 DSL_MULTI_PROVIDER_SOURCE = """objects from ztf via lasair
     inside (124.87996115142856, -6.0205001, 5arcsec)
@@ -129,6 +128,7 @@ def partial_failure_workflow(
     target = targets[0]
     return WorkflowIR(
         name="expected fail-fast partial execution",
+        dsl_version=44,
         steps=[
             GetLightcurveStep(
                 target=TargetSelector(ids=[target], kind="object"),

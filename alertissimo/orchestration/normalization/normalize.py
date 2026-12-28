@@ -189,7 +189,8 @@ def _candidate_position_owners(step_run, executions, source):
     return owners
 
 
-def _initial_evidence_availability(step, step_run, executions, source, registry, *, run=None, earlier=(), results=(), allow_all_unknown=False):
+def _initial_evidence_availability(step, step_run, executions, source, registry, *, run=None, earlier=(), results=(),
+                                   allow_all_unknown=False, graph=None):
     """Recover failed identity coverage from existing required-call receipts."""
     if not isinstance(step, GetStep) or step.evidence_for is None:
         return frozenset(), ()
@@ -208,6 +209,9 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
                for path in (plan.parameter_sources or {}).values()):
             positional_routes.add(route)
         population = {identity for identity in candidates if identity[0] == plan.origin}
+        if step.op == "get_summary" and graph is not None:
+            requested = summary_completion_ids(step, plan, source, graph)
+            population = {identity for identity in population if identity[1] in requested}
         covered = set(population) if plan.execution_reuse_from is not None else set()
         if plan.discovery_evidence_from and run is not None:
             from alertissimo.orchestration.confirmation.confirm import discovery_evidence
@@ -231,8 +235,12 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
             continue
         population = {identity for identity in candidates if identity[0] == origin}
         sample = [oid for _, oid in sorted(missing)[:10]]
-        message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for initial Filter "
+        stage = "Filter" if step.op == "get_summary" else "initial Filter"
+        message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for {stage} "
                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
+        if step.op == "get_summary":
+            warnings.append(message)
+            continue  # A different Boolean arm can still establish the condition.
         budget_unknown = any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
         if missing == population and not budget_unknown and not allow_all_unknown:
             raise WorkflowNormalizationAlignmentError("all requested candidates lack required evidence; " + message)
@@ -247,6 +255,42 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
             failed.update(missing)
         warnings.append(message)
     return frozenset(failed), tuple(warnings)
+
+
+def summary_completion_ids(step, plan, source, graph):
+    """Keep only objects missing a summary field this call can provide."""
+    from alertissimo.orchestration.ir import ExistsPredicate
+    from alertissimo.orchestration.validation import predicate_material_gaps
+
+    fields = graph.fields_for_endpoint(plan.broker, plan.origin, plan.endpoint, semantic_record_noun="summary")
+    components = tuple(ref for ref in step.required_components
+                       if not predicate_material_gaps(ExistsPredicate(reference=ref), fields, broker=plan.broker))
+    product = f"summary@{plan.origin}:{plan.broker}"
+    return frozenset(identity[1] for portfolio in source.portfolios
+                     if (identity := summary_object_identity(portfolio)) is not None and identity[0] == plan.origin
+                     and (not components or any(not any(
+                         record.semantic_type == product and record.get(ref.field_path) is not None
+                         for record in portfolio.records
+                     ) for ref in components)))
+
+
+def native_filter_view(source, own):
+    """Restrict the working set by a broker's matching IDs without replacing its evidence."""
+    matches = {summary_object_identity(portfolio) for portfolio in own.portfolios} - {None}
+    return StepPortfolioResult(step_index=own.step_index, executions=own.executions,
+                               materialized_portfolios=tuple(
+                                   portfolio for portfolio in source.portfolios
+                                   if summary_object_identity(portfolio) in matches
+                               ))
+
+
+def summary_completion_execution_ids(workflow, results, before_step):
+    return frozenset(
+        execution.internal_execution_id.value
+        for step, result in zip(workflow.steps[:before_step], results)
+        if step.op == "get_summary" and step.evidence_for is not None
+        for execution in result.executions
+    )
 
 
 def _prune_unavailable_evidence(view, unavailable):
@@ -907,7 +951,7 @@ def _filter_candidate_view(
     step_run: StepRun,
     normalized_steps: list[StepPortfolioResult],
     *, diagnostics: list[str] | None = None,
-    collection_evidence=None, graph=None, record_execution_ids=None,
+    collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(),
 ) -> StepPortfolioResult:
     """Apply one local FilterStep to an earlier normalized semantic view.
 
@@ -940,7 +984,7 @@ def _filter_candidate_view(
     else:
         materialized = prune_portfolios(source.portfolios, step.predicate, diagnostics=diagnostics,
                                        collection_evidence=collection_evidence, graph=graph,
-                                       record_execution_ids=record_execution_ids)
+                                       record_execution_ids=record_execution_ids, summary_evidence=summary_evidence)
         executions = filter_execution_groups(source, step.predicate, materialized)
     return StepPortfolioResult(
         step_index=step_run.step_index,
@@ -1082,7 +1126,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
                 )
             continue
 
-        if isinstance(step, FilterStep):
+        if isinstance(step, FilterStep) and step.provider_selection is None:
             if step_run.state is not StepRunState.SUCCEEDED:
                 raise WorkflowNormalizationAlignmentError(
                     f"filter step_index {step_run.step_index} is {step_run.state.value}; "
@@ -1175,6 +1219,12 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
             if step_run.endpoint_plans[index].required
             and index not in step_run.vacuous_plan_indexes
             and not (allow_partial_evidence and isinstance(step, GetStep) and step.evidence_for is not None)
+            and not (step.op == "get_summary" and step.evidence_for is not None and any(
+                warning.startswith(
+                    f"evidence_unavailable: {step_run.endpoint_plans[index].origin}/"
+                    f"{step_run.endpoint_plans[index].broker}/get_summary for Filter "
+                ) for warning in step_run.warnings
+            ))
             and not (step_run.endpoint_plans[index].discovery_evidence_from
                      and any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings))
         )
@@ -1300,7 +1350,7 @@ def normalize_workflow_execution(
                 )
             )
             continue
-        if isinstance(step, FilterStep):
+        if isinstance(step, FilterStep) and step.provider_selection is None:
             diagnostics: list[str] = []
             source = normalized_steps[step_run.candidate_input_from.step_index]
             evidence = _component_empty_evidence(result.run, result.steps, source.portfolios,
@@ -1311,6 +1361,8 @@ def normalize_workflow_execution(
             ))
             view = _filter_candidate_view(step, step_run, normalized_steps, diagnostics=diagnostics,
                                           collection_evidence=evidence, graph=graph,
+                                          summary_evidence=summary_completion_execution_ids(
+                                              result.run.workflow, result.steps, step_run.step_index),
                                           record_execution_ids=(_record_execution_ids(normalized_by_execution_id)
                                               if contains_collection_predicate(step.predicate) else None))
             if diagnostics:
@@ -1334,6 +1386,13 @@ def normalize_workflow_execution(
             graph=graph,
             validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
         )
+        if isinstance(step, FilterStep) and step.provider_selection is not None:
+            source = normalized_steps[step_run.material_input_from.step_index]
+            normalized_steps.append(apply_deferred_search_selection(
+                result.run.workflow, native_filter_view(source, own),
+                {item.step_index: item for item in normalized_steps}, result.run.steps,
+            ))
+            continue
         if diagnostics:
             updated_steps[step_run.step_index] = step_run.model_copy(update={
                 "warnings": step_run.warnings + tuple(
@@ -1351,7 +1410,8 @@ def normalize_workflow_execution(
             active_run, active_result = active_step_execution(step_run, step_result)
             unavailable, messages = _initial_evidence_availability(step, active_run, active_result.executions, source,
                                                                  registry or EndpointRegistry(), run=result.run,
-                                                                 earlier=normalized_steps, results=result.steps, allow_all_unknown=_allow_partial_evidence)
+                                                                 earlier=normalized_steps, results=result.steps,
+                                                                 allow_all_unknown=_allow_partial_evidence, graph=graph)
             if messages:
                 current = updated_steps[step_run.step_index]
                 updated_steps[step_run.step_index] = current.model_copy(update={

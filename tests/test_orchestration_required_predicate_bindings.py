@@ -162,12 +162,12 @@ def test_public_facade_refuses_unbound_required_inputs_without_calling_executor(
 def test_public_validation_and_binder_agree_on_eligible_required_predicate(tmp_path):
     root, _ = provider(tmp_path)
     graph = build_capability_graph(root)
-    source = 'objects from lsst via alerce\nwhere classification.best.class = "SN"\n'
+    source = 'objects from lsst via alerce\nwith classification from lc_classifier where best.class = "SN"\n'
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     step = validation.compilation.workflow.steps[0]
     plan, = plan_step(step, graph)
-    assert bind_endpoint(step, plan, EndpointRegistry(root)).params == {"class_name": "SN"}
+    assert bind_endpoint(step, plan, EndpointRegistry(root)).params == {"classifier": "lc_classifier", "class_name": "SN"}
 
 
 def test_required_declaration_without_any_assignment_or_predicate_binding_still_fails_load(tmp_path):

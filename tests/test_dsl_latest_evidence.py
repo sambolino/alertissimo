@@ -40,7 +40,7 @@ def identities(portfolios):
 
 
 def program(count=2, tail=None):
-    return CONE + f"latest {count}\n" + (tail or 'with classification via fink where best.class = "SN candidate"\n')
+    return CONE + (tail or 'with classification via fink where best.class = "SN candidate"\n') + f"latest {count}\n"
 
 
 class ReplayTransport:
@@ -118,7 +118,7 @@ def executor(transport, max_pages=8):
 
 @pytest.mark.parametrize("tail", [
     'with classification via fink where best.class = "SN candidate"\n',
-    f"where {CONDITION}\n",
+    f"with classification via fink\nfilter {CONDITION}\n",
     f"with classification via fink\nwhere {CONDITION}\n",
 ])
 def test_latest_waits_for_initial_predicate_and_uses_only_discovery_recency(graph, tail):
@@ -261,7 +261,7 @@ def test_unproven_discovery_latest_contract_still_defers_before_transport(graph,
     assert transport.calls == []
 
 
-@pytest.mark.parametrize("change", ["past", "unknown", "not_filter", "explicit_target", "cross_filter"])
+@pytest.mark.parametrize("change", ["past", "unknown", "not_filter", "explicit_target"])
 def test_invalid_latest_boundaries_fail_before_endpoint_planning(graph, change):
     validation = validate_dsl(program(), graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
@@ -275,10 +275,8 @@ def test_invalid_latest_boundaries_fail_before_endpoint_planning(graph, change):
     elif change == "not_filter":
         boundary = 1
     elif change == "explicit_target":
-        steps[1] = GetClassificationStep(target=TargetSelector(ids=[IDS[1]], kind="object"))
-    else:
-        steps.insert(1, FilterStep(predicate=steps[2].predicate))
-        boundary = 3
+        steps[1] = GetClassificationStep(target=TargetSelector(ids=[IDS[1]], kind="object"),
+                                         sources=steps[1].sources)
     steps[0] = steps[0].model_copy(update={"selection": SearchSelection(latest=2, after_step=boundary)})
     with pytest.raises(ValidationError, match="latest after_step"):
         plan_workflow(WorkflowIR(steps=steps), graph)

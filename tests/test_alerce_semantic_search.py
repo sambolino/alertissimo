@@ -150,7 +150,9 @@ def test_recorded_ztf_time_range_prunes_before_global_latest_selection(graph, mo
     assert plan.predicate_realization.pushdown == predicate(value=61000)
     # Native selection identifies objects, not a particular summary assertion.
     # Keep both bounds for one-record rechecking before global latest.
-    assert plan.predicate_realization.residual == result.workflow.steps[0].predicate
+    assert plan.predicate_realization.residual is None
+    stage = result.workflow.steps[result.workflow.steps[0].selection.after_step]
+    assert [item.operator for item in stage.predicate.operands] == [">=", "<="]
 
 
 def test_rubin_reported_mjd_residuals_preserve_two_classifier_rows_for_one_object(graph, monkeypatch):
@@ -171,7 +173,7 @@ def test_ztf_class_and_model_are_pushed_while_probability_is_rechecked_locally(g
     data = [{**row, "classifier": "lc_classifier", "class": "SN", "probability": 0.95}
             for row in rows("ztf")]
     client = RecordedClient("ztf", data)
-    source = ('objects from ztf via alerce\nwhere classification@lc_classifier.best.class = "SN" '
+    source = ('objects from ztf via alerce\nwith classification from lc_classifier where classification@lc_classifier.best.class = "SN" '
               'and classification@lc_classifier.best.probability >= 0.8 '
               'and summary.time.last_mjd >= 61000 and summary.time.last_mjd <= 61100\n'
               'with lightcurve via alerce\n')
@@ -198,7 +200,7 @@ def test_ztf_class_and_model_are_pushed_while_probability_is_rechecked_locally(g
 
 def test_ztf_selector_does_not_manufacture_class_evidence_from_null_capture_fields(graph, monkeypatch):
     client = RecordedClient("ztf", ignore_class_filter=True)
-    source = 'objects from ztf via alerce\nwhere classification@lc_classifier.best.class = "SN"\nwith lightcurve via alerce\n'
+    source = 'objects from ztf via alerce\nwith classification from lc_classifier where classification@lc_classifier.best.class = "SN"\nwith lightcurve via alerce\n'
     result = execute_dsl(source, graph=graph, executor=install_client(monkeypatch, client), continue_from=None)
     assert result.portfolios == ()
     assert all(endpoint == "query_objects" for endpoint, _ in client.calls)
@@ -235,7 +237,7 @@ def test_wrong_channel_classification_is_rejected_before_transport(graph, monkey
     # The public DSL verifies mapped material before the planner is called.
     with pytest.raises(SurfaceLoweringError, match=r"classification@lc_classifier:fink\.best\.class") as caught:
         execute_dsl(
-            population + 'where classification@lc_classifier:fink.best.class = "SN"\n',
+            population + 'with classification from lc_classifier where classification@lc_classifier:fink.best.class = "SN"\n',
             graph=graph, executor=install_client(monkeypatch, client), continue_from=None,
         )
     assert caught.value.code == "ontology_undeliverable_condition_path"

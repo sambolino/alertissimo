@@ -28,12 +28,12 @@ symbols and literal band components preserve their spelling from version 22;
 `crossmatch@gsc:antares.photometry.Fpg.mag` is also a valid literal reference.
 
 ```text
-where count(measurement@ztf:fink
+filter count(measurement@ztf:fink
             where quality.real_bogus > 0.9) >= 5
 ```
 
 ```text
-where for every {band}: (
+filter for every {band}: (
     count(lightcurve.points
           where photometry.{band}.psf.mag exists
             and photometry.{band}.upper_limit = false) >= 5
@@ -41,7 +41,7 @@ where for every {band}: (
 ```
 
 ```text
-where for every {band} in [g, r]: (
+filter for every {band} in [g, r]: (
     count(lightcurve.points
           where photometry.{band}.psf.mag exists
             and photometry.{band}.upper_limit = false) >= 5
@@ -49,13 +49,13 @@ where for every {band} in [g, r]: (
 ```
 
 ```text
-where for any {band}: (
+filter for any {band}: (
     any lightcurve.points.photometry.{band}.psf.mag < 19
 )
 ```
 
 ```text
-where for any {output}: (
+filter for any {output}: (
     classification.assessment.{output}.probability >= 0.8
 )
 ```
@@ -496,73 +496,43 @@ Matching a bound `{band}`/`{output}` path proves possible mapped material, not
 that every branch or value is present. Missing values remain unknown at evaluation.
 Classification method selection removes other methods from the material proof.
 
-Initial measurement, product and classification conditions can schedule existing
-Get recipes per origin/broker pair for missing mapped material, before a
-whole-condition Filter, initial confirmation where admitted, and global `latest`.
-A cone, supported temporal population or native narrowing must establish the
-population; this never opens an unbounded collection/taxon archive scan.
-Guaranteed discovery material avoids an additional retrieval. Fields already
-mapped but insufficient to prove a collection claim keep their existing unknown
-semantics; this slice does not infer history completeness or add repeated fetches.
-Other placements without guaranteed material retain their route/material
-diagnostic; a legacy item-4a diagnostic does not authorize an unsupported route.
-A later filter after latest refines the selected population without refilling it.
+In DSL v45, give every non-summary product used by a condition its own
+`with` clause. The condition can follow that clause as `where` or run in a
+separate `filter`. Alertissimo reuses compatible discovery material and can
+complete missing summary fields. A cone, supported temporal population or
+native narrowing must establish the population.
 
 ```text
 objects from ztf via alerce
 inside (10, 20, 30arcsec)
-where count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3
-latest 1
+with measurement via alerce
+latest 1 where count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3
 ```
-
-Only automatically added Gets carry `evidence_for`, the index of their later
-initial Filter. An explicit `with measurement` or component request that supplies
-the needed evidence wins without a second Get, keeps strict failure behavior and
-has no marker. One failed automatic required call excludes that candidate with a
-bounded `evidence_unavailable:` warning naming the Filter, route, count and at
-most ten IDs; failure across every requested candidate is fatal. Policy limits
-remain fatal. Empty success is distinguished from failure by existing bound-request
-receipts. Normalization replay derives the same exclusions without new result
-fields; continuation preserves indices and the selected immutable prefix.
-
-Classification-only initial evidence uses the same policy, including bounded
-headline/taxon selection. Every required call of its classification recipe must
-succeed for the candidate; failure is not evidence for fallback to another method.
-Successful empty material stays unknown. Explicit classification remains strict,
-and existing producer/channel and method-selection guards remain. For example:
 
 ```text
 objects from ztf via alerce
 inside (10, 20, 30arcsec)
-where classification@lc_classifier:alerce.assessment.SNIa.probability >= 0.8
+with classification from lc_classifier where assessment.SNIa.probability >= 0.8
 latest 1
 ```
 
-Latest ranks after initial confirmation, independently of clause order. Saved
-workflows through version 4 containing both confirm and latest are refused on
-load and must be recompiled from their DSL text. Other older workflows retain
-their existing execution and continuation behavior.
-An explicit later filter does not refill the confirmed/ranked population.
-Searches may schedule missing non-collection evidence per pair before attached
-confirmation. The whole initial condition selects first;
-each voter must then support the proposition from its own evidence. Confirmation
-routes are validated, explicit retrievals and confirmation stay strict, and only
-automatic initial evidence uses per-candidate outage exclusion. Already-admitted
-search and lookup questions retain their existing behavior. For example:
+A saved v44 workflow can contain automatic Gets with an `evidence_for` marker
+pointing to the Filter they served. Receipt replay keeps their recorded
+per-candidate exclusions and warnings. Explicit retrievals remain strict.
+
+Place confirmation before `latest` to rank only confirmed survivors.
 
 ```text
 objects from ztf via alerce
 inside (10, 20, 30arcsec)
-where classification.best.taxon = "supernova"
-confirm by 1 via fink
+with classification via fink
+confirm by 1 via fink where classification.best.taxon = "supernova"
 latest 1
 ```
 
-The cone establishes the bounded population. Positive ALeRCE/ZTF headline-taxon
-equality can also use its separately audited native class-label union; other
-pairs retain their own search audits. Multi-broker/origin discovery forms explicit
-pairs and requires every pair to plan. Lookup statements still name one survey.
-See [item 4a closeout and examples](next_functional_work.md#4-semantic-discovery).
+Saved workflows through version 4 containing both confirm and latest are
+refused on load and must be recompiled from their DSL text. See
+[item 4a closeout and examples](next_functional_work.md#4-semantic-discovery).
 
 For admitted latest, every discovery stream must explicitly declare newest-first
 order before the runtime can walk an ordered prefix. Temporal membership is

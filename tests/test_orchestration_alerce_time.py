@@ -188,7 +188,7 @@ def test_historical_window_accepts_newer_objects_only_with_an_inside_witness(gra
                    {"oid": IDS[5], "firstmjd": 58980, "lastmjd": 59009}]
     histories = {**HISTORY, IDS[4]: [59021, 59060], IDS[5]: [58980, 59009]}
     client = NativeClient(rows=rows, histories=histories)
-    result = execute_dsl(program(window='["2020-06-10T00:00:00Z", "2020-06-20T00:00:00Z"]'),
+    result = execute_dsl(program(window='"2020-06-10T00:00:00Z", "2020-06-20T00:00:00Z"'),
                          graph=graph, executor=executor(monkeypatch, client), continue_from=None,
                          reference_time=datetime(2026, 10, 29, tzinfo=timezone.utc))
     assert identities(result.portfolios) == {IDS[0], IDS[2], IDS[3]}
@@ -259,7 +259,7 @@ def test_captured_history_membership_preserves_the_original_payload(graph, monke
         assert oid == data[0]["oid"]
         return deepcopy(history)
     client.query_lightcurve = captured
-    result = execute_dsl(program(window=f'["{lower}", "{upper}"]'), graph=graph,
+    result = execute_dsl(program(window=f'"{lower}", "{upper}"'), graph=graph,
                          executor=executor(monkeypatch, client), continue_from=None)
     assert identities(result.portfolios) == {data[0]["oid"]}
     evidence = result.staged.execution.steps[0].executions[1]

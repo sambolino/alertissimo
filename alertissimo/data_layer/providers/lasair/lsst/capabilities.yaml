@@ -184,6 +184,13 @@ recipes:
       params:
         objectId:
           from: step.target.ids
+  get_summary:
+  - target_kind: object
+    calls:
+    - endpoint: object
+      params:
+        objectId:
+          from: step.target.ids
   get_classification:
   - calls:
     - endpoint: object

@@ -182,6 +182,7 @@ class LatestClause(SurfaceModel):
 
     kind: Literal["latest"] = "latest"
     count: int = Field(gt=0)
+    condition: str | None = None
 
 
 class WhereClause(SurfaceModel):
@@ -198,12 +199,19 @@ class WhereClause(SurfaceModel):
 
 class FilterClause(SurfaceModel):
     kind: Literal["filter"] = "filter"
-    condition: str
+    condition: str | None = None
+    provider_selection: ProviderSelection | None = None
 
     @field_validator("condition")
     @classmethod
-    def require_condition(cls, value: str) -> str:
-        return _predicate_text(value, context="filter")
+    def require_condition(cls, value: str | None) -> str | None:
+        return _predicate_text(value, context="filter") if value is not None else None
+
+    @model_validator(mode="after")
+    def require_predicate(self):
+        if self.condition is None and self.provider_selection is None:
+            raise ValueError("filter requires a condition")
+        return self
 
 
 class RequirementClause(SurfaceModel):
@@ -270,6 +278,7 @@ class ConfirmClause(SurfaceModel):
     kind: Literal["confirm"] = "confirm"
     required_agreement: int = Field(ge=1)
     brokers: tuple[str, ...] = ()
+    condition: str | None = None
 
     @model_validator(mode="after")
     def validate_quorum(self) -> "ConfirmClause":
@@ -394,7 +403,7 @@ class SurfaceScript(SurfaceModel):
                 for clause in self.clauses
                 if isinstance(
                     clause,
-                    (InsideClause, WithinClause, LatestClause),
+                    (InsideClause, WithinClause),
                 )
             )
             if forbidden:

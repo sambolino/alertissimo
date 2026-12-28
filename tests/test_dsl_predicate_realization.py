@@ -76,7 +76,7 @@ def test_real_alerce_lsst_search_predicate_is_fully_pushable():
         'with classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
-    compilation = lower_surface(surface)
+    compilation = lower_surface(surface, graph=build_capability_graph())
     search = compilation.workflow.steps[0]
     assert isinstance(search, SemanticSearchStep)
 
@@ -112,10 +112,10 @@ def test_real_alerce_lsst_search_predicate_is_fully_pushable():
 def test_general_qualified_where_reaches_same_alerce_physical_constraints():
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'where classification@lc_classifier.best.class = "SN" and '
+        'with classification from lc_classifier where classification@lc_classifier.best.class = "SN" and '
         "classification@lc_classifier.best.probability >= 0.8\n"
     )
-    compilation = lower_surface(surface)
+    compilation = lower_surface(surface, graph=build_capability_graph())
     search = compilation.workflow.steps[0]
 
     plan = plan_step(search, build_capability_graph())[0]
@@ -125,7 +125,7 @@ def test_general_qualified_where_reaches_same_alerce_physical_constraints():
         "probability": 0.8,
     }
     # The classification data requirement is still a separate semantic Step.
-    assert len(compilation.workflow.steps) == 2
+    assert len(compilation.workflow.steps) == 3
 
 
 def test_partial_conjunction_pushdown_keeps_unsupported_part_residual():
@@ -215,13 +215,14 @@ def test_alerce_unsupported_probability_direction_remains_residual():
         'with classification from lc_classifier where best.class = "SN" AND '
         "best.probability < 0.8\n"
     )
-    search = lower_surface(surface).workflow.steps[0]
+    workflow = lower_surface(surface, graph=build_capability_graph()).workflow
+    search = workflow.steps[0]
     plan = plan_step(search, build_capability_graph())[0]
     realization = plan.predicate_realization
 
     assert realization is not None
     assert realization.pushdown is not None
-    assert realization.residual is not None
+    assert workflow.steps[-1].predicate.operands[1].operator == "<"
     assert realization.params == {
         "classifier": "lc_classifier",
         "class_name": "SN",
@@ -343,7 +344,7 @@ def test_lowering_resolves_codes_without_changing_surface_words():
     from alertissimo.dsl.predicate_lowering import lower_expression_predicate, PredicateLoweringError
     import pytest
     text = 'classification.best.taxon = "  SuPeRnOvA  "'
-    surface = parse_surface_script('objects ZTF20aaaaaaa from ztf via alerce\nwhere ' + text)
+    surface = parse_surface_script('objects ZTF20aaaaaaa from ztf via alerce\nwith classification where ' + text)
     before = surface.model_dump(mode="json")
     compiled = lower_surface(surface)
     assert surface.model_dump(mode="json") == before

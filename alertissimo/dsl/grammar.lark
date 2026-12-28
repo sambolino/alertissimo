@@ -20,7 +20,8 @@
 start: script
 // A trailing newline is optional: text areas and APIs commonly submit the last
 // clause without one.
-script: _NL* candidate_statement (_NL clause)* _NL*
+script: _NL* candidate_line (_NL clause)* _NL*
+candidate_line: candidate_statement where_clause?
 
 // A continuation is parsed independently from a complete script. It contains only
 // operations over an already-materialized workflow; initial candidate constraints
@@ -36,13 +37,19 @@ fragment: _NL* continuation_clause (_NL continuation_clause)* _NL*
                     | monitor_clause
                     | export_clause
                     | notify_clause
+                    | where_clause
 
 ?candidate_statement: search_statement
+                    | provider_search_statement
                     | object_lookup_statement
                     | objects_lookup_statement
                     | alert_lookup_statement
                     | alerts_lookup_statement
 search_statement: "objects"i "from"i origin_list candidate_via?
+provider_search_statement: provider_source "from"i origin_list candidate_via?
+provider_source: PROVIDER_KIND via_clause? (ESCAPED_STRING | SINGLE_QUOTED_STRING)
+PROVIDER_KIND: "native"i | "topic"i
+SINGLE_QUOTED_STRING: /'(?:\\.|[^'\\])*'/
 object_lookup_statement: "object"i lookup_id_list "from"i origin_list candidate_via?
 objects_lookup_statement: "objects"i lookup_id_list "from"i origin_list candidate_via?
 alert_lookup_statement: "alert"i lookup_id_list "from"i origin_list candidate_via?
@@ -55,8 +62,7 @@ candidate_via: "via"i broker_list
 ?clause: simple_clause
        | with_clause
 
-?simple_clause: inside_clause
-              | within_clause
+?simple_clause: search_constraint
               | latest_clause
               | where_clause
               | filter_clause
@@ -69,19 +75,19 @@ candidate_via: "via"i broker_list
               | notify_clause
 
 inside_clause: "inside"i "(" NUMBER "," NUMBER "," ANGLE ")"
+search_constraint: (inside_clause | within_clause) where_clause?
 
 within_clause: within_mode? "within"i duration -> within_relative
              | within_mode? "within"i window_bound "," window_bound -> within_explicit
-             | within_mode? "within"i "[" window_bound "," window_bound "]" -> within_explicit
 within_mode: "first"i -> first_within_mode
            | "last"i  -> last_within_mode
 ?window_bound: ESCAPED_STRING -> quoted_window_bound
              | WINDOW_BOUND
 
-latest_clause: "latest"i INT
+latest_clause: "latest"i INT scoped_where?
 where_clause: "where"i initial_predicate_text
-filter_clause: "filter"i predicate_text
-confirm_clause: "confirm"i "by"i INT ("via"i voice_list)?
+filter_clause: "filter"i initial_predicate_text
+confirm_clause: "confirm"i "by"i INT ("via"i voice_list)? scoped_where?
 voice_list: voice ("," voice)*
 voice: NAME (":" NAME)?
 
@@ -125,8 +131,8 @@ duration: DURATION
 // Otherwise "classification via ,fink" becomes an opaque product name.
 PRODUCT.2: /[^:#\n]+?(?=\s+(?i:from|via|using|where)(?=\s|,|#|$)|\s*(?:#|\n|$))/
 TEXT: /[^#\n]+/
-WINDOW_BOUND: /[^\s,\[\]#"][^,\[\]#"\n]*/
-DURATION: /[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:s|min|h|d|w)/i
+WINDOW_BOUND: /\d{4}-\d{2}-\d{2} \d{2}:\d{2}[^\s,\[\]#"]*|[^\s,\[\]#"]+/
+DURATION.1: /[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:s|min|h|d|w)/i
 ANGLE: /[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:deg|arcmin|arcsec)?/i
 METHOD: /[A-Za-z][A-Za-z0-9_.:-]*/
 // Producer/catalogue slugs may begin with a digit but must contain a letter.

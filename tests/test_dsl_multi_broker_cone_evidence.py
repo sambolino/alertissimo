@@ -45,7 +45,7 @@ def program(requirements="with classification via alerce\nwith classification vi
     selection = "" if latest is None else f"latest {latest}\n"
     window = "first within 10d\n" if timed else ""
     discovery = CONE if spatial else "objects from ztf via alerce\n"
-    return discovery + window + selection + requirements + f"where {condition}\n"
+    return discovery + window + requirements + f"filter {condition}\n" + selection
 
 
 class Executor:
@@ -113,7 +113,6 @@ class Executor:
 @pytest.mark.parametrize("requirements", [
     "with classification via alerce\nwith classification via fink\n",
     "with classification from lc_classifier via alerce\nwith classification from snn via fink\n",
-    "",  # Both qualified channels imply their existing targeted Gets.
 ])
 @pytest.mark.parametrize("temporal_only", [False, True])
 def test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation(graph, requirements, temporal_only):
@@ -214,25 +213,22 @@ def test_summary_condition_can_join_the_multi_broker_expression(graph, temporal_
     assert identities(result.portfolios) == [IDS[0]]
 
 
-def test_request_after_a_later_filter_cannot_delay_initial_implied_evidence(graph):
+def test_request_after_a_later_filter_cannot_supply_an_earlier_condition(graph):
     source = (program("with classification via alerce\n")
               + f"filter {SUMMARY} >= 1\nwith classification via fink\n")
-    executor = Executor()
-    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert result.workflow.steps[2].op == "get_classification"
-    assert result.workflow.steps[2].sources[0].broker == "fink"
-    assert result.workflow.steps[3].op == "filter"
-    first_fink = next(params for broker, _, params in executor.calls if broker == "fink")
-    assert first_fink["objectId"] == ",".join(IDS)
-    assert identities(result.portfolios) == list(IDS[:2])
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert not validation.is_valid
+    assert "add `with classification` before this condition" in str(validation.semantic.errors)
 
 
 def test_unmapped_field_at_one_broker_cannot_borrow_another_brokers_probability(graph):
-    source = MULTI_CONE + 'with classification via alerce, fink where best.class = "SNIa" and best.probability >= 0.8\n'
+    source = (MULTI_CONE + 'with classification via alerce, fink\n'
+              'filter classification@*:fink.best.probability >= 0.8')
     validation = validate_dsl(source, graph=graph, continue_from=None)
-    assert validation.is_valid and not validation.is_runnable
+    assert not validation.is_runnable
+    assert any(issue.code == "undeliverable_condition_path" for issue in validation.semantic.errors)
     executor = Executor()
-    with pytest.raises(SurfaceLoweringError, match=r"initial evidence has no guaranteed recipe material: .*classification@\*:fink\.best\.probability"):
+    with pytest.raises(SurfaceLoweringError, match="ontology_undeliverable_condition_path"):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == []
 

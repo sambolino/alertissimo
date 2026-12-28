@@ -123,7 +123,7 @@ def test_fully_qualified_general_where_exposes_implicit_semantic_dependency():
 def test_static_validation_accepts_fully_qualified_general_where():
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'where classification@lc_classifier.best.class = "SN" and '
+        'with classification from lc_classifier where classification@lc_classifier.best.class = "SN" and '
         "classification@lc_classifier.best.probability >= 0.8\n"
     )
 
