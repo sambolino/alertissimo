@@ -7,32 +7,43 @@ newest first, and how its answer relates to the class Alertissimo reads for that
 --out is given, and refuses a non-empty one:
 
     python scripts/evidence/capture_lsst_class_search.py
-    LASAIR_TOKEN=... python scripts/evidence/capture_lsst_class_search.py --out /tmp/lsst-sn
+    python scripts/evidence/capture_lsst_class_search.py --out /tmp/lsst-sn --brokers alerce,fink
 
 ALeRCE (official client, anonymous):
     alerce/class_search_headline.json       objects whose top class under the headline
                                             classifier is SN, newest last detection first
     alerce/class_search_any_classifier.json the same search without naming a classifier
-    alerce/latest_sample.json               the newest objects of any class, for a
-                                            completeness check of the class search
-    alerce/probabilities/<oid>.json         classifier rows of every object above
+    alerce/span_class_p<k>.json             the class search again, over the last-detection
+                                            span of the first answer, every page
+    alerce/span_all_p<k>.json               every object over that span, whatever its class;
+                                            the listing carries the headline top class, so
+                                            supernovae the class search missed can be counted
+    alerce/probabilities/<oid>.json         classifier rows of the first objects found, to
+                                            check the listing against the classifier answer
 
 Fink (REST, anonymous):
     fink/tags_list.json                     GET /api/v1/tags without a tag
     fink/tag_<tag>.json                     the newest alerts carrying each Fink tag
     fink/tag_most_likely_sn_7d.json         the same tag limited to the last 7 days
+    fink/tag_most_likely_sn_before_fix.json the same tag in September and October 2026, before
+                                            fink-filters 7.46 corrected its quality cut
     fink/objects/<diaObjectId>.json         headline label of objects the tag returned
 
-Lasair (REST, LASAIR_TOKEN; skipped with a note when unset):
+Lasair/LSST (REST, LASAIR_LSST_TOKEN or LASAIR_TOKEN; skipped with a note when unset):
     lasair/sn_latest.json                   Sherlock SN joined to objects, newest first
     lasair/sn_latest_maxTai.json            the same ordered by objects.maxTai (probe)
     lasair/latest_objects.json              newest objects of any class
     lasair/sherlock/<diaObjectId>.json      Sherlock lite answer for a few of them
 
+Lasair/ZTF (REST, LASAIR_ZTF_TOKEN; skipped with a note when unset): the same files under
+lasair_ztf/, ordered by objects.jdmax, without the maxTai probe. ZTF shares the Sherlock
+route, so its row of the headline-discovery table is decided with LSST's.
+
 manifest.json records every call: label, transport, URL or client method, parameters
 (never credentials), status, stored file, SHA-256 and size. summary.json holds the
-counts the design decision needs: ordering, agreement with the headline class, and,
-for ALeRCE, headline supernovae in the sample that the class search did not return.
+counts the design decision needs: ordering, agreement with the headline class, alert
+quality for the Fink tag, and, for ALeRCE, headline supernovae over the span of the class
+search that the class search did not return.
 """
 
 from __future__ import annotations
@@ -57,7 +68,6 @@ from client_capture import git_value, jsonable, package_version, prepare_output
 
 ALERCE_HEADLINE = "stamp_classifier_rubin_beta_20260421"
 FINK_BASE = "https://api.lsst.fink-portal.org"
-LASAIR_BASE = "https://api.lasair.lsst.ac.uk"
 FINK_TAGS = ("most_likely_sn", "sn_near_galaxy_candidate", "early_snia_candidate", "extragalactic_new_candidate")
 USER_AGENT = "alertissimo-evidence/1.0 (+https://github.com/sambolino/alertissimo)"
 SCRIPT = Path(__file__).resolve()
@@ -153,39 +163,62 @@ def headline_top(probabilities: Any) -> str | None:
     return top[0].get("class_name") if top else None
 
 
-def capture_alerce(rec: Recorder, client: Any, n: int, sample: int, pause: float) -> dict[str, Any]:
+def capture_alerce(rec: Recorder, client: Any, n: int, span_pages: int, verify: int,
+                   pause: float) -> dict[str, Any]:
     def objects(label: str, **params: Any) -> list[dict[str, Any]]:
         params = {"survey": "lsst", "format": "json", "order_by": "lastmjd", "order_mode": "DESC", "page": 1, **params}
         return _rows(rec.client(f"alerce/{label}", client.query_objects, "query_objects", params))
 
-    found = objects("class_search_headline", classifier=ALERCE_HEADLINE, class_name="SN", ranking=1, page_size=n)
+    def pages(label: str, **params: Any) -> tuple[list[dict[str, Any]], bool]:
+        rows: list[dict[str, Any]] = []
+        for page in range(1, span_pages + 1):
+            got = objects(f"{label}_p{page}", page=page, page_size=1000, **params)
+            rows += got
+            if len(got) < 1000:
+                return rows, False
+            time.sleep(pause)
+        return rows, True
+
+    sn = {"classifier": ALERCE_HEADLINE, "class_name": "SN", "ranking": 1}
+    found = objects("class_search_headline", page_size=n, **sn)
     anyclf = objects("class_search_any_classifier", class_name="SN", ranking=1, page_size=n)
-    latest = objects("latest_sample", page_size=sample)
     found_ids = _unique([r.get("oid") for r in found])
-    latest_ids = _unique([r.get("oid") for r in latest])
+    found_mjd = [r["lastmjd"] for r in found if isinstance(r.get("lastmjd"), (int, float))]
+    summary: dict[str, Any] = {
+        "class_search_rows": len(found), "class_search_objects": len(found_ids),
+        "class_search_newest_first": _newest_first(found_mjd),
+        "class_search_lastmjd_range": [min(found_mjd), max(found_mjd)] if found_mjd else None,
+        "class_search_probability": sorted(r["probability"] for r in found if isinstance(r.get("probability"), float)),
+        "any_classifier_objects": len(_unique([r.get("oid") for r in anyclf])),
+    }
     top: dict[str, str | None] = {}
-    for oid in _unique(found_ids + latest_ids):
+    for oid in found_ids[:verify]:
         value = rec.client(f"alerce/probabilities/{oid}", client.query_probabilities, "query_probabilities",
                            {"survey": "lsst", "oid": oid, "format": "json"})
         top[oid] = headline_top(value) if value is not None else None
         time.sleep(pause)
-    found_mjd = [r["lastmjd"] for r in found if isinstance(r.get("lastmjd"), (int, float))]
-    oldest_found = min(found_mjd) if found_mjd else None
-    sample_sn = [r for r in latest if top.get(str(r.get("oid"))) == "SN"]
-    comparable = [r for r in sample_sn if oldest_found is not None
-                  and isinstance(r.get("lastmjd"), (int, float)) and r["lastmjd"] >= oldest_found]
-    return {
-        "class_search_rows": len(found), "class_search_objects": len(found_ids),
-        "class_search_newest_first": _newest_first(found_mjd),
-        "class_search_lastmjd_range": [oldest_found, max(found_mjd)] if found_mjd else None,
-        "class_search_headline_top_sn": sum(top.get(o) == "SN" for o in found_ids),
-        "class_search_headline_top_other": {o: top.get(o) for o in found_ids if top.get(o) != "SN"},
-        "any_classifier_objects": len(_unique([r.get("oid") for r in anyclf])),
-        "any_classifier_classifiers": sorted({str(r.get("classifier_name")) for r in anyclf}),
-        "sample_objects": len(latest_ids), "sample_headline_top_sn": len(sample_sn),
-        "sample_sn_within_class_search_span": len(comparable),
-        "sample_sn_missed_by_class_search": [str(r.get("oid")) for r in comparable if str(r.get("oid")) not in found_ids],
-    }
+    summary["verified_headline_top"] = {o: top[o] for o in top}
+    if not found_mjd:
+        return summary
+    span = [min(found_mjd), max(found_mjd)]
+    in_class, class_cut = pages("span_class", lastmjd=span, **sn)
+    in_all, all_cut = pages("span_all", lastmjd=span)
+    # With a page cap the newest part of the span is covered; compare only over what both covered.
+    covered = max(min((r["lastmjd"] for r in rows if isinstance(r.get("lastmjd"), (int, float))), default=span[0])
+                  for rows in (in_class, in_all))
+    class_ids = {str(r.get("oid")) for r in in_class if (r.get("lastmjd") or 0) >= covered}
+    headline_sn = {str(r.get("oid")) for r in in_all if (r.get("lastmjd") or 0) >= covered
+                   and r.get("classifier_name") == ALERCE_HEADLINE and r.get("ranking") == 1
+                   and r.get("class_name") == "SN"}
+    summary.update({
+        "span": span, "span_truncated": class_cut or all_cut, "span_compared_from": covered,
+        "span_all_objects": len({str(r.get("oid")) for r in in_all if (r.get("lastmjd") or 0) >= covered}),
+        "span_all_listing_classifiers": sorted({str(r.get("classifier_name")) for r in in_all}),
+        "span_headline_sn": len(headline_sn), "span_class_search_objects": len(class_ids),
+        "span_sn_missed_by_class_search": sorted(headline_sn - class_ids),
+        "span_class_search_not_headline_sn": sorted(class_ids - headline_sn),
+    })
+    return summary
 
 
 def capture_fink(rec: Recorder, fetch: Fetch, n: int, objects_cap: int, pause: float) -> dict[str, Any]:
@@ -193,14 +226,21 @@ def capture_fink(rec: Recorder, fetch: Fetch, n: int, objects_cap: int, pause: f
     summary: dict[str, Any] = {}
     since = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
     for tag, label, extra in [(t, f"tag_{t}", {}) for t in FINK_TAGS] + [
-            ("most_likely_sn", "tag_most_likely_sn_7d", {"startdate": since})]:
+            ("most_likely_sn", "tag_most_likely_sn_7d", {"startdate": since}),
+            ("most_likely_sn", "tag_most_likely_sn_before_fix",
+             {"startdate": "2026-09-01 00:00:00", "stopdate": "2026-10-20 00:00:00"})]:
         params = {"tag": tag, "n": n * 3 if tag == "most_likely_sn" else 20, "output-format": "json", **extra}
         rows = _rows(rec.rest(fetch, f"fink/{label}", "GET", f"{FINK_BASE}/api/v1/tags", params))
         mjd = [m for m in (_first(r, "r:midpointMjdTai", "midpointMjdTai") for r in rows) if isinstance(m, (int, float))]
         ids = _unique([_first(r, "r:diaObjectId", "diaObjectId") for r in rows])
         summary[label] = {"alerts": len(rows), "objects": len(ids), "newest_first": _newest_first(mjd),
                           "mjd_range": [min(mjd), max(mjd)] if mjd else None,
-                          "columns": len({k for r in rows for k in r})}
+                          "columns": len({k for r in rows for k in r}),
+                          "is_negative": sum(r.get("r:isNegative") is True for r in rows),
+                          "negative_flux": sum(isinstance(r.get("r:psfFlux"), (int, float)) and r["r:psfFlux"] < 0
+                                               for r in rows),
+                          "snr_at_most_10": sum(isinstance(r.get("r:snr"), (int, float)) and r["r:snr"] <= 10
+                                              for r in rows)}
         if label == "tag_most_likely_sn":
             labels: dict[str, Any] = {}
             for oid in ids[:objects_cap]:
@@ -212,33 +252,51 @@ def capture_fink(rec: Recorder, fetch: Fetch, n: int, objects_cap: int, pause: f
     return summary
 
 
-def capture_lasair(rec: Recorder, fetch: Fetch, token: str | None, n: int, sherlock_cap: int) -> dict[str, Any]:
+LASAIR = {
+    # survey: base URL, token variables, object id column, last-detection column, extra probes
+    "lsst": {"base": "https://api.lasair.lsst.ac.uk", "tokens": ("LASAIR_LSST_TOKEN", "LASAIR_TOKEN"),
+             "id": "diaObjectId", "time": "lastDiaSourceMjdTai", "probe_time": "maxTai"},
+    "ztf": {"base": "https://lasair-ztf.lsst.ac.uk", "tokens": ("LASAIR_ZTF_TOKEN",),
+            "id": "objectId", "time": "jdmax", "probe_time": None},
+}
+
+
+def lasair_token(survey: str) -> str | None:
+    return next((os.environ[v] for v in LASAIR[survey]["tokens"] if os.environ.get(v)), None)
+
+
+def capture_lasair(rec: Recorder, fetch: Fetch, survey: str, token: str | None, n: int,
+                   sherlock_cap: int) -> dict[str, Any]:
+    cfg = LASAIR[survey]
     if not token:
-        return {"skipped": "LASAIR_TOKEN is not set"}
+        return {"skipped": f"{' or '.join(cfg['tokens'])} is not set"}
+    prefix = "lasair" if survey == "lsst" else "lasair_ztf"
+    base, oid_col, time_col = cfg["base"], cfg["id"], cfg["time"]
     headers = {"Authorization": f"Token {token}"}
-    join = "objects.diaObjectId=sherlock_classifications.diaObjectId AND sherlock_classifications.classification = 'SN'"
-    selected = ("objects.diaObjectId,objects.lastDiaSourceMjdTai,objects.nDiaSources,"
+    join = f"objects.{oid_col}=sherlock_classifications.{oid_col} AND sherlock_classifications.classification = 'SN'"
+    selected = (f"objects.{oid_col},objects.{time_col},"
                 "sherlock_classifications.classification,sherlock_classifications.classificationReliability")
+    queries = [("sn_latest", selected, "objects,sherlock_classifications", f"{join} ORDER BY objects.{time_col} DESC", n),
+               ("latest_objects", f"objects.{oid_col},objects.{time_col}", "objects",
+                f"objects.{time_col} > 0 ORDER BY objects.{time_col} DESC", 20)]
+    if cfg["probe_time"]:
+        probe = cfg["probe_time"]
+        queries.append((f"sn_latest_{probe}", f"objects.{oid_col},objects.{probe},sherlock_classifications.classification",
+                        "objects,sherlock_classifications", f"{join} ORDER BY objects.{probe} DESC", 10))
     summary: dict[str, Any] = {}
-    for label, sel, tables, cond, limit in [
-        ("sn_latest", selected, "objects,sherlock_classifications",
-         f"{join} ORDER BY objects.lastDiaSourceMjdTai DESC", n),
-        ("sn_latest_maxTai", "objects.diaObjectId,objects.maxTai,sherlock_classifications.classification",
-         "objects,sherlock_classifications", f"{join} ORDER BY objects.maxTai DESC", 10),
-        ("latest_objects", "objects.diaObjectId,objects.lastDiaSourceMjdTai,objects.nDiaSources", "objects",
-         "objects.nDiaSources >= 1 ORDER BY objects.lastDiaSourceMjdTai DESC", 20),
-    ]:
+    for label, sel, tables, cond, limit in queries:
         params = {"selected": sel, "tables": tables, "conditions": cond, "limit": limit, "offset": 0}
-        value = rec.rest(fetch, f"lasair/{label}", "POST", f"{LASAIR_BASE}/api/query/", params, headers)
+        value = rec.rest(fetch, f"{prefix}/{label}", "POST", f"{base}/api/query/", params, headers)
         rows = _rows(value)
-        mjd = [m for m in (_first(r, "lastDiaSourceMjdTai", "maxTai") for r in rows) if isinstance(m, (int, float))]
-        summary[label] = {"ok": value is not None, "rows": len(rows), "newest_first": _newest_first(mjd),
-                          "mjd_range": [min(mjd), max(mjd)] if mjd else None,
+        times = [m for m in (_first(r, time_col, cfg["probe_time"] or time_col) for r in rows)
+                 if isinstance(m, (int, float))]
+        summary[label] = {"ok": value is not None, "rows": len(rows), "newest_first": _newest_first(times),
+                          "time_range": [min(times), max(times)] if times else None,
                           "classifications": sorted({str(r.get("classification")) for r in rows if "classification" in r})}
         if label == "sn_latest":
             agree: dict[str, Any] = {}
-            for oid in _unique([r.get("diaObjectId") for r in rows])[:sherlock_cap]:
-                answer = rec.rest(fetch, f"lasair/sherlock/{oid}", "POST", f"{LASAIR_BASE}/api/sherlock/object/",
+            for oid in _unique([r.get(oid_col) for r in rows])[:sherlock_cap]:
+                answer = rec.rest(fetch, f"{prefix}/sherlock/{oid}", "POST", f"{base}/api/sherlock/object/",
                                   {"objectId": oid, "lite": "true"}, headers)
                 # lite answer: {"classifications": {"<id>": ["SN", "<description>"]}, ...}
                 labels = (answer or {}).get("classifications", {}).get(oid) if isinstance(answer, dict) else None
@@ -250,9 +308,10 @@ def capture_lasair(rec: Recorder, fetch: Fetch, token: str | None, n: int, sherl
 def main(argv: list[str] | None = None, *, fetch: Fetch = http_fetch, alerce_client: Any = None) -> Path:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", help="empty output directory (default: /tmp/lsst-class-search-capture-TIMESTAMP)")
-    parser.add_argument("--brokers", default="alerce,fink,lasair")
+    parser.add_argument("--brokers", default="alerce,fink,lasair,lasair_ztf")
     parser.add_argument("--n", type=int, default=100, help="objects asked of each class search")
-    parser.add_argument("--sample", type=int, default=200, help="newest ALeRCE objects for the completeness check")
+    parser.add_argument("--span-pages", type=int, default=20, help="pages of 1000 objects read over the ALeRCE span")
+    parser.add_argument("--verify", type=int, default=30, help="ALeRCE objects checked against query_probabilities")
     parser.add_argument("--objects-cap", type=int, default=30, help="Fink objects looked up for their headline label")
     parser.add_argument("--pause", type=float, default=0.2, help="seconds between per-object calls")
     args = parser.parse_args(argv)
@@ -267,11 +326,13 @@ def main(argv: list[str] | None = None, *, fetch: Fetch = http_fetch, alerce_cli
             except ImportError as exc:
                 raise SystemExit("ERROR: install the repository-supported alerce client") from exc
             alerce_client = Alerce()
-        summary["alerce"] = capture_alerce(rec, alerce_client, args.n, args.sample, args.pause)
+        summary["alerce"] = capture_alerce(rec, alerce_client, args.n, args.span_pages, args.verify, args.pause)
     if "fink" in brokers:
         summary["fink"] = capture_fink(rec, fetch, args.n, args.objects_cap, args.pause)
     if "lasair" in brokers:
-        summary["lasair"] = capture_lasair(rec, fetch, os.environ.get("LASAIR_TOKEN"), args.n, 5)
+        summary["lasair"] = capture_lasair(rec, fetch, "lsst", lasair_token("lsst"), args.n, 5)
+    if "lasair_ztf" in brokers:
+        summary["lasair_ztf"] = capture_lasair(rec, fetch, "ztf", lasair_token("ztf"), args.n, 5)
     manifest = {"captured_at": captured_at, "script": SCRIPT.name, "git_commit": git_value("rev-parse", "HEAD"),
                 "alerce_client_version": package_version("alerce"), "calls": rec.calls}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
