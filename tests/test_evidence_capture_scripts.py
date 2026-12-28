@@ -16,6 +16,7 @@ SCRIPTS = [
  "capture_antares_ztf.py", "capture_antares_lsst.py",
  "capture_fink_ztf.sh", "capture_fink_lsst.sh",
  "capture_lasair_ztf.sh", "capture_lasair_lsst.sh",
+ "capture_lsst_class_search.py",
 ]
 def test_matrix_exists_and_is_offline_syntax_valid(tmp_path):
  for name in SCRIPTS:
