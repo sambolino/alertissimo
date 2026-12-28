@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import ClassVar
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "evidence" / "capture_lsst_class_search.py"
 spec = importlib.util.spec_from_file_location("capture_lsst_class_search", SCRIPT)
 capture = importlib.util.module_from_spec(spec)
@@ -37,6 +39,8 @@ class FakeAlerce:
 
     def query_objects(self, **params):
         self.calls.append(params)
+        if params.get("page_size", 0) > 200:
+            raise ValueError("Input should be less than or equal to 200")
         if params.get("class_name") and not params.get("classifier"):
             raise ValueError("class_name needs a classifier: pass classifier too.")
         if params.get("class_name") == "SN":
@@ -47,6 +51,12 @@ class FakeAlerce:
     def query_probabilities(self, survey, oid, format):
         assert survey == "lsst"
         return _prob(oid, self.tops[oid])
+
+
+@pytest.fixture(autouse=True)
+def _no_repository_env(monkeypatch):
+    """A developer's .env must not leak tokens into these offline tests."""
+    monkeypatch.setattr(capture, "load_repository_env", lambda: None)
 
 
 def fake_fetch(seen):
@@ -102,6 +112,8 @@ def test_capture_records_every_call_and_summarizes(tmp_path, monkeypatch):
     assert fink["tag_most_likely_sn"]["is_negative"] == 0
     assert fink["tag_most_likely_sn_before_fix"]["is_negative"] == 1
     assert fink["tag_most_likely_sn_before_fix"]["negative_flux"] == 1
+    assert fink["tag_most_likely_sn_until_2026-11-15"]["alerts"] == 3
+    assert next(p for m, u, p, h in seen if p.get("stopdate") == "2026-11-15 00:00:00")["n"] == 5
     assert "startdate" in next(p for m, u, p, h in seen if p.get("tag") == "most_likely_sn" and "startdate" in p)
     lasair = summary["lasair"]
     assert lasair["sn_latest"]["ok"] and lasair["sn_latest"]["newest_first"] is True
