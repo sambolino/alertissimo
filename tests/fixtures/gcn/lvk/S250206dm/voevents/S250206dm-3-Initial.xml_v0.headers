@@ -1,0 +1,13 @@
+HTTP/1.1 200 OK
+Cache-Control: max-age=0, no-cache, no-store, must-revalidate, private
+Content-Length: 6495
+Content-Type: application/xml
+Date: Mon, 28 Dec 2026 14:40:01 GMT
+Etag: "195f-62d8036e0bd90"
+Expires: Mon, 28 Dec 2026 14:40:01 GMT
+Last-Modified: Thu, 06 Feb 2025 21:49:20 GMT
+Server: uvicorn
+Set-Cookie: _gracedb_prod=a92bde738f32d44b; Path=/; HttpOnly; Secure
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+Vary: Cookie
+Connection: close

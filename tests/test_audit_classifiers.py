@@ -177,7 +177,7 @@ def test_classifier_inventory_noop_round_trip_is_byte_identical(path):
 
 
 @pytest.mark.parametrize("broker,producer,label", [
-    ("antares", "tags", "lantern_xgboost_t2.0.7_c0.95"),
+    ("antares", "tags", "future_tag_t9.9.9_c0.99"),  # a label not in the inventory; real drift labels get merged
     ("alerce", "stamp_classifier", "Future label: #1"),
 ])
 def test_classifier_inventory_drift_inserts_only_new_lines(broker, producer, label):
