@@ -1,0 +1,3316 @@
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index 95b0462..199e802 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -67,7 +67,16 @@ from alertissimo.orchestration.incremental import (
+     IncrementalExecutionError,
+     execute_incremental_workflow_run,
+ )
+-from alertissimo.orchestration.ir import ExportStep, LookupStep, MonitorStep, NotifyStep, SearchStep, TargetSelector, TimeContext, WorkflowIR
++from alertissimo.orchestration.ir.legacy import (
++    ExportStep,
++    LookupStep,
++    MonitorStep,
++    NotifyStep,
++    SearchStep,
++    TimeContext,
++)
++from alertissimo.orchestration.ir.operations import TargetSelector
++from alertissimo.orchestration.ir.models import WorkflowIR
+ from alertissimo.orchestration.local_semantics import finalize_local_semantics
+ from alertissimo.orchestration.normalization import WorkflowPortfolioResult
+ from alertissimo.orchestration.normalization.models import summary_object_identity
+diff --git a/alertissimo/app_search.py b/alertissimo/app_search.py
+index 7ec61d4..1af489b 100644
+--- a/alertissimo/app_search.py
++++ b/alertissimo/app_search.py
+@@ -34,7 +34,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
+     CapabilityGraph,
+     build_capability_graph,
+ )
+-from alertissimo.orchestration.ir import ConeSearchStep
++from alertissimo.orchestration.ir.legacy import ConeSearchStep
+ from alertissimo.orchestration.planner import PlanningError
+ from alertissimo.orchestration.runtime import WorkflowExecutionError
+ from alertissimo.ui_portfolios import (
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index 015afe8..ce1f582 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -164,7 +164,7 @@ def _keys(value: dict, allowed: set[str], required: set[str], where: str) -> Non
+ 
+ def _step_models() -> dict[str, type[BaseModel]]:
+     # Lazy: registries without recipes retain their current import footprint.
+-    from alertissimo.orchestration.ir.models import StepUnion
++    from alertissimo.orchestration.ir.legacy import StepUnion
+ 
+     union = get_args(StepUnion)[0]
+     return {
+@@ -598,7 +598,7 @@ def _latest_selections(
+     *, broker: str, origin: str, defaults: Mapping[str, Any],
+     predicates: tuple[RequestConstraintCapability, ...],
+ ) -> tuple[LatestSelectionCapability, ...]:
+-    from alertissimo.orchestration.ir.models import SearchSelection
++    from alertissimo.orchestration.ir.legacy import SearchSelection
+     from .capability_graph import canonical_semantic_path
+ 
+     compiled = []
+@@ -984,7 +984,7 @@ def load_provider_capabilities(
+         ):
+             raise RecipeRegistryError("selection parameters conflict with predicate bindings")
+         models = _step_models()
+-        from alertissimo.orchestration.ir.models import SearchStep
++        from alertissimo.orchestration.ir.legacy import SearchStep
+         compiled = []
+         for op, alternatives in sorted(recipes.items()):
+             if op not in models:
+diff --git a/alertissimo/data_layer/runtime/serialization.py b/alertissimo/data_layer/runtime/serialization.py
+index 27d2b0c..3b79a3b 100644
+--- a/alertissimo/data_layer/runtime/serialization.py
++++ b/alertissimo/data_layer/runtime/serialization.py
+@@ -185,7 +185,8 @@ def _export_path_values(fields, path):
+ 
+ 
+ def _export_references(results):
+-    from alertissimo.orchestration.ir import ConfirmStep, FilterStep, SearchStep, iter_semantic_references
++    from alertissimo.orchestration.ir.legacy import ConfirmStep, FilterStep, SearchStep
++    from alertissimo.orchestration.ir.predicates import iter_semantic_references
+ 
+     references = set()
+     for result in results:
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index 157a9d7..f561721 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -22,7 +22,16 @@ from alertissimo.data_layer.runtime.capability_graph import (
+     SemanticRecordCapability,
+     build_capability_graph,
+ )
+-from alertissimo.orchestration.ir import ConfirmStep, GetClassificationStep, GetMeasurementStep, GetStep, GetSummaryStep, Predicate, Source, WorkflowIR
++from alertissimo.orchestration.ir.legacy import (
++    ConfirmStep,
++    GetClassificationStep,
++    GetMeasurementStep,
++    GetStep,
++    GetSummaryStep,
++)
++from alertissimo.orchestration.ir.predicates import Predicate
++from alertissimo.orchestration.ir.operations import Source
++from alertissimo.orchestration.ir.models import WorkflowIR
+ from alertissimo.orchestration.validation import (
+     _crossmatch_catalog_relation, classification_material_capabilities, collection_workflow_issues,
+     predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
+@@ -255,7 +264,7 @@ def _candidate_checks(
+     # Import lazily: lowering calls this validator before building the workflow.
+     # These helpers only construct IR; they never resolve or execute providers.
+     from .lowering import SurfaceLoweringError, _candidate_sources, _lower_surface_intent, _lower_delivery
+-    from alertissimo.orchestration.ir.models import SearchStep, TimeContext
++    from alertissimo.orchestration.ir.legacy import SearchStep, TimeContext
+ 
+     try:
+         step = _lower_surface_intent(surface, record_types=record_types, graph=graph, semantic_paths=semantic_paths).workflow.steps[0]
+@@ -334,7 +343,7 @@ def _initial_material_gaps(
+     constructing their Cartesian product. Predicate evaluation stays whole.
+     """
+     from .lowering import _first_filter_index, _lower_surface_intent
+-    from alertissimo.orchestration.ir import FilterStep, GetClassificationStep
++    from alertissimo.orchestration.ir.legacy import FilterStep, GetClassificationStep
+ 
+     initial = surface.model_copy(update={"clauses": surface.clauses[:_first_filter_index(surface)]})
+     workflow = _lower_surface_intent(initial, record_types=record_types, graph=graph,
+@@ -442,7 +451,7 @@ def _retrieval_requirement_checks(
+     def material_gaps(item):
+         if scheduled_predicate is None or item.status != "supported":
+             return ()
+-        from alertissimo.orchestration.ir import iter_semantic_references
++        from alertissimo.orchestration.ir.predicates import iter_semantic_references
+         channels = {ref.channel for ref in iter_semantic_references(scheduled_predicate)
+                     if ref.semantic_type == "classification"}
+         if item.source is None or (None not in channels and item.source.broker not in channels):
+diff --git a/alertissimo/dsl/fragment.py b/alertissimo/dsl/fragment.py
+index f86dd5f..e05c9cf 100644
+--- a/alertissimo/dsl/fragment.py
++++ b/alertissimo/dsl/fragment.py
+@@ -2,7 +2,7 @@
+ 
+ from __future__ import annotations
+ 
+-from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.ir.models import WorkflowIR
+ 
+ from .surface import CandidateSet, SurfaceFragment, SurfaceScript
+ 
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index dc1182a..cfac9f5 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -19,9 +19,15 @@ from pydantic import BaseModel, ConfigDict, ValidationError
+ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph
+ from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, headline_reference
+ from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path, renamed_output_path
+-from alertissimo.orchestration.ir.predicates import cone_separation_reference
+-from alertissimo.orchestration.ir import (
++from alertissimo.orchestration.ir.predicates import (
+     BooleanPredicate,
++    Predicate,
++    SemanticReference,
++    and_predicates,
++    cone_separation_reference,
++    iter_semantic_references,
++)
++from alertissimo.orchestration.ir.legacy import (
+     ClassifyStep,
+     ColorColorStep,
+     ColorMagnitudeStep,
+@@ -44,20 +50,17 @@ from alertissimo.orchestration.ir import (
+     MatchStep,
+     MonitorStep,
+     NotifyStep,
+-    Predicate,
+     SearchSelection,
+     SearchStep,
+     SemanticSearchStep,
++    TimeContext,
++)
++from alertissimo.orchestration.ir.operations import (
+     Source,
+-    SemanticReference,
+     TargetSelector,
+-    TimeContext,
+-    WorkflowIR,
+-    and_predicates,
+-    iter_semantic_references,
+ )
+ from alertissimo.orchestration.ir.models import (
+-    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, DELIVERY_LANGUAGE_VERSION, SUMMARY_RETRIEVAL_VERSION,
++    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, DELIVERY_LANGUAGE_VERSION, SUMMARY_RETRIEVAL_VERSION, WorkflowIR,
+     CLAUSE_CONDITION_VERSION, UNIT_LITERAL_VERSION, VALUE_QUANTIFICATION_VERSION, WITH_AND_COUNT_VERSION,
+ )
+ from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
+@@ -1305,7 +1308,7 @@ def _append_condition(steps, predicate, graph):
+         for source in root.sources:
+             if not source.broker or not source.origin:
+                 continue
+-            from alertissimo.orchestration.ir import ExistsPredicate
++            from alertissimo.orchestration.ir.predicates import ExistsPredicate
+             mapped = graph.fields_for_source(source.origin, source.broker, "summary")
+             components = tuple(ref for ref in references
+                                if ref.channel in (None, source.broker)
+diff --git a/alertissimo/dsl/parser.py b/alertissimo/dsl/parser.py
+index cb36049..04778c2 100644
+--- a/alertissimo/dsl/parser.py
++++ b/alertissimo/dsl/parser.py
+@@ -11,7 +11,7 @@ from typing import Literal
+ from lark import Lark, Transformer, UnexpectedInput, v_args
+ from lark.exceptions import VisitError
+ 
+-from alertissimo.orchestration.ir.models import ProviderSelection
++from alertissimo.orchestration.ir.legacy import ProviderSelection
+ 
+ from .expression import ExpressionParseError, parse_expression, parse_initial_where
+ 
+diff --git a/alertissimo/dsl/predicate_lowering.py b/alertissimo/dsl/predicate_lowering.py
+index b00aaa8..5e3c559 100644
+--- a/alertissimo/dsl/predicate_lowering.py
++++ b/alertissimo/dsl/predicate_lowering.py
+@@ -4,7 +4,7 @@ from __future__ import annotations
+ 
+ import math
+ 
+-from alertissimo.orchestration.ir import (
++from alertissimo.orchestration.ir.predicates import (
+     BooleanPredicate,
+     ComparisonPredicate,
+     ExistsPredicate,
+diff --git a/alertissimo/dsl/surface.py b/alertissimo/dsl/surface.py
+index 4711dd1..fecce0d 100644
+--- a/alertissimo/dsl/surface.py
++++ b/alertissimo/dsl/surface.py
+@@ -12,7 +12,7 @@ from typing import Annotated, Literal
+ 
+ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
+ 
+-from alertissimo.orchestration.ir.models import ProviderSelection
++from alertissimo.orchestration.ir.legacy import ProviderSelection
+ from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
+ 
+ from .expression import ExpressionParseError, parse_expression
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index 2047eeb..3303170 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -9,7 +9,7 @@ from functools import lru_cache
+ import re
+ from typing import Protocol
+ 
+-from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.ir.models import WorkflowIR
+ 
+ from pydantic import BaseModel, ConfigDict
+ 
+@@ -332,7 +332,7 @@ def extract_semantic_record_references(
+ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflow=None):
+     """Resolve one scalar in the final material scope; never choose a broker."""
+     from alertissimo.orchestration.results import ResultOrderSpec
+-    from alertissimo.orchestration.ir import ConeSearchStep, GetStep, SearchStep, LookupStep
++    from alertissimo.orchestration.ir.legacy import ConeSearchStep, GetStep, SearchStep, LookupStep
+     from alertissimo.orchestration.ir.predicates import cone_separation_reference
+ 
+     key = ResultOrderSpec(expression=expression)
+@@ -476,7 +476,12 @@ def _slash_feature_hint(expression, model, *, offset, origins, brokers, scoped_n
+ def _condition_delivery(surface, base_workflow, model, graph):
+     """Check declared availability before the planner proves physical routes."""
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+-    from alertissimo.orchestration.ir import ConeSearchStep, ExistsPredicate, GetLightcurveStep, LightcurveStep
++    from alertissimo.orchestration.ir.legacy import (
++        ConeSearchStep,
++        GetLightcurveStep,
++        LightcurveStep,
++    )
++    from alertissimo.orchestration.ir.predicates import ExistsPredicate
+     from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
+     from alertissimo.orchestration.ir.predicates import cone_separation_reference
+     from alertissimo.orchestration.validation import _crossmatch_catalog_relation, predicate_material_gaps
+@@ -723,7 +728,7 @@ def _validate_expression_paths(
+                     message=f"output {output!r} is case-sensitive; did you mean {next(iter(suggestions))!r}?",
+                 ))
+     if delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
+-        from alertissimo.orchestration.ir import SemanticReference
++        from alertissimo.orchestration.ir.predicates import SemanticReference
+         seen = set()
+         for ref in iter_references(resolved, include_collections=False):
+             if ref.record_type is None:
+@@ -736,7 +741,7 @@ def _validate_expression_paths(
+                 if issue := delivery(reference, clause_index, scoped_brokers=scoped_brokers):
+                     issues.append(issue)
+     if collection_delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
+-        from alertissimo.orchestration.ir import SemanticReference
++        from alertissimo.orchestration.ir.predicates import SemanticReference
+         for ref in iter_references(resolved):
+             if ref.record_type is None or ref.record_type == "summary":
+                 continue
+@@ -753,7 +758,7 @@ def _delivery_issues(surface: SurfaceScript):
+     from email.headerregistry import Address
+     from email.errors import HeaderParseError
+     from alertissimo.data_layer.runtime.serialization import EXPORT_FORMATS
+-    from alertissimo.orchestration.ir.models import Source
++    from alertissimo.orchestration.ir.operations import Source
+     from alertissimo.orchestration.validation import provider_selection_issue
+ 
+     def issue(code, message, index=None):
+@@ -823,8 +828,8 @@ def validate_surface_semantics(
+     issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
+     delivery = _condition_delivery(surface, base_workflow, model, graph)
+ 
+-    from alertissimo.orchestration.ir import GetLightcurveStep, LightcurveStep
+-    from alertissimo.orchestration.ir.models import GetStep
++    from alertissimo.orchestration.ir.legacy import GetLightcurveStep, LightcurveStep
++    from alertissimo.orchestration.ir.legacy import GetStep
+ 
+     def require_product(reference, index):
+         noun = reference.semantic_type
+diff --git a/alertissimo/orchestration/binding/binder.py b/alertissimo/orchestration/binding/binder.py
+index ac57264..6c540b0 100644
+--- a/alertissimo/orchestration/binding/binder.py
++++ b/alertissimo/orchestration/binding/binder.py
+@@ -37,7 +37,7 @@ from alertissimo.data_layer.transforms.request import (
+     transform_collection,
+ )
+ from alertissimo.data_layer.transforms.sql import conjoin_ordered_conditions
+-from alertissimo.orchestration.ir.models import Step
++from alertissimo.orchestration.ir.legacy import Step
+ from alertissimo.orchestration.runtime.models import (
+     EndpointPlan,
+     StepRunState,
+@@ -564,7 +564,7 @@ def bind_endpoint_calls(
+             "conflicts with explicit WorkflowIR value"
+         )
+     target_ids = runtime_ids if runtime_ids is not None else explicit_ids
+-    from alertissimo.orchestration.ir.models import FilterStep
++    from alertissimo.orchestration.ir.legacy import FilterStep
+     if isinstance(step, FilterStep) and step.provider_selection is not None:
+         from alertissimo.data_layer.transforms.sql import intersect_native_condition
+ 
+diff --git a/alertissimo/orchestration/confirmation/confirm.py b/alertissimo/orchestration/confirmation/confirm.py
+index 1a03782..451b2b3 100644
+--- a/alertissimo/orchestration/confirmation/confirm.py
++++ b/alertissimo/orchestration/confirmation/confirm.py
+@@ -15,7 +15,8 @@ from dataclasses import replace
+ from alertissimo.data_layer.representations import Portfolio
+ from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, materialize_headlines
+ from alertissimo.orchestration.ir.predicates import iter_semantic_references
+-from alertissimo.orchestration.ir import ConfirmStep, Source
++from alertissimo.orchestration.ir.legacy import ConfirmStep
++from alertissimo.orchestration.ir.operations import Source
+ from .capability import reviewed_classifier_voice, voice_predicate
+ from alertissimo.orchestration.normalization.models import (
+     StepPortfolioResult,
+@@ -89,7 +90,7 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
+     complete earlier classification recipe may settle either truth or unknown.
+     No invented execution or derived negative classification is stored.
+     """
+-    from alertissimo.orchestration.ir import GetClassificationStep, FilterStep
++    from alertissimo.orchestration.ir.legacy import GetClassificationStep, FilterStep
+     from alertissimo.orchestration.runtime import StepRunState
+     from alertissimo.data_layer.runtime.record_builder import _bound_target_ids
+     refs = plan.discovery_evidence_from
+diff --git a/alertissimo/orchestration/derivation/derive.py b/alertissimo/orchestration/derivation/derive.py
+index 7658acc..ca2f419 100644
+--- a/alertissimo/orchestration/derivation/derive.py
++++ b/alertissimo/orchestration/derivation/derive.py
+@@ -19,7 +19,7 @@ from alertissimo.data_layer.representations import (
+     SemanticRecord,
+ )
+ from alertissimo.data_layer.semantic_model import validate_portfolio_against_semantic_model
+-from alertissimo.orchestration.ir import (
++from alertissimo.orchestration.ir.legacy import (
+     ColorColorStep,
+     ColorMagnitudeStep,
+     ConeSearchStep,
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+index 134c962..a562cb4 100644
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -19,7 +19,7 @@ from typing import Any
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+ from alertissimo.data_layer.execution.models import OUTPUT_WARNING_PREFIXES
+-from alertissimo.orchestration.ir import GetStep, MatchStep
++from alertissimo.orchestration.ir.legacy import GetStep, MatchStep
+ from alertissimo.orchestration.pipeline import (
+     EndpointExecutor,
+     StagedWorkflowResult,
+diff --git a/alertissimo/orchestration/ir/__init__.py b/alertissimo/orchestration/ir/__init__.py
+index c6faf1b..ee1f25e 100644
+--- a/alertissimo/orchestration/ir/__init__.py
++++ b/alertissimo/orchestration/ir/__init__.py
+@@ -1,20 +1,32 @@
+ """Public orchestration intermediate-representation models."""
+ 
+-from .models import (
++from .legacy import (
+     ActionStep, AggregateStep, AnalyzeStep, ClassifyStep, ColorColorStep,
+     ColorMagnitudeStep, CompareStep, ConeSearchStep, ConfirmStep, DeriveStep,
+     ExportStep, FilterStep, FollowupRequestStep, GetClassificationStep,
+     GetCrossmatchStep, GetCutoutStep, GetDataProductStep, GetForcedPhotometryStep,
+     GetLightcurveStep, GetMeasurementStep, GetSummaryStep, GetSpectrumStep, GetStep, LightcurveStep, LookupStep,
+     MatchStep, MethodAnalysisStep, MonitorStep, NotifyStep, ProviderSelection, SearchSelection,
+-    SearchStep, SemanticSearchStep, Source, SqlQueryStep, Step, StepUnion,
+-    TargetKind, TargetSelector, TimeContext, UtilityScoreStep, WorkflowIR,
++    SearchStep, SemanticSearchStep, SqlQueryStep, Step, StepUnion,
++    TimeContext, UtilityScoreStep,
++)
++from .models import WorkflowIR, WorkflowIRV46
++from .operations import (
++    Binding, Bound, Cone, Instant, Position, Quantity, Region, SkyMap, Source,
++    Subject, TargetKind, TargetSelector,
++)
++from .steps import (
++    DeriveColorColorStep, DeriveColorMagnitudeStep, DeriveLightcurveStep,
++    EnrichStep, PruneStep, RecencyStep, RetrieveClassificationStep,
++    RetrieveCrossmatchStep, RetrieveCutoutStep, RetrieveDataProductStep,
++    RetrieveForcedPhotometryStep, RetrieveLightcurveStep, RetrieveMeasurementStep,
++    RetrievePopulationStep, RetrieveSpectrumStep, RetrieveStep, RetrieveSummaryStep,
+ )
+ from .predicates import (
+     AggregateOperand, ElementReference, QuantifierPredicate,
+     BooleanPredicate,
+     ComparisonPredicate,
+-    ExistsPredicate,
++    ExistsPredicate, Expression, NativeQuery, SpatialRelation, TemporalRelation,
+     NotPredicate,
+     Predicate,
+     PredicateLiteral,
+@@ -25,6 +37,14 @@ from .predicates import (
+ )
+ 
+ __all__ = [
++    "Binding", "Bound", "Cone", "Instant", "Position", "Quantity", "Region",
++    "SkyMap", "Subject", "Expression", "NativeQuery", "SpatialRelation", "TemporalRelation",
++    "DeriveColorColorStep", "DeriveColorMagnitudeStep", "DeriveLightcurveStep",
++    "EnrichStep", "PruneStep", "RecencyStep", "RetrieveClassificationStep",
++    "RetrieveCrossmatchStep", "RetrieveCutoutStep", "RetrieveDataProductStep",
++    "RetrieveForcedPhotometryStep", "RetrieveLightcurveStep", "RetrieveMeasurementStep",
++    "RetrievePopulationStep", "RetrieveSpectrumStep", "RetrieveStep", "RetrieveSummaryStep",
++    "WorkflowIRV46",
+     "AggregateOperand", "ElementReference", "QuantifierPredicate",
+     "ActionStep", "AggregateStep", "AnalyzeStep", "BooleanPredicate",
+     "ClassifyStep", "ColorColorStep", "ColorMagnitudeStep", "CompareStep",
+diff --git a/alertissimo/orchestration/ir/legacy.py b/alertissimo/orchestration/ir/legacy.py
+new file mode 100644
+index 0000000..6af17d9
+--- /dev/null
++++ b/alertissimo/orchestration/ir/legacy.py
+@@ -0,0 +1,584 @@
++"""Execution step shapes used by DSL versions through 45.
++
++The current lowerer, planner and run receipts share these shapes. The v46 loader
++converts stored intent separately so receipt step indices retain their meaning.
++"""
++
++from __future__ import annotations
++
++from datetime import datetime, timedelta
++from typing import Annotated, Any, Literal
++
++from pydantic import Field, StrictInt, field_validator, model_serializer, model_validator
++
++from .operations import (
++    IRModel, NonEmptyStr, PositiveFloat, Source, TargetSelector,
++    _require_non_negative_delta, validate_required_components,
++)
++from .predicates import Predicate, SemanticReference, require_legacy_predicate
++
++
++class TimeContext(IRModel):
++    """Declarative temporal intent, without choosing a provider query.
++
++    For candidate discovery, detection (the default) means at least one detection
++    in the interval; first/last refer to the source's earliest/latest detection.
++    Selecting candidates never restricts their returned measurements.
++    """
++
++    mode: Literal["detection", "first", "last"] = "detection"
++    window: timedelta | None = None
++    start_time: datetime | None = None
++    end_time: datetime | None = None
++    relative_to: NonEmptyStr | None = None
++    offset: timedelta | None = None
++    sampling: NonEmptyStr | None = None
++
++    @model_validator(mode="after")
++    def validate_range(self) -> TimeContext:
++        if self.start_time is not None and self.end_time is not None:
++            try:
++                invalid = self.start_time > self.end_time
++            except TypeError as exc:
++                raise ValueError("start_time and end_time must use compatible timezones") from exc
++            if invalid:
++                raise ValueError("start_time must be before or equal to end_time")
++        return self
++
++
++class Step(IRModel):
++    """Common source constraints shared by canonical Alertissimo operations."""
++
++    sources: list[Source] = Field(default_factory=list)
++
++    @model_validator(mode="after")
++    def collection_predicate_scope(self):
++        from .predicates import validate_collection_predicate
++        if getattr(self, "op", None) != "confirm" and any(source.producer is not None for source in self.sources):
++            raise ValueError("Source.producer is permitted only in ConfirmStep sources")
++        predicate = getattr(self, "predicate", None)
++        if predicate is not None:
++            require_legacy_predicate(predicate)
++            validate_collection_predicate(predicate, origins=tuple(
++                dict.fromkeys(source.origin for source in self.sources if source.origin)))
++        return self
++
++
++class LookupStep(Step):
++    """Resolve already-known identifiers rather than discover by constraints.
++
++    The explicit target kind is part of the semantic intent: object identifiers
++    must never be guessed to be alert identifiers (or vice versa) from their text.
++    Lookup remains outside SearchStep because it materializes named entities rather
++    than discovering candidates through scientific constraints.
++    """
++
++    op: Literal["lookup"] = "lookup"
++    target: TargetSelector
++    selection: SearchSelection | None = None
++
++    @model_serializer(mode="wrap")
++    def serialize_lookup(self, handler):
++        data = handler(self)
++        if self.selection is None:
++            data.pop("selection", None)
++        return data
++
++    @model_validator(mode="after")
++    def require_lookup_target_kind(self) -> "LookupStep":
++        if self.target.kind not in {"object", "alert"}:
++            raise ValueError("lookup target kind must be 'object' or 'alert'")
++        return self
++
++
++class SearchSelection(IRModel):
++    """Selection semantics attached to candidate discovery, not a separate step.
++
++    ``latest`` means the N candidates with greatest summary.time.last_mjd in the
++    semantic candidate universe, after predicates and object consolidation.
++    Equal timestamps use (origin, object_id) ascending as a deterministic tie break.
++    A planner may push limits/order into provider parameters when equivalent, but
++    must preserve global semantics when several sources participate.
++
++    ``after_step`` names the initial evidence Filter, or in version 5 the final
++    initial Confirm occurrence, that must finish before selection.
++    Recency still belongs to the discovery Step;
++    later enrichment never supplies ranking values. None selects at discovery.
++    """
++
++    latest: Annotated[int, Field(gt=0)] | None = None
++    after_step: Annotated[int, Field(ge=0, strict=True)] | None = None
++
++    @model_validator(mode="after")
++    def require_selector(self) -> SearchSelection:
++        if self.latest is None:
++            raise ValueError("search selection requires at least one selector")
++        return self
++
++
++class ProviderSelection(IRModel):
++    """An opaque candidate source using text supplied to one broker."""
++
++    kind: Literal["native", "topic"]
++    text: str = Field(min_length=1)
++    broker: str | None = None
++
++    @model_serializer(mode="wrap")
++    def serialize_selection(self, handler):
++        data = handler(self)
++        if self.broker is None:
++            data.pop("broker", None)
++        return data
++
++    @field_validator("text")
++    @classmethod
++    def require_text(cls, value: str) -> str:
++        if not value.strip():
++            raise ValueError("provider selection requires non-empty text")
++        return value
++
++
++class SearchStep(Step):
++    """Conceptual base for provider/capability discovery of SemanticRecords.
++
++    ``predicate`` is the canonical ontology-grounded first-pass condition. It says
++    what must be true, not where it is evaluated. A planner may realize some or all
++    of it as endpoint input constraints and keep the remainder for post-normalization
++    pruning. ``criteria`` remains for non-predicate search semantics that are not yet
++    modeled by dedicated fields. A provider selection supplies the initial
++    candidates verbatim. Its local predicates belong to a subsequent filter.
++    """
++
++    semantic_type: NonEmptyStr
++    predicate: Predicate | None = None
++    criteria: dict[str, Any] = Field(default_factory=dict)
++    selection: SearchSelection | None = None
++    provider_selection: ProviderSelection | None = None
++
++    @model_serializer(mode="wrap")
++    def serialize_search(self, handler):
++        data = handler(self)
++        if self.provider_selection is None:
++            data.pop("provider_selection", None)
++        return data
++
++
++class SemanticSearchStep(SearchStep):
++    """Discover SemanticRecords through semantic predicates or criteria."""
++
++    op: Literal["semantic_search"] = "semantic_search"
++    time_context: TimeContext | None = None
++
++
++class ConeSearchStep(SearchStep):
++    """Discover records in a cone (RA/Dec degrees, radius arcseconds)."""
++
++    op: Literal["cone_search"] = "cone_search"
++    ra: Annotated[float, Field(ge=0, lt=360)]
++    dec: Annotated[float, Field(ge=-90, le=90)]
++    radius: PositiveFloat
++    magnitude_limit: float | None = None
++    time_context: TimeContext | None = None
++
++
++class SqlQueryStep(SearchStep):
++    """Discover a declared record family using a provider's SQL-like capability."""
++
++    op: Literal["sql_query"] = "sql_query"
++    query: NonEmptyStr
++
++
++class FilterStep(Step):
++    """Reduce data already present in the current working context.
++
++    ``predicate`` uses exactly the same semantic language as SearchStep. The
++    distinction is lifecycle: FilterStep acts on already materialized context,
++    whereas SearchStep defines candidate discovery. ``criteria`` is retained only
++    for non-predicate legacy/internal filter details. Empty FilterStep instances
++    remain valid for backward-compatible internal/local-step construction; the
++    user-facing DSL independently requires an actual filter condition.
++    """
++
++    op: Literal["filter"] = "filter"
++    predicate: Predicate | None = None
++    criteria: dict[str, Any] = Field(default_factory=dict)
++    provider_selection: ProviderSelection | None = None
++
++    @model_serializer(mode="wrap")
++    def serialize_filter(self, handler):
++        data = handler(self)
++        if self.provider_selection is None:
++            data.pop("provider_selection", None)
++        return data
++
++
++class GetStep(Step):
++    """Conceptual base for retrieving already-existing information or evidence.
++
++    Get operations obtain a semantic record, product, or assertion from an
++    available source. They do not compute a new Alertissimo result locally and do
++    not request that a facility generate a new observation or product.
++    """
++
++    target: TargetSelector | None = None
++    required_components: tuple[SemanticReference, ...] = ()
++    # Only scheduler-added acquisition may degrade to unknown per candidate.
++    evidence_for: Annotated[StrictInt, Field(ge=0)] | None = None
++
++    @model_validator(mode="after")
++    def valid_required_components(self):
++        validate_required_components(getattr(self, "op", ""), self.required_components, self.sources)
++        return self
++
++    @model_serializer(mode="wrap")
++    def serialize_required_components(self, handler):
++        data = handler(self)
++        if not self.required_components:
++            data.pop("required_components", None)
++        if self.evidence_for is None:
++            data.pop("evidence_for", None)
++        return data
++
++
++class GetSummaryStep(GetStep):
++    """Retrieve broker summary material for the selected objects."""
++
++    op: Literal["get_summary"] = "get_summary"
++
++
++class GetMeasurementStep(GetStep):
++    """Retrieve the broker's existing per-epoch observation records.
++
++    Detections and supplied limits remain measurement records, distinct from
++    lightcurve point arrays. Recipes may supplement these with existing forced
++    photometry; neither this operation nor its name asserts completeness.
++    """
++
++    op: Literal["get_measurement"] = "get_measurement"
++
++
++class GetLightcurveStep(GetStep):
++    """Retrieve the available provider lightcurve evidence for selected objects.
++
++    ``GetLightcurveStep`` is the semantic retrieval requested by surface
++    ``with lightcurve``. It deliberately does not mean "call exactly one endpoint
++    whose physical operation is named lightcurve". For the current v0.1 policy,
++    the scientifically useful provider lightcurve is treated as the available
++    photometric history, including forced-photometry measurements when a provider
++    exposes them separately and its recipe declares a supplementary call compatible
++    with the same target population.
++
++    Consequently one semantic ``GetLightcurveStep`` may own more than one physical
++    ``EndpointPlan``. For example Fink/LSST can be planned as its ordinary
++    ``sources`` history plus its separate ``fp`` forced-photometry retrieval. This
++    is an orchestration decomposition only: WorkflowIR still contains one semantic
++    lightcurve requirement, and providers that already combine the evidence need
++    only one physical execution.
++
++    The public DSL keeps Portfolio nouns: ``with forced_photometry`` is not a
++    standalone product. Explicit acquisition uses
++    ``with lightcurve.forced_photometry_points`` (or the corresponding measurement
++    component). GetStep.required_components makes every producing call within this
++    product's own recipe required. The call may succeed empty; predicates select
++    objects with actual supplied data separately.
++
++    GetForcedPhotometryStep remains available for programmatic retrieval of
++    existing data. Triggering new computation remains outside these Get operations.
++
++    Without a required component, declared forced photometry stays supplementary. Its absence,
++    incompatible target cardinality, or inability to prove compatibility
++    must never make an otherwise satisfiable ``GetLightcurveStep`` unsupported.
++    Constrained requests (currently ``bands`` or ``time_context``) require declared
++    input translations on required calls; otherwise recipe planning is deferred.
++    Optional calls lacking equivalent constraint handling are omitted.
++
++    ``LightcurveStep`` is different: it constructs an Alertissimo-derived
++    lightcurve locally from already available evidence.
++    """
++
++    op: Literal["get_lightcurve"] = "get_lightcurve"
++    bands: list[NonEmptyStr] | None = None
++    time_context: TimeContext | None = None
++
++
++class GetCrossmatchStep(GetStep):
++    """Retrieve an existing crossmatch result rather than perform association."""
++
++    op: Literal["get_crossmatch"] = "get_crossmatch"
++    catalog: NonEmptyStr | None = None
++    radius: PositiveFloat | None = None
++
++
++class GetCutoutStep(GetStep):
++    op: Literal["get_cutout"] = "get_cutout"
++    format: NonEmptyStr | None = None
++    size: PositiveFloat | None = None
++
++
++class GetForcedPhotometryStep(GetStep):
++    """Retrieve existing forced photometry without requesting its generation.
++
++    This provider-facing IR operation is intentionally retained even though forced
++    photometry is not currently a standalone public DSL product. The ordinary DSL
++    paths are ``with lightcurve`` and its required component form; see
++    ``GetLightcurveStep`` for the supplementation policy. Generation belongs to
++    ``FollowupRequestStep`` because it causes a new product.
++    """
++
++    op: Literal["get_forced_photometry"] = "get_forced_photometry"
++    bands: list[NonEmptyStr] | None = None
++    time_context: TimeContext | None = None
++
++
++class GetClassificationStep(GetStep):
++    """Retrieve an existing classification assertion from an optional classifier."""
++
++    op: Literal["get_classification"] = "get_classification"
++    classifier: NonEmptyStr | None = None
++
++
++class GetSpectrumStep(GetStep):
++    op: Literal["get_spectrum"] = "get_spectrum"
++    time_context: TimeContext | None = None
++
++
++class GetDataProductStep(GetStep):
++    op: Literal["get_data_product"] = "get_data_product"
++    product_type: NonEmptyStr | None = None
++
++
++class DeriveStep(Step):
++    """Locally construct a semantic product from already-normalized Portfolio data.
++
++    Derivations do not select or call provider endpoints. They run only after
++    provider execution and normalization have produced Portfolio material, and
++    complement those Portfolios with newly produced semantic records.
++    """
++
++    target: TargetSelector | None = None
++
++
++class LightcurveStep(DeriveStep):
++    """Produce an Alertissimo-derived lightcurve from available evidence.
++
++    The fixed photometry_v1 method derives separate broker-local products from
++    already retrieved lightcurves. It never acquires material, pools brokers, or
++    modifies source records. The method is opt-in through the existing operation.
++    """
++
++    op: Literal["lightcurve"] = "lightcurve"
++    bands: list[NonEmptyStr] | None = None
++    time_context: TimeContext | None = None
++
++
++class ColorMagnitudeStep(DeriveStep):
++    """Construct a non-temporal color-magnitude relation from Portfolio evidence."""
++
++    op: Literal["color_magnitude"] = "color_magnitude"
++    color: NonEmptyStr
++    magnitude_field: NonEmptyStr
++    max_time_delta: timedelta = timedelta(0)
++
++    @field_validator("max_time_delta")
++    @classmethod
++    def validate_max_time_delta(cls, value: timedelta) -> timedelta:
++        return _require_non_negative_delta(value)
++
++
++class ColorColorStep(DeriveStep):
++    """Construct a non-temporal color-color relation from Portfolio evidence."""
++
++    op: Literal["color_color"] = "color_color"
++    color_x: NonEmptyStr
++    color_y: NonEmptyStr
++    max_time_delta: timedelta = timedelta(0)
++
++    @field_validator("max_time_delta")
++    @classmethod
++    def validate_max_time_delta(cls, value: timedelta) -> timedelta:
++        return _require_non_negative_delta(value)
++
++    @model_validator(mode="after")
++    def require_distinct_colors(self) -> "ColorColorStep":
++        if self.color_x == self.color_y:
++            raise ValueError("color_x and color_y must be distinct")
++        return self
++
++
++class MatchStep(Step):
++    """Locally perform a scientific association/matching operation.
++
++    Match asks whether astronomical entities or records are spatially, temporally,
++    probabilistically, or otherwise associated. It differs from GetCrossmatchStep,
++    which retrieves somebody else's result, and from CompareStep, which asks how
++    already-selected values or assertions agree or differ. Geometry and input-set
++    models remain intentionally provisional pending the use-case census.
++
++    An external ZTF/LSST source acquires counterpart cones from each candidate's
++    summary position before the local association. Its provider receipts belong
++    to this occurrence; it never fuses survey identities. Temporal matching stays
++    deferred until object-level time anchors are defined.
++    """
++
++    op: Literal["match"] = "match"
++    target: TargetSelector | None = None
++    method: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++
++
++class AnalyzeStep(Step):
++    """Conceptual base for locally deriving analytical information from available data."""
++
++    target: TargetSelector | None = None
++
++
++class MethodAnalysisStep(AnalyzeStep):
++    """Run a named open-vocabulary algorithm without an algorithm-specific Step class."""
++
++    op: Literal["analyze"] = "analyze"
++    method: NonEmptyStr
++    params: dict[str, Any] = Field(default_factory=dict)
++    time_context: TimeContext | None = None
++
++
++class ClassifyStep(AnalyzeStep):
++    """Run a classifier to produce a new classification, rather than retrieve one."""
++
++    op: Literal["classify"] = "classify"
++    method: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++
++
++class AggregateStep(AnalyzeStep):
++    """Compute aggregate or statistical information from available data."""
++
++    op: Literal["aggregate"] = "aggregate"
++    method: NonEmptyStr | None = None
++    field: NonEmptyStr | None = None
++    group_by: list[NonEmptyStr] | None = None
++
++
++class CompareStep(AnalyzeStep):
++    """Compare selected values, assertions, or representations for entities.
++
++    Comparison measures difference or agreement; unlike MatchStep, it does not ask
++    whether astronomical entities are scientifically associated. ``target`` selects
++    entities, while ``comparison_target`` names the semantic comparison operand.
++    """
++
++    op: Literal["compare"] = "compare"
++    comparison_target: NonEmptyStr | None = None
++    method: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++
++
++class UtilityScoreStep(AnalyzeStep):
++    """Compute objective-relative candidate or program utility/prioritization.
++
++    Examples include follow-up priority, scientific utility, observability-weighted
++    target value, and telescope-time utility. This term explicitly does not mean a
++    classifier or anomaly score, quality, significance, or an arbitrary numeric
++    scientific measurement. Its ontology/session placement remains unresolved.
++    """
++
++    op: Literal["utility_score"] = "utility_score"
++    method: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++
++
++class ConfirmStep(Step):
++    """Require corroboration from explicit broker/headline or classifier voices.
++
++    Bare broker sources retain existence/proposition confirmation. An explicit
++    producer source is one reviewed classifier assessment in the candidate survey.
++    Several explicitly listed voices from one broker are not independent opinions.
++    """
++
++    op: Literal["confirm"] = "confirm"
++    target: TargetSelector | None = None
++    predicate: Predicate | None = None
++    required_agreement: Annotated[int, Field(ge=1)] = 1
++
++    @model_validator(mode="after")
++    def validate_distinct_broker_quorum(self) -> "ConfirmStep":
++        if not self.sources:
++            return self
++        explicit_brokers = [source.broker for source in self.sources if source.broker is not None]
++        if len(explicit_brokers) != len(self.sources):
++            return self
++        distinct_voices = {(source.broker, source.producer) for source in self.sources}
++        if self.required_agreement > len(distinct_voices):
++            label = "voice" if any(source.producer is not None for source in self.sources) else "broker"
++            raise ValueError(
++                f"required_agreement cannot exceed the distinct explicit {label} count"
++            )
++        return self
++
++
++class MonitorStep(Step):
++    """Monitor a semantic stream; transport mechanisms such as Kafka are not IR operations."""
++
++    op: Literal["monitor"] = "monitor"
++    stream: NonEmptyStr | None = None
++    criteria: dict[str, Any] = Field(default_factory=dict)
++    time_context: TimeContext | None = None
++    mode: Literal["live", "batch"] | None = None
++    interval: Annotated[timedelta, Field(gt=timedelta(0))] | None = None
++
++    @model_validator(mode="after")
++    def check_interval(self) -> MonitorStep:
++        if (self.mode == "batch") != (self.interval is not None):
++            raise ValueError("only monitor batch takes a positive interval")
++        return self
++
++    @model_serializer(mode="wrap")
++    def serialize_monitor(self, handler):
++        data = handler(self)
++        for field in ("mode", "interval"):
++            if getattr(self, field) is None:
++                data.pop(field, None)
++        return data
++
++
++class ActionStep(Step):
++    """Conceptual base for outward effects rather than retrieval or local analysis."""
++
++
++class FollowupRequestStep(ActionStep):
++    """Cause/request a new observation or product, unlike GetStep retrieval."""
++
++    op: Literal["followup_request"] = "followup_request"
++    target: TargetSelector | None = None
++    request_type: NonEmptyStr
++    facility: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++
++
++class NotifyStep(ActionStep):
++    """Send a notification using the result digest when no message is supplied."""
++
++    op: Literal["notify"] = "notify"
++    channel: NonEmptyStr
++    recipient: NonEmptyStr | None = None
++    message: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++
++
++class ExportStep(ActionStep):
++    """Export the result using the format's default destination when omitted."""
++
++    op: Literal["export"] = "export"
++    destination: NonEmptyStr | None = None
++    format: NonEmptyStr | None = None
++
++
++StepUnion = Annotated[
++    LookupStep | SemanticSearchStep | ConeSearchStep | SqlQueryStep | FilterStep
++    | GetSummaryStep | GetMeasurementStep | GetLightcurveStep | GetCrossmatchStep | GetCutoutStep
++    | GetForcedPhotometryStep | GetClassificationStep | GetSpectrumStep
++    | GetDataProductStep | LightcurveStep | ColorMagnitudeStep | ColorColorStep
++    | MatchStep | MethodAnalysisStep | ClassifyStep | AggregateStep | CompareStep
++    | UtilityScoreStep | ConfirmStep | MonitorStep | FollowupRequestStep
++    | NotifyStep | ExportStep,
++    Field(discriminator="op"),
++]
+diff --git a/alertissimo/orchestration/ir/migration.py b/alertissimo/orchestration/ir/migration.py
+new file mode 100644
+index 0000000..92d03c5
+--- /dev/null
++++ b/alertissimo/orchestration/ir/migration.py
+@@ -0,0 +1,183 @@
++"""Translate stored workflow intent into v46 steps at the load boundary."""
++
++from __future__ import annotations
++
++from collections import defaultdict
++from typing import TYPE_CHECKING
++
++from alertissimo.data_layer.transforms.temporal import utc_instant, validate_time_context
++
++from . import legacy
++from .operations import Binding, Bound, Cone, Instant, Position, Quantity, Source, Subject
++from .predicates import NativeQuery, QuantifierPredicate, SpatialRelation, TemporalRelation, and_predicates
++
++if TYPE_CHECKING:
++    from .models import WorkflowIR
++
++
++def _window(context: legacy.TimeContext) -> TemporalRelation:
++    for field in ("offset", "sampling"):
++        if getattr(context, field) is not None:
++            raise ValueError(f"cannot migrate TimeContext.{field} to IR version 46")
++
++    subject = Subject(grain="measurement", element=None if context.mode == "detection" else context.mode)
++    if context.window is not None:
++        validate_time_context(context.model_dump())
++        anchor = Instant(kind="now")
++        start = Bound(anchor=anchor, offset=-context.window)
++        end = Bound(anchor=anchor)
++    else:
++        if context.relative_to is not None:
++            raise ValueError("cannot migrate TimeContext.relative_to without a relative window")
++        start = Bound(anchor=Instant(kind="at", at=utc_instant(context.start_time))) if context.start_time is not None else None
++        end = Bound(anchor=Instant(kind="at", at=utc_instant(context.end_time))) if context.end_time is not None else None
++    return TemporalRelation(subject=subject, start=start, end=end)
++
++
++def _native(form: str, text: str, sources: list[Source], broker: str | None = None) -> NativeQuery:
++    matches = [source for source in sources if broker is None or source.broker == broker]
++    if not matches or any(source != matches[0] for source in matches):
++        raise ValueError("cannot migrate native query without one unambiguous source")
++    return NativeQuery(form=form, text=text, source=matches[0])
++
++
++def _population(step: legacy.LookupStep | legacy.SearchStep) -> dict:
++    population = {"op": "population", "sources": step.sources}
++    if isinstance(step, legacy.LookupStep):
++        return {**population, "target": step.target}
++
++    if step.semantic_type != "summary":
++        raise ValueError("cannot migrate a search with semantic_type other than summary")
++    predicates = []
++    if isinstance(step, legacy.ConeSearchStep):
++        predicates.append(SpatialRelation(
++            subject=Subject(grain="object"),
++            region=Cone(center=Position(ra=step.ra, dec=step.dec),
++                        radius=Quantity(value=step.radius, unit="arcsec")),
++        ))
++    if getattr(step, "time_context", None) is not None:
++        time = _window(step.time_context)
++        predicates.append(time if time.subject.element is not None else QuantifierPredicate(
++            quantifier="any", subject=time.subject, operand=time,
++        ))
++    if isinstance(step, legacy.SqlQueryStep):
++        if step.provider_selection is not None:
++            raise ValueError("cannot migrate SqlQueryStep.query together with provider_selection")
++        predicates.append(_native("query", step.query, step.sources))
++    if (selection := step.provider_selection) is not None:
++        predicates.append(_native(
++            "topic" if selection.kind == "topic" else "query",
++            selection.text, step.sources, selection.broker,
++        ))
++    if step.predicate is not None:
++        predicates.append(step.predicate)
++    return {**population, "where": and_predicates(predicates)}
++
++
++def _match(step: legacy.MatchStep, *, working_set: str, counterpart_set: str) -> dict:
++    # Use the same units and admission contract as the legacy positional match.
++    from alertissimo.orchestration.matching.match import _position_match_contract
++
++    unknown = step.params.keys() - {
++        "candidate_origins", "counterpart_origin", "predicate", "max_angular_separation_arcsec",
++        "max_time_delta",
++    }
++    if unknown:
++        raise ValueError(f"cannot migrate MatchStep.params fields: {', '.join(sorted(unknown))}")
++    _, radius = _position_match_contract(step)
++    return {
++        "op": "match",
++        "bindings": [
++            Binding(set=working_set, grain="object", alias="candidate"),
++            Binding(set=counterpart_set, grain="object", alias="counterpart"),
++        ],
++        "where": SpatialRelation(
++            subject=Subject(set="counterpart", grain="object"),
++            region=Cone(center=Subject(set="candidate", grain="object"),
++                        radius=Quantity(value=radius, unit="arcsec")),
++        ),
++    }
++
++
++def _translate(step: legacy.Step) -> dict:
++    for field in ("criteria", "magnitude_limit", "stream"):
++        value = getattr(step, field, None)
++        if value is not None and (field != "criteria" or value):
++            raise ValueError(f"cannot migrate {type(step).__name__}.{field} to IR version 46")
++    if isinstance(step, (legacy.LookupStep, legacy.SearchStep)):
++        return _population(step)
++    if isinstance(step, legacy.FilterStep):
++        if step.sources:
++            raise ValueError("cannot migrate FilterStep.sources to IR version 46")
++        if step.provider_selection is not None:
++            raise ValueError("cannot migrate FilterStep.provider_selection to IR version 46")
++        if step.predicate is None:
++            raise ValueError("cannot migrate FilterStep without a predicate")
++        return {"op": "prune", "where": step.predicate}
++
++    data = step.model_dump()
++    sources = data.pop("sources")
++    time = data.pop("time_context", None)
++    data.pop("criteria", None)
++    if isinstance(step, legacy.ConfirmStep):
++        data["voices"] = sources
++        data["where"] = data.pop("predicate")
++    elif isinstance(step, (legacy.GetStep, legacy.MonitorStep)):
++        if time is not None:
++            raise ValueError(f"cannot migrate {type(step).__name__}.time_context to IR version 46")
++        data["sources"] = sources
++        data.pop("stream", None)
++    elif sources:
++        raise ValueError(f"cannot migrate {type(step).__name__}.sources to IR version 46")
++    if isinstance(step, legacy.DeriveStep):
++        from .models import LIGHTCURVE_DERIVATION_METHOD
++
++        data["method"] = LIGHTCURVE_DERIVATION_METHOD if isinstance(step, legacy.LightcurveStep) else step.op
++    if time is not None:
++        data["window"] = _window(step.time_context)
++    return data
++
++
++def migrate_steps(workflow: WorkflowIR) -> list[dict]:
++    """Keep step order and remap references when migration inserts new steps."""
++    recency = defaultdict(list)
++    for owner, step in enumerate(workflow.steps):
++        if not isinstance(step, (legacy.LookupStep, legacy.SearchStep)) or step.selection is None:
++            continue
++        after = step.selection.after_step
++        if after is not None and (
++            not owner < after < len(workflow.steps)
++            or not isinstance(workflow.steps[after], (legacy.FilterStep, legacy.ConfirmStep))
++            or any(isinstance(item, (legacy.LookupStep, legacy.SearchStep))
++                   or isinstance(item, (legacy.GetStep, legacy.ConfirmStep)) and item.target is not None
++                   for item in workflow.steps[owner + 1:after + 1])
++        ):
++            raise ValueError("cannot migrate latest: after_step must reference a later selection in its population")
++        recency[owner if after is None else after].append(step.selection.latest)
++
++    migrated = []
++    indices = {}
++    working = None
++    working_index = None
++    for index, step in enumerate(workflow.steps):
++        if isinstance(step, legacy.MatchStep):
++            if working is None:
++                raise ValueError("cannot migrate MatchStep without a preceding population")
++            working_set = working.setdefault("name", f"set_{working_index}")
++            counterpart_set = working_set
++            if step.sources:
++                counterpart_set = f"counterparts_{index}"
++                migrated.append({"op": "population", "name": counterpart_set, "sources": step.sources})
++            data = _match(step, working_set=working_set, counterpart_set=counterpart_set)
++        else:
++            data = _translate(step)
++        if data["op"] in {"population", "match"}:
++            working, working_index = data, index
++        indices[index] = len(migrated)
++        migrated.append(data)
++        migrated.extend({"op": "latest", "count": count} for count in recency[index])
++
++    for data in migrated:
++        if data.get("evidence_for") is not None:
++            data["evidence_for"] = indices[data["evidence_for"]]
++    return migrated
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index c0aad4f..266a751 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -1,28 +1,32 @@
+-"""Declarative, provider-independent orchestration intermediate representation.
+-
+-The inheritance tree is intentionally part of the IR vocabulary: it records whether
+-an operation discovers, retrieves, derives, analyzes, or acts. These distinctions
+-remain semantic even if a future planner can execute several operations with one
+-provider request.
+-"""
++"""Versioned workflow definitions and historical compatibility checks."""
+ 
+ from __future__ import annotations
+ 
+-from datetime import datetime, timedelta
+ import re
+ from typing import Annotated, Any, Literal
+ 
+-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
++from pydantic import BaseModel, Field, StrictInt, field_validator, model_validator
+ 
+ from alertissimo.data_layer.semantic_model.semantic_paths import (
+     ALERCE_CATSHTM_CATALOGUE_VERSION, FINK_RUBIN_PHOTOZ_VERSION, RUBIN_FORCED_IMAGE_VERSION,
+ )
+ 
++# Preserve the existing import surface for consumers of the execution schema.
++from .legacy import (
++    ActionStep, AggregateStep, AnalyzeStep, ClassifyStep, ColorColorStep,
++    ColorMagnitudeStep, CompareStep, ConeSearchStep, ConfirmStep, DeriveStep,
++    ExportStep, FilterStep, FollowupRequestStep, GetClassificationStep,
++    GetCrossmatchStep, GetCutoutStep, GetDataProductStep, GetForcedPhotometryStep,
++    GetLightcurveStep, GetMeasurementStep, GetSummaryStep, GetSpectrumStep,
++    GetStep, LightcurveStep, LookupStep, MatchStep, MethodAnalysisStep,
++    MonitorStep, NotifyStep, ProviderSelection, SearchSelection, SearchStep,
++    SemanticSearchStep, SqlQueryStep, Step, StepUnion, TimeContext, UtilityScoreStep,
++)
++from .operations import IRModel, NonEmptyStr, PositiveFloat, Source, TargetKind, TargetSelector
+ from .predicates import Predicate, SemanticReference
++from .steps import EnrichStep, PruneStep, StepUnion as OperationStep
+ 
+ 
+-NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+-PositiveFloat = Annotated[float, Field(gt=0)]
+ CONTEST_QUANTIFIER_VERSION = 31
+ CONTEST_EVERY_VERSION = 32
+ SUMMARY_RETRIEVAL_VERSION = 37
+@@ -32,646 +36,33 @@ DELIVERY_LANGUAGE_VERSION = 41
+ UNIT_LITERAL_VERSION = 43
+ VALUE_QUANTIFICATION_VERSION = 44
+ CLAUSE_CONDITION_VERSION = 45
++# The lowerer still writes the v45 execution schema until P10b.
+ CURRENT_DSL_VERSION = CLAUSE_CONDITION_VERSION
++IR_OPERATIONS_VERSION = 46
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+ 
+-class IRModel(BaseModel):
+-    """Common configuration for immutable-in-shape IR value objects."""
+-
+-    model_config = ConfigDict(extra="forbid")
+-
+-
+-class Source(IRModel):
+-    """Optional constraints on the execution source selected by a planner."""
+-
+-    broker: NonEmptyStr | None = None
+-    origin: NonEmptyStr | None = None
+-    producer: NonEmptyStr | None = None
+-
+-    @model_serializer(mode="wrap")
+-    def serialize_source(self, handler):
+-        data = handler(self)
+-        if self.producer is None:
+-            data.pop("producer", None)
+-        return data
+-
+-    @model_validator(mode="after")
+-    def require_constraint(self) -> Source:
+-        if self.broker is None and self.origin is None:
+-            raise ValueError("source requires at least one of broker or origin")
+-        if self.producer is not None and self.broker is None:
+-            raise ValueError("a classifier producer source requires an explicit broker")
+-        return self
+-
+-
+-class TimeContext(IRModel):
+-    """Declarative temporal intent, without choosing a provider query.
+-
+-    For candidate discovery, detection (the default) means at least one detection
+-    in the interval; first/last refer to the source's earliest/latest detection.
+-    Selecting candidates never restricts their returned measurements.
+-    """
+-
+-    mode: Literal["detection", "first", "last"] = "detection"
+-    window: timedelta | None = None
+-    start_time: datetime | None = None
+-    end_time: datetime | None = None
+-    relative_to: NonEmptyStr | None = None
+-    offset: timedelta | None = None
+-    sampling: NonEmptyStr | None = None
+-
+-    @model_validator(mode="after")
+-    def validate_range(self) -> TimeContext:
+-        if self.start_time is not None and self.end_time is not None:
+-            try:
+-                invalid = self.start_time > self.end_time
+-            except TypeError as exc:
+-                raise ValueError("start_time and end_time must use compatible timezones") from exc
+-            if invalid:
+-                raise ValueError("start_time must be before or equal to end_time")
+-        return self
+-
+-
+-class Step(IRModel):
+-    """Common source constraints shared by canonical Alertissimo operations."""
+-
+-    sources: list[Source] = Field(default_factory=list)
+-
+-    @model_validator(mode="after")
+-    def collection_predicate_scope(self):
+-        from .predicates import validate_collection_predicate
+-        if getattr(self, "op", None) != "confirm" and any(source.producer is not None for source in self.sources):
+-            raise ValueError("Source.producer is permitted only in ConfirmStep sources")
+-        predicate = getattr(self, "predicate", None)
+-        if predicate is not None:
+-            validate_collection_predicate(predicate, origins=tuple(
+-                dict.fromkeys(source.origin for source in self.sources if source.origin)))
+-        return self
+-
+-
+-TargetKind = Literal["object", "alert", "source", "detection"]
+-
+-
+-class TargetSelector(IRModel):
+-    """Explicit selection of one or more entities in an optional namespace."""
+-
+-    ids: list[NonEmptyStr] = Field(min_length=1)
+-    kind: TargetKind | None = None
+-
+-    @field_validator("ids")
+-    @classmethod
+-    def reject_duplicate_ids(cls, ids: list[str]) -> list[str]:
+-        if len(set(ids)) != len(ids):
+-            raise ValueError("ids must not contain duplicates")
+-        return ids
+-
+-
+-class LookupStep(Step):
+-    """Resolve already-known identifiers rather than discover by constraints.
+-
+-    The explicit target kind is part of the semantic intent: object identifiers
+-    must never be guessed to be alert identifiers (or vice versa) from their text.
+-    Lookup remains outside SearchStep because it materializes named entities rather
+-    than discovering candidates through scientific constraints.
+-    """
+-
+-    op: Literal["lookup"] = "lookup"
+-    target: TargetSelector
+-    selection: SearchSelection | None = None
+-
+-    @model_serializer(mode="wrap")
+-    def serialize_lookup(self, handler):
+-        data = handler(self)
+-        if self.selection is None:
+-            data.pop("selection", None)
+-        return data
+-
+-    @model_validator(mode="after")
+-    def require_lookup_target_kind(self) -> "LookupStep":
+-        if self.target.kind not in {"object", "alert"}:
+-            raise ValueError("lookup target kind must be 'object' or 'alert'")
+-        return self
+-
+-
+-class SearchSelection(IRModel):
+-    """Selection semantics attached to candidate discovery, not a separate step.
+-
+-    ``latest`` means the N candidates with greatest summary.time.last_mjd in the
+-    semantic candidate universe, after predicates and object consolidation.
+-    Equal timestamps use (origin, object_id) ascending as a deterministic tie break.
+-    A planner may push limits/order into provider parameters when equivalent, but
+-    must preserve global semantics when several sources participate.
+-
+-    ``after_step`` names the initial evidence Filter, or in version 5 the final
+-    initial Confirm occurrence, that must finish before selection.
+-    Recency still belongs to the discovery Step;
+-    later enrichment never supplies ranking values. None selects at discovery.
+-    """
+-
+-    latest: Annotated[int, Field(gt=0)] | None = None
+-    after_step: Annotated[int, Field(ge=0, strict=True)] | None = None
+-
+-    @model_validator(mode="after")
+-    def require_selector(self) -> SearchSelection:
+-        if self.latest is None:
+-            raise ValueError("search selection requires at least one selector")
+-        return self
+-
+-
+-class ProviderSelection(IRModel):
+-    """An opaque candidate source using text supplied to one broker."""
+-
+-    kind: Literal["native", "topic"]
+-    text: str = Field(min_length=1)
+-    broker: str | None = None
+-
+-    @model_serializer(mode="wrap")
+-    def serialize_selection(self, handler):
+-        data = handler(self)
+-        if self.broker is None:
+-            data.pop("broker", None)
+-        return data
+-
+-    @field_validator("text")
+-    @classmethod
+-    def require_text(cls, value: str) -> str:
+-        if not value.strip():
+-            raise ValueError("provider selection requires non-empty text")
+-        return value
+-
+-
+-class SearchStep(Step):
+-    """Conceptual base for provider/capability discovery of SemanticRecords.
+-
+-    ``predicate`` is the canonical ontology-grounded first-pass condition. It says
+-    what must be true, not where it is evaluated. A planner may realize some or all
+-    of it as endpoint input constraints and keep the remainder for post-normalization
+-    pruning. ``criteria`` remains for non-predicate search semantics that are not yet
+-    modeled by dedicated fields. A provider selection supplies the initial
+-    candidates verbatim. Its local predicates belong to a subsequent filter.
+-    """
+-
+-    semantic_type: NonEmptyStr
+-    predicate: Predicate | None = None
+-    criteria: dict[str, Any] = Field(default_factory=dict)
+-    selection: SearchSelection | None = None
+-    provider_selection: ProviderSelection | None = None
+-
+-    @model_serializer(mode="wrap")
+-    def serialize_search(self, handler):
+-        data = handler(self)
+-        if self.provider_selection is None:
+-            data.pop("provider_selection", None)
+-        return data
+-
+-
+-class SemanticSearchStep(SearchStep):
+-    """Discover SemanticRecords through semantic predicates or criteria."""
+-
+-    op: Literal["semantic_search"] = "semantic_search"
+-    time_context: TimeContext | None = None
+-
+-
+-class ConeSearchStep(SearchStep):
+-    """Discover records in a cone (RA/Dec degrees, radius arcseconds)."""
+-
+-    op: Literal["cone_search"] = "cone_search"
+-    ra: Annotated[float, Field(ge=0, lt=360)]
+-    dec: Annotated[float, Field(ge=-90, le=90)]
+-    radius: PositiveFloat
+-    magnitude_limit: float | None = None
+-    time_context: TimeContext | None = None
+-
+-
+-class SqlQueryStep(SearchStep):
+-    """Discover a declared record family using a provider's SQL-like capability."""
+-
+-    op: Literal["sql_query"] = "sql_query"
+-    query: NonEmptyStr
+-
+-
+-class FilterStep(Step):
+-    """Reduce data already present in the current working context.
+-
+-    ``predicate`` uses exactly the same semantic language as SearchStep. The
+-    distinction is lifecycle: FilterStep acts on already materialized context,
+-    whereas SearchStep defines candidate discovery. ``criteria`` is retained only
+-    for non-predicate legacy/internal filter details. Empty FilterStep instances
+-    remain valid for backward-compatible internal/local-step construction; the
+-    user-facing DSL independently requires an actual filter condition.
+-    """
+-
+-    op: Literal["filter"] = "filter"
+-    predicate: Predicate | None = None
+-    criteria: dict[str, Any] = Field(default_factory=dict)
+-    provider_selection: ProviderSelection | None = None
+-
+-    @model_serializer(mode="wrap")
+-    def serialize_filter(self, handler):
+-        data = handler(self)
+-        if self.provider_selection is None:
+-            data.pop("provider_selection", None)
+-        return data
+-
+-
+-class GetStep(Step):
+-    """Conceptual base for retrieving already-existing information or evidence.
+-
+-    Get operations obtain a semantic record, product, or assertion from an
+-    available source. They do not compute a new Alertissimo result locally and do
+-    not request that a facility generate a new observation or product.
+-    """
+-
+-    target: TargetSelector | None = None
+-    required_components: tuple[SemanticReference, ...] = ()
+-    # Only scheduler-added acquisition may degrade to unknown per candidate.
+-    evidence_for: Annotated[StrictInt, Field(ge=0)] | None = None
+-
+-    @model_validator(mode="after")
+-    def valid_required_components(self):
+-        if not self.required_components:
+-            return self
+-        from .predicates import _collection_paths
+-        if len(set(self.required_components)) != len(self.required_components):
+-            raise ValueError("required components must be duplicate-free")
+-        noun = getattr(self, "op", "").removeprefix("get_")
+-        for component in self.required_components:
+-            from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+-            head = component.qualified_record_type
+-            qualified = (head if "@" in head else head + "@dsl") + "." + component.field_path
+-            reject_renamed_output_path(head + "." + component.field_path)
+-            if (component.semantic_type != noun or not component.field_path
+-                or not _collection_paths().is_valid(qualified)):
+-                raise ValueError(f"unknown component {component!r} under {noun!r}")
+-            if self.sources and component.channel is not None and all(
+-                source.broker not in (None, component.channel) for source in self.sources
+-            ):
+-                raise ValueError("component selector is outside the retrieval sources")
+-        return self
+-
+-    @model_serializer(mode="wrap")
+-    def serialize_required_components(self, handler):
+-        data = handler(self)
+-        if not self.required_components:
+-            data.pop("required_components", None)
+-        if self.evidence_for is None:
+-            data.pop("evidence_for", None)
+-        return data
+-
+-
+-class GetSummaryStep(GetStep):
+-    """Retrieve broker summary material for the selected objects."""
+-
+-    op: Literal["get_summary"] = "get_summary"
+-
+-
+-class GetMeasurementStep(GetStep):
+-    """Retrieve the broker's existing per-epoch observation records.
+-
+-    Detections and supplied limits remain measurement records, distinct from
+-    lightcurve point arrays. Recipes may supplement these with existing forced
+-    photometry; neither this operation nor its name asserts completeness.
+-    """
+-
+-    op: Literal["get_measurement"] = "get_measurement"
+-
+-
+-class GetLightcurveStep(GetStep):
+-    """Retrieve the available provider lightcurve evidence for selected objects.
+-
+-    ``GetLightcurveStep`` is the semantic retrieval requested by surface
+-    ``with lightcurve``. It deliberately does not mean "call exactly one endpoint
+-    whose physical operation is named lightcurve". For the current v0.1 policy,
+-    the scientifically useful provider lightcurve is treated as the available
+-    photometric history, including forced-photometry measurements when a provider
+-    exposes them separately and its recipe declares a supplementary call compatible
+-    with the same target population.
+-
+-    Consequently one semantic ``GetLightcurveStep`` may own more than one physical
+-    ``EndpointPlan``. For example Fink/LSST can be planned as its ordinary
+-    ``sources`` history plus its separate ``fp`` forced-photometry retrieval. This
+-    is an orchestration decomposition only: WorkflowIR still contains one semantic
+-    lightcurve requirement, and providers that already combine the evidence need
+-    only one physical execution.
+-
+-    The public DSL keeps Portfolio nouns: ``with forced_photometry`` is not a
+-    standalone product. Explicit acquisition uses
+-    ``with lightcurve.forced_photometry_points`` (or the corresponding measurement
+-    component). GetStep.required_components makes every producing call within this
+-    product's own recipe required. The call may succeed empty; predicates select
+-    objects with actual supplied data separately.
+-
+-    GetForcedPhotometryStep remains available for programmatic retrieval of
+-    existing data. Triggering new computation remains outside these Get operations.
+-
+-    Without a required component, declared forced photometry stays supplementary. Its absence,
+-    incompatible target cardinality, or inability to prove compatibility
+-    must never make an otherwise satisfiable ``GetLightcurveStep`` unsupported.
+-    Constrained requests (currently ``bands`` or ``time_context``) require declared
+-    input translations on required calls; otherwise recipe planning is deferred.
+-    Optional calls lacking equivalent constraint handling are omitted.
+-
+-    ``LightcurveStep`` is different: it constructs an Alertissimo-derived
+-    lightcurve locally from already available evidence.
+-    """
+-
+-    op: Literal["get_lightcurve"] = "get_lightcurve"
+-    bands: list[NonEmptyStr] | None = None
+-    time_context: TimeContext | None = None
+-
+-
+-class GetCrossmatchStep(GetStep):
+-    """Retrieve an existing crossmatch result rather than perform association."""
+-
+-    op: Literal["get_crossmatch"] = "get_crossmatch"
+-    catalog: NonEmptyStr | None = None
+-    radius: PositiveFloat | None = None
+-
+-
+-class GetCutoutStep(GetStep):
+-    op: Literal["get_cutout"] = "get_cutout"
+-    format: NonEmptyStr | None = None
+-    size: PositiveFloat | None = None
+-
+-
+-class GetForcedPhotometryStep(GetStep):
+-    """Retrieve existing forced photometry without requesting its generation.
+-
+-    This provider-facing IR operation is intentionally retained even though forced
+-    photometry is not currently a standalone public DSL product. The ordinary DSL
+-    paths are ``with lightcurve`` and its required component form; see
+-    ``GetLightcurveStep`` for the supplementation policy. Generation belongs to
+-    ``FollowupRequestStep`` because it causes a new product.
+-    """
+-
+-    op: Literal["get_forced_photometry"] = "get_forced_photometry"
+-    bands: list[NonEmptyStr] | None = None
+-    time_context: TimeContext | None = None
+-
+-
+-class GetClassificationStep(GetStep):
+-    """Retrieve an existing classification assertion from an optional classifier."""
+-
+-    op: Literal["get_classification"] = "get_classification"
+-    classifier: NonEmptyStr | None = None
+-
+-
+-class GetSpectrumStep(GetStep):
+-    op: Literal["get_spectrum"] = "get_spectrum"
+-    time_context: TimeContext | None = None
+-
+-
+-class GetDataProductStep(GetStep):
+-    op: Literal["get_data_product"] = "get_data_product"
+-    product_type: NonEmptyStr | None = None
+-
+-
+-class DeriveStep(Step):
+-    """Locally construct a semantic product from already-normalized Portfolio data.
+-
+-    Derivations do not select or call provider endpoints. They run only after
+-    provider execution and normalization have produced Portfolio material, and
+-    complement those Portfolios with newly produced semantic records.
+-    """
+-
+-    target: TargetSelector | None = None
+-
+-
+-class LightcurveStep(DeriveStep):
+-    """Produce an Alertissimo-derived lightcurve from available evidence.
+-
+-    The fixed photometry_v1 method derives separate broker-local products from
+-    already retrieved lightcurves. It never acquires material, pools brokers, or
+-    modifies source records. The method is opt-in through the existing operation.
+-    """
+-
+-    op: Literal["lightcurve"] = "lightcurve"
+-    bands: list[NonEmptyStr] | None = None
+-    time_context: TimeContext | None = None
+-
+-
+-def _require_non_negative_delta(value: timedelta) -> timedelta:
+-    if value < timedelta(0):
+-        raise ValueError("max_time_delta must be non-negative")
+-    return value
+-
+-
+-class ColorMagnitudeStep(DeriveStep):
+-    """Construct a non-temporal color-magnitude relation from Portfolio evidence."""
+-
+-    op: Literal["color_magnitude"] = "color_magnitude"
+-    color: NonEmptyStr
+-    magnitude_field: NonEmptyStr
+-    max_time_delta: timedelta = timedelta(0)
+-
+-    @field_validator("max_time_delta")
+-    @classmethod
+-    def validate_max_time_delta(cls, value: timedelta) -> timedelta:
+-        return _require_non_negative_delta(value)
+-
+-
+-class ColorColorStep(DeriveStep):
+-    """Construct a non-temporal color-color relation from Portfolio evidence."""
++class _VersionedWorkflow(IRModel):
++    """Keep programmatic defaults distinct from the version of stored intent."""
+ 
+-    op: Literal["color_color"] = "color_color"
+-    color_x: NonEmptyStr
+-    color_y: NonEmptyStr
+-    max_time_delta: timedelta = timedelta(0)
+-
+-    @field_validator("max_time_delta")
+     @classmethod
+-    def validate_max_time_delta(cls, value: timedelta) -> timedelta:
+-        return _require_non_negative_delta(value)
+-
+-    @model_validator(mode="after")
+-    def require_distinct_colors(self) -> "ColorColorStep":
+-        if self.color_x == self.color_y:
+-            raise ValueError("color_x and color_y must be distinct")
+-        return self
+-
+-
+-class MatchStep(Step):
+-    """Locally perform a scientific association/matching operation.
+-
+-    Match asks whether astronomical entities or records are spatially, temporally,
+-    probabilistically, or otherwise associated. It differs from GetCrossmatchStep,
+-    which retrieves somebody else's result, and from CompareStep, which asks how
+-    already-selected values or assertions agree or differ. Geometry and input-set
+-    models remain intentionally provisional pending the use-case census.
+-
+-    An external ZTF/LSST source acquires counterpart cones from each candidate's
+-    summary position before the local association. Its provider receipts belong
+-    to this occurrence; it never fuses survey identities. Temporal matching stays
+-    deferred until object-level time anchors are defined.
+-    """
+-
+-    op: Literal["match"] = "match"
+-    target: TargetSelector | None = None
+-    method: NonEmptyStr | None = None
+-    params: dict[str, Any] = Field(default_factory=dict)
+-
+-
+-class AnalyzeStep(Step):
+-    """Conceptual base for locally deriving analytical information from available data."""
+-
+-    target: TargetSelector | None = None
+-
+-
+-class MethodAnalysisStep(AnalyzeStep):
+-    """Run a named open-vocabulary algorithm without an algorithm-specific Step class."""
+-
+-    op: Literal["analyze"] = "analyze"
+-    method: NonEmptyStr
+-    params: dict[str, Any] = Field(default_factory=dict)
+-    time_context: TimeContext | None = None
+-
+-
+-class ClassifyStep(AnalyzeStep):
+-    """Run a classifier to produce a new classification, rather than retrieve one."""
+-
+-    op: Literal["classify"] = "classify"
+-    method: NonEmptyStr | None = None
+-    params: dict[str, Any] = Field(default_factory=dict)
+-
+-
+-class AggregateStep(AnalyzeStep):
+-    """Compute aggregate or statistical information from available data."""
+-
+-    op: Literal["aggregate"] = "aggregate"
+-    method: NonEmptyStr | None = None
+-    field: NonEmptyStr | None = None
+-    group_by: list[NonEmptyStr] | None = None
+-
+-
+-class CompareStep(AnalyzeStep):
+-    """Compare selected values, assertions, or representations for entities.
+-
+-    Comparison measures difference or agreement; unlike MatchStep, it does not ask
+-    whether astronomical entities are scientifically associated. ``target`` selects
+-    entities, while ``comparison_target`` names the semantic comparison operand.
+-    """
+-
+-    op: Literal["compare"] = "compare"
+-    comparison_target: NonEmptyStr | None = None
+-    method: NonEmptyStr | None = None
+-    params: dict[str, Any] = Field(default_factory=dict)
+-
+-
+-class UtilityScoreStep(AnalyzeStep):
+-    """Compute objective-relative candidate or program utility/prioritization.
+-
+-    Examples include follow-up priority, scientific utility, observability-weighted
+-    target value, and telescope-time utility. This term explicitly does not mean a
+-    classifier or anomaly score, quality, significance, or an arbitrary numeric
+-    scientific measurement. Its ontology/session placement remains unresolved.
+-    """
+-
+-    op: Literal["utility_score"] = "utility_score"
+-    method: NonEmptyStr | None = None
+-    params: dict[str, Any] = Field(default_factory=dict)
+-
+-
+-class ConfirmStep(Step):
+-    """Require corroboration from explicit broker/headline or classifier voices.
+-
+-    Bare broker sources retain existence/proposition confirmation. An explicit
+-    producer source is one reviewed classifier assessment in the candidate survey.
+-    Several explicitly listed voices from one broker are not independent opinions.
+-    """
+-
+-    op: Literal["confirm"] = "confirm"
+-    target: TargetSelector | None = None
+-    predicate: Predicate | None = None
+-    required_agreement: Annotated[int, Field(ge=1)] = 1
+-
+-    @model_validator(mode="after")
+-    def validate_distinct_broker_quorum(self) -> "ConfirmStep":
+-        if not self.sources:
+-            return self
+-        explicit_brokers = [source.broker for source in self.sources if source.broker is not None]
+-        if len(explicit_brokers) != len(self.sources):
+-            return self
+-        distinct_voices = {(source.broker, source.producer) for source in self.sources}
+-        if self.required_agreement > len(distinct_voices):
+-            label = "voice" if any(source.producer is not None for source in self.sources) else "broker"
+-            raise ValueError(
+-                f"required_agreement cannot exceed the distinct explicit {label} count"
+-            )
+-        return self
+-
+-
+-class MonitorStep(Step):
+-    """Monitor a semantic stream; transport mechanisms such as Kafka are not IR operations."""
+-
+-    op: Literal["monitor"] = "monitor"
+-    stream: NonEmptyStr | None = None
+-    criteria: dict[str, Any] = Field(default_factory=dict)
+-    time_context: TimeContext | None = None
+-    mode: Literal["live", "batch"] | None = None
+-    interval: Annotated[timedelta, Field(gt=timedelta(0))] | None = None
+-
+-    @model_validator(mode="after")
+-    def check_interval(self) -> MonitorStep:
+-        if (self.mode == "batch") != (self.interval is not None):
+-            raise ValueError("only monitor batch takes a positive interval")
+-        return self
+-
+-    @model_serializer(mode="wrap")
+-    def serialize_monitor(self, handler):
+-        data = handler(self)
+-        for field in ("mode", "interval"):
+-            if getattr(self, field) is None:
+-                data.pop(field, None)
+-        return data
+-
+-
+-class ActionStep(Step):
+-    """Conceptual base for outward effects rather than retrieval or local analysis."""
+-
+-
+-class FollowupRequestStep(ActionStep):
+-    """Cause/request a new observation or product, unlike GetStep retrieval."""
+-
+-    op: Literal["followup_request"] = "followup_request"
+-    target: TargetSelector | None = None
+-    request_type: NonEmptyStr
+-    facility: NonEmptyStr | None = None
+-    params: dict[str, Any] = Field(default_factory=dict)
+-
+-
+-class NotifyStep(ActionStep):
+-    """Send a notification using the result digest when no message is supplied."""
+-
+-    op: Literal["notify"] = "notify"
+-    channel: NonEmptyStr
+-    recipient: NonEmptyStr | None = None
+-    message: NonEmptyStr | None = None
+-    params: dict[str, Any] = Field(default_factory=dict)
+-
+-
+-class ExportStep(ActionStep):
+-    """Export the result using the format's default destination when omitted."""
+-
+-    op: Literal["export"] = "export"
+-    destination: NonEmptyStr | None = None
+-    format: NonEmptyStr | None = None
+-
+-
+-StepUnion = Annotated[
+-    LookupStep | SemanticSearchStep | ConeSearchStep | SqlQueryStep | FilterStep
+-    | GetSummaryStep | GetMeasurementStep | GetLightcurveStep | GetCrossmatchStep | GetCutoutStep
+-    | GetForcedPhotometryStep | GetClassificationStep | GetSpectrumStep
+-    | GetDataProductStep | LightcurveStep | ColorMagnitudeStep | ColorColorStep
+-    | MatchStep | MethodAnalysisStep | ClassifyStep | AggregateStep | CompareStep
+-    | UtilityScoreStep | ConfirmStep | MonitorStep | FollowupRequestStep
+-    | NotifyStep | ExportStep,
+-    Field(discriminator="op"),
+-]
++    def __get_pydantic_core_schema__(cls, source, handler):
++        schema = handler(source)
++        # Deserialization must bypass the construction default, including when
++        # a workflow is nested inside another model or a TypeAdapter.
++        # Model validators can wrap the model schema. Set the flag on the model,
++        # while returning the complete schema so those validators still run.
++        model_schema = schema
++        while model_schema["type"] in {"function-before", "function-after", "function-wrap"}:
++            model_schema = model_schema["schema"]
++        if model_schema["type"] != "model":
++            raise TypeError("WorkflowIR core schema must contain a model")
++        model_schema["custom_init"] = False
++        return schema
+ 
+ 
+-class WorkflowIR(IRModel):
++class WorkflowIR(_VersionedWorkflow):
+     """An ordered collection of canonical operations, with no execution state."""
+ 
+     steps: list[StepUnion]
+@@ -685,21 +76,6 @@ class WorkflowIR(IRModel):
+         data.setdefault("dsl_version", CURRENT_DSL_VERSION)
+         super().__init__(**data)
+ 
+-    @classmethod
+-    def __get_pydantic_core_schema__(cls, source, handler):
+-        schema = handler(source)
+-        # Deserialization must bypass the construction default, including when
+-        # WorkflowIR is nested inside another model or a TypeAdapter.
+-        # Model validators can wrap the model schema. Set the flag on the model,
+-        # while returning the complete schema so those validators still run.
+-        model_schema = schema
+-        while model_schema["type"] in {"function-before", "function-after", "function-wrap"}:
+-            model_schema = model_schema["schema"]
+-        if model_schema["type"] != "model":
+-            raise TypeError("WorkflowIR core schema must contain a model")
+-        model_schema["custom_init"] = False
+-        return schema
+-
+     @model_validator(mode="after")
+     def collection_contract(self):
+         from .predicates import (
+@@ -1293,3 +669,56 @@ __all__ = [
+     "StepUnion", "TargetKind", "TargetSelector", "TimeContext",
+     "UtilityScoreStep", "WorkflowIR",
+ ]
++
++
++class WorkflowIRV46(_VersionedWorkflow):
++    """A v46 workflow definition, upgraded from older intent when loaded.
++
++    Execution receipts retain their recorded WorkflowIR and step indices.
++    """
++
++    steps: list[OperationStep]
++    name: NonEmptyStr | None = None
++    description: NonEmptyStr | None = None
++    dsl_version: Literal[IR_OPERATIONS_VERSION] = IR_OPERATIONS_VERSION
++
++    @model_validator(mode="before")
++    @classmethod
++    def migrate_stored_intent(cls, value: Any) -> Any:
++        from .migration import migrate_steps
++
++        from_instance = isinstance(value, WorkflowIR)
++        if from_instance:
++            value = value.model_dump()
++        if isinstance(value, dict):
++            version = value.get("dsl_version", 1)
++            if type(version) is not int or version < 1:
++                raise ValueError("dsl_version must be a positive integer")
++            if version > IR_OPERATIONS_VERSION:
++                raise ValueError(f"DSL version {version} is newer than supported version {IR_OPERATIONS_VERSION}")
++            if version == IR_OPERATIONS_VERSION and not from_instance:
++                return value
++            # Keep earlier recompilation refusals, including on model copies.
++            legacy_workflow = WorkflowIR.model_validate(value)
++            return {
++                "dsl_version": IR_OPERATIONS_VERSION,
++                "name": legacy_workflow.name,
++                "description": legacy_workflow.description,
++                "steps": migrate_steps(legacy_workflow),
++            }
++        return value
++
++    def __init__(self, **data: Any) -> None:
++        data.setdefault("dsl_version", IR_OPERATIONS_VERSION)
++        super().__init__(**data)
++
++    @model_validator(mode="after")
++    def evidence_contract(self) -> WorkflowIRV46:
++        for index, step in enumerate(self.steps):
++            if not isinstance(step, EnrichStep) or step.evidence_for is None:
++                continue
++            if not index < step.evidence_for < len(self.steps):
++                raise ValueError("evidence_for must reference a later selection in the same workflow")
++            if not isinstance(self.steps[step.evidence_for], PruneStep):
++                raise ValueError("evidence_for must reference a PruneStep")
++        return self
+diff --git a/alertissimo/orchestration/ir/operations.py b/alertissimo/orchestration/ir/operations.py
+new file mode 100644
+index 0000000..a195f85
+--- /dev/null
++++ b/alertissimo/orchestration/ir/operations.py
+@@ -0,0 +1,180 @@
++"""Provider-independent values used by IR steps and predicates."""
++
++from __future__ import annotations
++
++from datetime import datetime, timedelta
++from typing import Annotated, Literal
++
++from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
++
++
++NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
++PositiveFloat = Annotated[float, Field(gt=0)]
++
++
++class IRModel(BaseModel):
++    """Common configuration for immutable-in-shape IR value objects."""
++
++    model_config = ConfigDict(extra="forbid")
++
++
++class Source(IRModel):
++    """Optional constraints on the execution source selected by a planner."""
++
++    broker: NonEmptyStr | None = None
++    origin: NonEmptyStr | None = None
++    producer: NonEmptyStr | None = None
++
++    @model_serializer(mode="wrap")
++    def serialize_source(self, handler):
++        data = handler(self)
++        if self.producer is None:
++            data.pop("producer", None)
++        return data
++
++    @model_validator(mode="after")
++    def require_constraint(self) -> Source:
++        if self.broker is None and self.origin is None:
++            raise ValueError("source requires at least one of broker or origin")
++        if self.producer is not None and self.broker is None:
++            raise ValueError("a classifier producer source requires an explicit broker")
++        return self
++
++
++TargetKind = Literal["object", "alert", "source", "detection"]
++
++
++class TargetSelector(IRModel):
++    """Explicit selection of one or more entities in an optional namespace."""
++
++    ids: list[NonEmptyStr] = Field(min_length=1)
++    kind: TargetKind | None = None
++
++    @field_validator("ids")
++    @classmethod
++    def reject_duplicate_ids(cls, ids: list[str]) -> list[str]:
++        if len(set(ids)) != len(ids):
++            raise ValueError("ids must not contain duplicates")
++        return ids
++
++
++
++Grain = Literal["object", "measurement"]
++Element = Literal["first", "last"]
++
++
++class Subject(IRModel):
++    set: NonEmptyStr | None = None
++    grain: Grain
++    element: Element | None = None
++
++    @model_validator(mode="after")
++    def validate_element(self) -> Subject:
++        if self.element is not None and self.grain != "measurement":
++            raise ValueError("Subject.element requires measurement grain")
++        return self
++
++
++class Binding(Subject):
++    set: NonEmptyStr
++    quantifier: Literal["any", "every"] | None = None
++    alias: NonEmptyStr | None = None
++
++    @model_validator(mode="after")
++    def validate_quantifier(self) -> Binding:
++        if self.element is not None and self.quantifier is not None:
++            raise ValueError("a binding cannot select both one element and a quantifier")
++        return self
++
++
++class Instant(IRModel):
++    kind: Literal["now", "at", "of", "previous_run"]
++    at: datetime | None = None
++    of: Subject | None = None
++
++    @model_validator(mode="after")
++    def validate_anchor(self) -> Instant:
++        if (self.kind == "at") != (self.at is not None):
++            raise ValueError("Instant.at is required only for kind 'at'")
++        if (self.kind == "of") != (self.of is not None):
++            raise ValueError("Instant.of is required only for kind 'of'")
++        if self.at is not None and self.at.utcoffset() is None:
++            raise ValueError("Instant.at must be timezone-aware")
++        return self
++
++
++class Bound(IRModel):
++    anchor: Instant
++    offset: timedelta = timedelta(0)
++
++
++class Position(IRModel):
++    """An ICRS position in degrees."""
++
++    ra: Annotated[float, Field(ge=0, lt=360)]
++    dec: Annotated[float, Field(ge=-90, le=90)]
++
++
++class Quantity(IRModel):
++    value: Annotated[float, Field(allow_inf_nan=False)]
++    unit: NonEmptyStr
++
++
++class Cone(IRModel):
++    kind: Literal["cone"] = "cone"
++    center: Position | Subject
++    radius: Quantity
++
++    @model_validator(mode="after")
++    def validate_radius(self) -> Cone:
++        if self.radius.value <= 0 or self.radius.unit not in {"deg", "arcmin", "arcsec"}:
++            raise ValueError("cone radius must be a positive angular quantity")
++        return self
++
++
++class SkyMap(IRModel):
++    """A credible level of an event sky map."""
++
++    kind: Literal["skymap"] = "skymap"
++    of: Subject
++    level: Annotated[float, Field(allow_inf_nan=False)]
++    version: NonEmptyStr | None = None
++    as_of: datetime | None = None
++
++    @model_validator(mode="after")
++    def validate_pin(self) -> SkyMap:
++        if self.version is not None and self.as_of is not None:
++            raise ValueError("a sky map may set at most one of version and as_of")
++        if self.as_of is not None and self.as_of.utcoffset() is None:
++            raise ValueError("SkyMap.as_of must be timezone-aware")
++        return self
++
++
++Region = Annotated[Cone | SkyMap, Field(discriminator="kind")]
++
++
++def validate_required_components(op, components, sources):
++    if not components:
++        return
++    from .predicates import _collection_paths
++    if len(set(components)) != len(components):
++        raise ValueError("required components must be duplicate-free")
++    noun = op.removeprefix("get_")
++    for component in components:
++        from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
++        head = component.qualified_record_type
++        qualified = (head if "@" in head else head + "@dsl") + "." + component.field_path
++        reject_renamed_output_path(head + "." + component.field_path)
++        if (component.semantic_type != noun or not component.field_path
++            or not _collection_paths().is_valid(qualified)):
++            raise ValueError(f"unknown component {component!r} under {noun!r}")
++        if sources and component.channel is not None and all(
++            source.broker not in (None, component.channel) for source in sources
++        ):
++            raise ValueError("component selector is outside the retrieval sources")
++
++
++def _require_non_negative_delta(value: timedelta) -> timedelta:
++    if value < timedelta(0):
++        raise ValueError("max_time_delta must be non-negative")
++    return value
+diff --git a/alertissimo/orchestration/ir/predicates.py b/alertissimo/orchestration/ir/predicates.py
+index 75a268b..96cb019 100644
+--- a/alertissimo/orchestration/ir/predicates.py
++++ b/alertissimo/orchestration/ir/predicates.py
+@@ -18,8 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, m
+ 
+ from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
+ 
+-
+-NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
++from .operations import Bound, Cone, NonEmptyStr, Region, SkyMap, Source, Subject
+ 
+ 
+ class PredicateModel(BaseModel):
+@@ -153,8 +152,14 @@ class AggregateOperand(PredicateModel):
+         return self
+ 
+ 
++class Expression(PredicateModel):
++    kind: Literal["expression"] = "expression"
++    operator: Literal["plus", "minus", "times", "divide"]
++    operands: Annotated[tuple["PredicateOperand", ...], Field(min_length=2)]
++
++
+ PredicateOperand: TypeAlias = Annotated[
+-    SemanticReference | ElementReference | PredicateLiteral | AggregateOperand,
++    SemanticReference | ElementReference | PredicateLiteral | AggregateOperand | Expression,
+     Field(discriminator="kind"),
+ ]
+ 
+@@ -220,12 +225,24 @@ class BooleanPredicate(PredicateModel):
+ class QuantifierPredicate(PredicateModel):
+     kind: Literal["quantifier"] = "quantifier"
+     quantifier: Literal["any", "every"]
+-    parameter: Literal["band", "filter", "output"] | tuple[Literal["positive"], Literal["reference"]]
++    parameter: Literal["band", "filter", "output"] | tuple[Literal["positive"], Literal["reference"]] | None = None
++    subject: Subject | None = None
+     values: tuple[NonEmptyStr, ...] | None = None
+     operand: "Predicate"
+ 
++    @model_serializer(mode="wrap")
++    def serialize_quantifier(self, handler):
++        data = handler(self)
++        data.pop("parameter" if self.subject is not None else "subject", None)
++        return data
++
+     @model_validator(mode="after")
+     def explicit_domain(self):
++        if (self.parameter is None) == (self.subject is None):
++            raise ValueError("quantifier must select a parameter or a subject")
++        if self.subject is not None and (self.subject.grain != "measurement"
++                                         or self.subject.element is not None or self.values is not None):
++            raise ValueError("subject quantifier needs a measurement subject and takes no explicit domain")
+         if isinstance(self.parameter, tuple) and self.values is not None:
+             raise ValueError("contest quantifiers use delivered pairs and do not take an explicit domain")
+         if self.values is not None and (not self.values or len(set(self.values)) != len(self.values)):
+@@ -233,18 +250,91 @@ class QuantifierPredicate(PredicateModel):
+         return self
+ 
+ 
++class TemporalRelation(PredicateModel):
++    kind: Literal["temporal"] = "temporal"
++    subject: Subject
++    start: Bound | None = None
++    end: Bound | None = None
++
++    @model_validator(mode="after")
++    def validate_bounds(self) -> TemporalRelation:
++        if self.start is None and self.end is None:
++            raise ValueError("a temporal relation needs at least one bound")
++        if self.start is not None and self.end is not None:
++            if self.start.anchor == self.end.anchor:
++                reversed_bounds = self.start.offset > self.end.offset
++            elif self.start.anchor.at is not None and self.end.anchor.at is not None:
++                reversed_bounds = self.start.anchor.at - self.end.anchor.at > self.end.offset - self.start.offset
++            else:
++                reversed_bounds = False
++            if reversed_bounds:
++                raise ValueError("temporal start must be before or equal to end")
++        return self
++
++
++class SpatialRelation(PredicateModel):
++    kind: Literal["spatial"] = "spatial"
++    subject: Subject
++    region: Region
++
++
++class NativeQuery(PredicateModel):
++    kind: Literal["native"] = "native"
++    form: Literal["query", "topic"]
++    text: NonEmptyStr
++    source: Source
++
++
+ Predicate: TypeAlias = Annotated[
+-    ComparisonPredicate | BooleanPredicate | NotPredicate | ExistsPredicate | QuantifierPredicate,
++    ComparisonPredicate | BooleanPredicate | NotPredicate | ExistsPredicate | QuantifierPredicate
++    | TemporalRelation | SpatialRelation | NativeQuery,
+     Field(discriminator="kind"),
+ ]
+ 
+ AggregateOperand.model_rebuild()
++Expression.model_rebuild()
+ ComparisonPredicate.model_rebuild()
+ NotPredicate.model_rebuild()
+ BooleanPredicate.model_rebuild()
+ QuantifierPredicate.model_rebuild()
+ 
+ 
++def predicate_children(node):
++    """Yield immediate children of a predicate or operand."""
++    if isinstance(node, (BooleanPredicate, Expression)):
++        yield from node.operands
++    elif isinstance(node, (QuantifierPredicate, NotPredicate)):
++        yield node.operand
++    elif isinstance(node, ComparisonPredicate):
++        yield node.left
++        yield node.right
++    elif isinstance(node, AggregateOperand) and node.condition is not None:
++        yield node.condition
++
++
++def require_legacy_predicate(node):
++    if isinstance(node, (TemporalRelation, SpatialRelation, NativeQuery, Expression)) or (
++        isinstance(node, QuantifierPredicate) and node.subject is not None
++    ):
++        raise ValueError("operation predicates require IR version 46")
++    for child in predicate_children(node):
++        require_legacy_predicate(child)
++
++
++def relation_subjects(node):
++    if isinstance(node, TemporalRelation):
++        yield node.subject
++        for bound in (node.start, node.end):
++            if bound is not None and bound.anchor.of is not None:
++                yield bound.anchor.of
++    elif isinstance(node, SpatialRelation):
++        yield node.subject
++        if isinstance(node.region, SkyMap):
++            yield node.region.of
++        elif isinstance(node.region, Cone) and isinstance(node.region.center, Subject):
++            yield node.region.center
++
++
+ def _positive_references(predicate: Predicate | None) -> tuple[SemanticReference, ...]:
+     if predicate is None:
+         return ()
+@@ -301,6 +391,9 @@ def iter_semantic_references(predicate: Predicate, _collection: SemanticReferenc
+         elif isinstance(value, ElementReference) and _collection is not None:
+             path = ".".join(p for p in (_collection.field_path, value.field_path) if p)
+             yield _collection.model_copy(update={"field_path": path})
++        elif isinstance(value, Expression):
++            for child in value.operands:
++                yield from reference(child)
+         elif isinstance(value, AggregateOperand):
+             yield value.reference
+             if value.condition is not None:
+@@ -327,7 +420,7 @@ def contains_collection_predicate(predicate) -> bool:
+         return contains_collection_predicate(predicate.reference)
+     if isinstance(predicate, NotPredicate):
+         return contains_collection_predicate(predicate.operand)
+-    if isinstance(predicate, BooleanPredicate):
++    if isinstance(predicate, (BooleanPredicate, Expression)):
+         return any(contains_collection_predicate(item) for item in predicate.operands)
+     return False
+ 
+@@ -348,7 +441,7 @@ def _iter_predicate_operands(predicate):
+         if isinstance(predicate, QuantifierPredicate):
+             yield predicate
+         yield from _iter_predicate_operands(predicate.operand)
+-    elif isinstance(predicate, BooleanPredicate):
++    elif isinstance(predicate, (BooleanPredicate, Expression)):
+         for child in predicate.operands:
+             yield from _iter_predicate_operands(child)
+ 
+@@ -489,6 +582,9 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
+ 
+     def visit(node, bound=frozenset(), collection=None):
+         if isinstance(node, QuantifierPredicate):
++            if node.subject is not None:
++                visit(node.operand, bound, collection)
++                return
+             names = node.parameter if isinstance(node.parameter, tuple) else ("band" if node.parameter == "filter" else node.parameter,)
+             if shadowed := bound.intersection(names):
+                 raise ValueError(f"quantifier parameter {sorted(shadowed)[0]!r} shadows an enclosing quantifier")
+@@ -595,7 +691,7 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
+             visit(node.reference, bound, collection)
+         elif isinstance(node, NotPredicate):
+             visit(node.operand, bound, collection)
+-        elif isinstance(node, BooleanPredicate):
++        elif isinstance(node, (BooleanPredicate, Expression)):
+             for child in node.operands:
+                 visit(child, bound, collection)
+ 
+@@ -603,6 +699,7 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
+ 
+ 
+ __all__ = [
++    "Expression", "NativeQuery", "SpatialRelation", "TemporalRelation",
+     "AggregateOperand", "ElementReference", "QuantifierPredicate",
+     "contains_collection_predicate", "contains_container_reference", "validate_collection_predicate",
+     "iter_aggregate_operands", "validate_collection_selectors",
+diff --git a/alertissimo/orchestration/ir/steps.py b/alertissimo/orchestration/ir/steps.py
+new file mode 100644
+index 0000000..fe30b37
+--- /dev/null
++++ b/alertissimo/orchestration/ir/steps.py
+@@ -0,0 +1,311 @@
++"""Schedulable steps for IR v46.
++
++Retrieval steps bring objects or products into the program. A monitor repeats
++population retrieval and the subsequent steps.
++
++Transformation steps narrow, combine, derive or analyse material already in the
++program. Confirmation asks its voices about the material and narrows the set.
++
++Action steps act outside the program.
++"""
++
++from __future__ import annotations
++
++from datetime import timedelta
++from typing import Annotated, Any, Literal
++
++from pydantic import Field, StrictInt, field_validator, model_validator
++
++from .operations import (
++    Binding, IRModel, NonEmptyStr, PositiveFloat, Source, Subject, TargetSelector,
++    _require_non_negative_delta, validate_required_components,
++)
++from .predicates import (
++    NativeQuery, Predicate, QuantifierPredicate, SemanticReference, TemporalRelation,
++    predicate_children, relation_subjects, validate_collection_predicate,
++)
++
++
++class Step(IRModel):
++    @model_validator(mode="after")
++    def validate_where(self):
++        where = getattr(self, "where", None)
++        if where is None:
++            return self
++
++        sources = getattr(self, "sources", getattr(self, "voices", ()))
++        bindings = {binding.alias or binding.set: binding for binding in getattr(self, "bindings", ())}
++
++        def validate_subject(subject: Subject, quantified: tuple[Subject, ...]):
++            binding = bindings.get(subject.set)
++            if bindings and binding is None:
++                raise ValueError("every match subject must name a binding")
++            if binding is not None and binding.grain != subject.grain:
++                raise ValueError("match subject and binding must have the same grain")
++            if (subject.grain == "measurement" and subject.element is None and subject not in quantified
++                and not (binding is not None and (binding.element is not None or binding.quantifier is not None))):
++                raise ValueError("a measurement subject without an element requires a quantifier")
++
++        def visit(node, quantified=()):
++            if isinstance(node, NativeQuery):
++                if node.source not in sources:
++                    raise ValueError("NativeQuery.source must be among the step's sources or voices")
++                if node.source.broker is None and len({source.broker for source in sources}) > 1:
++                    raise ValueError("NativeQuery requires an explicit broker when several are available")
++            if isinstance(node, QuantifierPredicate) and node.subject is not None:
++                quantified = (*quantified, node.subject)
++                validate_subject(node.subject, quantified)
++            for subject in relation_subjects(node):
++                validate_subject(subject, quantified)
++            for child in predicate_children(node):
++                visit(child, quantified)
++
++        visit(where)
++        validate_collection_predicate(where, origins=tuple(dict.fromkeys(
++            source.origin for source in sources if source.origin
++        )))
++        return self
++
++
++class RetrieveStep(Step):
++    sources: list[Source] = Field(default_factory=list)
++
++    @model_validator(mode="after")
++    def validate_sources(self) -> RetrieveStep:
++        if any(source.producer is not None for source in self.sources):
++            raise ValueError("Source.producer is permitted only in ConfirmStep voices")
++        return self
++
++
++class RetrievePopulationStep(RetrieveStep):
++    op: Literal["population"] = "population"
++    name: NonEmptyStr | None = None
++    target: TargetSelector | None = None
++    where: Predicate | None = None
++
++    @model_validator(mode="after")
++    def validate_population(self) -> RetrievePopulationStep:
++        if self.target is not None and self.target.kind not in {"object", "alert"}:
++            raise ValueError("population target kind must be 'object' or 'alert'")
++        if not self.sources and self.target is None and self.where is None:
++            raise ValueError("population requires at least one of sources, target and where")
++        return self
++
++
++class EnrichStep(RetrieveStep):
++    target: TargetSelector | None = None
++    required_components: tuple[SemanticReference, ...] = ()
++    evidence_for: Annotated[StrictInt, Field(ge=0)] | None = None
++    where: Predicate | None = None
++
++    @model_validator(mode="after")
++    def validate_components(self) -> EnrichStep:
++        validate_required_components(getattr(self, "op", ""), self.required_components, self.sources)
++        return self
++
++
++class RetrieveSummaryStep(EnrichStep):
++    op: Literal["get_summary"] = "get_summary"
++
++
++class RetrieveMeasurementStep(EnrichStep):
++    op: Literal["get_measurement"] = "get_measurement"
++
++
++class RetrieveLightcurveStep(EnrichStep):
++    op: Literal["get_lightcurve"] = "get_lightcurve"
++    bands: list[NonEmptyStr] | None = None
++
++
++class RetrieveCrossmatchStep(EnrichStep):
++    op: Literal["get_crossmatch"] = "get_crossmatch"
++    catalog: NonEmptyStr | None = None
++    radius: PositiveFloat | None = None
++
++
++class RetrieveCutoutStep(EnrichStep):
++    op: Literal["get_cutout"] = "get_cutout"
++    format: NonEmptyStr | None = None
++    size: PositiveFloat | None = None
++
++
++class RetrieveForcedPhotometryStep(EnrichStep):
++    op: Literal["get_forced_photometry"] = "get_forced_photometry"
++    bands: list[NonEmptyStr] | None = None
++
++
++class RetrieveClassificationStep(EnrichStep):
++    op: Literal["get_classification"] = "get_classification"
++    classifier: NonEmptyStr | None = None
++
++
++class RetrieveSpectrumStep(EnrichStep):
++    op: Literal["get_spectrum"] = "get_spectrum"
++
++
++class RetrieveDataProductStep(EnrichStep):
++    op: Literal["get_data_product"] = "get_data_product"
++    product_type: NonEmptyStr | None = None
++
++
++class MonitorStep(RetrieveStep):
++    op: Literal["monitor"] = "monitor"
++    mode: Literal["live", "batch"]
++    interval: Annotated[timedelta, Field(gt=timedelta(0))] | None = None
++
++    @model_validator(mode="after")
++    def validate_interval(self) -> MonitorStep:
++        if (self.mode == "batch") != (self.interval is not None):
++            raise ValueError("only monitor batch takes a positive interval")
++        return self
++
++
++class PruneStep(Step):
++    op: Literal["prune"] = "prune"
++    where: Predicate
++
++
++class ConfirmStep(Step):
++    op: Literal["confirm"] = "confirm"
++    voices: list[Source]
++    target: TargetSelector | None = None
++    where: Predicate | None = None
++    required_agreement: Annotated[StrictInt, Field(ge=1)] = 1
++
++    @model_validator(mode="after")
++    def validate_quorum(self) -> ConfirmStep:
++        distinct = {(voice.broker, voice.producer) for voice in self.voices}
++        if self.required_agreement > len(distinct):
++            raise ValueError("required_agreement cannot exceed the distinct voice count")
++        return self
++
++
++class RecencyStep(Step):
++    op: Literal["latest"] = "latest"
++    count: Annotated[StrictInt, Field(gt=0)]
++
++
++class MatchStep(Step):
++    op: Literal["match"] = "match"
++    name: NonEmptyStr | None = None
++    bindings: Annotated[list[Binding], Field(min_length=2)]
++    where: Predicate
++
++    @field_validator("bindings")
++    @classmethod
++    def distinct_names(cls, bindings: list[Binding]) -> list[Binding]:
++        if len({binding.alias or binding.set for binding in bindings}) != len(bindings):
++            raise ValueError("match binding names must be distinct")
++        return bindings
++
++
++class DeriveStep(Step):
++    method: NonEmptyStr
++    target: TargetSelector | None = None
++    window: TemporalRelation | None = None
++
++
++class DeriveLightcurveStep(DeriveStep):
++    op: Literal["lightcurve"] = "lightcurve"
++    bands: list[NonEmptyStr] | None = None
++
++
++class DeriveColorMagnitudeStep(DeriveStep):
++    op: Literal["color_magnitude"] = "color_magnitude"
++    color: NonEmptyStr
++    magnitude_field: NonEmptyStr
++    max_time_delta: timedelta = timedelta(0)
++
++    validate_max_time_delta = field_validator("max_time_delta")(_require_non_negative_delta)
++
++
++class DeriveColorColorStep(DeriveStep):
++    op: Literal["color_color"] = "color_color"
++    color_x: NonEmptyStr
++    color_y: NonEmptyStr
++    max_time_delta: timedelta = timedelta(0)
++
++    validate_max_time_delta = field_validator("max_time_delta")(_require_non_negative_delta)
++
++    @model_validator(mode="after")
++    def validate_colors(self) -> DeriveColorColorStep:
++        if self.color_x == self.color_y:
++            raise ValueError("color_x and color_y must be distinct")
++        return self
++
++
++class AnalyzeStep(Step):
++    target: TargetSelector | None = None
++
++
++class MethodAnalysisStep(AnalyzeStep):
++    op: Literal["analyze"] = "analyze"
++    method: NonEmptyStr
++    params: dict[str, Any] = Field(default_factory=dict)
++    window: TemporalRelation | None = None
++
++
++class ClassifyStep(AnalyzeStep):
++    op: Literal["classify"] = "classify"
++    method: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++    window: TemporalRelation | None = None
++
++
++class AggregateStep(AnalyzeStep):
++    op: Literal["aggregate"] = "aggregate"
++    method: NonEmptyStr | None = None
++    field: NonEmptyStr | None = None
++    group_by: list[NonEmptyStr] | None = None
++
++
++class CompareStep(AnalyzeStep):
++    op: Literal["compare"] = "compare"
++    comparison_target: NonEmptyStr | None = None
++    method: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++
++
++class UtilityScoreStep(AnalyzeStep):
++    op: Literal["utility_score"] = "utility_score"
++    method: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++
++
++class ActionStep(Step):
++    """A step that acts outside the workflow."""
++
++
++class FollowupRequestStep(ActionStep):
++    op: Literal["followup_request"] = "followup_request"
++    target: TargetSelector | None = None
++    request_type: NonEmptyStr
++    facility: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++
++
++class NotifyStep(ActionStep):
++    op: Literal["notify"] = "notify"
++    channel: NonEmptyStr
++    recipient: NonEmptyStr | None = None
++    message: NonEmptyStr | None = None
++    params: dict[str, Any] = Field(default_factory=dict)
++
++
++class ExportStep(ActionStep):
++    op: Literal["export"] = "export"
++    destination: NonEmptyStr | None = None
++    format: NonEmptyStr | None = None
++
++
++StepUnion = Annotated[
++    RetrievePopulationStep | RetrieveSummaryStep | RetrieveMeasurementStep
++    | RetrieveLightcurveStep | RetrieveCrossmatchStep | RetrieveCutoutStep
++    | RetrieveForcedPhotometryStep | RetrieveClassificationStep
++    | RetrieveSpectrumStep | RetrieveDataProductStep | MonitorStep
++    | PruneStep | ConfirmStep | RecencyStep | MatchStep
++    | DeriveLightcurveStep | DeriveColorMagnitudeStep | DeriveColorColorStep
++    | MethodAnalysisStep | ClassifyStep | AggregateStep | CompareStep | UtilityScoreStep
++    | FollowupRequestStep | NotifyStep | ExportStep,
++    Field(discriminator="op"),
++]
+diff --git a/alertissimo/orchestration/local_semantics.py b/alertissimo/orchestration/local_semantics.py
+index 757a194..d5ad74f 100644
+--- a/alertissimo/orchestration/local_semantics.py
++++ b/alertissimo/orchestration/local_semantics.py
+@@ -4,7 +4,15 @@ from __future__ import annotations
+ 
+ from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
+ from alertissimo.orchestration.derivation import derive_step_portfolios
+-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, ExportStep, FilterStep, MatchStep, LightcurveStep, NotifyStep
++from alertissimo.orchestration.ir.legacy import (
++    ConfirmStep,
++    DeriveStep,
++    ExportStep,
++    FilterStep,
++    MatchStep,
++    LightcurveStep,
++    NotifyStep,
++)
+ from alertissimo.orchestration.matching import match_step_portfolios
+ from alertissimo.orchestration.normalization import (
+     StepPortfolioResult,
+diff --git a/alertissimo/orchestration/matching/match.py b/alertissimo/orchestration/matching/match.py
+index 3b139bb..b16775e 100644
+--- a/alertissimo/orchestration/matching/match.py
++++ b/alertissimo/orchestration/matching/match.py
+@@ -16,7 +16,7 @@ from alertissimo.data_layer.representations import (
+     SemanticEdge,
+ )
+ from alertissimo.data_layer.semantic_model import validate_portfolio_against_semantic_model
+-from alertissimo.orchestration.ir import ConeSearchStep, MatchStep
++from alertissimo.orchestration.ir.legacy import ConeSearchStep, MatchStep
+ from alertissimo.orchestration.normalization.models import (
+     ExecutionPortfolioResult,
+     StepPortfolioResult,
+diff --git a/alertissimo/orchestration/normalization/models.py b/alertissimo/orchestration/normalization/models.py
+index b64345e..2f26996 100644
+--- a/alertissimo/orchestration/normalization/models.py
++++ b/alertissimo/orchestration/normalization/models.py
+@@ -277,7 +277,7 @@ class WorkflowPortfolioResult:
+ 
+     def found_by(self, portfolio: Portfolio) -> tuple[str, ...]:
+         """Brokers whose root discovery executions returned this exact survey/ID."""
+-        from alertissimo.orchestration.ir import SearchStep, LookupStep
++        from alertissimo.orchestration.ir.legacy import SearchStep, LookupStep
+         identity = summary_object_identity(portfolio)
+         if identity is None:
+             return ()
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 797ee48..c1b7288 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -17,8 +17,20 @@ from alertissimo.data_layer.runtime.record_builder import (
+ from alertissimo.data_layer.runtime.classification_headline import (
+     classification_derived_reference, is_headline_record, materialize_headlines, materialize_native_classifications,
+ )
+-from alertissimo.orchestration.ir import (
+-    ConfirmStep, DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, LightcurveStep, SearchStep, Step, and_predicates,
++from alertissimo.orchestration.ir.legacy import (
++    ConfirmStep,
++    DeriveStep,
++    FilterStep,
++    GetClassificationStep,
++    GetStep,
++    LookupStep,
++    MatchStep,
++    LightcurveStep,
++    SearchStep,
++    Step,
++)
++from alertissimo.orchestration.ir.predicates import (
++    and_predicates,
+ )
+ from alertissimo.orchestration.ir.predicates import (
+     Predicate, contains_collection_predicate, contains_container_reference, iter_semantic_references,
+@@ -259,7 +271,7 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
+ 
+ def summary_completion_ids(step, plan, source, graph):
+     """Keep only objects missing a summary field this call can provide."""
+-    from alertissimo.orchestration.ir import ExistsPredicate
++    from alertissimo.orchestration.ir.predicates import ExistsPredicate
+     from alertissimo.orchestration.validation import predicate_material_gaps
+ 
+     fields = graph.fields_for_endpoint(plan.broker, plan.origin, plan.endpoint, semantic_record_noun="summary")
+diff --git a/alertissimo/orchestration/normalization/selection.py b/alertissimo/orchestration/normalization/selection.py
+index f27d6ce..091c37d 100644
+--- a/alertissimo/orchestration/normalization/selection.py
++++ b/alertissimo/orchestration/normalization/selection.py
+@@ -5,7 +5,8 @@ from __future__ import annotations
+ import math
+ from collections.abc import Mapping
+ 
+-from alertissimo.orchestration.ir import LookupStep, SearchStep, Step, WorkflowIR
++from alertissimo.orchestration.ir.legacy import LookupStep, SearchStep, Step
++from alertissimo.orchestration.ir.models import WorkflowIR
+ from alertissimo.orchestration.runtime.models import StepRun
+ 
+ from .models import StepPortfolioResult, summary_object_identity
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 245d914..4274943 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -34,7 +34,14 @@ from alertissimo.orchestration.normalization.normalize import (
+ from alertissimo.orchestration.confirmation.confirm import (
+     confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
+ )
+-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, FilterStep, GetStep, MatchStep, LightcurveStep
++from alertissimo.orchestration.ir.legacy import (
++    ConfirmStep,
++    DeriveStep,
++    FilterStep,
++    GetStep,
++    MatchStep,
++    LightcurveStep,
++)
+ from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+ from alertissimo.orchestration.matching import match_step_portfolios
+ from alertissimo.orchestration.normalization import (
+@@ -482,7 +489,8 @@ def execute_staged_workflow_run(
+                         ids = _candidate_ids_by_origin_from_view(StepPortfolioResult(
+                             step_index=step_index, executions=(), materialized_portfolios=portfolios,
+                         )).get(plan.origin, ())
+-                        from alertissimo.orchestration.ir import LookupStep, TargetSelector
++                        from alertissimo.orchestration.ir.legacy import LookupStep
++                        from alertissimo.orchestration.ir.operations import TargetSelector
+                         context = LookupStep(sources=step.sources,
+                             target=TargetSelector(kind="object", ids=list(ids))) if ids else None
+                         inputs = [(context, {"target_id": ids}, None)] if ids else []
+@@ -1090,7 +1098,7 @@ class _RecencyOrderViolation(ValueError):
+ 
+ 
+ def _walk_eligible(run, graph):
+-    from alertissimo.orchestration.ir import SearchStep
++    from alertissimo.orchestration.ir.legacy import SearchStep
+     if not run.steps or not isinstance(run.workflow.steps[0], SearchStep):
+         return False
+     search = run.workflow.steps[0]
+@@ -1160,7 +1168,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+     import heapq
+     from alertissimo.data_layer.execution import ExecutionPolicyLimitError
+     from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
+-    from alertissimo.orchestration.ir import SearchStep
++    from alertissimo.orchestration.ir.legacy import SearchStep
+     from alertissimo.orchestration.runtime.models import LatestWalkCutoff, LatestWalkReceipt
+     from alertissimo.orchestration.normalization.normalize import _normalize_planned_step
+     from alertissimo.orchestration.normalization.selection import SearchSelectionError, walk_position
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index d8ccd51..c1831ce 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -26,12 +26,9 @@ from alertissimo.data_layer.runtime.capability_graph import (
+     RequestConstraintCapability,
+     canonical_semantic_noun,
+ )
+-from alertissimo.orchestration.ir.models import (
++from alertissimo.orchestration.ir.legacy import (
+     ConeSearchStep,
+-    CLAUSE_CONDITION_VERSION,
+     ConfirmStep,
+-    DELIVERY_LANGUAGE_VERSION,
+-    VALUE_QUANTIFICATION_VERSION,
+     DeriveStep,
+     ExportStep,
+     FilterStep,
+@@ -46,11 +43,18 @@ from alertissimo.orchestration.ir.models import (
+     MonitorStep,
+     NotifyStep,
+     SearchStep,
+-    Source,
+     Step,
+-    TargetSelector,
++)
++from alertissimo.orchestration.ir.models import (
++    CLAUSE_CONDITION_VERSION,
++    DELIVERY_LANGUAGE_VERSION,
++    VALUE_QUANTIFICATION_VERSION,
+     WorkflowIR,
+ )
++from alertissimo.orchestration.ir.operations import (
++    Source,
++    TargetSelector,
++)
+ from alertissimo.orchestration.ir.predicates import (
+     ExistsPredicate, SemanticReference, and_predicates,
+     predicate_requires_reference as _predicate_requires_reference,
+@@ -799,7 +803,7 @@ def _mark_candidate_dependencies(
+ 
+ def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
+     """Declare pair-local evidence inputs without replacing physical call ownership."""
+-    from alertissimo.orchestration.ir import ComparisonPredicate
++    from alertissimo.orchestration.ir.predicates import ComparisonPredicate
+     if workflow.dsl_version < 9 or initial_discovery_steps(workflow, graph) is None:
+         return steps  # The optional format extension is absent in saved older plans.
+     rewritten = list(steps)
+diff --git a/alertissimo/orchestration/runtime/models.py b/alertissimo/orchestration/runtime/models.py
+index 90a1adf..a1591ad 100644
+--- a/alertissimo/orchestration/runtime/models.py
++++ b/alertissimo/orchestration/runtime/models.py
+@@ -8,7 +8,16 @@ from typing import Any, Literal
+ 
+ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
+ 
+-from alertissimo.orchestration.ir.models import CLAUSE_CONDITION_VERSION, ConfirmStep, FilterStep, GetStep, LookupStep, MatchStep, SearchStep, Step, WorkflowIR
++from alertissimo.orchestration.ir.models import CLAUSE_CONDITION_VERSION, WorkflowIR
++from alertissimo.orchestration.ir.legacy import (
++    ConfirmStep,
++    FilterStep,
++    GetStep,
++    LookupStep,
++    MatchStep,
++    SearchStep,
++    Step,
++)
+ from alertissimo.orchestration.ir.predicates import Predicate
+ 
+ 
+diff --git a/alertissimo/orchestration/runtime/runner.py b/alertissimo/orchestration/runtime/runner.py
+index cab617f..e246dd8 100644
+--- a/alertissimo/orchestration/runtime/runner.py
++++ b/alertissimo/orchestration/runtime/runner.py
+@@ -17,7 +17,13 @@ from alertissimo.orchestration.binding.models import (
+     BoundEndpointCall,
+     StepBindingResult,
+ )
+-from alertissimo.orchestration.ir.models import ConfirmStep, DeriveStep, GetStep, MatchStep, SearchStep
++from alertissimo.orchestration.ir.legacy import (
++    ConfirmStep,
++    DeriveStep,
++    GetStep,
++    MatchStep,
++    SearchStep,
++)
+ 
+ from .models import EndpointPlan, StepRun, StepRunState, WorkflowRun
+ 
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index 7492ec9..b76a5be 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -43,7 +43,7 @@ from alertissimo.orchestration.ir.predicates import (
+     iter_semantic_references, predicate_requires_reference,
+ )
+ 
+-from .ir.models import (
++from .ir.legacy import (
+     ActionStep,
+     AnalyzeStep,
+     ConeSearchStep,
+@@ -66,10 +66,14 @@ from .ir.models import (
+     MonitorStep,
+     SemanticSearchStep,
+     SearchStep,
+-    Source,
+     SqlQueryStep,
+     Step,
++)
++from .ir.operations import (
++    Source,
+     TargetSelector,
++)
++from .ir.models import (
+     WorkflowIR,
+ )
+ 
+@@ -1823,7 +1827,7 @@ def classification_material_capabilities(
+     still comes from validate_step_capabilities. Empty evidence means this proof
+     cannot establish an owner for every requested source.
+     """
+-    from .ir import ExistsPredicate
++    from .ir.predicates import ExistsPredicate
+ 
+     if step.target is not None or step.classifier is None or not step.sources:
+         return ()
+diff --git a/tests/test_dsl_public_api_serialization.py b/tests/test_dsl_public_api_serialization.py
+index 03555bc..7bac018 100644
+--- a/tests/test_dsl_public_api_serialization.py
++++ b/tests/test_dsl_public_api_serialization.py
+@@ -52,3 +52,27 @@ def test_public_json_exports_only_final_semantic_portfolios_as_primary_result():
+             "edges": [],
+         }
+     ]
++
++
++def test_v46_definition_load_does_not_reindex_the_public_receipt():
++    from alertissimo.orchestration.ir import LookupStep, SearchSelection, TargetSelector, WorkflowIR, WorkflowIRV46
++    from alertissimo.orchestration.runtime.models import WorkflowRun
++
++    workflow = WorkflowIR(steps=[LookupStep(
++        target=TargetSelector(ids=["ZTF1"], kind="object"),
++        selection=SearchSelection(latest=1),
++    )])
++    run = WorkflowRun.from_workflow(workflow)
++    result = DSLExecutionResult(
++        source="object ZTF1 latest 1",
++        surface=_Dumpable({}),
++        compilation=SimpleNamespace(workflow=workflow, view=ResultViewSpec()),
++        staged=object(),
++        result=SimpleNamespace(run=run, steps=()),
++    )
++    before = result.to_json()
++    upgraded = WorkflowIRV46.model_validate(result.to_dict()["workflow"])
++    assert [step.op for step in upgraded.steps] == ["population", "latest"]
++    assert result.to_json() == before
++    assert result.to_dict()["workflow"]["dsl_version"] == 45
++    assert [step["step_index"] for step in result.to_dict()["run"]["steps"]] == [0]
+diff --git a/tests/test_dsl_workflow_state.py b/tests/test_dsl_workflow_state.py
+index 8d17691..2dd96e9 100644
+--- a/tests/test_dsl_workflow_state.py
++++ b/tests/test_dsl_workflow_state.py
+@@ -155,3 +155,23 @@ def test_filter_cannot_be_the_first_turn_without_an_active_workflow(monkeypatch)
+         api.execute_dsl(CONTINUATION, executor=executor)
+ 
+     assert not executor.calls
++
++
++def test_v46_load_does_not_replace_active_workflow_or_change_its_receipt():
++    from alertissimo.orchestration.ir import WorkflowIRV46
++    from alertissimo.orchestration.runtime.models import WorkflowRun
++
++    executor = _executor()
++    first = api.execute_dsl(FIRST_PASS, executor=executor)
++    original = first.run.model_dump_json()
++    saved = first.workflow.model_dump_json()
++
++    upgraded = WorkflowIRV46.model_validate_json(saved)
++
++    assert [step.op for step in upgraded.steps] == ["population", "get_lightcurve"]
++    assert api._active_workflow is first.staged
++    assert first.run.model_dump_json() == original
++    assert WorkflowRun.model_validate_json(original).model_dump_json() == original
++    second = api.execute_dsl(CONTINUATION, executor=executor)
++    assert second.workflow.steps[:len(first.workflow.steps)] == first.workflow.steps
++    assert second.portfolios and len(executor.calls) == 4
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index c7b19ec..cfefcb9 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -331,3 +331,101 @@ def test_version_six_runtime_refuses_version_seven_producer_workflow(monkeypatch
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 6)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(saved)
++
++
++def test_v46_retrieval_owns_sources_and_confirmation_owns_voices():
++    from alertissimo.orchestration.ir import steps
++
++    source = Source(broker="lasair", origin="ztf")
++    voice = Source(broker="fink", origin="ztf", producer="supernnova")
++    population = steps.RetrievePopulationStep(
++        sources=[source],
++        target=TargetSelector(ids=["ZTF1"], kind="object"),
++        where={"kind": "native", "form": "query", "source": source, "text": "  SELECT *\nFROM objects "},
++    )
++    assert isinstance(population, steps.RetrieveStep)
++    assert population.where.text == "  SELECT *\nFROM objects "
++
++    confirm = steps.ConfirmStep(voices=[source, voice], required_agreement=2)
++    assert confirm.voices == [source, voice]
++    with pytest.raises(ValidationError, match="distinct voice count"):
++        steps.ConfirmStep(voices=[source, source], required_agreement=2)
++    with pytest.raises(ValidationError, match="extra"):
++        steps.ConfirmStep(voices=[source], sources=[source])
++    with pytest.raises(ValidationError, match="extra"):
++        steps.ExportStep(sources=[])
++    with pytest.raises(ValidationError, match="ConfirmStep voices"):
++        steps.RetrieveSummaryStep(sources=[voice])
++    with pytest.raises(ValidationError, match="sources, target and where"):
++        steps.RetrievePopulationStep()
++    with pytest.raises(ValidationError, match="target kind"):
++        steps.RetrievePopulationStep(target=TargetSelector(ids=["source"], kind="source"))
++    assert steps.RetrieveMeasurementStep(target=TargetSelector(ids=["source"], kind="source"))
++
++
++def test_v46_native_query_source_is_checked_inside_the_condition_tree():
++    from alertissimo.orchestration.ir import NativeQuery, RetrievePopulationStep
++    from alertissimo.orchestration.ir.predicates import NotPredicate
++
++    origin = Source(origin="ztf")
++    broker = Source(broker="lasair", origin="ztf")
++    other = Source(broker="fink", origin="ztf")
++    native = NativeQuery(form="topic", text="saved_filter", source=origin)
++    with pytest.raises(ValidationError, match="among the step's sources"):
++        RetrievePopulationStep(sources=[broker], where=NotPredicate(operand=native))
++    with pytest.raises(ValidationError, match="explicit broker"):
++        RetrievePopulationStep(sources=[origin, broker, other], where=NotPredicate(operand=native))
++
++
++def test_v46_operation_values_and_measurement_scope():
++    from alertissimo.orchestration.ir import Bound, Cone, Instant, Position, Quantity, SkyMap, Subject
++    from alertissimo.orchestration.ir import PruneStep, QuantifierPredicate, TemporalRelation
++
++    measurement = Subject(grain="measurement")
++    now = Bound(anchor=Instant(kind="now"))
++    relation = TemporalRelation(subject=measurement, end=now)
++    with pytest.raises(ValidationError, match="requires a quantifier"):
++        PruneStep(where=relation)
++    assert PruneStep(where=QuantifierPredicate(quantifier="any", subject=measurement, operand=relation))
++    assert PruneStep(where=TemporalRelation(subject=Subject(grain="measurement", element="last"), end=now))
++    with pytest.raises(ValidationError, match="measurement grain"):
++        Subject(grain="object", element="first")
++    with pytest.raises(ValidationError, match="at least one bound"):
++        TemporalRelation(subject=measurement)
++    with pytest.raises(ValidationError, match="timezone-aware"):
++        Instant(kind="at", at=datetime(2026, 12, 12))
++    with pytest.raises(ValidationError, match="Instant.of"):
++        Instant(kind="of")
++    with pytest.raises(ValidationError, match="Instant.at"):
++        Instant(kind="previous_run", at=datetime(2026, 12, 12, tzinfo=timezone.utc))
++    with pytest.raises(ValidationError, match="at most one"):
++        SkyMap(of=Subject(grain="object"), level=0.9, version="v1",
++               as_of=datetime(2026, 12, 12, tzinfo=timezone.utc))
++    with pytest.raises(ValidationError, match="angular quantity"):
++        Cone(center=Position(ra=40, dec=-30), radius=Quantity(value=1, unit="day"))
++
++
++def test_v46_match_binds_both_spatial_subjects_and_expression_round_trips():
++    from alertissimo.orchestration.ir import (
++        Binding, ComparisonPredicate, Cone, Expression, PredicateLiteral, Quantity,
++        SpatialRelation, Subject, WorkflowIRV46,
++    )
++    from alertissimo.orchestration.ir import steps
++
++    spatial = SpatialRelation(
++        subject=Subject(set="right", grain="object"),
++        region=Cone(center=Subject(set="left", grain="object"), radius=Quantity(value=1, unit="arcsec")),
++    )
++    left = Binding(set="population", alias="left", grain="object")
++    right = Binding(set="counterparts", alias="right", grain="object")
++    with pytest.raises(ValidationError, match="must name a binding"):
++        steps.MatchStep(bindings=[left, Binding(set="unrelated", grain="object")], where=spatial)
++    with pytest.raises(ValidationError, match="must be distinct"):
++        steps.MatchStep(bindings=[left, left], where=spatial)
++
++    one = PredicateLiteral(value=1)
++    two = PredicateLiteral(value=2)
++    expr = Expression(operator="plus", operands=[one, one])
++    prune = steps.PruneStep(where=ComparisonPredicate(operator="=", left=expr, right=two))
++    workflow = WorkflowIRV46(steps=[steps.MatchStep(bindings=[left, right], where=spatial), prune])
++    assert WorkflowIRV46.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_portfolio_serialization.py b/tests/test_portfolio_serialization.py
+index c1cf2f0..cd072d3 100644
+--- a/tests/test_portfolio_serialization.py
++++ b/tests/test_portfolio_serialization.py
+@@ -133,3 +133,22 @@ def test_completed_query_context_offsets_remain_in_historical_receipts():
+     portfolio = Portfolio(InternalPortfolioId('historical:query-offset'), (record,))
+     assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
+     assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
++
++
++def test_loading_v46_intent_leaves_native_execution_parameters_in_portfolio_receipts():
++    from alertissimo.orchestration.ir import WorkflowIRV46
++
++    text = "  SELECT objects.objectId\nFROM objects "
++    portfolio = Portfolio(InternalPortfolioId("native"), executions=(InternalExecutionProvenance(
++        InternalExecutionId("exec:native"), "lasair", "ztf", "query",
++        {"query": text}, status="success",
++    ),))
++    before = portfolio_to_json(portfolio)
++    upgraded = WorkflowIRV46.model_validate({"dsl_version": 45, "steps": [{
++        "op": "sql_query", "semantic_type": "summary", "query": text,
++        "sources": [{"broker": "lasair", "origin": "ztf"}],
++    }]})
++
++    assert upgraded.steps[0].where.text == text
++    assert portfolio_to_json(portfolio) == before
++    assert json.loads(before)["executions"][0]["params"]["query"] == text
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 4bbaa74..103a198 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -958,3 +958,130 @@ def test_only_continuations_with_unit_literals_upgrade_a_version_42_workflow():
+     assert extended.steps[-1].predicate.right.value == pytest.approx(0.1)
+     with pytest.raises(ValidationError, match="unit literals require dsl_version 43"):
+         WorkflowIR.model_validate({**extended.model_dump(), "dsl_version": 42})
++
++
++def test_v46_load_migrates_legacy_stage_order_and_reindexes_evidence():
++    from alertissimo.orchestration.ir import WorkflowIRV46
++    from alertissimo.orchestration.ir.steps import EnrichStep
++
++    condition = {"kind": "exists", "reference": {
++        "kind": "reference", "semantic_type": "summary", "field_path": "time.last_mjd",
++    }}
++    raw = {
++        "dsl_version": 45,
++        "steps": [
++            {"op": "lookup", "target": {"ids": ["ZTF1"], "kind": "object"}, "selection": {"latest": 5}},
++            {"op": "get_summary", "evidence_for": 2},
++            {"op": "filter", "predicate": condition},
++            {"op": "cone_search", "semantic_type": "summary", "ra": 42, "dec": -15, "radius": 2,
++             "sources": [{"broker": "lasair", "origin": "ztf"}],
++             "time_context": {"mode": "first", "window": "P7D", "relative_to": "now"},
++             "selection": {"latest": 10, "after_step": 4}},
++            {"op": "filter", "predicate": condition},
++        ],
++    }
++    before = json.dumps(raw)
++    upgraded = WorkflowIRV46.model_validate_json(before)
++    assert upgraded.dsl_version == 46
++    assert [step.op for step in upgraded.steps] == [
++        "population", "latest", "get_summary", "prune", "population", "prune", "latest",
++    ]
++    assert upgraded.steps[1].count == 5 and upgraded.steps[-1].count == 10
++    assert isinstance(upgraded.steps[2], EnrichStep)
++    assert upgraded.steps[2].evidence_for == 3
++    spatial, temporal = upgraded.steps[4].where.operands
++    assert spatial.region.center.ra == 42
++    assert spatial.region.radius.unit == "arcsec"
++    assert temporal.subject.element == "first"
++    assert temporal.start.anchor.kind == "now"
++    assert temporal.start.offset.days == -7
++    assert temporal.end.offset.total_seconds() == 0
++    assert json.dumps(raw) == before
++    adapter = TypeAdapter(list[WorkflowIRV46])
++    assert adapter.validate_python([raw, upgraded.model_dump()]) == [upgraded, upgraded]
++    assert WorkflowIRV46.model_validate_json(upgraded.model_dump_json()) == upgraded
++
++
++def test_v46_load_preserves_native_text_temporal_intent_and_match_geometry():
++    from alertissimo.orchestration.ir import WorkflowIRV46
++
++    native = "  SELECT objects.objectId\nFROM objects   "
++    raw = {"dsl_version": 45, "steps": [
++        {"op": "sql_query", "semantic_type": "summary", "query": native,
++         "sources": [{"broker": "lasair", "origin": "ztf"}]},
++        {"op": "match", "sources": [{"broker": "lasair", "origin": "lsst"}],
++         "params": {"candidate_origins": ["ztf"], "counterpart_origin": "lsst",
++                    "predicate": "position inside 1arcmin"}},
++        {"op": "lightcurve", "bands": ["g"], "time_context": {
++            "start_time": "2026-12-12T00:00:00Z", "end_time": "2026-12-17T00:00:00Z",
++        }},
++        {"op": "analyze", "method": "periodicity", "params": {"period_min": 1},
++         "time_context": {"window": "P7D", "relative_to": "now"}},
++        {"op": "get_crossmatch", "catalog": "ned"},
++    ]}
++    workflow = WorkflowIRV46.model_validate(raw)
++    population, counterparts, match, derive, analysis, crossmatch = workflow.steps
++    assert population.where.text == native
++    assert population.where.source == population.sources[0]
++    assert counterparts.where is None and counterparts.sources[0].origin == "lsst"
++    assert [binding.set for binding in match.bindings] == [population.name, counterparts.name]
++    assert match.where.region.center.set == match.bindings[0].alias
++    assert match.where.region.radius.value == 60
++    assert derive.bands == ["g"] and derive.window.start.anchor.at.day == 12
++    assert analysis.method == "periodicity" and analysis.window.start.offset.days == -7
++    assert crossmatch.catalog == "ned"
++
++
++@pytest.mark.parametrize("step,field", [
++    ({"op": "semantic_search", "semantic_type": "summary", "criteria": {"tag": True}}, "criteria"),
++    ({"op": "semantic_search", "semantic_type": "summary", "time_context": {"offset": "P1D"}}, "offset"),
++    ({"op": "semantic_search", "semantic_type": "summary", "time_context": {"sampling": "daily"}}, "sampling"),
++    ({"op": "cone_search", "semantic_type": "summary", "ra": 1, "dec": 2, "radius": 3, "magnitude_limit": 18},
++     "magnitude_limit"),
++    ({"op": "get_lightcurve", "time_context": {}}, "time_context"),
++    ({"op": "monitor", "time_context": {}}, "time_context"),
++    ({"op": "monitor", "stream": "alerts"}, "stream"),
++    ({"op": "filter", "sources": [{"broker": "lasair"}]}, "FilterStep.sources"),
++])
++def test_v46_migration_names_fields_with_no_translation(step, field):
++    from alertissimo.orchestration.ir import WorkflowIRV46
++
++    raw = {"dsl_version": 45, "steps": [step]}
++    assert WorkflowIR.model_validate(raw).dsl_version == 45
++    with pytest.raises(ValidationError, match=field):
++        WorkflowIRV46.model_validate(raw)
++
++
++def test_v46_load_preserves_earlier_refusals_and_refuses_future_versions():
++    from alertissimo.orchestration.ir import WorkflowIRV46
++
++    with pytest.raises(ValidationError, match="newer than supported version 46"):
++        WorkflowIRV46.model_validate({"dsl_version": 47, "steps": []})
++    with pytest.raises(ValidationError, match="summary retrieval requires version 37"):
++        WorkflowIRV46.model_validate({"dsl_version": 36, "steps": [{"op": "get_summary"}]})
++    with pytest.raises(ValidationError, match="operation predicates require IR version 46"):
++        WorkflowIR.model_validate({"dsl_version": 45, "steps": [{
++            "op": "filter", "predicate": {
++                "kind": "temporal", "subject": {"grain": "object"}, "start": {"anchor": {"kind": "now"}},
++            },
++        }]})
++
++
++def test_v46_load_wraps_detection_windows_and_preserves_batch_monitor_settings():
++    from alertissimo.orchestration.ir import WorkflowIRV46
++
++    source = {"broker": "lasair", "origin": "ztf"}
++    raw = {"dsl_version": 45, "steps": [
++        {"op": "semantic_search", "semantic_type": "summary", "sources": [source],
++         "provider_selection": {"kind": "topic", "text": "transients", "broker": "lasair"},
++         "time_context": {"window": "P1D", "relative_to": "now"}},
++        {"op": "monitor", "sources": [source], "mode": "batch", "interval": "PT1H"},
++    ]}
++    workflow = WorkflowIRV46.model_validate(raw)
++    population, monitor = workflow.steps
++    window, native = population.where.operands
++    assert window.quantifier == "any" and window.subject.grain == "measurement"
++    assert window.operand.subject == window.subject
++    assert native.form == "topic" and native.text == "transients"
++    assert monitor.mode == "batch" and monitor.interval.total_seconds() == 3600
++    assert WorkflowIRV46.model_validate_json(workflow.model_dump_json()) == workflow
