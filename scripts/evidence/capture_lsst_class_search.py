@@ -14,7 +14,7 @@ ALeRCE (official client, anonymous):
                                             classifier is SN, newest last detection first
     alerce/class_search_any_classifier.json the same search without naming a classifier
     alerce/span_class_p<k>.json             the class search again, over the last-detection
-                                            span of the first answer, every page
+                                            span of the first answer, every page of 200
     alerce/span_all_p<k>.json               every object over that span, whatever its class;
                                             the listing carries the headline top class, so
                                             supernovae the class search missed can be counted
@@ -27,9 +27,12 @@ Fink (REST, anonymous):
     fink/tag_most_likely_sn_7d.json         the same tag limited to the last 7 days
     fink/tag_most_likely_sn_before_fix.json the same tag in September and October 2026, before
                                             fink-filters 7.46 corrected its quality cut
+    fink/tag_most_likely_sn_until_<date>.json the 5 newest tagged alerts before each of four
+                                            dates, to find where the served tag history begins
     fink/objects/<diaObjectId>.json         headline label of objects the tag returned
 
-Lasair/LSST (REST, LASAIR_LSST_TOKEN or LASAIR_TOKEN; skipped with a note when unset):
+Lasair/LSST (REST, LASAIR_LSST_TOKEN or LASAIR_TOKEN from the shell or the repository's .env;
+skipped with a note when unset):
     lasair/sn_latest.json                   Sherlock SN joined to objects, newest first
     lasair/sn_latest_maxTai.json            the same ordered by objects.maxTai (probe)
     lasair/latest_objects.json              newest objects of any class
@@ -67,6 +70,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from client_capture import git_value, jsonable, package_version, prepare_output
 
 ALERCE_HEADLINE = "stamp_classifier_rubin_beta_20260421"
+ALERCE_PAGE = 200  # the LSST object search refuses page_size above 200 (HTTP 422)
 FINK_BASE = "https://api.lsst.fink-portal.org"
 FINK_TAGS = ("most_likely_sn", "sn_near_galaxy_candidate", "early_snia_candidate", "extragalactic_new_candidate")
 USER_AGENT = "alertissimo-evidence/1.0 (+https://github.com/sambolino/alertissimo)"
@@ -172,9 +176,9 @@ def capture_alerce(rec: Recorder, client: Any, n: int, span_pages: int, verify: 
     def pages(label: str, **params: Any) -> tuple[list[dict[str, Any]], bool]:
         rows: list[dict[str, Any]] = []
         for page in range(1, span_pages + 1):
-            got = objects(f"{label}_p{page}", page=page, page_size=1000, **params)
+            got = objects(f"{label}_p{page}", page=page, page_size=ALERCE_PAGE, **params)
             rows += got
-            if len(got) < 1000:
+            if len(got) < ALERCE_PAGE:
                 return rows, False
             time.sleep(pause)
         return rows, True
@@ -228,8 +232,12 @@ def capture_fink(rec: Recorder, fetch: Fetch, n: int, objects_cap: int, pause: f
     for tag, label, extra in [(t, f"tag_{t}", {}) for t in FINK_TAGS] + [
             ("most_likely_sn", "tag_most_likely_sn_7d", {"startdate": since}),
             ("most_likely_sn", "tag_most_likely_sn_before_fix",
-             {"startdate": "2026-09-01 00:00:00", "stopdate": "2026-10-20 00:00:00"})]:
-        params = {"tag": tag, "n": n * 3 if tag == "most_likely_sn" else 20, "output-format": "json", **extra}
+             {"startdate": "2026-09-01 00:00:00", "stopdate": "2026-10-20 00:00:00"})] + [
+            # the newest tagged alerts before each date locate where the served tag history begins
+            ("most_likely_sn", f"tag_most_likely_sn_until_{stop[:10]}", {"startdate": "2026-01-01 00:00:00", "stopdate": stop})
+            for stop in ("2026-11-01 00:00:00", "2026-11-15 00:00:00", "2026-12-01 00:00:00", "2026-12-15 00:00:00")]:
+        size = 5 if "_until_" in label else n * 3 if tag == "most_likely_sn" else 20
+        params = {"tag": tag, "n": size, "output-format": "json", **extra}
         rows = _rows(rec.rest(fetch, f"fink/{label}", "GET", f"{FINK_BASE}/api/v1/tags", params))
         mjd = [m for m in (_first(r, "r:midpointMjdTai", "midpointMjdTai") for r in rows) if isinstance(m, (int, float))]
         ids = _unique([_first(r, "r:diaObjectId", "diaObjectId") for r in rows])
@@ -305,17 +313,27 @@ def capture_lasair(rec: Recorder, fetch: Fetch, survey: str, token: str | None, 
     return summary
 
 
+def load_repository_env() -> None:
+    """Read tokens from the repository's .env as the application does; the shell's values win."""
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    load_dotenv(SCRIPT.parents[2] / ".env", override=False)
+
+
 def main(argv: list[str] | None = None, *, fetch: Fetch = http_fetch, alerce_client: Any = None) -> Path:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", help="empty output directory (default: /tmp/lsst-class-search-capture-TIMESTAMP)")
     parser.add_argument("--brokers", default="alerce,fink,lasair,lasair_ztf")
     parser.add_argument("--n", type=int, default=100, help="objects asked of each class search")
-    parser.add_argument("--span-pages", type=int, default=20, help="pages of 1000 objects read over the ALeRCE span")
+    parser.add_argument("--span-pages", type=int, default=60, help="pages of 200 objects read over the ALeRCE span")
     parser.add_argument("--verify", type=int, default=30, help="ALeRCE objects checked against query_probabilities")
     parser.add_argument("--objects-cap", type=int, default=30, help="Fink objects looked up for their headline label")
     parser.add_argument("--pause", type=float, default=0.2, help="seconds between per-object calls")
     args = parser.parse_args(argv)
     brokers = {b.strip() for b in args.brokers.split(",") if b.strip()}
+    load_repository_env()
     out, captured_at = prepare_output(args.out, "lsst-class-search")
     rec = Recorder(out)
     summary: dict[str, Any] = {"captured_at": captured_at, "alerce_headline_classifier": ALERCE_HEADLINE}
