@@ -205,7 +205,7 @@ if {step.op for step in family.compilation.workflow.steps} != {
 plan_workflow(family.compilation.workflow, graph)
 
 taxon = validate_dsl(
-    'objects from ztf via alerce\nwhere classification.best.taxon = "supernova"',
+    'objects from ztf via alerce\nwith classification where classification.best.taxon = "supernova"',
     graph=graph, continue_from=None,
 )
 if not taxon.is_runnable:

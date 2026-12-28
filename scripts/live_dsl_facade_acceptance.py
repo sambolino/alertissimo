@@ -74,7 +74,7 @@ order by summary.time.last_mjd desc
         "dsl-filter-candidate-flow",
         """objects from ztf via lasair
 inside (124.87996115142856, -6.0205001, 300.0arcsec)
-with lightcurve via fink
+with measurement via fink
 filter measurement@ztf:fink.quality.real_bogus >= 0.8
 with lightcurve via lasair
 """,
@@ -93,9 +93,10 @@ with lightcurve via fink
         "dsl-confirm-predicate-quorum",
         """objects from ztf via alerce
 inside (124.87996115142856, -6.0205001, 1.0arcsec)
+with classification via fink
+with classification via lasair
+confirm by 2 via fink, lasair where exists classification.best.class
 latest 1
-where exists classification.best.class
-confirm by 2 via fink, lasair
 with lightcurve via fink
 """,
         required_env=("LASAIR_ZTF_TOKEN",),
@@ -104,16 +105,14 @@ with lightcurve via fink
         "dsl-classification-reuse",
         f"""objects from lsst via alerce
 inside ({LSST_SAMPLE_RA}, {LSST_SAMPLE_DEC}, {LSST_SAMPLE_RADIUS_ARCSEC}arcsec)
-where classification@{CLASSIFIER}.best.class = \"SN\" and classification@{CLASSIFIER}.best.probability >= 0.5
-with classification from {CLASSIFIER}
+with classification from {CLASSIFIER} where best.class = \"SN\" and best.probability >= 0.5
 """,
     ),
     FacadeScenario(
         "fink-lsst-consolidation",
         f"""objects from lsst via alerce
 inside ({LSST_SAMPLE_RA}, {LSST_SAMPLE_DEC}, {LSST_SAMPLE_RADIUS_ARCSEC}arcsec)
-where classification@{CLASSIFIER}.best.class = \"SN\" and classification@{CLASSIFIER}.best.probability >= 0.5
-with classification from {CLASSIFIER}
+with classification from {CLASSIFIER} where best.class = \"SN\" and best.probability >= 0.5
 with lightcurve via fink
 order by summary.time.last_mjd desc
 """,

@@ -66,6 +66,13 @@ uncertainties when assessing an association. Use the field in `where`,
 summary@alertissimo:lasair.separation.total` selects Lasair's distance
 for display order.
 
+DSL version 45 attaches `where` to its search, `latest`, `confirm`, or `with`.
+An independent `filter` selects from the working set at its authored position.
+Conditions require an explicit product retrieval for non-summary evidence.
+Missing summary fields use existing target-bound summary recipes. Native
+filters use ID-bound provider queries. Date-only bounds cover UTC calendar
+days in a closed interval.
+
 DSL version 44 adds value quantifiers and channel-only qualifiers
 (`crossmatch@*:fink`). Value quantifiers and implicit array comparisons
 lower to count predicates with element scope. Unqualified counts and value

@@ -56,14 +56,14 @@ def test_fresh_classification_matches_lowered_get(graph, source, status):
 
 @pytest.mark.parametrize("clauses", [
     'with classification from lc_classifier where best.class = "SN"\n',
-    'where classification@lc_classifier.best.class = "SN"\n',
-    'where classification@lc_classifier.best.class = "SN"\nwith classification from lc_classifier\n',
+    'with classification from lc_classifier\nwhere classification@lc_classifier.best.class = "SN"\n',
+    'with classification from lc_classifier\nfilter classification@lc_classifier.best.class = "SN"\n',
 ])
 def test_qualified_discovery_material_preserves_emitted_retrieval(graph, clauses):
     surface = parse_surface_script("objects from lsst via alerce\n" + clauses)
-    workflow = lower_surface(surface).workflow
-    owner, consumer = workflow.steps
-    assert validate_step_capabilities(consumer, graph).status == "supported"
+    workflow = compile_surface_to_ir(surface, graph=graph)
+    owner, consumer, condition = workflow.steps
+    assert condition.op == "filter"
     material, = classification_material_capabilities(consumer, (owner,), graph)
     report = validate_surface_capabilities(surface, graph=graph)
     check = classification_check(report)
@@ -72,7 +72,6 @@ def test_qualified_discovery_material_preserves_emitted_retrieval(graph, clauses
     assert check.producer == "lc_classifier"
     assert check.evidence[0].semantic_record_type == material.record_types[0]
     assert check.evidence[0].endpoints == (material.endpoint.endpoint,)
-    assert compile_surface_to_ir(surface, graph=graph) == workflow
     run = plan_workflow(workflow, graph)
     assert run.steps[1].endpoint_plans[0].execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=0)
 
@@ -80,15 +79,14 @@ def test_qualified_discovery_material_preserves_emitted_retrieval(graph, clauses
 def test_later_explicit_requirement_keeps_the_intervening_filter(graph):
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'where classification@lc_classifier.best.class = "SN"\n'
+        "where summary.time.last_mjd >= 0\n"
         "filter exists summary.identity.object_id\n"
         "with classification from lc_classifier\n"
     )
-    workflow = lower_surface(surface).workflow
+    workflow = compile_surface_to_ir(surface, graph=graph)
     assert [step.op for step in workflow.steps] == ["semantic_search", "filter", "get_classification"]
     check = classification_check(validate_surface_capabilities(surface, graph=graph))
     assert check.status is SurfaceCapabilityStatus.SUPPORTED
-    assert compile_surface_to_ir(surface, graph=graph) == workflow
     plan, = plan_workflow(workflow, graph).steps[-1].endpoint_plans
     assert plan.endpoint == "query_probabilities"
     assert plan.execution_reuse_from is None
@@ -143,7 +141,7 @@ def test_unbindable_owned_classification_does_not_borrow_family_or_selector_evid
     edit_yaml(destination / "capabilities.yaml", invalid)
     graph = build_capability_graph(root)
     surface = parse_surface_script(
-        'objects from lsst via alerce\nwith classification from lc_classifier where best.class = "SN"\n'
+        'objects 1 from lsst via alerce\nwith classification from lc_classifier\n'
     )
     check = classification_check(validate_surface_capabilities(surface, graph=graph))
     assert check.status is SurfaceCapabilityStatus.DEFERRED
@@ -151,17 +149,17 @@ def test_unbindable_owned_classification_does_not_borrow_family_or_selector_evid
     assert check.evidence == ()
 
 
-def discovery_base():
+def discovery_base(graph):
     surface = parse_surface_script(
-        'objects from lsst via alerce\nwhere classification@lc_classifier.best.class = "SN"\n'
+        'objects from lsst via alerce\nwith classification from lc_classifier where best.class = "SN"\n'
     )
-    owner = lower_surface(surface).workflow.steps[0]
+    owner = compile_surface_to_ir(surface, graph=graph).steps[0]
     return WorkflowIR(steps=[owner])
 
 
 @pytest.mark.parametrize("barrier", [None, "filter", "selection", "lookup"])
 def test_continuation_uses_actual_base_workflow(graph, barrier):
-    base = discovery_base()
+    base = discovery_base(graph)
     owner = base.steps[0]
     if barrier == "filter":
         base = WorkflowIR(steps=[owner, FilterStep(predicate=owner.predicate)])
@@ -194,9 +192,8 @@ def test_duplicate_continuation_checks_the_existing_emitted_occurrence(graph):
     surface = parse_surface_script(
         'objects from lsst via alerce\nwith classification from lc_classifier where best.class = "SN"\n'
     )
-    base = lower_surface(surface).workflow
-    base = WorkflowIR(steps=[*base.steps, FilterStep(predicate=base.steps[0].predicate)])
+    base = compile_surface_to_ir(surface, graph=graph)
     fragment = parse_surface_fragment("with classification from lc_classifier\n")
-    check = classification_check(validate_surface_fragment_capabilities(fragment, base, graph=graph))
-    assert check.status is SurfaceCapabilityStatus.SUPPORTED
+    report = validate_surface_fragment_capabilities(fragment, base, graph=graph)
+    assert report.status is SurfaceCapabilityStatus.SUPPORTED
     assert compile_surface_fragment(fragment, base, graph=graph).workflow == base

@@ -297,7 +297,7 @@ def test_candidate_position_is_used_for_each_call_and_replay_never_calls(graph, 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 @pytest.mark.parametrize("fail_all", [False, True])
-def test_where_positional_evidence_retains_receipt_alignment(graph, origin, fail_all):
+def test_explicit_positional_retrieval_is_strict(graph, origin, fail_all):
     class SparseExecutor(Executor):
         def execute(self, broker, origin, endpoint, params=None, headers=None):
             if endpoint == "catshtm_crossmatch" and (fail_all or params["ra"] == 189.5):
@@ -307,20 +307,12 @@ def test_where_positional_evidence_retains_receipt_alignment(graph, origin, fail
 
     executor = SparseExecutor(origin)
     source = (f'objects {", ".join(executor.ids)} from {origin} via alerce\n'
-              'where crossmatch@wise_allsky:alerce.separation.total < 3')
-    if fail_all:
-        with pytest.raises(WorkflowExecutionError, match="all requested candidates lack required evidence"):
-            execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    else:
-        execution = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-        assert execution.run.steps[1].execution_plan_indexes == (0,)
-        assert any("evidence_unavailable:" in warning for warning in execution.run.steps[1].warnings)
-        assert [summary_object_identity(p) for p in execution.portfolios] == [(origin, executor.ids[0])]
-        replay = normalize_workflow_execution(execution.staged.execution, graph=graph)
-        assert [summary_object_identity(p) for p in replay.steps[-1].portfolios] == [(origin, executor.ids[0])]
-    assert [(p["ra"], p["dec"]) for name, p in executor.calls if name == "catshtm_crossmatch"] == [
-        (188.5, 7.7), (189.5, 7.7),
-    ]
+              'with crossmatch from wise_allsky where separation.total < 3')
+    with pytest.raises(WorkflowExecutionError, match="fixture catalogue unavailable"):
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert [(p["ra"], p["dec"]) for name, p in executor.calls if name == "catshtm_crossmatch"] == (
+        [(188.5, 7.7)] if fail_all else [(188.5, 7.7), (189.5, 7.7)]
+    )
 
 
 @pytest.mark.parametrize("missing", [False, True])
@@ -476,7 +468,7 @@ def test_same_position_candidates_keep_receipt_ownership_even_after_empty_call(g
 def test_initial_catalogue_where_uses_position_receipts_as_evidence(graph, missing):
     executor = Executor("ztf", missing=missing)
     source = ('objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
-              'where crossmatch@wise_allsky:alerce.separation.total < 10\nwith crossmatch via alerce')
+              'with crossmatch from wise_allsky via alerce where separation.total < 10')
     validated = validate_dsl(source, graph=graph, continue_from=None)
     assert validated.is_runnable, validated.lowering_error
     executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -722,8 +714,8 @@ def test_missing_position_remains_unknown_under_the_whole_initial_predicate(grap
             return execution
     executor = PartialPosition("ztf")
     source = ('objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
-              'where summary.detection_count >= 1 or crossmatch@wise_allsky:alerce.separation.total < 10\n'
-              'with crossmatch via alerce')
+              'with crossmatch from wise_allsky via alerce\n'
+              'filter summary.detection_count >= 1 or crossmatch@wise_allsky:alerce.separation.total < 10')
     executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert len(executed.portfolios) == 2  # True OR unknown is True.
     assert len([name for name, _ in executor.calls if name == "catshtm_crossmatch"]) == 1
@@ -873,7 +865,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
                              graph=graph, continue_from=None)
     assert execution.is_runnable
     raw = execution.compilation.workflow.model_dump(mode="json")
-    assert raw["dsl_version"] == 44
+    assert raw["dsl_version"] == 45
     raw["dsl_version"] = 35
     raw["steps"][-1]["catalog"] = old
     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):

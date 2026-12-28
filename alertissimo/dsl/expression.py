@@ -349,7 +349,7 @@ def _parse_tree(text: str) -> Tree:
 
 def _parse_predicate_tree(tree: Tree) -> Expression:
     if next(tree.find_data("provider_selection"), None) is not None:
-        raise ExpressionParseError("native and topic are only allowed in the initial where")
+        raise ExpressionParseError("native and topic are only allowed in a search or filter")
     try:
         result = _TRANSFORMER.transform(tree)
     except VisitError as exc:
@@ -370,7 +370,7 @@ def parse_expression(text: str) -> Expression:
     return _parse_predicate_tree(_parse_tree(text))
 
 
-def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
+def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str, str | None] | None]:
     """Extract at most one provider selection and keep the local predicate text."""
     text = text.strip()
     tree = _parse_tree(text)
@@ -392,7 +392,8 @@ def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
     if not any(ungroup(term) is selection for term in terms):
         raise ExpressionParseError("native or topic must be a top-level and term in where",
                                    line=selection.meta.line, column=selection.meta.column)
-    kind, quoted = selection.children
+    kind, *qualification, quoted = selection.children
+    broker = str(qualification[0].children[0]).lower() if qualification else None
     try:
         if quoted.type == "SINGLE_QUOTED_STRING":
             # Only the delimiter and backslash are escaped at this layer. Keep
@@ -410,7 +411,7 @@ def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
     for term in local_terms:
         _parse_predicate_tree(term)
     residual = " and ".join(text[term.meta.start_pos:term.meta.end_pos] for term in local_terms)
-    return residual or None, (str(kind).lower(), payload)
+    return residual or None, (str(kind).lower(), payload, broker)
 
 
 def iter_references(expression: ExpressionModel, _collection: ReferenceExpression | None = None, *,

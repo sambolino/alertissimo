@@ -185,8 +185,8 @@ Fink's supernovae that ALeRCE confirms:
 ```text
 objects from ztf via fink
 inside (124.879961, -6.020500, 300arcsec)
-where classification.best.taxon = "supernova"
-confirm by 1 via alerce
+with classification via alerce
+confirm by 1 via alerce where classification.best.taxon = "supernova"
 ```
 
 Objects both call supernovae:
@@ -194,8 +194,8 @@ Objects both call supernovae:
 ```text
 objects from ztf via fink, alerce
 inside (124.879961, -6.020500, 300arcsec)
-where classification.best.taxon = "supernova"
-confirm by 2
+with classification via fink, alerce
+confirm by 2 where classification.best.taxon = "supernova"
 ```
 
 An explicit classifier voice alongside a broker's headline voice:
@@ -203,8 +203,8 @@ An explicit classifier voice alongside a broker's headline voice:
 ```text
 objects from ztf via fink
 inside (124.879961, -6.020500, 300arcsec)
-where classification.best.taxon = "supernova"
-confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce
+with classification via alerce
+confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce where classification.best.taxon = "supernova"
 ```
 
 These last two voices belong to one broker and are not independent opinions.

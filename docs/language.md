@@ -1,6 +1,6 @@
 # Language reference
 
-An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 44. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
+An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 45. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
 
 Every program on this page is checked against the current code when the documentation is built.
 
@@ -17,7 +17,7 @@ filter count(lightcurve@ztf:fink.points where photometry.g.psf.mag < 19) >= 5
 
 Keywords are case-insensitive and are written in lowercase. Indentation has no meaning. A condition can continue over several lines inside parentheses. A `#` starts a comment that runs to the end of the line, except inside a quoted string.
 
-The clauses don't run in the order they are written. Alertissimo builds the initial population from the first line, `inside`, `within` and `where`; then applies `confirm`; then `latest`. It then fetches the products named by `with` and applies `filter` to them. `order by` orders the final result, and the delivery clauses (`monitor`, `export`, `notify`) act on it.
+Alertissimo builds the initial population from the first line and its search constraints, then applies each selection and retrieval in the order written. `order by` orders the final result, and the delivery clauses (`monitor`, `export`, `notify`) act on it.
 
 A program can also continue an earlier result. Such a *fragment* has no first line and may contain only `filter`, `with`, `confirm`, `match`, `order by`, `monitor`, `export` and `notify`; it works on the objects the previous program returned:
 
@@ -56,20 +56,20 @@ inside (120, -6, 5arcsec)
 first within 2026-12-01T00:00:00Z, 2026-12-10T00:00:00Z
 ```
 
-**`latest <N>`** keeps the N objects with the most recent activity, after the other conditions on the initial population.
+**`latest <N>`** keeps the N objects with the most recent activity at that point in the program.
 
 Each broker and survey admits only the temporal forms it can prove; where it can't, the program is refused instead of guessed. The [discovery reference](discovery_integration.md#eight-providersurvey-support-matrix) lists which pairs admit which forms, and [Light, time and completeness](diversity/measurement.md) explains why.
 
 ## 4. Conditions: `where` and `filter`
 
-**`where`** is the condition for the initial population. Alertissimo fetches whatever evidence the condition needs, from the brokers it names, and evaluates it before `confirm` and `latest`.
+**`where`** attaches to the search, `latest`, `confirm` or `with` on the same line or the next line. A condition may read summary fields and products requested by the current or an earlier `with`. Alertissimo completes missing summary fields when a summary route can provide them.
 
-**`filter`** is evaluated after the products named by `with` have been fetched. It removes objects and never adds new ones in their place: with `latest 10`, a `where` keeps looking until it has ten objects that pass, while a `filter` can leave fewer.
+**`filter`** selects from the objects at that point in the program. `latest 10 where P` selects the ten newest objects satisfying P. `latest 10` followed by `filter P` can leave fewer.
 
 ```dsl
 objects from ztf via alerce
-latest 10
-where classification@headline:alerce.best.taxon = "supernova"
+with classification
+latest 10 where classification@headline:alerce.best.taxon = "supernova"
 ```
 
 Conditions compare record paths with `=`, `!=`, `<`, `<=`, `>`, `>=`, test presence with `exists <path>` or `<path> exists`, and combine with `and`, `or`, `not` and parentheses. The logic has three values: a condition on data a broker didn't deliver is *unknown*, never false, and `not` of unknown is still unknown. A program keeps only the objects for which the condition is true.
@@ -190,11 +190,11 @@ with lightcurve via fink where count(points) >= 10
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr from ztf via alerce, fink, lasair
-where classification.best.taxon = "supernova"
-confirm by 2
+with classification via alerce, fink, lasair
+confirm by 2 where classification.best.taxon = "supernova"
 ```
 
-Without a `where` condition, `confirm` asks about existence: a voice supports an object when its broker has a record of that exact object. `filter`, `match` and an earlier `confirm` end the reach of a `where` condition, so a `confirm` written after any of them is also an existence confirmation.
+Without a `where` condition, `confirm` asks about existence: a voice supports an object when its broker has a record of that exact object.
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr from ztf via alerce, fink, lasair
@@ -256,4 +256,4 @@ filter min(lightcurve@ztf:fink.points.photometry.g.psf.mag) < 16mag
 
 ## 10. Versions
 
-Every compiled program records the language version it was written for; the current version is 44. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning; saved workflows keep the version they were compiled with. Version 44 added the value quantifiers `any` and `every`, extended the implicit `any` from records to the elements of a record, allowed a count to combine products, added the channel-only qualifier `@*:<channel>`, removed `min` and `max`, and renamed the band parameter from `{filter}` to `{band}`. Programs that use `min`, `max` or `{filter}` are refused with a message giving the new form; saved workflows of earlier versions load unchanged.
+Every compiled program records the language version it was written for; the current version is 45. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning; saved workflows keep the version they were compiled with. Version 44 added the value quantifiers `any` and `every`, extended the implicit `any` from records to the elements of a record, allowed a count to combine products, added the channel-only qualifier `@*:<channel>`, removed `min` and `max`, and renamed the band parameter from `{filter}` to `{band}`. Programs that use `min`, `max` or `{filter}` are refused with a message giving the new form; saved workflows of earlier versions load unchanged.

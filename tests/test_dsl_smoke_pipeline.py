@@ -31,6 +31,7 @@ def test_dsl_pipeline_fixture_compiles_coalesces_executes_and_normalizes():
     assert [step.op for step in result.workflow.steps] == [
         "cone_search",
         "get_classification",
+        "filter",
     ]
 
     search_plan = result.run.steps[0].endpoint_plans[0]
@@ -69,7 +70,7 @@ def test_dsl_pipeline_fixture_compiles_coalesces_executes_and_normalizes():
     assert len(set(execution_ids)) == 1
 
     assert result.normalized is not None
-    assert len(result.normalized.steps) == 2
+    assert len(result.normalized.steps) == 3
     assert all(len(step.executions) == 1 for step in result.normalized.steps)
     assert {
         step.executions[0].execution_id for step in result.normalized.steps
@@ -102,7 +103,7 @@ def test_dsl_pipeline_fixture_compiles_coalesces_executes_and_normalizes():
         )
 
     report = report_data(result)
-    assert report["normalized_execution_count"] == 2
+    assert report["normalized_execution_count"] == 3
     assert report["physical_execution_count"] == 1
     assert len(report["physical_execution_ids"]) == 1
     assert report["unique_portfolio_count"] == 1

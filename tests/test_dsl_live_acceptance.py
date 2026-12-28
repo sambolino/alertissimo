@@ -180,14 +180,16 @@ def test_predicate_confirm_live_script_compiles_the_adjacent_quorum_contract():
 
     live_dsl_confirm_predicate.assert_plan_contract(workflow, run)
 
-    assert "where exists classification.best.class\nconfirm by 2" in dsl
+    assert "confirm by 2 via fink, lasair where exists classification.best.class" in dsl
     assert [step.op for step in workflow.steps] == [
         "cone_search",
+        "get_classification",
+        "get_classification",
         "confirm",
         "get_lightcurve",
     ]
-    assert [plan.broker for plan in run.steps[1].endpoint_plans] == ["fink", "lasair"]
-    assert [plan.endpoint for plan in run.steps[1].endpoint_plans] == ["objects", "objects"]
+    assert [plan.broker for plan in run.steps[3].endpoint_plans] == ["fink", "lasair"]
+    assert [plan.endpoint for plan in run.steps[3].endpoint_plans] == ["objects", "objects"]
 
 
 def test_crossmatch_live_scenario_is_registered_and_importable():

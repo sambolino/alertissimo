@@ -564,6 +564,31 @@ def bind_endpoint_calls(
             "conflicts with explicit WorkflowIR value"
         )
     target_ids = runtime_ids if runtime_ids is not None else explicit_ids
+    from alertissimo.orchestration.ir.models import FilterStep
+    if isinstance(step, FilterStep) and step.provider_selection is not None:
+        from alertissimo.data_layer.transforms.sql import intersect_native_condition
+
+        declarations = [(name, declaration) for name, declaration in spec.params.items()
+                        if _binding_roles(declaration) == ("target_id",) and name in endpoint_plan.request_params]
+        if not target_ids or len(declarations) != 1:
+            raise UnsupportedParameterBindingError("native filter requires one declared ID binding")
+        ids = tuple(dict.fromkeys(str(oid) for oid in target_ids))
+        physical_name, declaration = declarations[0]
+        batch = int(declaration.get("binding", {}).get("max_items", len(ids)))
+        if batch <= 0:
+            raise ParameterBindingError(f"invalid target collection size for {_context(endpoint_plan)}")
+        text = step.provider_selection.text
+        calls = []
+        for offset in range(0, len(ids), batch):
+            candidates = _encode_parameter_values(
+                {"target_id": ids[offset:offset + batch]}, declaration,
+                endpoint_plan=endpoint_plan, physical_name=physical_name,
+            )
+            plan = endpoint_plan.model_copy(update={"request_params": {
+                **endpoint_plan.request_params, physical_name: intersect_native_condition(text, candidates),
+            }})
+            calls.append(bind_endpoint(step, plan, registry, reference_time=reference_time))
+        return tuple(calls)
     if target_ids is None or len(target_ids) <= 1:
         return (
             bind_endpoint(

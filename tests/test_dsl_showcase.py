@@ -102,7 +102,7 @@ CASES = (
     Showcase('17-two-survey-two-broker-cone', 'objects from lsst, ztf via fink, alerce\n' + CONE,
              PairExecutor, frozenset((survey, oid) for survey in ('lsst', 'ztf') for oid in (SHARED, FINK_ONLY, ALERCE_ONLY))),
     Showcase('18-two-broker-taxon-quorum', 'objects from ztf via fink, alerce\n' + CONE +
-             'where classification.best.taxon = "supernova"\nconfirm by 2', EvidenceExecutor, ztf(SHARED)),
+             'with classification via fink, alerce\nconfirm by 2 where classification.best.taxon = "supernova"', EvidenceExecutor, ztf(SHARED)),
     Showcase('19-confirm-latest-lightcurve', 'objects from ztf via alerce\n'
              'inside (124.87996115142856, -6.0205001, 1arcsec)\nlatest 1\n'
              'confirm by 2 via fink, lasair\nwith lightcurve via fink',
@@ -120,7 +120,7 @@ CASES = (
     Showcase('24-fink-ztf-position-deferred', 'objects 123456789123456789 from lsst via alerce\n'
              'match from ztf via fink on position inside 1arcsec', NoCalls,
              deferred_reason='measurement positions cannot substitute'),
-    Showcase('25-unaudited-taxon-discovery', 'objects from ztf via fink\nwhere classification.best.taxon = "supernova"',
+    Showcase('25-unaudited-taxon-discovery', 'objects from ztf via fink\nwith classification where classification.best.taxon = "supernova"',
              NoCalls, deferred_reason='no supporter-complete search audit'),
     Showcase('26-literal-catalogue-bands', 'objects ZTF20aafqubg from ztf via antares\n'
              'with crossmatch from gaia_dr3 via antares\nwith crossmatch from allwise via antares\n'

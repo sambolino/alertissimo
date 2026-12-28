@@ -23,11 +23,11 @@ ADAPTER = "alertissimo.data_layer.transforms.temporal:time_bound"
 
 
 def source(clause):
-    return f'objects from ztf via fink\n{clause}\nwhere classification.best.class = "SN candidate"\n'
+    return f'objects from ztf via fink\n{clause}\nwith classification where classification.best.class = "SN candidate"\n'
 
 
 def lower(clause):
-    return lower_surface(parse_surface_script(source(clause))).workflow
+    return lower_surface(parse_surface_script(source(clause)), graph=build_capability_graph()).workflow
 
 
 @pytest.fixture(scope="module")
@@ -41,7 +41,7 @@ def test_relative_spelling_survives_surface_ir_and_json_round_trip(prefix, mode)
     clause = surface.clauses[0]
     assert isinstance(clause, WithinClause) and clause.mode == mode
     assert clause.duration.value == 7 and clause.relative_to == "now"
-    workflow = lower_surface(surface).workflow
+    workflow = lower_surface(surface, graph=build_capability_graph()).workflow
     context = workflow.steps[0].time_context
     assert context.mode == mode and context.window == timedelta(days=7)
     assert context.start_time is None and context.end_time is None
@@ -52,13 +52,11 @@ def test_relative_spelling_survives_surface_ir_and_json_round_trip(prefix, mode)
 
 
 @pytest.mark.parametrize("bounds", [
-    '["2026-10-01T00:00:00Z", "2026-10-08T00:00:00Z"]',
-    '[2026-10-01T00:00:00Z, 2026-10-08T00:00:00Z]',
     '2026-10-01T00:00:00Z, 2026-10-08T00:00:00Z',
     '"2026-10-01T00:00:00Z", "2026-10-08T00:00:00Z"',
 ])
 @pytest.mark.parametrize("prefix,mode", [("", "detection"), ("first ", "first"), ("last ", "last")])
-def test_bracketed_and_legacy_date_pairs_lower_to_the_same_explicit_intent(bounds, prefix, mode):
+def test_quoted_and_unquoted_bounds_lower_to_the_same_explicit_intent(bounds, prefix, mode):
     context = lower(prefix + "within " + bounds).steps[0].time_context
     assert context == TimeContext(mode=mode, start_time="2026-10-01T00:00:00Z", end_time="2026-10-08T00:00:00Z")
     assert resolve_time_context(context.model_dump(), None) == {
@@ -68,7 +66,7 @@ def test_bracketed_and_legacy_date_pairs_lower_to_the_same_explicit_intent(bound
 
 
 def test_explicit_offsets_and_subday_precision_are_preserved_without_a_clock():
-    context = lower('within ["2026-10-01T02:00:00.123456+02:00", "2026-10-01T00:00:00.123456Z"]').steps[0].time_context
+    context = lower('within "2026-10-01T02:00:00.123456+02:00", "2026-10-01T00:00:00.123456Z"').steps[0].time_context
     resolved = resolve_time_context(context.model_dump(), None)
     assert resolved["start"] == resolved["end"] == datetime(2026, 10, 1, 0, 0, 0, 123456, tzinfo=timezone.utc)
     assert apply_binding_adapter(ADAPTER, {"time_context": resolved}, options={"bound": "range", "encoding": "utc_iso"}) == [
@@ -91,8 +89,8 @@ def test_malformed_or_unrequested_spelling_is_not_accepted(clause):
 
 @pytest.mark.parametrize("mode", ["first", "last"])
 def test_modes_keep_candidate_clause_scope_and_do_not_become_continuation_filters(mode):
-    with pytest.raises(DSLParseError, match="initial candidate pass"):
-        parse_surface_script(f"objects from ztf\nfilter exists summary\n{mode} within 7d\n")
+    with pytest.raises(SurfaceLoweringError, match="belongs to the initial search"):
+        lower_surface(parse_surface_script(f"objects from ztf\nfilter exists summary\n{mode} within 7d\n"))
     with pytest.raises(DSLParseError, match="lookup candidates"):
         parse_surface_script(f"object ZTF20acpwljl from ztf\n{mode} within 7d\n")
     with pytest.raises(DSLParseError):
@@ -108,8 +106,8 @@ def test_match_temporal_tolerance_remains_separate():
 
 
 @pytest.mark.parametrize("clause", [
-    'within ["not a date", "2026-10-08T00:00:00Z"]',
-    'within ["2026-10-09T00:00:00Z", "2026-10-08T00:00:00Z"]',
+    'within "not a date", "2026-10-08T00:00:00Z"',
+    'within "2026-10-09T00:00:00Z", "2026-10-08T00:00:00Z"',
 ])
 def test_bad_or_reversed_dates_fail_lowering(clause):
     with pytest.raises(SurfaceLoweringError) as raised:

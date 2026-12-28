@@ -128,7 +128,7 @@ def test_admitted_family_member_failure_is_not_silently_ignored(graph):
 def test_continuation_fetches_images_only_for_filter_survivors(graph):
     transport = ReplayTransport()
     endpoint_executor = executor(transport)
-    first = execute_dsl(SOURCE, graph=graph, executor=endpoint_executor, continue_from=None)
+    first = execute_dsl(SOURCE + "with measurement via fink\n", graph=graph, executor=endpoint_executor, continue_from=None)
     before = deepcopy(transport.calls)
     second = execute_dsl("filter measurement@ztf:fink.quality.real_bogus >= 0.9\nwith data_product via fink\n",
                          graph=graph, executor=endpoint_executor, continue_from=first)

@@ -93,12 +93,11 @@ def test_extended_counts_upgrade_only_the_new_continuation(requirement, conditio
     "for any {output}: (classification.assessment.{output}.probability >= 0.8)",
     "for every {output}: (classification@lc_classifier:alerce.assessment.{output}.probability >= 0.8)",
 ])
-def test_agreed_forms_without_required_material_validate_but_are_not_runnable(source):
+def test_conditions_without_explicit_products_fail_before_planning(source):
     result = validate_dsl("object ZTF20acpwljl from ztf via alerce\nfilter " + source, continue_from=None)
-    assert result.is_valid, result
+    assert not result.is_valid
     assert not result.is_runnable
-    assert result.capabilities.deferred
-    assert "item 4a" in result.capabilities.deferred[0].reason
+    assert all(issue.code == "condition_requires_product" for issue in result.semantic.errors)
 
 
 def test_multiline_quantifier_comments_and_json_round_trip(paths):
@@ -215,11 +214,11 @@ def test_distinct_nested_parameters_are_allowed_without_shadowing():
     source = ("for any {band}: (for any {output}: ("
               "any lightcurve.points.photometry.{band}.psf.mag < 19 and "
               "classification.assessment.{output}.probability >= 0.8))")
-    assert validate_dsl(PREFIX + "filter " + source, continue_from=None).is_valid
+    assert validate_dsl(PREFIX + "with lightcurve\nwith classification\nfilter " + source, continue_from=None).is_valid
 
 
 def test_lsst_explicit_filter_members_use_lsst_domain():
-    source = "objects from lsst via alerce\nfilter for any {band} in [u, y]: (any lightcurve.points.photometry.{band}.psf.mag < 19)"
+    source = "objects from lsst via alerce\nwith lightcurve\nfilter for any {band} in [u, y]: (any lightcurve.points.photometry.{band}.psf.mag < 19)"
     result = validate_dsl(source, continue_from=None)
     assert result.is_valid
     assert not result.is_runnable
@@ -244,7 +243,7 @@ def test_fixed_band_rejection_lists_ztf_domain(clause):
 
 def test_fixed_band_on_mixed_surveys_respects_the_producer_qualifier():
     source = ("objects from ztf, lsst via alerce\ninside (120, -6, 5arcsec)\n"
-              "with lightcurve via alerce\nfilter exists measurement.photometry.y.psf.mag")
+              "with measurement via alerce\nfilter exists measurement.photometry.y.psf.mag")
     assert validate_dsl(source, continue_from=None).is_runnable
     qualified = source.replace("measurement.", "measurement@ztf:alerce.")
     result = validate_dsl(qualified, continue_from=None)
@@ -263,7 +262,7 @@ def test_fixed_catalogue_band_uses_the_producers_case_sensitive_domain():
 
 
 def test_comments_between_function_tokens_inside_an_open_body():
-    source = PREFIX + """filter for any {band}: (
+    source = PREFIX + """with lightcurve\nfilter for any {band}: (
         count # comment before the argument parenthesis
         (lightcurve.points where photometry.{band}.psf.mag < 19) >= 1
     )"""
@@ -399,11 +398,10 @@ def test_legacy_filter_spelling_and_extremum_load_without_rewriting():
 
 
 @pytest.mark.parametrize("prefix", ["", "any "])
-def test_latest_with_new_value_evidence_in_where_remains_deferred(prefix):
+def test_search_conditions_cannot_use_products_retrieved_later(prefix):
     source = ("objects from ztf via alerce\n"
-              'where classification@lc_classifier:alerce.best.class = "SNIa" and '
-              f"{prefix}lightcurve@ztf:alerce.points.photometry.g.psf.mag < 20\n"
+              f"where {prefix}lightcurve@ztf:alerce.points.photometry.g.psf.mag < 20\n"
               "with lightcurve via alerce\nlatest 2")
     result = validate_dsl(source, continue_from=None)
     assert not result.is_runnable
-    assert "initial value quantification with latest" in str(result.lowering_error)
+    assert "add `with lightcurve` before this condition" in str(result.semantic.errors)

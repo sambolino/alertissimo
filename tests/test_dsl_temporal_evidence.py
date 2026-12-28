@@ -57,7 +57,7 @@ def program(broker="alerce", mode="detection", latest=2, *, general=False, extra
                  'with classification via fink where best.class = "SN candidate"\n')
     cone = "inside (124.88, -6.02, 5arcsec)\n" if spatial else ""
     return (f"objects from ztf via {broker}\n{cone}"
-            f"{mode_prefix}within 10d\n{selection}{condition}{extra}")
+            f"{mode_prefix}within 10d\n{condition}{selection}{extra}")
 
 
 class TemporalTransport:
@@ -241,20 +241,20 @@ def test_general_where_after_with_uses_the_same_window_and_selection(graph, monk
 
 
 @pytest.mark.parametrize("broker", ["alerce", "lasair"])
-def test_temporal_latest_position_is_declarative_and_filter_is_a_later_stage(graph, monkeypatch, broker):
+def test_temporal_latest_and_where_respect_each_stage(graph, monkeypatch, broker):
     source = program(broker, latest=1, general=True, spatial=False)
-    at_end = source.replace("latest 1\n", "") + "latest 1\n"
+    latest_first = source.replace("latest 1\n", "").replace("with classification", "latest 1\nwith classification", 1)
     before = validate_dsl(source, graph=graph, continue_from=None)
-    after = validate_dsl(at_end, graph=graph, continue_from=None)
+    after = validate_dsl(latest_first, graph=graph, continue_from=None)
     assert before.is_runnable and after.is_runnable
-    assert before.compilation.workflow == after.compilation.workflow
+    assert before.compilation.workflow != after.compilation.workflow
     transport = TemporalTransport()
-    initial = execute_dsl(at_end, graph=graph, executor=executor(monkeypatch, transport),
+    initial = execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport),
                           continue_from=None, reference_time=NOW)
     assert identities(initial.portfolios) == [IDS[2]]
     # A is the newest temporal member, but its classification rejects it. An
     # explicit later filter does not refill A's slot with the older matching C.
-    later_source = source.replace(f"where {QUALIFIED}", f"filter {QUALIFIED}")
+    later_source = latest_first.replace(f"where {QUALIFIED}", f"filter {QUALIFIED}")
     later_transport = TemporalTransport()
     later = execute_dsl(later_source, graph=graph, executor=executor(monkeypatch, later_transport),
                         continue_from=None, reference_time=NOW)
@@ -266,7 +266,7 @@ def test_temporal_latest_position_is_declarative_and_filter_is_a_later_stage(gra
 @pytest.mark.parametrize("broker", ["alerce", "lasair"])
 @pytest.mark.parametrize("spatial", [True, False])
 def test_absolute_interval_does_not_move_with_a_later_reference_time(graph, monkeypatch, broker, spatial):
-    source = program(broker, spatial=spatial).replace("within 10d", 'within ["2020-06-10T00:00:00Z", "2020-06-20T00:00:00Z"]')
+    source = program(broker, spatial=spatial).replace("within 10d", 'within "2020-06-10T00:00:00Z", "2020-06-20T00:00:00Z"')
     transport = TemporalTransport()
     result = execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport),
                          continue_from=None, reference_time=NOW + timedelta(days=100))
@@ -305,7 +305,12 @@ def test_continuation_preserves_clock_and_never_refills_a_filtered_latest(graph,
                         graph=graph, executor=endpoint_executor, continue_from=second,
                         reference_time=NOW + timedelta(days=40))
     assert third.portfolios == ()  # D would match, but is outside the earlier latest 2.
-    assert transport.calls == old_calls
+    if broker == "lasair":
+        assert transport.calls == old_calls + [
+            ("lasair", "objects", {"objectIds": ",".join((IDS[2], IDS[4]))}),
+        ]
+    else:
+        assert transport.calls == old_calls
     assert first.to_dict() == snapshot
     assert second.workflow.steps[:len(first.workflow.steps)] == first.workflow.steps
     assert third.workflow.steps[:len(second.workflow.steps)] == second.workflow.steps
@@ -319,8 +324,9 @@ def test_initial_history_reuse_cannot_resurrect_time_rejected_objects(graph, mon
     result = execute_dsl(program(broker, latest=None, extra=f"with lightcurve via {broker}\n", spatial=spatial),
                          graph=graph, executor=executor(monkeypatch, transport),
                          continue_from=None, reference_time=NOW)
-    assert result.run.steps[2].endpoint_plans[0].execution_reuse_from is not None
-    assert set(identities(result.result.steps[2].portfolios)) == TEMPORAL["detection"]
+    history_index, = (index for index, step in enumerate(result.workflow.steps) if step.op == "get_lightcurve")
+    assert result.run.steps[history_index].endpoint_plans[0].execution_reuse_from is not None
+    assert set(identities(result.result.steps[history_index].portfolios)) == {IDS[2], IDS[3], IDS[4]}
     assert set(identities(result.portfolios)) == {IDS[2], IDS[3], IDS[4]}
     histories = [name for _, name, _ in transport.calls if name in {"query_lightcurve", "lightcurves"}]
     assert len(histories) == (len(IDS) if broker == "alerce" else 1)

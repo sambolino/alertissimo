@@ -27,7 +27,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 SN_NOW = datetime(2021, 7, 2, tzinfo=timezone.utc)
 IA_NOW = datetime(2021, 11, 25, tzinfo=timezone.utc)
 SN_QUERY = ('objects from ztf via fink\nwithin 7d\n'
-            'where classification.best.class = "SN candidate"\n')
+            'with classification where classification.best.class = "SN candidate"\n')
 IA_QUERY = SN_QUERY.replace('"SN candidate"', '"Early SN Ia candidate"')
 
 
@@ -168,14 +168,14 @@ def test_fink_class_time_original_seven_day_query_matches_direct_science_values(
 def test_discovery_filter_retrieve_binds_only_survivors_without_restricting_history(graph):
     rows = captured("fink/ztf/latests.json")
     transport = FinkReplay(rows)
-    source = (IA_QUERY + "filter measurement@ztf:fink.position.ra > 30\n"
+    source = (IA_QUERY + "with measurement via fink\nfilter measurement@ztf:fink.position.ra > 30\n"
               "with lightcurve via fink\nwith classification via fink\n")
     result = run_fink(source, transport, graph)
     expected = {r["i:objectId"] for r in rows if r["i:ra"] > 30}
     assert 0 < len(expected) < len({r["i:objectId"] for r in rows})
     assert identities(result.portfolios) == {("ztf", oid) for oid in expected}
     object_calls = [p for endpoint, p in transport.calls if endpoint == "objects"]
-    assert object_calls and all(set(p["objectId"].split(",")) == expected for p in object_calls)
+    assert object_calls and set(object_calls[-1]["objectId"].split(",")) == expected
     expected_candids = {r["i:candid"] for r in rows if r["i:objectId"] in expected}
     points = [point for p in result.portfolios for r in p.records_of_type("lightcurve@ztf:fink")
               for point in r.get("points", [])]
@@ -223,7 +223,7 @@ def test_incomplete_window_cannot_become_success_or_empty(graph, failure):
 @pytest.mark.parametrize("broker,origin,tail,runnable", [
     ("alerce", "ztf", "where summary.time.last_mjd >= 61000\n", True),
     ("alerce", "lsst", "where summary.time.last_mjd >= 61000\n", True),
-    ("fink", "ztf", 'within 7d\nwhere classification.best.class = "SN candidate"\n', True),
+    ("fink", "ztf", 'within 7d\nwith classification where classification.best.class = "SN candidate"\n', True),
     ("fink", "lsst", "", False),
     ("lasair", "ztf", "where summary.time.last_mjd >= 61000\n", True),
     ("lasair", "ztf", "where summary.detection_count >= 5\n", False),
@@ -252,10 +252,10 @@ def test_provider_discovery_matrix_keeps_existing_unwindowed_cones(graph, broker
 @pytest.mark.parametrize("broker,origin,tail", [
     ("fink", "lsst", "within 7d\n"),
     ("fink", "lsst", "latest 1\n"),
-    ("fink", "ztf", 'first within 7d\nwhere classification.best.class = "SN candidate"\n'),
-    ("fink", "ztf", 'last within 7d\nwhere classification.best.class = "SN candidate"\n'),
-    ("fink", "ztf", 'within 7d\nlatest 1\nwhere classification.best.class = "SN candidate"\n'),
-    ("lasair", "ztf", 'where classification.best.class = "SN candidate"\n'),
+    ("fink", "ztf", 'first within 7d\nwith classification where classification.best.class = "SN candidate"\n'),
+    ("fink", "ztf", 'last within 7d\nwith classification where classification.best.class = "SN candidate"\n'),
+    ("fink", "ztf", 'within 7d\nwith classification where classification.best.class = "SN candidate"\nlatest 1\n'),
+    ("lasair", "ztf", 'with classification where classification.best.class = "SN candidate"\n'),
 ])
 def test_provider_discovery_matrix_rejects_unproven_variants(graph, broker, origin, tail):
     validation = validate_dsl(f"objects from {origin} via {broker}\n{tail}", graph=graph, continue_from=None)

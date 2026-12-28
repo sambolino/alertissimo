@@ -147,19 +147,20 @@ def programs(name, args):
     mode = _time_mode(name, args)
     prefix = "" if mode == "detection" else f"{mode} "
     if args.start is not None:
-        window = f'{prefix}within ["{args.start.isoformat()}", "{args.stop.isoformat()}"]\n'
+        window = f'{prefix}within "{args.start.isoformat()}", "{args.stop.isoformat()}"\n'
     else:
         duration = "7d" if name == "fink-class-time" else f"{args.window_hours}h"
         window = f"{prefix}within {duration}\n"
     if name == "lasair-ztf-sherlock":
         return ("objects from ztf via lasair\n" + window
-                + 'where classification@sherlock:lasair.best.class = "AGN"\n'
+                + 'with classification from sherlock where best.class = "AGN"\n'
                 + f"latest {args.latest}\nwith lightcurve via lasair\n",)
     if name in {"fink-class-time", "discovery-filter-retrieve"}:
-        filter_clause = "filter measurement@ztf:fink.quality.real_bogus >= 0.9\n" if name == "discovery-filter-retrieve" else ""
+        filter_clause = ("with measurement via fink\nfilter measurement@ztf:fink.quality.real_bogus >= 0.9\n"
+                         if name == "discovery-filter-retrieve" else "")
         return ("objects from ztf via fink\n" + window
-                + 'where classification.best.class = "SN candidate"\n' + filter_clause
-                + "with lightcurve via fink\nwith classification via fink\n",)
+                + 'with classification via fink where best.class = "SN candidate"\n' + filter_clause
+                + "with lightcurve via fink\n",)
     broker = name.removesuffix("-ztf-time")
     if broker == "antares":
         delta = args.radius_arcsec / 3600

@@ -197,11 +197,13 @@ def test_dynamic_crossmatch_producer_mapping_remains_deferred_not_wildcard():
 
 
 def test_dynamic_classification_producer_is_supported_with_explicit_classifier_selector():
-    report = _validate(
+    from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+    surface = parse_surface_script(
         "objects from lsst via alerce\n"
         'with classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
+    report = validate_surface_capabilities(surface, graph=build_capability_graph())
 
     requirement = next(
         check for check in report.checks if check.subject == "requirement"
@@ -226,12 +228,12 @@ def test_capability_validation_refuses_scoped_classifier_leaf_absent_from_all_ma
         ), graph=graph, semantic_paths=_FakeSemanticPaths())
 
 
-def test_fully_qualified_general_where_implies_same_classification_capability():
-    report = _validate(
-        "objects from lsst via alerce\n"
-        'where classification@lc_classifier.best.class = "SN" and '
-        "classification@lc_classifier.best.probability >= 0.8\n"
-    )
+def test_fully_qualified_scoped_where_preserves_classification_capability():
+    from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+    source = ("objects from lsst via alerce\n"
+              'with classification from lc_classifier where classification@lc_classifier.best.class = "SN" and '
+              "classification@lc_classifier.best.probability >= 0.8\n")
+    report = validate_surface_capabilities(parse_surface_script(source), graph=build_capability_graph())
 
     requirements = [
         check for check in report.checks if check.subject == "requirement"

@@ -273,10 +273,10 @@ class Executor:
 def test_qualified_native_taxon_runs_through_public_facade_and_continuation(graph, placement):
     start = "objects " + ", ".join(IDS) + " from ztf via alerce\n"
     condition = f'classification@{BHRF}:alerce.best.taxon = "tde"'
-    source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+    source = start + (("with classification\nfilter " if placement == "filter" else "with classification where ") + condition)
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    assert validation.compilation.workflow.dsl_version == 44
+    assert validation.compilation.workflow.dsl_version == 45
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
     before, calls = result.to_dict(), deepcopy(executor.calls)
     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
-    assert child.workflow.dsl_version == 44 and executor.calls == calls and result.to_dict() == before
+    assert child.workflow.dsl_version == 45 and executor.calls == calls and result.to_dict() == before
     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
     assert all("taxon" not in str(params) for _, params in executor.calls)
 
@@ -293,10 +293,10 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
 def test_bounded_and_audited_unbounded_native_taxon_plan_with_local_verification(graph):
     condition = f'classification@{BHRF}:alerce.best.taxon = "tde"'
     executor = Executor()
-    source = 'objects from ztf via alerce\ninside (10, 20, 5arcsec)\nwhere ' + condition
+    source = 'objects from ztf via alerce\ninside (10, 20, 5arcsec)\nwith classification where ' + condition
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
-    validation = validate_dsl('objects from ztf via alerce\nwhere ' + condition, graph=graph, continue_from=None)
+    validation = validate_dsl('objects from ztf via alerce\nwith classification where ' + condition, graph=graph, continue_from=None)
     assert validation.is_runnable, validation
     assert [step.op for step in validation.compilation.workflow.steps] == ["semantic_search", "get_classification", "filter"]
     assert validation.plan.steps[0].endpoint_plans[0].predicate_realization.params == {
@@ -438,7 +438,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
 
 def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
-    assert WorkflowIR(steps=steps).dsl_version == 44
+    assert WorkflowIR(steps=steps).dsl_version == 45
     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
         WorkflowIR.model_validate(raw)

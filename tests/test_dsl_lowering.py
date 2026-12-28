@@ -245,8 +245,8 @@ latest 100
 def test_inside_lowers_to_summary_cone_search_with_selection_and_radius_conversion():
     compilation = _lower(
         """objects from lsst via fink
-latest 25
 inside (34, 33, 0.5deg)
+latest 25
 """
     )
 
@@ -307,7 +307,7 @@ def test_general_where_is_candidate_search_predicate_not_filter_step():
 
 
 @pytest.mark.parametrize("production_ontology", [False, True])
-def test_scoped_classification_predicate_implies_search_condition_and_requirement(production_ontology):
+def test_scoped_classification_preserves_retrieval_and_condition_stage(production_ontology):
     from alertissimo.data_layer.semantic_model import SemanticPathModel
     paths = SemanticPathModel.from_ontology() if production_ontology else _FakeSemanticPaths()
     compilation = lower_surface(parse_surface_script(
@@ -319,13 +319,16 @@ def test_scoped_classification_predicate_implies_search_condition_and_requiremen
     assert [type(step) for step in compilation.workflow.steps] == [
         SemanticSearchStep,
         GetClassificationStep,
+        FilterStep,
     ]
     search = compilation.workflow.steps[0]
     assert search.criteria == {}
-    assert isinstance(search.predicate, BooleanPredicate)
-    assert search.predicate.operator == "and"
+    assert search.predicate is None
+    condition = compilation.workflow.steps[-1].predicate
+    assert isinstance(condition, BooleanPredicate)
+    assert condition.operator == "and"
     _assert_reference_literal(
-        search.predicate.operands[0],
+        condition.operands[0],
         semantic_type="classification",
         field_path="best.class",
         operator="=",
@@ -334,7 +337,7 @@ def test_scoped_classification_predicate_implies_search_condition_and_requiremen
         channel="alerce",
     )
     _assert_reference_literal(
-        search.predicate.operands[1],
+        condition.operands[1],
         semantic_type="classification",
         field_path="best.probability",
         operator=">=",
@@ -349,17 +352,17 @@ def test_scoped_classification_predicate_implies_search_condition_and_requiremen
     ]
 
 
-def test_inline_with_where_has_scoped_search_semantics():
+def test_inline_with_where_has_scoped_filter_semantics():
     compilation = _lower(
         "objects from lsst via alerce\n"
         'with classification from lc_classifier where best.class = "LPV" AND '
         "best.probability >= 0.8\n"
     )
 
-    search = compilation.workflow.steps[0]
-    assert isinstance(search.predicate, BooleanPredicate)
+    condition = compilation.workflow.steps[-1].predicate
+    assert isinstance(condition, BooleanPredicate)
     _assert_reference_literal(
-        search.predicate.operands[0],
+        condition.operands[0],
         semantic_type="classification",
         field_path="best.class",
         operator="=",
@@ -370,21 +373,23 @@ def test_inline_with_where_has_scoped_search_semantics():
     assert compilation.workflow.steps[1].classifier == "lc_classifier"
 
 
-def test_fully_qualified_general_where_implies_classification_requirement():
+def test_fully_qualified_filter_uses_explicit_classification_requirement():
     compilation = _lower(
         "objects from lsst via alerce\n"
-        'where classification@lc_classifier.best.class = "SN" and '
+        "with classification from lc_classifier\n"
+        'filter classification@lc_classifier.best.class = "SN" and '
         "classification@lc_classifier.best.probability >= 0.8\n"
     )
 
     assert [type(step) for step in compilation.workflow.steps] == [
         SemanticSearchStep,
         GetClassificationStep,
+        FilterStep,
     ]
-    search = compilation.workflow.steps[0]
-    assert isinstance(search.predicate, BooleanPredicate)
+    condition = compilation.workflow.steps[-1].predicate
+    assert isinstance(condition, BooleanPredicate)
     _assert_reference_literal(
-        search.predicate.operands[0],
+        condition.operands[0],
         semantic_type="classification",
         field_path="best.class",
         operator="=",
@@ -394,10 +399,10 @@ def test_fully_qualified_general_where_implies_classification_requirement():
     assert compilation.workflow.steps[1].classifier == "lc_classifier"
 
 
-def test_explicit_with_deduplicates_requirement_implied_by_general_where():
+def test_explicit_with_deduplicates_repeating_the_same_product():
     compilation = _lower(
         "objects from lsst via alerce\n"
-        'where classification@lc_classifier.best.class = "SN"\n'
+        'with classification from lc_classifier where best.class = "SN"\n'
         "with classification from lc_classifier\n"
     )
 
@@ -546,6 +551,7 @@ def test_search_selection_classifier_and_predicate_round_trip_through_workflow_u
 
 
 def test_compile_supports_alerce_dynamic_classifier_when_selector_is_registered():
+    from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
         'with classification from lc_classifier where best.class = "SN" AND '
@@ -554,7 +560,7 @@ def test_compile_supports_alerce_dynamic_classifier_when_selector_is_registered(
 
     compilation = compile_surface(
         surface,
-        graph=_alerce_graph(),
+        graph=build_capability_graph(),
         semantic_paths=_FakeSemanticPaths(),
     )
 

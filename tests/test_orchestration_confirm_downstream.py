@@ -22,9 +22,10 @@ with lightcurve via fink
 """
 PREDICATE_DSL = """objects from ztf via alerce
 inside (124.87996115142856, -6.0205001, 1arcsec)
+with classification via fink
+with classification via lasair
+confirm by 2 via fink, lasair where classification.best.class = "SN"
 latest 1
-where classification.best.class = "SN"
-confirm by 2 via fink, lasair
 with lightcurve via fink
 """
 
@@ -185,6 +186,8 @@ def test_adjacent_where_predicate_quorum_propagates_only_when_two_brokers_agree(
         ("fink", "objects"),
         ("lasair", "objects"),
         ("fink", "objects"),
+        ("lasair", "objects"),
+        ("fink", "objects"),
     ]
     assert _summary_ids(finalized.steps[confirm_index]) == {TARGET}
     assert _summary_ids(finalized.steps[downstream_index]) == {TARGET}
@@ -204,6 +207,8 @@ def test_adjacent_where_predicate_disagreement_makes_downstream_get_vacuous():
     assert workflow.steps[confirm_index].predicate is not None
     assert [(broker, endpoint) for broker, _, endpoint, _ in executor.calls] == [
         ("alerce", "query_objects"),
+        ("fink", "objects"),
+        ("lasair", "objects"),
         ("fink", "objects"),
         ("lasair", "objects"),
     ]

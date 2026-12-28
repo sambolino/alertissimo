@@ -82,7 +82,8 @@ def execute_bound_call(
 
 def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
     """Shared accounting hook for Gets, confirmation and discovery follow-ups."""
-    return (isinstance(step, (ConfirmStep, GetStep)) or isinstance(step, MatchStep) and bool(step.sources)
+    return (isinstance(step, (ConfirmStep, GetStep)) or getattr(step, "op", None) == "filter" and bool(step.provider_selection)
+            or isinstance(step, MatchStep) and bool(step.sources)
             or plan.candidate_input_from_plan is not None)
 
 
@@ -112,7 +113,7 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
     )
     try:
         result = execute_bound_call(call, executor, **({"evidence_budget": budget} if budget is not None else {}))
-        if (isinstance(step, SearchStep) and step.provider_selection is not None
+        if (getattr(step, "provider_selection", None) is not None
             and step.provider_selection.kind == "native"):
             result = _native_receipt(step, call, result)
         if automatic:

@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 44
+    assert workflow.dsl_version == 45
     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
     assert isinstance(workflow.steps[-1], GetMeasurementStep)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
@@ -183,7 +183,7 @@ def test_missing_measurement_recipe_names_the_provider_and_never_uses_legacy_out
 
 
 @pytest.mark.parametrize("tail", [
-    "where measurement.quality.real_bogus > 0.5\nwith measurement",
+    "with measurement\nfilter measurement.quality.real_bogus > 0.5",
     "with measurement\nwhere measurement.quality.real_bogus > 0.5",
 ])
 def test_incidental_reference_cannot_discharge_an_explicit_acquisition_requirement(graph, tail):
@@ -261,6 +261,8 @@ def test_measurement_broker_override_binds_the_selected_object_identity(graph):
 def test_measurements_and_series_points_are_not_pooled(graph, collection):
     executor = Executor("lasair", "ztf", summary_only=True)
     source = executor.lookup + "with measurement\n"
+    if collection.startswith("lightcurve"):
+        source += "with lightcurve\n"
     witnessed = execute_dsl(source + f"filter count({collection}) >= 21", graph=graph,
                             executor=executor, continue_from=None)
     assert len(witnessed.portfolios) == 1
@@ -307,29 +309,18 @@ def test_explicit_plural_measurement_retrieval_keeps_required_singular_fanout(gr
     assert [call.params for call in bindings[0].bound_calls] == [{"oid": "A"}, {"oid": "B"}]
 
 
-def test_incidental_measurement_predicates_do_not_add_a_history_step(graph):
-    source = "object ZTF23aamxeqf from ztf via lasair\nwhere measurement.quality.real_bogus > 0.5"
-    # Pure lowering isolates scheduling from capability eligibility.
-    workflow = lower_surface(parse_surface_script(source), graph=graph).workflow
-    assert [step.op for step in workflow.steps] == ["lookup", "filter"]
+@pytest.mark.parametrize("condition", [
+    "measurement.quality.real_bogus > 0.5",
+    "measurement@ztf:lasair.quality.real_bogus > 0.5",
+])
+def test_incidental_measurement_predicates_need_an_explicit_product(graph, condition):
     executor = Executor("lasair", "ztf")
-    executed = execute_dsl(executor.lookup, graph=graph, executor=executor, continue_from=None)
-    assert len(measurements(executed, "lasair", "ztf")) == 21
+    validation = validate_dsl(executor.lookup + "where " + condition, graph=graph, continue_from=None)
+    assert not validation.is_valid and not validation.is_runnable
+    assert "add `with measurement` before this condition" in validation.semantic.errors[0].message
+    result = execute_dsl(executor.lookup, graph=graph, executor=executor, continue_from=None)
+    assert len(measurements(result, "lasair", "ztf")) == 21
     assert len(executor.calls) == 1
-
-
-def test_old_qualified_scalar_where_does_not_require_a_new_measurement_recipe(graph):
-    restricted = replace(graph, recipe_capabilities=tuple(
-        recipe for recipe in graph.recipe_capabilities if recipe.op != "get_measurement"
-    ))
-    executor = Executor("lasair", "ztf")
-    source = executor.lookup + "where measurement@ztf:lasair.quality.real_bogus > 0.5"
-    validation = validate_dsl(source, graph=restricted, continue_from=None)
-    assert validation.is_valid and validation.is_runnable, validation.lowering_error
-    result = execute_dsl(source, graph=restricted, executor=executor, continue_from=None)
-    assert len(result.portfolios) == 1
-    assert len(executor.calls) == 1
-    assert [step.op for step in result.workflow.steps] == ["lookup", "filter"]
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])

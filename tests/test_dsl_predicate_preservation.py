@@ -78,8 +78,8 @@ class ReplayExecutor:
 @pytest.mark.parametrize("tail", [
     'with classification via fink where best.class = "SN candidate"\n',
     'with classification via fink where (best.class = "SN candidate" or best.class = "Kilonova") and exists best.class\n',
-    f"where {CONDITION}\n",
-    f"where {CONDITION}\nwith classification from fink via fink\n",
+    f"with classification via fink\nfilter {CONDITION}\n",
+    f"with classification from fink via fink where {CONDITION}\n",
     f"with classification from fink via fink\nwhere {CONDITION}\n",
 ])
 def test_lookup_conditions_retrieve_then_select_instead_of_disappearing(graph, tail):
@@ -135,14 +135,14 @@ def test_summary_only_lookup_condition_is_not_silently_ignored(graph):
 
 def test_lookup_adjacent_confirmation_keeps_its_proposition_in_confirm():
     workflow = lower_surface(parse_surface_script(
-        LOOKUP + 'where classification.best.class = "SN candidate"\nconfirm by 1 via fink\n'
+        LOOKUP + 'with classification via fink\nconfirm by 1 via fink where classification.best.class = "SN candidate"\n'
     )).workflow
-    assert [step.op for step in workflow.steps] == ["lookup", "confirm"]
-    assert workflow.steps[1].predicate is not None
+    assert [step.op for step in workflow.steps] == ["lookup", "get_classification", "confirm"]
+    assert workflow.steps[2].predicate is not None
 
 
 @pytest.mark.parametrize("clause", [
-    "inside (1, 2, 5arcsec)", "within 7d", "first within 7d", "latest 1",
+    "inside (1, 2, 5arcsec)", "within 7d", "first within 7d",
 ])
 def test_unrepresented_lookup_constraints_fail_before_execution(graph, clause):
     source = LOOKUP + clause + "\n"
@@ -157,22 +157,24 @@ def test_unrepresented_lookup_constraints_fail_before_execution(graph, clause):
 
 @pytest.mark.parametrize("clause", [
     "where summary.detection_count > 2", "inside (1, 2, 5arcsec)",
-    "within 7d", "latest 1",
+    "within 7d",
 ])
 def test_late_candidate_constraints_are_rejected_instead_of_dropped(graph, clause):
     source = CONE + "filter exists summary.identity.object_id\n" + clause + "\n"
-    with pytest.raises(DSLParseError, match="initial candidate pass"):
-        parse_surface_script(source)
+    if clause.startswith("where"):
+        with pytest.raises(DSLParseError, match="where belongs"):
+            parse_surface_script(source)
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     executor = ReplayExecutor()
-    with pytest.raises(DSLParseError, match="initial candidate pass"):
+    error = DSLParseError if clause.startswith("where") else SurfaceLoweringError
+    with pytest.raises(error, match="belongs to"):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == []
 
 
 @pytest.mark.parametrize("clause", [
     "where summary.detection_count > 2", "inside (1, 2, 5arcsec)",
-    "within 7d", "latest 1",
+    "within 7d",
 ])
 def test_direct_surface_input_cannot_bypass_late_constraint_guard(clause):
     base = parse_surface_script(CONE)
@@ -186,24 +188,19 @@ def test_direct_surface_input_cannot_bypass_late_constraint_guard(clause):
     assert caught.value.code == "late_candidate_constraint"
 
 
-@pytest.mark.parametrize("source", [
-    "objects from ztf via lasair\ninside (124.87996115142856, -6.0205001, 5arcsec)\n"
-    "where summary.detection_count >= 5\n",
-])
-def test_unavailable_discovery_material_defers_before_any_provider_call(graph, source):
+def test_missing_discovery_summary_field_has_a_batched_completion_route(graph):
+    source = ("objects from ztf via lasair\ninside (124.87996115142856, -6.0205001, 5arcsec)\n"
+              "where summary.detection_count >= 5\n")
     validation = validate_dsl(source, graph=graph, continue_from=None)
-    assert validation.is_valid and not validation.is_runnable
-    assert "discovery residual requires material unavailable" in str(validation.lowering_error)
-    executor = ReplayExecutor()
-    with pytest.raises(PlanningDeferredError, match="discovery residual requires material unavailable"):
-        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert executor.calls == []
+    assert validation.is_runnable, validation.lowering_error
+    assert [step.op for step in validation.compilation.workflow.steps] == ["cone_search", "get_summary", "filter"]
+    assert [plan.endpoint for plan in validation.plan.steps[1].endpoint_plans] == ["objects"]
 
 
 @pytest.mark.parametrize("tail", [
     'with classification via fink where best.class = "SN candidate"\n',
-    f"where {CONDITION}\n",
-    f"where {CONDITION}\nwith classification via fink\n",
+    f"with classification via fink\nfilter {CONDITION}\n",
+    f"with classification via fink where {CONDITION}\n",
     f"with classification via fink\nwhere {CONDITION}\n",
     'with classification via fink where (best.class = "SN candidate" or best.class = "Kilonova") and exists best.class\n',
 ])
@@ -240,7 +237,7 @@ def test_cross_broker_initial_selection_precedes_later_filter_and_retrieval(grap
 
 
 def test_later_explicit_request_does_not_suppress_initial_evidence_retrieval(graph):
-    source = (CONE + f"where {CONDITION}\n"
+    source = (CONE + f"with classification via fink where {CONDITION}\n"
               + "filter summary.detection_count >= 1\nwith classification from fink via fink\n")
     executor = ReplayExecutor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -281,7 +278,6 @@ def test_admitted_alerce_lsst_time_preserves_the_whole_cross_broker_condition(gr
 
 @pytest.mark.parametrize("source", [
     'objects from ztf via alerce\nwith classification via fink where best.class = "SN candidate"\n',
-    'objects from ztf via alerce\nlatest 10\nwith classification via fink where best.class = "SN candidate"\n',
     f"objects from ztf via alerce\nwithin 7d\nwhere {CONDITION}\nconfirm by 1 via fink\n",
     CONE + f"where {CONDITION}\nconfirm by 1 via fink\n",
 ])
@@ -303,7 +299,7 @@ def test_available_discovery_residual_still_selects_from_real_material(graph):
 
 def test_dynamic_mapped_measurement_fields_remain_admitted(graph):
     source = ('objects from ztf via fink\nwithin 7d\n'
-              'where classification.best.class = "SN candidate" and '
-              'measurement@ztf:fink.photometry.g.psf.mag < 20\n')
+              'with classification where best.class = "SN candidate"\n'
+              'with measurement\nfilter measurement@ztf:fink.photometry.g.psf.mag < 20\n')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error

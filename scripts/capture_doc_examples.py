@@ -256,7 +256,7 @@ def capture_object(capture: Capture, group: str, object_id: str, survey: str) ->
                 f"objects {object_id} from {survey} via {brokers}\nwith crossmatch via {brokers}")
     capture.run(group, "multi_confirm_supernova",
                 f"objects {object_id} from {survey} via {brokers}\n"
-                f"where classification.best.taxon = \"supernova\"\nconfirm by 2")
+                f"with classification via {brokers}\nconfirm by 2 where classification.best.taxon = \"supernova\"")
 
 
 def counterparts(outcome: dict | None, survey: str) -> list[str]:
@@ -299,7 +299,7 @@ def capture_sets(capture: Capture, sets: dict[str, dict[str, str]]) -> dict:
                     f"objects {ids} from {survey} via {brokers}\nwith classification via {brokers}")
         capture.run(group, "multi_confirm_supernova",
                     f"objects {ids} from {survey} via {brokers}\n"
-                    f"where classification.best.taxon = \"supernova\"\nconfirm by 2")
+                    f"with classification via {brokers}\nconfirm by 2 where classification.best.taxon = \"supernova\"")
     info["sets"] = sets
     return info
 

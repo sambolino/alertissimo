@@ -53,7 +53,7 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
         assert "where topic requires monitor batch or monitor live" in str(result.lowering_error)
     workflow = result.compilation.workflow
     discovery, local = workflow.steps
-    assert workflow.dsl_version == 44
+    assert workflow.dsl_version == 45
     assert discovery.provider_selection.model_dump() == {"kind": kind, "text": text}
     assert (discovery.sources[0].broker, discovery.sources[0].origin) == (broker, origin)
     assert discovery.predicate is None
@@ -275,9 +275,9 @@ def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, t
     ('where native "  "', "non-empty"),
     ("where topic '  '", "non-empty"),
     ("where native 'x' or summary.position.ra > 5", "top-level and"),
-    ("filter native 'x'", "only allowed in the initial where"),
-    ('filter native "x"', "only allowed in the initial where"),
-    ('with summary where topic "x"', "only allowed in the initial where"),
+    ("filter native 'x' or summary.position.ra > 5", "top-level and"),
+    ('filter not (native "x")', "top-level and"),
+    ('with summary where topic "x"', "only allowed in a search or filter"),
 ])
 def test_provider_source_scope_is_formally_enforced(clauses, message):
     result = validate_dsl(f"objects from ztf via lasair\n{clauses}", continue_from=None)
@@ -286,7 +286,7 @@ def test_provider_source_scope_is_formally_enforced(clauses, message):
 
 
 @pytest.mark.parametrize("source,code", [
-    ('objects ZTF20aaaaaaa from ztf via lasair\nwhere native "x"', "provider_selection_requires_discovery"),
+    ('objects ZTF20aaaaaaa from ztf via lasair\nwhere native via antares "x"', "unsupported_provider_selection"),
     ('objects from ztf\nwhere native "x"', "unsupported_provider_selection"),
     ('objects from ztf via lasair,antares\nwhere native "x"', "unsupported_provider_selection"),
     ('objects from ztf via fink\nwhere native "x"', "unsupported_provider_selection"),
@@ -310,10 +310,10 @@ def test_topic_delivery_targets_final_result_and_requires_monitor_runner(graph, 
     output = tmp_path / "my watchlist # 1.csv"
     source = (
         'objects from lsst via lasair\n'
+        'where topic "lasair_2MyTopic"\n'
         'notify email to me\n'
         f'export as watchlist-csv to {json.dumps(str(output))}\n'
         'monitor live\n'
-        'where topic "lasair_2MyTopic"\n'
         'with lightcurve\n'
         'filter summary.position.dec < -10'
     )

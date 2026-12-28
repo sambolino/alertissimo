@@ -168,14 +168,12 @@ def test_selection_and_retrieval_are_distinct(graph, empty, selection):
     "where lightcurve.forced_photometry_points exists",
     "filter lightcurve@ztf:alerce.forced_photometry_points exists",
 ])
-def test_no_parent_retrieval_still_names_item_4a(graph, tail):
+def test_missing_parent_retrieval_requires_an_explicit_with(graph, tail):
     executor = Executor()
-    source = executor.lookup + tail
-    result = validate_dsl(source, graph=graph, continue_from=None)
-    assert result.is_valid and not result.is_runnable
-    assert "item 4a" in str(result.lowering_error)
-    pure = lower_surface(parse_surface_script(source), graph=graph).workflow
-    assert not any(isinstance(step, GetLightcurveStep) for step in pure.steps)
+    result = validate_dsl(executor.lookup + tail, graph=graph, continue_from=None)
+    assert not result.is_valid and not result.is_runnable
+    assert "add `with lightcurve` before this condition" in str(result.semantic.errors)
+    assert executor.calls == []
 
 
 @pytest.mark.parametrize("clause", ["where", "filter"])

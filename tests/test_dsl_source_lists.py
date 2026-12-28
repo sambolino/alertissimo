@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
     expected = {(origin, broker) for origin in origins.split(", ")
                 for broker in brokers.split(", ")}
     workflow = validated.compilation.workflow
-    assert workflow.dsl_version == 44
+    assert workflow.dsl_version == 45
     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -170,9 +170,10 @@ def test_default_confirm_is_the_explicit_broker_list_without_producers(graph, or
         (origin, oid) for origin in origins.split(", ")
         for oid in (SHARED, FINK_ONLY, ALERCE_ONLY)}
     # The default attaches the same unqualified headline proposition as explicit via.
-    question = f"object {SHARED} from ztf via fink, alerce\nwhere classification.best.taxon = \"supernova\"\n"
-    implicit_ir = lower_surface(parse_surface_script(question + "confirm by 2")).workflow
-    explicit_ir = lower_surface(parse_surface_script(question + "confirm by 2 via fink, alerce")).workflow
+    question = f"object {SHARED} from ztf via fink, alerce\nwith classification via fink, alerce\n"
+    condition = ' where classification.best.taxon = "supernova"'
+    implicit_ir = lower_surface(parse_surface_script(question + "confirm by 2" + condition)).workflow
+    explicit_ir = lower_surface(parse_surface_script(question + "confirm by 2 via fink, alerce" + condition)).workflow
     assert implicit_ir == explicit_ir
     assert all(ref.producer is None and ref.channel is None
                for ref in iter_semantic_references(implicit_ir.steps[-1].predicate))
@@ -240,7 +241,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
     assert extended.steps[:len(saved.steps)] == saved.steps
     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
         ("fink", None), ("alerce", None)]
-    assert extended.dsl_version == 44
+    assert extended.dsl_version == 45
     # Neither record supplies the other's value to a conjunctive scalar witness.
     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
                            graph=graph, executor=executor, continue_from=first)
@@ -375,13 +376,16 @@ class EvidenceExecutor(Executor):
 @pytest.mark.parametrize("confirm,expected", [
     ("", {SHARED, FINK_ONLY, ALERCE_ONLY}), ("confirm by 2", {SHARED}),
 ])
-def test_bounded_initial_taxon_evidence_is_scheduled_per_discovery_pair(graph, confirm, expected):
+def test_bounded_explicit_taxon_evidence_is_scheduled_per_discovery_pair(graph, confirm, expected):
+    condition = 'classification.best.taxon = "supernova"'
     source = ('objects from ztf via fink, alerce\n' + CONE
-              + 'where classification.best.taxon = "supernova"\n' + confirm)
+              + 'with classification via fink, alerce\nfilter ' + condition + '\n')
     for broker in ("fink", "alerce"):
-        alone = validate_dsl(source.replace("fink, alerce", broker).replace("confirm by 2", ""),
+        alone = validate_dsl(source.replace("fink, alerce", broker),
                              graph=graph, continue_from=None)
         assert alone.is_runnable, alone
+    if confirm:
+        source += confirm + " where " + condition
     executor = EvidenceExecutor()
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation
@@ -389,10 +393,9 @@ def test_bounded_initial_taxon_evidence_is_scheduled_per_discovery_pair(graph, c
     assert identities(result.portfolios) == {("ztf", oid) for oid in expected}
     assert {(p.broker, p.origin) for p in result.run.steps[0].endpoint_plans} == {
         ("fink", "ztf"), ("alerce", "ztf")}
-    automatic = [step for step in result.workflow.steps if getattr(step, "evidence_for", None) is not None]
-    assert {source.broker for step in automatic for source in step.sources} == {"fink", "alerce"}
-    assert len({step.evidence_for for step in automatic}) == 1
-    assert result.workflow.steps[automatic[0].evidence_for].op == "filter"
+    classification = [step for step in result.workflow.steps if step.op == "get_classification"]
+    assert {source.broker for step in classification for source in step.sources} == {"fink", "alerce"}
+    assert all(step.evidence_for is None for step in classification)
     # A source-specific discovery response cannot cover the union population.
     fink = [params for broker, _, endpoint, params in executor.calls
             if broker == "fink" and endpoint == "objects"]
@@ -413,7 +416,7 @@ def test_bounded_initial_taxon_evidence_is_scheduled_per_discovery_pair(graph, c
 
 def test_initial_collection_across_two_pairs_uses_qualified_products(graph):
     source = ('objects from ztf via fink, alerce\n' + CONE
-              + 'where count(lightcurve@ztf:fink.points) >= 1 '
+              + 'with lightcurve via fink\nwith lightcurve via alerce\nfilter count(lightcurve@ztf:fink.points) >= 1 '
                 'and count(lightcurve@ztf:alerce.points) >= 1')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation
@@ -429,7 +432,7 @@ def test_unplannable_initial_evidence_pair_keeps_its_own_error(graph):
         replace(recipe, calls=tuple(replace(call, params=()) for call in recipe.calls))
         if (recipe.op, recipe.broker, recipe.origin) == ("cone_search", "fink", "ztf")
         else recipe for recipe in graph.recipe_capabilities))
-    question = CONE + 'where classification.best.taxon = "supernova"'
+    question = CONE + 'with classification where classification.best.taxon = "supernova"'
     good = validate_dsl("objects from ztf via alerce\n" + question, graph=missing, continue_from=None)
     assert good.is_runnable, good
     for brokers in ("fink", "fink, alerce"):
@@ -468,7 +471,7 @@ def test_found_by_ignores_later_lightcurve_and_confirmation_calls(graph):
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 def test_empty_headline_taxon_is_plannable_with_an_unknown_warning(graph, origin):
     validation = validate_dsl(f'object {SHARED} from {origin} via antares\n'
-                              'where classification.best.taxon = "supernova"',
+                              'with classification where classification.best.taxon = "supernova"',
                               graph=graph, continue_from=None)
     assert validation.is_runnable, validation
     assert any(f"antares/{origin}" in warning and "always unknown" in warning
@@ -481,7 +484,7 @@ def test_continuation_preserves_headline_warning_without_reloading_policy(graph,
     from alertissimo.orchestration.planner import plan_workflow
 
     validation = validate_dsl(f'object {SHARED} from ztf via antares\n'
-                              'where classification.best.taxon = "supernova"',
+                              'with classification where classification.best.taxon = "supernova"',
                               graph=graph, continue_from=None)
     assert validation.is_runnable, validation
     workflow = validation.compilation.workflow
@@ -504,7 +507,7 @@ def test_continuation_warns_for_new_classification_acquisition(graph):
 
     prior = validate_dsl(f"object {SHARED} from ztf via fink", graph=graph, continue_from=None)
     question = validate_dsl(f'object {SHARED} from ztf via antares\n'
-                            'where classification.best.taxon = "supernova"',
+                            'with classification where classification.best.taxon = "supernova"',
                             graph=graph, continue_from=None)
     assert prior.is_runnable and question.is_runnable
     continued = prior.compilation.workflow.model_copy(update={"steps": [
@@ -523,13 +526,11 @@ def test_independently_supported_native_narrowing_survives_multi_pair_round_trip
 
     condition = ('classification@lc_classifier:alerce.best.class = "SNIa" '
                  'and classification@fink:fink.best.class = "SN candidate"')
-    for brokers in ("fink", "alerce", "fink, alerce"):
-        validation = validate_dsl(f"objects from ztf via {brokers}\nwhere {condition}",
-                                  graph=graph, continue_from=None)
-        assert validation.is_runnable, validation
-    saved = WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
+    _, _, saved_compilation = legacy_classification_program(graph, "fink, alerce", condition, cone="")
+    original = plan_workflow(saved_compilation.workflow, graph)
+    saved = WorkflowIR.model_validate_json(saved_compilation.workflow.model_dump_json())
     replay = plan_workflow(saved, graph)
-    assert replay.steps[0].endpoint_plans == validation.plan.steps[0].endpoint_plans
+    assert replay.steps[0].endpoint_plans == original.steps[0].endpoint_plans
     assert {plan.broker for plan in replay.steps[0].endpoint_plans} == {"fink", "alerce"}
     assert all(plan.predicate_realization.params for plan in replay.steps[0].endpoint_plans)
     # An unrelated later Filter must never waive the stored Search condition.
@@ -541,20 +542,57 @@ def test_independently_supported_native_narrowing_survives_multi_pair_round_trip
         plan_workflow(WorkflowIR(steps=steps), graph)
 
 
-def test_initial_evidence_is_proved_for_each_origin_and_broker(graph):
-    condition = CONE + 'where classification.best.taxon = "supernova"'
-    for origin in ("ztf", "lsst"):
-        for broker in ("fink", "alerce"):
-            one = validate_dsl(f"objects from {origin} via {broker}\n" + condition,
-                               graph=graph, continue_from=None)
-            assert one.is_runnable, one
-    validation = validate_dsl("objects from lsst, ztf via fink, alerce\n" + condition,
-                              graph=graph, continue_from=None)
-    assert validation.is_runnable, validation
-    automatic = [step for step in validation.compilation.workflow.steps
-                 if getattr(step, "evidence_for", None) is not None]
-    assert {(source.origin, source.broker) for step in automatic for source in step.sources} == {
-        (origin, broker) for origin in ("lsst", "ztf") for broker in ("fink", "alerce")}
+def test_explicit_taxon_retrieval_is_proved_for_each_origin_and_broker(graph):
+    for origins in ("ztf", "lsst", "lsst, ztf"):
+        validation = validate_dsl(
+            f"objects from {origins} via fink, alerce\n" + CONE
+            + 'with classification via fink, alerce\nfilter classification.best.taxon = "supernova"',
+            graph=graph, continue_from=None,
+        )
+        assert validation.is_runnable, validation
+        classification = [step for step in validation.compilation.workflow.steps if step.op == "get_classification"]
+        assert {(source.origin, source.broker) for step in classification for source in step.sources} == {
+            (origin, broker) for origin in origins.split(", ") for broker in ("fink", "alerce")
+        }
+
+
+def legacy_classification_program(graph, brokers, condition, *, confirm=False, cone=CONE, version=44):
+    """Build a saved pre-v45 workflow to exercise its receipt contract."""
+    from alertissimo.dsl.lowering import _initial_evidence_candidate
+    from alertissimo.orchestration.ir import ConfirmStep, FilterStep, GetClassificationStep
+
+    source = (f"objects from ztf via {brokers}\n" + cone
+              + f"with classification via {brokers}\nfilter {condition}")
+    if confirm:
+        source += f"\nconfirm by 2 where {condition}"
+    surface = parse_surface_script(source)
+    compiled = lower_surface(surface, graph=graph)
+    steps = list(compiled.workflow.steps)
+    index = next(i for i, step in enumerate(steps) if isinstance(step, FilterStep))
+    predicate = steps[index].predicate
+    steps[0] = _initial_evidence_candidate(steps[0], predicate, graph)
+    for i, step in enumerate(steps[1:index], 1):
+        if isinstance(step, GetClassificationStep):
+            steps[i] = step.model_copy(update={"evidence_for": index})
+    if confirm:
+        assert isinstance(steps[-1], ConfirmStep)
+        steps[-1] = steps[-1].model_copy(update={"predicate": predicate})
+    workflow = WorkflowIR(steps=steps, dsl_version=version)
+    return source, surface, compiled.model_copy(update={"workflow": workflow})
+
+
+def execute_saved_workflow(source, surface, compiled, graph, executor):
+    from alertissimo.api import DSLExecutionResult
+    from alertissimo.data_layer.execution import EndpointRegistry
+    from alertissimo.orchestration.local_semantics import finalize_local_semantics
+    from alertissimo.orchestration.pipeline import execute_staged_workflow_run
+    from alertissimo.orchestration.planner import plan_workflow
+
+    registry = EndpointRegistry()
+    plan = plan_workflow(compiled.workflow, graph, policy=getattr(executor, "policy", None))
+    staged = execute_staged_workflow_run(plan, registry, executor, graph=graph)
+    return DSLExecutionResult(source=source, surface=surface, compilation=compiled,
+                              staged=staged, result=finalize_local_semantics(staged.normalized))
 
 
 def _exact_alerce_classes(graph):
@@ -578,12 +616,11 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
 
     effective = _exact_alerce_classes(graph) if case == "exact" else graph
     brokers = "alerce, fink" if case == "budget" else "fink, alerce"
-    source = (f"objects from ztf via {brokers}\n" + CONE
-              + 'where classification.best.taxon = "supernova"\nconfirm by 2')
+    program = legacy_classification_program(effective, brokers, 'classification.best.taxon = "supernova"', confirm=True)
     executor = EvidenceExecutor()
     if case == "budget":
         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
-    result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+    result = execute_saved_workflow(*program, effective, executor)
     assert result.workflow.dsl_version == 44
     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
     assert refs
@@ -630,21 +667,15 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
 
 
 def test_version_eight_run_loads_and_continues_without_new_plan_fields(graph):
-    from alertissimo.api import DSLExecutionResult
-    from alertissimo.orchestration.pipeline import execute_staged_workflow_run
-    from alertissimo.orchestration.planner import plan_workflow
-    from alertissimo.data_layer.execution import EndpointRegistry
-    source = 'objects from ztf via fink, alerce\n' + CONE + 'where classification.best.taxon = "supernova"\nconfirm by 2'
-    validation = validate_dsl(source, graph=graph, continue_from=None)
-    old = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 8})
-    plan = plan_workflow(old, graph)
+    program = legacy_classification_program(graph, "fink, alerce", 'classification.best.taxon = "supernova"',
+                                            confirm=True, version=8)
+    old = program[2].workflow
+    executor = EvidenceExecutor()
+    parent = execute_saved_workflow(*program, graph, executor)
+    plan = parent.run
     assert all(not item.discovery_evidence_from for step in plan.steps for item in step.endpoint_plans)
     assert "discovery_evidence_from" not in plan.model_dump_json()
     assert WorkflowRun.model_validate_json(plan.model_dump_json()) == plan
-    executor = EvidenceExecutor()
-    staged = execute_staged_workflow_run(plan, EndpointRegistry(), executor, graph=graph)
-    parent = DSLExecutionResult(source=source, surface=parse_surface_script(source),
-        compilation=validation.compilation.model_copy(update={"workflow": old}), staged=staged, result=staged.normalized)
     snapshot, calls = parent.to_dict(), deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
     assert child.workflow.dsl_version == 8
@@ -654,8 +685,10 @@ def test_version_eight_run_loads_and_continues_without_new_plan_fields(graph):
 
 def test_discovery_evidence_reference_model_validation(graph, monkeypatch):
     from alertissimo.orchestration.runtime import EndpointPlanRef
-    source = 'objects from ztf via fink, alerce\n' + CONE + 'where classification.best.taxon = "supernova"\nconfirm by 2'
-    raw = validate_dsl(source, graph=graph, continue_from=None).plan.model_dump()
+    from alertissimo.orchestration.planner import plan_workflow
+    _, _, compilation = legacy_classification_program(graph, "fink, alerce", 'classification.best.taxon = "supernova"',
+                                                       confirm=True)
+    raw = plan_workflow(compilation.workflow, graph).model_dump()
     owner_index, plan_index = next((index, position) for index, step in enumerate(raw["steps"])
                                  for position, plan in enumerate(step["endpoint_plans"]) if plan.get("discovery_evidence_from"))
     assert WorkflowRun.model_validate(raw)
@@ -732,8 +765,8 @@ def test_exact_absence_needs_exhaustion_and_native_time_proof(graph):
     from alertissimo.orchestration.ir import TimeContext
     from alertissimo.orchestration.runtime import StepRunState
     effective = _exact_alerce_classes(graph)
-    source = 'objects from ztf via fink, alerce\n' + CONE + 'where classification.best.taxon = "supernova"'
-    result = execute_dsl(source, graph=effective, executor=EvidenceExecutor(), continue_from=None)
+    program = legacy_classification_program(effective, "fink, alerce", 'classification.best.taxon = "supernova"')
+    result = execute_saved_workflow(*program, effective, EvidenceExecutor())
     index = next(index for index, step in enumerate(result.workflow.steps)
                  if step.op == "get_classification" and step.sources[0].broker == "alerce")
     plan = result.run.steps[index].endpoint_plans[0]
@@ -765,9 +798,9 @@ def test_exact_absence_needs_exhaustion_and_native_time_proof(graph):
     ("fink, alerce", 'classification.best.taxon = "supernova" and summary.detection_count >= 0', False),
 ])
 def test_discovery_absence_shortcut_is_scoped_to_multi_broker_headline_equality(graph, brokers, question, shortcut):
-    result = validate_dsl(f"objects from ztf via {brokers}\n" + CONE + "where " + question,
-                          graph=graph, continue_from=None)
-    assert result.is_runnable, result
-    references = [plan.discovery_evidence_from for owner in result.plan.steps for plan in owner.endpoint_plans
+    from alertissimo.orchestration.planner import plan_workflow
+    _, _, compilation = legacy_classification_program(graph, brokers, question)
+    run = plan_workflow(compilation.workflow, graph)
+    references = [plan.discovery_evidence_from for owner in run.steps for plan in owner.endpoint_plans
                   if plan.discovery_evidence_from]
     assert bool(references) is shortcut

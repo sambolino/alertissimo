@@ -75,7 +75,7 @@ def test_dry_run_one_off_writes_one_capped_digest_and_preserves_result(
     monkeypatch.setattr(api.smtplib, "SMTP_SSL", forbidden)
     source = (f"objects {','.join(IDS)} from ztf via alerce\n"
               'notify email to me\nnotify email to "other@example.org"\n'
-              "where summary.position.ra > 0\norder by summary.position.ra desc")
+              "filter summary.position.ra > 0\norder by summary.position.ra desc")
     provider = Broker()
     result = api.execute_dsl(source, name="Transient search", executor=provider, graph=graph,
                              continue_from=None, dry_run=True, email_directory=tmp_path)

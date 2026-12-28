@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
 from alertissimo.orchestration.derivation import derive_step_portfolios
-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, ExportStep, MatchStep, LightcurveStep, NotifyStep
+from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, ExportStep, FilterStep, MatchStep, LightcurveStep, NotifyStep
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import (
     StepPortfolioResult,
@@ -15,6 +15,7 @@ from alertissimo.orchestration.normalization import (
 )
 from alertissimo.orchestration.runtime import StepRunState
 from alertissimo.orchestration.normalization.selection import apply_deferred_search_selection
+from alertissimo.orchestration.normalization.normalize import native_filter_view
 
 
 class LocalSemanticExecutionError(ValueError):
@@ -210,6 +211,15 @@ def finalize_local_semantics(
 
         if isinstance(step, MatchStep) and step.sources and steps[step_index].materialized_portfolios is not None:
             continue  # Receipt-aware normalization resolves this before downstream Filters.
+
+        if isinstance(step, FilterStep) and step.provider_selection is not None:
+            source = steps[step_run.material_input_from.step_index]
+            own = StepPortfolioResult(step_index=step_index, executions=steps[step_index].executions)
+            steps[step_index] = apply_deferred_search_selection(
+                run.workflow, native_filter_view(source, own),
+                {index: view for index, view in enumerate(steps[:step_index])}, run.steps,
+            )
+            continue
 
         if not isinstance(step, (DeriveStep, MatchStep)):
             _rematerialize_provider_step(

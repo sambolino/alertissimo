@@ -29,6 +29,7 @@ from alertissimo.orchestration.normalization.normalize import (
     _component_empty_evidence, _detection_collection_evidence, filter_execution_groups,
     _initial_evidence_availability, _prune_unavailable_evidence, _record_execution_ids,
     _retrieval_positions,
+    native_filter_view, summary_completion_execution_ids, summary_completion_ids,
 )
 from alertissimo.orchestration.confirmation.confirm import (
     confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
@@ -273,7 +274,7 @@ def _filter_view(
     step_index: int,
     source: StepPortfolioResult,
     *, diagnostics: list[str] | None = None,
-    collection_evidence=None, graph=None, record_execution_ids=None,
+    collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(),
 ) -> StepPortfolioResult:
     if step.predicate is None:
         if step.criteria:
@@ -285,7 +286,7 @@ def _filter_view(
     else:
         materialized = prune_portfolios(source.portfolios, step.predicate, diagnostics=diagnostics,
                                        collection_evidence=collection_evidence, graph=graph,
-                                       record_execution_ids=record_execution_ids)
+                                       record_execution_ids=record_execution_ids, summary_evidence=summary_evidence)
         executions = filter_execution_groups(source, step.predicate, materialized)
     return StepPortfolioResult(
         step_index=step_index,
@@ -597,7 +598,7 @@ def execute_staged_workflow_run(
                 ) from error
             continue
 
-        if isinstance(step, FilterStep):
+        if isinstance(step, FilterStep) and step.provider_selection is None:
             diagnostics: list[str] = []
             binding = StepBindingResult(step_index=step_index, bound_calls=())
             bindings.append(binding)
@@ -627,6 +628,7 @@ def execute_staged_workflow_run(
                     ))
                     view = _filter_view(step, step_index, source_view, diagnostics=diagnostics,
                                         collection_evidence=evidence, graph=graph,
+                                        summary_evidence=summary_completion_execution_ids(run.workflow, step_results, step_index),
                                         record_execution_ids=(_record_execution_ids(normalized_execution_cache)
                                             if contains_collection_predicate(step.predicate) else None))
                     view = apply_deferred_search_selection(
@@ -721,6 +723,10 @@ def execute_staged_workflow_run(
                     view = apply_deferred_search_selection(
                         run.workflow, view, candidate_views_by_step, updated_run.steps,
                     )
+                elif isinstance(step, FilterStep):
+                    view = apply_deferred_search_selection(
+                        run.workflow, view, candidate_views_by_step, updated_run.steps,
+                    )
                 candidate_views_by_step[step_index] = view
                 candidate_ids_by_origin_by_step[step_index] = (
                     _candidate_ids_by_origin_from_view(view)
@@ -751,6 +757,10 @@ def execute_staged_workflow_run(
                         f"{reference.step_index} for step_index {step_index}"
                     ) from error
                 candidate_ids = candidate_ids_by_origin.get(plan.origin, ())
+                if getattr(step, "op", None) == "get_summary" and step.evidence_for is not None and graph is not None:
+                    material = candidate_views_by_step[original_step_run.material_input_from.step_index]
+                    missing = summary_completion_ids(step, plan, material, graph)
+                    candidate_ids = tuple(oid for oid in candidate_ids if oid in missing)
                 if not candidate_ids:
                     vacuous_plan_indexes.append(plan_index)
                     continue
@@ -955,7 +965,7 @@ def execute_staged_workflow_run(
             try:
                 unavailable, messages = _initial_evidence_availability(step, receipt, tuple(executions), source, registry,
                     run=updated_run, earlier=candidate_views_by_step, results=step_results,
-                    allow_all_unknown=_walk_root is not None)
+                    allow_all_unknown=_walk_root is not None, graph=graph)
                 warnings.extend(messages)
             except Exception as error:
                 failed = original_step_run.model_copy(update={"state": StepRunState.FAILED, "error": _error_description(error)})
@@ -997,7 +1007,7 @@ def execute_staged_workflow_run(
             view = _candidate_view_from_step(
                 succeeded,
                 result,
-                material_source=material_source,
+                material_source=None if isinstance(step, FilterStep) else material_source,
                 normalized_execution_cache=normalized_execution_cache,
                 graph=graph,
                 checked_evidence=checked_evidence,
@@ -1010,6 +1020,9 @@ def execute_staged_workflow_run(
             view = apply_classification_selection(step, view)
             view = apply_cone_separation(step, apply_time_selection(step, succeeded, view))
             view = apply_search_selection(step, view, succeeded)
+            if isinstance(step, FilterStep):
+                view = native_filter_view(material_source, view)
+                view = apply_deferred_search_selection(run.workflow, view, candidate_views_by_step, updated_run.steps)
             if isinstance(step, ConfirmStep):
                 source_reference = succeeded.material_input_from
                 if source_reference is None:

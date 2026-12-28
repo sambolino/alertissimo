@@ -21,7 +21,7 @@ inside ({RA}, {DEC}, {RADIUS_ARCSEC}arcsec)
 with lightcurve via fink
 """
 
-SECOND_PASS = """filter measurement@ztf:fink.quality.real_bogus >= 0.8
+SECOND_PASS = """filter any lightcurve@ztf:fink.points.quality.real_bogus >= 0.8
 with lightcurve via lasair
 """
 
