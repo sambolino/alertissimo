@@ -726,7 +726,8 @@ def population_route_note(item, peers, step):
         "required physical parameters" in reason or "no compatible registered endpoint" in reason
     ):
         reason = "no search by time window alone"
-    return f"{source.broker}/{source.origin}: {reason}; objects found through {", ".join(dict.fromkeys(peers))}"
+    brokers = ", ".join(dict.fromkeys(peers))
+    return f"{source.broker}/{source.origin}: {reason}; objects found through {brokers}"
 
 
 def initial_discovery_steps(workflow, graph):
