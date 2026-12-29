@@ -37,7 +37,8 @@ from alertissimo.orchestration.confirmation.capability import (
     confirmation_endpoints, classifier_voice_error, reviewed_classifier_voice, voice_predicate,
 )
 from alertissimo.data_layer.runtime.classification_headline import (
-    output_taxon_input, classification_material_available, classification_derived_reference,
+    HeadlinePolicyError, output_taxon_input, classification_material_available, classification_derived_reference,
+    load_policy,
 )
 from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
 from alertissimo.orchestration.ir.predicates import (
@@ -722,13 +723,35 @@ def alternative_discovery_sources(item, supported):
                  if other.source.origin == item.source.origin and other.source.broker != item.source.broker)
 
 
+def _declared_discovery_reason(source, step) -> str | None:
+    """A headline class condition names the provider's declared discovery route (D17)."""
+    where = getattr(step, "where", None)
+    if where is None or not any(
+        reference.semantic_type == "classification" and reference.field_path == "best.taxon"
+        and reference.producer is None and reference.channel in (None, source.broker)
+        for reference in iter_semantic_references(where)
+    ):
+        return None
+    try:
+        route = load_policy(source.broker, source.origin).get("discovery") or {}
+    except HeadlinePolicyError:
+        return None
+    return route.get("reason") if route.get("status") == "none" else None
+
+
 def population_route_note(item, peers, step):
     source = item.source
     reason = item.reason
+    # The declared reason explains a missing class search, not other failures.
+    if not is_cone(step) and any(cause in reason for cause in (
+            "required physical parameters", "taxon discovery", "specialized search populations")):
+        reason = _declared_discovery_reason(source, step) or reason
     if endpoint_time_context(step) is not None and not is_cone(step) and (
         "required physical parameters" in reason or "no compatible registered endpoint" in reason
     ):
         reason = "no search by time window alone"
+    elif endpoint_time_context(step) is None and "requires its matching time_context mode" in reason:
+        reason = "this search needs a time window; add `within …`"
     brokers = ", ".join(dict.fromkeys(peers))
     return f"{source.broker}/{source.origin}: {reason}; objects found through {brokers}"
 

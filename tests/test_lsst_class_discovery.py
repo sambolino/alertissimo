@@ -1,0 +1,188 @@
+"""Audits of the class searches Alertissimo uses for headline taxon discovery (decision D17).
+
+A headline taxon condition reaches a broker's search only where the provider's
+classifier policy declares the route ``exact``: the search selects on the
+classifier and label field the headline reads. These tests replay the stored
+capture of 28-29 December 2026 (scripts/evidence/capture_lsst_class_search.py)
+through Alertissimo's own planning, normalization and headline code.
+"""
+from __future__ import annotations
+
+import json
+from itertools import count
+from pathlib import Path
+
+import pytest
+import yaml
+
+from alertissimo.api import execute_dsl, validate_dsl
+from alertissimo.data_layer.execution import ExecutionResult
+from alertissimo.data_layer.representations import (
+    InternalExecutionId,
+    InternalExecutionProvenance,
+)
+from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+from alertissimo.data_layer.runtime.classification_headline import (
+    HeadlinePolicyError,
+    headline_search_predicate,
+    load_policy,
+    validate_policy,
+)
+from alertissimo.orchestration.normalization import summary_object_identity
+from alertissimo.orchestration.planner import plan_workflow
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "tests/fixtures/lsst_class_discovery"
+ALERCE = json.loads((FIXTURES / "alerce_lsst.json").read_text())
+LASAIR = json.loads((FIXTURES / "lasair_lsst.json").read_text())
+FINK = json.loads((FIXTURES / "fink_lsst_tags.json").read_text())
+HEADLINE = ALERCE["headline_classifier"]
+SUPERNOVA = 'where classification.best.taxon = "supernova"\n'
+
+
+@pytest.fixture(scope="module")
+def graph():
+    return build_capability_graph()
+
+
+class CaptureReplay:
+    """Serve the captured answers; any other request fails the test."""
+
+    def __init__(self):
+        self.calls, self.sequence = [], count()
+
+    def execute(self, broker, origin, endpoint, params=None, headers=None):
+        params = dict(params or {})
+        self.calls.append((broker, endpoint, params))
+        if (broker, endpoint) == ("alerce", "query_objects"):
+            payload = ALERCE["class_search"]["rows"][:int(params.get("page_size", 100))]
+        elif (broker, endpoint) == ("alerce", "query_probabilities"):
+            payload = ALERCE["probabilities"][str(params["oid"])]
+        elif (broker, endpoint) == ("lasair", "query"):
+            payload = LASAIR["rows"][:int(params.get("limit", 100))]
+        elif (broker, endpoint) == ("lasair", "object"):
+            row = next(r for r in LASAIR["rows"] if str(r["diaObjectId"]) == str(params["objectId"]))
+            payload = {"diaObjectId": row["diaObjectId"], "objectData": {},
+                       "lasairData": {"sherlock": {"classification": row["classification"],
+                                                   "classificationReliability": row["classificationReliability"]}}}
+        else:
+            raise AssertionError(f"unexpected request {broker}/{endpoint}")
+        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
+            InternalExecutionId(f"lsst-class-discovery:{next(self.sequence)}"), broker, "lsst", endpoint, params))
+
+
+def _headline_top(rows):
+    top = [r for r in rows if r["classifier_name"] == HEADLINE and r["ranking"] == 1]
+    return top[0]["class_name"] if len(top) == 1 else None
+
+
+def test_every_policy_declares_its_discovery_route():
+    for path in sorted((ROOT / "alertissimo/data_layer/providers").glob("*/*/classifiers.yaml")):
+        broker, origin = path.parts[-3], path.parts[-2]
+        route = load_policy(broker, origin)["discovery"]
+        if route["status"] == "exact":
+            test_file = route["audit"].split("::")[0]
+            assert (ROOT / test_file).is_file(), (broker, origin, route)
+        else:
+            assert route["reason"].strip()
+    bad = dict(load_policy("alerce", "lsst"))
+    for route in ({"status": "maybe"}, {"status": "exact"}, {"status": "none"},
+                  {"status": "none", "reason": "x", "extra": 1}):
+        with pytest.raises(HeadlinePolicyError):
+            validate_policy({**bad, "discovery": route})
+
+
+def test_alerce_lsst_class_search_matches_the_headline(graph):
+    """Exact: the search names the headline classifier and every object it returned is SN on recheck."""
+    rows = ALERCE["class_search"]["rows"]
+    assert ALERCE["class_search"]["params"]["classifier"] == HEADLINE
+    assert {r["classifier_name"] for r in rows} == {HEADLINE}
+    assert {str(r["classifier_version"]) for r in rows} <= {"2.0.2", "202"}
+    assert all(_headline_top(ALERCE["probabilities"][oid]) == "SN" for oid in ALERCE["probabilities"])
+    lastmjd = [r["lastmjd"] for r in rows]
+    assert lastmjd == sorted(lastmjd, reverse=True)
+
+    executor = CaptureReplay()
+    result = execute_dsl("objects from lsst via alerce\n" + SUPERNOVA + "latest 10\n",
+                         graph=graph, executor=executor, continue_from=None)
+    searches = [p for b, e, p in executor.calls if e == "query_objects"]
+    assert len(searches) == 1
+    # Without a rank parameter the search may also return objects where SN is not
+    # the top class; the check against each object's classifier answer drops them.
+    assert {k: searches[0][k] for k in ("classifier", "class_name", "order_by", "order_mode")} == {
+        "classifier": HEADLINE, "class_name": "SN", "order_by": "lastmjd", "order_mode": "DESC"}
+    found = [identity for _, identity in map(summary_object_identity, result.portfolios)]
+    # The walk orders by last detection, newest first, then by object identifier.
+    newest = sorted(rows, key=lambda r: (-r["lastmjd"], int(r["oid"])))[:10]
+    assert sorted(found) == sorted(str(r["oid"]) for r in newest)
+    # The headline is read from each object's classifier answer, not from the listing row.
+    checked = {str(p["oid"]) for b, e, p in executor.calls if e == "query_probabilities"}
+    assert checked == set(found)
+
+
+def test_alerce_lsst_class_search_missed_no_headline_supernova_over_its_span():
+    span = ALERCE["span"]
+    start = span["compared_from"]
+    returned = {str(r["oid"]) for r in span["class_search_rows"] if r["lastmjd"] >= start}
+    headline_sn = {str(r["oid"]) for r in span["listing_sn_rows"]
+                   if r["lastmjd"] >= start and r["classifier_name"] == HEADLINE
+                   and r["ranking"] == 1 and r["class_name"] == "SN"}
+    assert span["objects_listed"] == 8209 and len(headline_sn) == 67
+    assert headline_sn <= returned
+    # Some listing rows carry another classifier; they never count as the headline.
+    assert any(r["classifier_name"] != HEADLINE for r in span["listing_sn_rows"])
+
+
+@pytest.mark.parametrize("origin,recency", [("lsst", "objects.lastDiaSourceMjdTai"), ("ztf", "objects.jdmax")])
+def test_lasair_class_search_reads_the_headline_column(graph, origin, recency):
+    """Exact: the SQL condition is on Sherlock's label, the field Lasair's headline reads."""
+    mappings = yaml.safe_load((ROOT / f"alertissimo/data_layer/providers/lasair/{origin}/mappings.yaml").read_text())
+    assert "query#classification" in mappings["mappings"]["classification@sherlock:lasair.best.class"]
+    window = "within 7d\n" if origin == "ztf" else ""
+    validation = validate_dsl(f"objects from {origin} via lasair\n{window}{SUPERNOVA}latest 20\n",
+                              graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    where = validation.compilation.workflow.steps[0].where
+    taxon = next(item for item in getattr(where, "operands", (where,))
+                 if getattr(getattr(item, "left", None), "field_path", None) == "best.taxon")
+    translated, reason = headline_search_predicate(taxon, broker="lasair", origin=origin, graph=graph)
+    assert reason is None and translated.right.value == "SN" and translated.left.producer is None
+
+
+def test_lasair_lsst_capture_is_newest_first_and_sherlock_agrees(graph):
+    rows = LASAIR["rows"]
+    assert {r["classification"] for r in rows} == {"SN"}
+    times = [r["lastDiaSourceMjdTai"] for r in rows]
+    assert times == sorted(times, reverse=True)
+    assert all(LASAIR["sherlock_lite"][oid]["classifications"][oid][0] == "SN" for oid in LASAIR["sherlock_lite"])
+    assert LASAIR["maxTai_probe"]["status"] != 200 and "maxTai" in LASAIR["maxTai_probe"]["body"]
+    assert LASAIR["ztf_without_window"]["status"] == 504
+
+    executor = CaptureReplay()
+    result = execute_dsl("objects from lsst via lasair\n" + SUPERNOVA + "latest 20\n",
+                         graph=graph, executor=executor, continue_from=None)
+    query = next(p for b, e, p in executor.calls if e == "query")
+    assert 'sherlock_classifications.classification = "SN"' in query["conditions"]
+    assert "ORDER BY objects.lastDiaSourceMjdTai DESC" in query["conditions"]
+    assert len(result.portfolios) == 20
+
+
+def test_fink_tag_capture_documents_a_narrower_selection():
+    summary = FINK["summary"]
+    assert summary["tag_most_likely_sn"]["newest_first"] is True
+    assert summary["tag_most_likely_sn"]["is_negative"] == 0 and summary["tag_most_likely_sn"]["negative_flux"] == 0
+    assert summary["tag_most_likely_sn_before_fix"]["alerts"] == 0
+    assert set(FINK["headline_labels_of_most_likely_sn"].values()) == {11}
+    assert FINK["tags_list"]["most_likely_sn"]["API support"] is True
+
+
+def test_lsst_target_program_finds_with_exact_routes_and_keeps_fink_as_a_voice(graph):
+    source = ("objects from lsst via alerce, fink, lasair\n" + SUPERNOVA + "latest 100\n"
+              'confirm by 2 where classification.best.taxon = "supernova"\n')
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    run = plan_workflow(validation.compilation.workflow, graph)
+    assert {plan.broker for plan in run.steps[0].endpoint_plans} == {"alerce", "lasair"}
+    assert any(note.startswith("fink/lsst: no search by Fink's classification") and
+               note.endswith("objects found through alerce, lasair") for note in run.plan_warnings)
+    assert {voice.broker for voice in validation.compilation.workflow.steps[-1].voices} == {"alerce", "fink", "lasair"}

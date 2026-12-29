@@ -345,7 +345,8 @@ def test_systemic_initial_outage_fails_before_any_confirmation(graph):
 @pytest.mark.parametrize("source", [
     CONE + "where " + TAXON + "\nconfirm by 1 via unknown_broker\n",
     CONE + "confirm by 1 via fink where count(measurement@ztf:fink) >= 1\n",
-    "objects from lsst via alerce\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
+    # D17: ALeRCE/LSST is an exact route since 29 December; Fink/LSST has none.
+    "objects from lsst via fink\nwhere " + TAXON + "\nconfirm by 1 via alerce\n",
 ])
 def test_unavailable_confirmation_collection_votes_and_unaudited_taxon_make_no_calls(graph, source):
     validation = validate_dsl(source, graph=graph, continue_from=None)

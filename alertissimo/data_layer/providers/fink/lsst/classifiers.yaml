@@ -14,6 +14,7 @@
   "headline": [
     "fink"
   ],
+  "discovery": {"status": "none", "reason": "no search by Fink's classification; Fink's tags are its own selections, not searches by class"},
   "classifiers": [
     {
       "producer": "tns",

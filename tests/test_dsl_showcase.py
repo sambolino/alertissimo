@@ -121,7 +121,7 @@ CASES = (
              'match from ztf via fink on position inside 1arcsec', NoCalls,
              deferred_reason='measurement positions cannot substitute'),
     Showcase('25-unaudited-taxon-discovery', 'objects from ztf via fink\nfetch classification where classification.best.taxon = "supernova"',
-             NoCalls, deferred_reason='no supporter-complete search audit'),
+             NoCalls, deferred_reason='class index covers past alerts'),  # D17 declared reason
     Showcase('26-literal-catalogue-bands', 'objects ZTF20aafqubg from ztf via antares\n'
              'fetch crossmatch from gaia_dr3 via antares\nfetch crossmatch from allwise via antares\n'
              'filter crossmatch@gaia_dr3:antares.photometry.G.mag < 30 AND '

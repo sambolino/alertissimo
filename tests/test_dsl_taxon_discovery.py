@@ -104,7 +104,8 @@ def test_public_taxon_discovery_finds_stamp_fallback_rejects_contradiction_and_d
 
 
 @pytest.mark.parametrize("broker,origin,reason",[
-    ("fink","ztf","historical alerts"),("alerce","lsst","headline classifier versions"),
+    # D17: each route's declared reason; ALeRCE/LSST became exact on 29 December.
+    ("fink","ztf","class index covers past alerts"),("fink","lsst","Fink's tags are its own selections"),
 ])
 def test_unaudited_routes_rejected_with_their_audit_reason(graph,broker,origin,reason):
     result=validate_dsl(f'objects from {origin} via {broker}\nfetch classification where classification.best.taxon = "supernova"',graph=graph,continue_from=None)

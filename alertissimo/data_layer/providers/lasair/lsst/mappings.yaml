@@ -611,12 +611,15 @@ mappings:
   - object#lasairData.sherlock.classification
   - sherlock_position_classifications#_value.0
   - sherlock_object_classifications#_value.0
+  - query#classification
   classification@sherlock:lasair.best.score:
   - object#lasairData.sherlock.classificationReliability
+  - query#classificationReliability
   classification@sherlock:lasair.best.description:
   - object#lasairData.sherlock.description
   - sherlock_position_classifications#_value.1
   - sherlock_object_classifications#_value.1
+  - query#description
   crossmatch@{producer}:lasair.identity.object_id:
   - object#lasairData.sherlock.catalogue_object_id
   - sherlock_position_crossmatches#catalogue_object_id
@@ -895,6 +898,9 @@ transforms:
       type: boolean_not
   classification@sherlock:lasair.best.score:
     object#lasairData.sherlock.classificationReliability:
+      type: to_float
+      skip_null: true
+    query#classificationReliability:
       type: to_float
       skip_null: true
   crossmatch@{producer}:lasair.identity.object_id:

@@ -366,6 +366,9 @@ producers:
   stamp_classifier_rubin_beta_20260421:
     references:
     - stamp_classifier_rubin_beta_20260421
+  stamp_sn_offnuclear_rubin_beta:
+    references:
+    - stamp_sn_offnuclear_rubin_beta
   superluminous:
     references:
     - superluminous
@@ -1247,6 +1250,12 @@ references:
     citation_page: https://alerce.online/
     bibtex:
       title: ALeRCE Rubin stamp classifier beta 20260421
+  stamp_sn_offnuclear_rubin_beta:
+    text: ALeRCE Rubin stamp model for supernovae away from a galaxy nucleus, beta, version 1. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE Rubin stamp SN off-nuclear classifier beta
   steer2017nedd:
     text: 'Steer et al. (2017). Redshift-independent distances in the NASA/IPAC Extragalactic Database: Methodology,
       content, and use of NED-D. The Astronomical Journal.'
