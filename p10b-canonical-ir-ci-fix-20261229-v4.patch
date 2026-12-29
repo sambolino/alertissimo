@@ -1,0 +1,271 @@
+diff --git a/tests/stored_ir_fixtures.py b/tests/stored_ir_fixtures.py
+index b977c85..6e488e3 100644
+--- a/tests/stored_ir_fixtures.py
++++ b/tests/stored_ir_fixtures.py
+@@ -15,6 +15,19 @@ def stored_sql(**fields):
+     return _population("sql_query", fields)
+ 
+ 
++def stored_match(*, candidate_origins=("lsst", "ztf"), method=None, **params):
++    """Load a positional match together with its historical candidate population."""
++    origins = list(candidate_origins)
++    return WorkflowIR.model_validate({
++        "dsl_version": 45,
++        "steps": [
++            {"op": "semantic_search", "semantic_type": "summary",
++             "sources": [{"origin": origin} for origin in origins]},
++            {"op": "match", "method": method, "params": {"candidate_origins": origins, **params}},
++        ],
++    }).steps[-1]
++
++
+ def stored_time_context(**fields):
+     return fields
+ 
+diff --git a/tests/test_orchestration_match_harmonization.py b/tests/test_orchestration_match_harmonization.py
+index 2ba9c13..b7001ea 100644
+--- a/tests/test_orchestration_match_harmonization.py
++++ b/tests/test_orchestration_match_harmonization.py
+@@ -8,7 +8,7 @@ from alertissimo.data_layer.representations import (
+     Portfolio,
+     SemanticRecord,
+ )
+-from alertissimo.orchestration.ir import MatchStep
++from stored_ir_fixtures import stored_match
+ from alertissimo.orchestration.matching import match_step_portfolios
+ from alertissimo.orchestration.normalization import (
+     ExecutionPortfolioResult,
+@@ -104,12 +104,7 @@ def test_same_ztf_object_from_two_brokers_harmonizes_before_lsst_ztf_matching():
+     assert not ztf_before.edges
+ 
+     matched = match_step_portfolios(
+-        MatchStep(
+-            params={
+-                "candidate_origins": ["lsst", "ztf"],
+-                "predicate": "position inside 1arcsec",
+-            }
+-        ),
++        stored_match(predicate="position inside 1arcsec"),
+         source,
+         step_index=1,
+     )
+diff --git a/tests/test_orchestration_match_vocabulary.py b/tests/test_orchestration_match_vocabulary.py
+index 08e804f..f780dbe 100644
+--- a/tests/test_orchestration_match_vocabulary.py
++++ b/tests/test_orchestration_match_vocabulary.py
+@@ -1,21 +1,9 @@
+ import pytest
++from pydantic import ValidationError
+ 
+-from alertissimo.orchestration.ir import MatchStep
+-from alertissimo.orchestration.matching import UnsupportedMatchError, match_step_portfolios
+-from alertissimo.orchestration.normalization import StepPortfolioResult
++from stored_ir_fixtures import stored_match
+ 
+ 
+-def test_positional_match_does_not_reuse_temporal_within_keyword():
+-    step = MatchStep(
+-        params={
+-            "candidate_origins": ["lsst", "ztf"],
+-            "predicate": "position within 1arcsec",
+-        }
+-    )
+-
+-    with pytest.raises(UnsupportedMatchError, match="position inside <angle>"):
+-        match_step_portfolios(
+-            step,
+-            StepPortfolioResult(step_index=0, executions=()),
+-            step_index=1,
+-        )
++def test_stored_positional_match_does_not_accept_temporal_within_keyword():
++    with pytest.raises(ValidationError, match="without a positive positional radius"):
++        stored_match(predicate="position within 1arcsec")
+diff --git a/tests/test_orchestration_matching.py b/tests/test_orchestration_matching.py
+index 8388de7..1dd2f8b 100644
+--- a/tests/test_orchestration_matching.py
++++ b/tests/test_orchestration_matching.py
+@@ -1,6 +1,7 @@
+ """Contracts for local positional MatchStep execution over normalized Portfolios."""
+ 
+ import pytest
++from pydantic import ValidationError
+ 
+ from alertissimo.data_layer.representations import (
+     InternalPortfolioId,
+@@ -9,9 +10,9 @@ from alertissimo.data_layer.representations import (
+     SemanticRecord,
+ )
+ from alertissimo.orchestration.ir import MatchStep
++from stored_ir_fixtures import stored_match
+ from alertissimo.orchestration.matching import (
+     MatchInputError,
+-    UnsupportedMatchError,
+     match_step_portfolios,
+ )
+ from alertissimo.orchestration.normalization import (
+@@ -45,13 +46,7 @@ def _view(*portfolios: Portfolio) -> StepPortfolioResult:
+ 
+ 
+ def _step(threshold: float = 1.0) -> MatchStep:
+-    return MatchStep(
+-        method="position",
+-        params={
+-            "candidate_origins": ["lsst", "ztf"],
+-            "max_angular_separation_arcsec": threshold,
+-        },
+-    )
++    return stored_match(method="position", max_angular_separation_arcsec=threshold)
+ 
+ 
+ def test_position_match_emits_symmetric_portfolio_adjacency_with_shared_edge_id():
+@@ -76,15 +71,10 @@ def test_position_match_emits_symmetric_portfolio_adjacency_with_shared_edge_id(
+     assert left_edge.fields["basis"] == "summary.position"
+ 
+ 
+-def test_surface_style_position_predicate_executes_without_a_second_match_model():
++def test_stored_position_predicate_migrates_and_executes():
+     lsst = _portfolio("portfolio:lsst", "lsst", "LSST1", 10.0, 20.0)
+     ztf = _portfolio("portfolio:ztf", "ztf", "ZTF1", 10.0001, 20.0)
+-    step = MatchStep(
+-        params={
+-            "candidate_origins": ["lsst", "ztf"],
+-            "predicate": "position inside 1arcsec",
+-        }
+-    )
++    step = stored_match(predicate="position inside 1arcsec")
+ 
+     matched = match_step_portfolios(step, _view(lsst, ztf), step_index=1)
+ 
+@@ -108,12 +98,7 @@ def test_real_lsst_ztf_object_means_match_inside_one_arcsec():
+         150.1245113142061,
+         0.8775865320436685,
+     )
+-    step = MatchStep(
+-        params={
+-            "candidate_origins": ["lsst", "ztf"],
+-            "predicate": "position inside 1arcsec",
+-        }
+-    )
++    step = stored_match(predicate="position inside 1arcsec")
+ 
+     matched = match_step_portfolios(step, _view(lsst, ztf), step_index=1)
+ 
+@@ -156,13 +141,7 @@ def test_position_match_allows_distinct_object_ids_within_one_origin_when_explic
+     second = _portfolio("portfolio:b", "lsst", "LSST2", 10.00001, 20.0)
+ 
+     matched = match_step_portfolios(
+-        MatchStep(
+-            method="position",
+-            params={
+-                "candidate_origins": ["lsst"],
+-                "max_angular_separation_arcsec": 10.0,
+-            },
+-        ),
++        stored_match(candidate_origins=("lsst",), method="position", max_angular_separation_arcsec=10.0),
+         _view(first, second),
+         step_index=1,
+     )
+@@ -198,39 +177,15 @@ def test_position_match_rejects_ambiguous_object_summary_position():
+         match_step_portfolios(_step(), _view(portfolio, ztf), step_index=1)
+ 
+ 
+-def test_conflicting_structured_and_predicate_thresholds_are_rejected():
+-    lsst = _portfolio("portfolio:lsst", "lsst", "LSST1", 10.0, 20.0)
+-    ztf = _portfolio("portfolio:ztf", "ztf", "ZTF1", 10.0, 20.0)
+-
+-    with pytest.raises(UnsupportedMatchError, match="conflicting"):
+-        match_step_portfolios(
+-            MatchStep(
+-                method="position",
+-                params={
+-                    "candidate_origins": ["lsst", "ztf"],
+-                    "max_angular_separation_arcsec": 1.0,
+-                    "predicate": "position inside 2arcsec",
+-                },
+-            ),
+-            _view(lsst, ztf),
+-            step_index=1,
++def test_migration_rejects_conflicting_structured_and_predicate_thresholds():
++    with pytest.raises(ValidationError, match="conflicting positional radii"):
++        stored_match(
++            method="position",
++            max_angular_separation_arcsec=1.0,
++            predicate="position inside 2arcsec",
+         )
+ 
+ 
+-def test_local_match_refuses_temporal_semantics_without_time_anchors():
+-    lsst = _portfolio("portfolio:lsst", "lsst", "LSST1", 10.0, 20.0)
+-    ztf = _portfolio("portfolio:ztf", "ztf", "ZTF1", 10.0, 20.0)
+-
+-    with pytest.raises(UnsupportedMatchError, match="temporal"):
+-        match_step_portfolios(
+-            MatchStep(
+-                method="position",
+-                params={
+-                    "candidate_origins": ["lsst", "ztf"],
+-                    "max_angular_separation_arcsec": 1.0,
+-                    "max_time_delta": "3d",
+-                },
+-            ),
+-            _view(lsst, ztf),
+-            step_index=1,
+-        )
++def test_migration_refuses_temporal_match_without_time_anchors():
++    with pytest.raises(ValidationError, match="non-positional"):
++        stored_match(method="position", max_angular_separation_arcsec=1.0, max_time_delta="3d")
+diff --git a/tests/test_orchestration_matching_consolidation.py b/tests/test_orchestration_matching_consolidation.py
+index b404f25..1797c72 100644
+--- a/tests/test_orchestration_matching_consolidation.py
++++ b/tests/test_orchestration_matching_consolidation.py
+@@ -6,7 +6,7 @@ from alertissimo.data_layer.representations import (
+     Portfolio,
+     SemanticRecord,
+ )
+-from alertissimo.orchestration.ir import MatchStep
++from stored_ir_fixtures import stored_match
+ from alertissimo.orchestration.matching import match_step_portfolios
+ from alertissimo.orchestration.normalization import ExecutionPortfolioResult, StepPortfolioResult
+ 
+@@ -41,13 +41,7 @@ def test_match_edges_remap_from_execution_local_ids_to_consolidated_semantic_ids
+     )
+ 
+     matched = match_step_portfolios(
+-        MatchStep(
+-            method="position",
+-            params={
+-                "candidate_origins": ["lsst", "ztf"],
+-                "max_angular_separation_arcsec": 1.0,
+-            },
+-        ),
++        stored_match(method="position", max_angular_separation_arcsec=1.0),
+         source,
+         step_index=1,
+     )
+diff --git a/tests/test_orchestration_material_lineage.py b/tests/test_orchestration_material_lineage.py
+index 073a91b..619066f 100644
+--- a/tests/test_orchestration_material_lineage.py
++++ b/tests/test_orchestration_material_lineage.py
+@@ -11,7 +11,7 @@ from alertissimo.data_layer.representations import (
+     Portfolio,
+     SemanticRecord,
+ )
+-from alertissimo.orchestration.ir import MatchStep
++from stored_ir_fixtures import stored_match
+ from alertissimo.orchestration.matching import match_step_portfolios
+ from alertissimo.orchestration.normalization import (
+     ExecutionPortfolioResult,
+@@ -187,12 +187,7 @@ def test_match_can_use_position_inherited_before_immediately_preceding_get():
+     )
+ 
+     matched = match_step_portfolios(
+-        MatchStep(
+-            params={
+-                "candidate_origins": ["lsst", "ztf"],
+-                "predicate": "position inside 1arcsec",
+-            }
+-        ),
++        stored_match(predicate="position inside 1arcsec"),
+         source,
+         step_index=2,
+     )
