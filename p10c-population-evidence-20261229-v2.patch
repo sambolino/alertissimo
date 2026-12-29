@@ -1,0 +1,2418 @@
+From a9c2b987008c281220cb795e3e83133bd9790f1a Mon Sep 17 00:00:00 2001
+From: Codex <codex@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 17:03:24 +0100
+Subject: [PATCH] Complete v46 population pushdown and condition evidence
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+P10c completes missing condition evidence, evaluates the full population predicate on the delivered material, and persists discovery-route notes and partial newest-first receipts. v2 restores bounded-cone selection and pinned continuation, keeps raw confirmation predicates endpoint-local, and preserves per-pair diagnostics and the recency capability report. A discovery pair can be skipped only when another broker can search the same survey.
+
+The installed-wheel smoke check asserts the Delta 2 population predicate and unconditioned classification fetch. It still requires all five reviewed ALeRCE/ZTF label streams. The four previously failing D16 regressions are unchanged.
+
+### Test expectation changes
+
+**Delta 2 — canonical population predicate and evidence fetch**
+
+- `test_scoped_classification_preserves_retrieval_and_condition_stage` and `test_inline_with_where_has_scoped_filter_semantics` check the same qualified leaves on the population and a separate unconditioned classification fetch.
+- `test_cone_normalized_selection_precedes_latest` checks that the population owns the condition and its evidence fetch evaluates it ahead of recency.
+- `test_qualified_discovery_material_preserves_emitted_retrieval` expects the population to own both attached `where` spellings. The separate `filter` case and the reuse receipt are still checked.
+- `test_alerce_unsupported_probability_direction_remains_residual` checks the authored comparison in the population, local verification after the evidence fetch, and the original physical residual and pushdown parameters.
+- `test_explicit_classification_wins_once_and_stays_strict`, `test_existing_native_class_material_needs_no_new_classification_calls`, `test_missing_initial_material_precedes_attached_confirmation_and_latest`, and `test_explicit_initial_classification_is_strict_without_a_duplicate_before_confirmation` check the new condition owner and preserve strict-call, reuse, and selection-order assertions.
+- `test_windowed_headline_condition_has_one_canonical_representation` checks identical IR and all five pushdown labels. `test_latest_before_class_condition_does_not_refill` checks that ranking before a filter and ranking after it select different populations.
+
+**D15 — skip only a covered discovery pair**
+
+- `test_unplannable_pair_is_named_and_never_silently_dropped` checks the skipped cone pair in the serialized result, and still requires all lookup pairs to work.
+- `test_unplannable_initial_evidence_pair_keeps_its_own_error` still refuses a Fink-only search. It checks that a covered search records the skip and can fetch evidence from Fink.
+- `test_target_programs_find_locally_verified_supernovae_and_keep_all_voices` checks both target programs, the D15 receipt note, Delta 2 local verification, and the D14 confirmation voice.
+
+**D14 — confirmation acquires its own evidence**
+
+- `test_confirm_assembles_its_own_proposition_material_and_retains_it` checks two declared, same-voice target calls and an evidence-bearing result without a preliminary `with`. The existing test against borrowing an unmapped field from another endpoint is unchanged.
+
+**D16 — fetch missing material at the condition**
+
+- `test_conditions_fetch_a_lightcurve_at_their_own_stage`, `test_conditions_plan_the_product_they_test`, and `test_search_conditions_complete_material_before_later_retrieval_and_latest` expect a targeted fetch before evaluation.
+- `test_delivered_classification_from_measurement_needs_no_second_retrieval` and `test_lookup_measurements_can_be_filtered_without_retrieval` check reuse of already delivered records.
+- `test_early_condition_fetches_evidence_before_the_later_request`, `test_condition_fetches_the_parent_of_a_required_component`, and `test_sealed_prefix_is_immutable_and_condition_fetches_only_missing_required_calls` check when evidence is acquired, component ownership, and immutable continuation.
+- `test_fink_contests_do_not_supply_assessment_output_probabilities` qualifies Fink explicitly because the unqualified form may now acquire ALeRCE evidence. The Fink assessment must still be refused.
+- `test_filter_fetches_material_before_a_future_retrieval`, `test_discovery_witnesses_are_completed_by_an_identity_bound_history`, and `test_qualified_collection_fetches_from_the_named_broker` verify that collections acquire the missing history from the proper source and stage.
+- `test_rejected_collection_programs_make_no_provider_calls` retains the unsupported collection vote. Its formerly refused population filter is now covered by `test_filter_fetches_material_before_a_future_retrieval`. Likewise, `test_unavailable_confirmation_collection_votes_and_unaudited_taxon_make_no_calls` puts the collection predicate on the vote itself to keep testing that refusal.
+- `test_bounded_cross_broker_condition_acquires_missing_evidence_before_confirmation` now verifies the Fink evidence call, final candidate, and downstream confirmation separately. `test_unbounded_cross_broker_condition_still_requires_a_discovery_bound` preserves the original unbounded refusal.
+- `test_evidence_index_cannot_skip_a_condition_and_only_gets_accept_it` checks the D16 diagnostic for skipping a condition. The invalid shapes are still refused.
+- `test_anomaly_producer_where_is_identical_to_a_scoped_retrieval` checks the Delta 1 producer-qualified spelling.
+
+**D1 and P10c deltas 4, 6, and 7**
+
+- `test_walk_budget_returns_only_verified_candidates` and `test_plan_exposes_walk_confirmation_cost_and_budget_enforces_it` expect a successful verified prefix at the walk limit. The latter still checks that confirmation before latest is charged to the walk and obeys that limit.
+- `test_native_filter_on_multiple_brokers_requires_a_named_broker` checks Delta 4 in fresh and continued programs.
+- `test_reversed_window_is_a_validation_error_without_pydantic_text` checks Delta 6's exact message and code.
+- `test_older_saved_run_continues_only_when_its_meaning_is_unchanged` checks Delta 7's migration and recompile cases.
+---
+ alertissimo/dsl/capability_validation.py      |  56 ++--
+ alertissimo/dsl/lowering.py                   | 300 ++++++++++++++----
+ alertissimo/dsl/validation.py                 |  66 +---
+ .../orchestration/confirmation/confirm.py     |  53 ++--
+ alertissimo/orchestration/incremental.py      |   4 +-
+ alertissimo/orchestration/ir/models.py        |  38 ++-
+ alertissimo/orchestration/local_semantics.py  |   2 +-
+ .../orchestration/normalization/normalize.py  |  12 +-
+ .../orchestration/normalization/selection.py  |   4 +-
+ alertissimo/orchestration/pipeline.py         |  57 ++--
+ alertissimo/orchestration/planner/planner.py  |  38 ++-
+ alertissimo/orchestration/runtime/models.py   |   6 +-
+ alertissimo/orchestration/runtime/runner.py   |   4 +-
+ alertissimo/orchestration/validation.py       | 142 +++++++--
+ scripts/check_release_package.py              |   4 +-
+ ...est_classification_headline_integration.py |   5 +-
+ tests/test_dsl_classification_recipes.py      |  17 +-
+ tests/test_dsl_clause_conditions.py           |  73 ++++-
+ tests/test_dsl_collection_syntax.py           |  20 +-
+ tests/test_dsl_confirm_latest.py              |   8 +-
+ ...est_dsl_initial_classification_evidence.py |  21 +-
+ tests/test_dsl_initial_evidence.py            |   4 +-
+ tests/test_dsl_latest_walk.py                 | 104 +++++-
+ tests/test_dsl_lowering.py                    |  10 +-
+ tests/test_dsl_measurement_retrieval.py       |   9 +-
+ tests/test_dsl_multi_broker_cone_evidence.py  |   9 +-
+ tests/test_dsl_predicate_preservation.py      |  32 +-
+ tests/test_dsl_predicate_realization.py       |   5 +-
+ tests/test_dsl_required_components.py         |  17 +-
+ tests/test_dsl_source_lists.py                |  36 ++-
+ tests/test_dsl_within_modes.py                |  11 +
+ ...test_orchestration_collection_admission.py |  34 +-
+ tests/test_orchestration_fink_time.py         |   9 +
+ 33 files changed, 893 insertions(+), 317 deletions(-)
+
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index 157a295..f48863b 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -36,7 +36,7 @@ from alertissimo.orchestration.ir.operations import Source
+ from alertissimo.orchestration.ir.models import WorkflowIR
+ from alertissimo.orchestration.validation import (
+     _crossmatch_catalog_relation, classification_material_capabilities, collection_workflow_issues,
+-    predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
++    alternative_discovery_sources, population_route_note, population_routes, predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
+ )
+ 
+ from .fragment import fragment_surface_context
+@@ -269,7 +269,8 @@ def _candidate_checks(
+     from alertissimo.orchestration.ir.steps import RetrievePopulationStep
+ 
+     try:
+-        step = _lower_surface_intent(surface, record_types=record_types, graph=graph, semantic_paths=semantic_paths).workflow.steps[0]
++        workflow = _lower_surface_intent(surface, record_types=record_types, graph=graph, semantic_paths=semantic_paths).workflow
++        step = workflow.steps[0]
+         if (is_search(step) and step.native_query is None and endpoint_time_context(step) is None
+             and any(isinstance(clause, MonitorClause) and clause.mode == "batch" for clause in surface.clauses)):
+             step, = _monitor_admission_steps(surface, (step,))
+@@ -284,21 +285,30 @@ def _candidate_checks(
+             for source in _candidate_sources(surface)
+         )
+ 
+-    result = validate_step_capabilities(step, graph)
+-    return tuple(
+-        SurfaceCapabilityCheck(
+-            subject="candidates", status=SurfaceCapabilityStatus(item.status),
+-            reason=(f"{item.source.broker}/{item.source.origin}: {item.reason}"
+-                    if item.status != "supported" and item.source is not None
+-                    else item.reason),
+-            origin=item.source.origin if item.source is not None else None,
+-            broker=item.source.broker if item.source is not None else None,
+-            semantic_noun=result.semantic_type,
+-            channel=item.source.broker if item.source is not None else None,
++    routes = population_routes(workflow, 0, graph)
++    result = validate_step_capabilities(step, graph) if not routes else None
++    sources = tuple(item for _, item in routes) if routes else result.source_results
++    supported = tuple(item for item in sources if item.status == "supported") if routes else ()
++    checks = []
++    for item in sources:
++        origin = item.source.origin if item.source is not None else None
++        broker = item.source.broker if item.source is not None else None
++        status = SurfaceCapabilityStatus(item.status)
++        reason = item.reason
++        if item.status != "supported":
++            peers = alternative_discovery_sources(item, supported) if item.source is not None else ()
++            if peers:
++                status = SurfaceCapabilityStatus.NOT_APPLICABLE
++                reason = population_route_note(item, peers, step)
++            elif item.source is not None:
++                reason = f"{broker}/{origin}: {reason}"
++        checks.append(SurfaceCapabilityCheck(
++            subject="candidates", status=status, reason=reason,
++            origin=origin, broker=broker,
++            semantic_noun=step.semantic_type, channel=broker,
+             evidence=_endpoint_evidence(item.candidates),
+-        )
+-        for item in result.source_results
+-    )
++        ))
++    return tuple(checks)
+ 
+ 
+ def _qualified_endpoint_evidence(
+@@ -818,10 +828,18 @@ def _validate_surface_capabilities(
+ 
+     for index, clause in enumerate(surface.clauses):
+         if isinstance(clause, LatestClause) and component_ir is not None and surface.provider_selection is None:
+-            result = validate_step_capabilities(component_ir.steps[0], capability_graph)
++            candidates = tuple(check for check in checks if check.subject == "candidates")
++            failures = tuple(check for check in candidates
++                             if check.status in (SurfaceCapabilityStatus.UNSUPPORTED, SurfaceCapabilityStatus.DEFERRED))
++            if failures:
++                failure = next((check for check in failures if check.status == SurfaceCapabilityStatus.UNSUPPORTED),
++                               failures[0])
++                status, reason = failure.status, failure.reason
++            else:
++                status, reason = SurfaceCapabilityStatus.SUPPORTED, "recency has an admitted discovery population"
+             checks.append(SurfaceCapabilityCheck(
+-                subject="selection", clause_index=index, status=SurfaceCapabilityStatus(result.status),
+-                reason=result.reason, semantic_noun="summary", evidence=_endpoint_evidence(result.candidates),
++                subject="selection", clause_index=index, status=status, reason=reason, semantic_noun="summary",
++                evidence=tuple(item for check in candidates for item in check.evidence),
+             ))
+         elif isinstance(clause, RequirementClause):
+             noun = resolve_record_type(clause.product, semantic_model.record_types)
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 3f7ad09..f60c6a7 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -24,6 +24,7 @@ from alertissimo.orchestration.ir.predicates import (
+     SemanticReference,
+     and_predicates,
+     cone_separation_reference,
++    contains_collection_predicate,
+     iter_semantic_references,
+ )
+ from alertissimo.orchestration.ir.operations import (
+@@ -173,6 +174,17 @@ def _counterpart_source(origin: str, broker: str | None) -> Source:
+     )
+ 
+ 
++def _within_bounds(clause: WithinClause) -> tuple[Bound, Bound]:
++    def bound(value, *, upper=False):
++        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
++            instant = datetime.combine(date.fromisoformat(value), time.max if upper else time.min, timezone.utc)
++        else:
++            instant = datetime.fromisoformat(value)
++        return Bound(anchor=Instant(kind="at", at=instant))
++
++    return bound(clause.start), bound(clause.end, upper=True)
++
++
+ def _within(clause: WithinClause, *, clause_index: int) -> TemporalRelation:
+     subject = Subject(grain="measurement", element=None if clause.mode == "detection" else clause.mode)
+     try:
+@@ -181,14 +193,8 @@ def _within(clause: WithinClause, *, clause_index: int) -> TemporalRelation:
+             return TemporalRelation(subject=subject, start=Bound(anchor=now, offset=-_duration(clause.duration)),
+                                     end=Bound(anchor=now))
+ 
+-        def bound(value, *, upper=False):
+-            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+-                instant = datetime.combine(date.fromisoformat(value), time.max if upper else time.min, timezone.utc)
+-            else:
+-                instant = datetime.fromisoformat(value)
+-            return Bound(anchor=Instant(kind="at", at=instant))
+-
+-        return TemporalRelation(subject=subject, start=bound(clause.start), end=bound(clause.end, upper=True))
++        start, end = _within_bounds(clause)
++        return TemporalRelation(subject=subject, start=start, end=end)
+     except (ValueError, OverflowError) as exc:
+         raise SurfaceLoweringError(
+             f"invalid within window: {exc}", code="invalid_time_window", clause_index=clause_index,
+@@ -274,6 +280,7 @@ def _scoped_requirement_predicate(
+     record_types: frozenset[str],
+     clause_index: int,
+     before_latest: bool = False,
++    default_channel: bool = True,
+ ) -> Predicate | None:
+     if clause.brokers:
+         alternatives = tuple(dict.fromkeys(
+@@ -297,7 +304,7 @@ def _scoped_requirement_predicate(
+             clause_index=clause_index,
+             scoped_noun=noun,
+             scoped_producer=clause.source,
+-            scoped_channel=clause.via or surface.candidates.broker,
++            scoped_channel=clause.via or (surface.candidates.broker if default_channel or clause.source else None),
+             before_latest=before_latest,
+         )
+         for expression in clause.predicates
+@@ -991,7 +998,7 @@ def _validate_semantics(
+     first = report.errors[0]
+     raise SurfaceLoweringError(
+         first.message,
+-        code=f"ontology_{first.code}",
++        code=first.code if first.code == "invalid_time_window" else f"ontology_{first.code}",
+         clause_index=first.clause_index,
+     )
+ 
+@@ -1113,25 +1120,45 @@ def _implicit_requirements_from_where(
+     return tuple(requirements)
+ 
+ 
++def _same_retrieval(previous, requested, index):
++    if not isinstance(previous, EnrichStep) or not isinstance(requested, EnrichStep):
++        return False
++    ignore = {"required_components", "where"}
++    if (isinstance(previous, RetrieveClassificationStep) and previous.evidence_for is not None
++        and previous.evidence_for < index):
++        # A canonical population fetch still puts the classification product
++        # in the result. Its condition owner does not change the requested Get.
++        ignore.add("evidence_for")
++    return previous.model_dump(exclude=ignore) == requested.model_dump(exclude=ignore)
++
++
+ def _append_requirement_step(steps, step, *, protected_prefix=0):
+     if step in steps and not isinstance(step, DeriveLightcurveStep):
+         return
+     if isinstance(step, EnrichStep):
+-        if any(isinstance(previous, EnrichStep)
+-               and previous.model_dump(exclude={"required_components", "where"}) == step.model_dump(exclude={"required_components", "where"})
+-               and set(step.required_components) <= set(previous.required_components) for previous in steps):
++        if any(_same_retrieval(previous, step, index)
++               and set(step.required_components) <= set(previous.required_components)
++               for index, previous in enumerate(steps)):
+             return
+         for index in range(len(steps) - 1, protected_prefix - 1, -1):
+             previous = steps[index]
+             if not isinstance(previous, EnrichStep):
+                 break
+-            if previous.model_dump(exclude={"required_components", "where"}) == step.model_dump(exclude={"required_components", "where"}):
++            if _same_retrieval(previous, step, index):
+                 components = tuple(dict.fromkeys(previous.required_components + step.required_components))
+                 steps[index] = type(previous).model_validate({**previous.model_dump(), "required_components": components})
+                 return
+     steps.append(step)
+ 
+ 
++def _retrieval_component(reference: SemanticReference) -> SemanticReference:
++    root = reference.field_path.split(".", 1)[0]
++    if (reference.semantic_type != "summary" and not output_taxon_path(reference.ontology_path)
++        and renamed_output_path(f"{reference.qualified_record_type}.{root}") is None):
++        return reference.model_copy(update={"field_path": root})
++    return reference
++
++
+ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph, *, protected_prefix: int = 0) -> WorkflowIR:
+     """Strengthen existing, unexecuted retrievals; never schedule another Get."""
+     steps = list(workflow.steps)
+@@ -1148,11 +1175,7 @@ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph,
+             if (not reference.field_path or classification_derived_reference(reference)
+                 or reference.semantic_type == "lightcurve" and reference.producer == "alertissimo"):
+                 continue
+-            component = reference
+-            root = reference.field_path.split(".", 1)[0]
+-            if (reference.semantic_type != "summary" and not output_taxon_path(reference.ontology_path)
+-                    and renamed_output_path(f"{reference.qualified_record_type}.{root}") is None):
+-                component = reference.model_copy(update={"field_path": root})
++            component = _retrieval_component(reference)
+             for owner_index in range(index if isinstance(step, EnrichStep) else index - 1, population_start - 1, -1):
+                 owner = steps[owner_index]
+                 if not isinstance(owner, EnrichStep) or owner.op != "get_" + reference.semantic_type:
+@@ -1200,6 +1223,10 @@ def lower_surface(
+     name: str | None = None,
+ ) -> SurfaceCompilation:
+     """Lower ontology-valid surface intent into scientific IR plus view metadata."""
++    if graph is None:
++        from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++
++        graph = build_capability_graph()
+     semantic_model = semantic_paths or _semantic_path_model()
+     _validate_semantics(surface, semantic_model, graph=graph)
+     return _lower_surface_intent(
+@@ -1228,63 +1255,154 @@ def _lower_delivery(surface: SurfaceScript) -> list[MonitorStep | ExportStep | N
+     return monitor + actions
+ 
+ 
+-def _append_condition(steps, predicate, graph):
+-    """Complete missing summary material using existing target-bound recipes."""
+-    if predicate is None:
+-        return
+-    if graph is not None:
+-        from alertissimo.orchestration.validation import initial_material_gaps, predicate_material_gaps, validate_step_capabilities
++def _condition_completions(
++    steps, predicate, graph, surface, record_types, *, population=False, full_classification=False, protected_prefix=0,
++):
++    """Find targeted retrievals that can supply missing condition material."""
++    from alertissimo.orchestration.ir.predicates import ExistsPredicate
++    from alertissimo.orchestration.validation import (
++        classification_material_capabilities, initial_material_gaps, predicate_material_gaps, validate_step_capabilities,
++    )
+ 
+-        references = tuple(dict.fromkeys(ref for ref in iter_semantic_references(predicate)
+-                                        if ref.semantic_type == "summary" and ref.field_path))
+-        root = steps[0]
+-        completions = []
+-        for source in root.sources:
+-            if not source.broker or not source.origin:
+-                continue
+-            from alertissimo.orchestration.ir.predicates import ExistsPredicate
+-            mapped = graph.fields_for_source(source.origin, source.broker, "summary")
+-            components = tuple(ref for ref in references
+-                               if ref.channel in (None, source.broker)
+-                               and ref.producer in (None, source.origin)
+-                               and not cone_separation_reference(ref)
+-                               and not predicate_material_gaps(ExistsPredicate(reference=ref), mapped, broker=source.broker))
++    if graph is None:
++        return ()
++    references = tuple(dict.fromkeys(iter_semantic_references(predicate)))
++    origins = surface.candidates.origins
++    groups = {}
++    for ref in references:
++        if ref.producer == "alertissimo" or cone_separation_reference(ref):
++            continue
++        producer = ref.producer if ref.semantic_type in {"classification", "crossmatch"} else None
++        if headline_reference(ref) or (ref.semantic_type == "classification" and full_classification):
++            producer = None
++        groups.setdefault((ref.semantic_type, producer, ref.channel), []).append(ref)
++
++    completions = []
++    for (noun, producer, channel), refs in groups.items():
++        try:
++            retrieval = _lower_requirement(
++                surface, RequirementClause(product=noun, source=producer, via=channel),
++                clause_index=0, record_types=record_types,
++            )
++        except SurfaceLoweringError as error:
++            if error.code != "unmapped_requirement_type":
++                raise
++            continue
++        if not isinstance(retrieval, EnrichStep):
++            continue
++        for source in retrieval.sources:
++            fields = graph.fields_for_source(source.origin, source.broker, noun)
++            # A product acquired later in the program cannot prove material for
++            # this condition. Nor can discovery from a different pair do so.
++            prefix = []
++            promotable = []
++            for index, item in enumerate(steps):
++                if not isinstance(item, (RetrievePopulationStep, EnrichStep)):
++                    continue
++                matching = [entry for entry in item.sources if entry.broker in (None, source.broker)
++                            and entry.origin in (None, source.origin)]
++                if matching:
++                    owned = item.model_copy(update={"sources": matching})
++                    prefix.append(owned)
++                    if index >= protected_prefix and isinstance(owned, EnrichStep) and owned.op == retrieval.op:
++                        promotable.append(owned)
++            selected_classifications = ()
++            if noun == "classification" and channel is None and not population:
++                selected_classifications = tuple(
++                    item.model_copy(update={"sources": matching})
++                    for item in steps if isinstance(item, RetrieveClassificationStep)
++                    and item.evidence_for is None
++                    and (matching := [entry for entry in item.sources if entry.origin in (None, source.origin)])
++                )
++            components = []
++            for ref in refs:
++                if noun in {"summary", "measurement", "lightcurve"} and ref.producer in origins:
++                    if source.origin != ref.producer:
++                        continue
++                question = ExistsPredicate(reference=ref)
++                if selected_classifications and not initial_material_gaps(
++                    question, selected_classifications, graph, allow_parameters=True,
++                ):
++                    continue  # The condition can read the classification already chosen by the program.
++                if predicate_material_gaps(question, fields, broker=source.broker, allow_parameters=True):
++                    continue
++                material = prefix
++                if headline_reference(ref) or noun in {"measurement", "lightcurve"} and contains_collection_predicate(predicate):
++                    # Search rows may show individual detections without a
++                    # complete history. Identity-bound lookup can supply one.
++                    material = [item for item in prefix if not is_search(item)]
++                    if headline_reference(ref):
++                        material = [item for item in material if isinstance(item, EnrichStep)]
++                if population and noun == "classification":
++                    components.append(ref)
++                    continue
++                if not initial_material_gaps(question, material, graph, allow_parameters=True):
++                    continue
++                if ref.field_path and not classification_derived_reference(ref) and any(
++                    initial_material_gaps(question, (owner,), graph, allow_parameters=True)
++                    and validate_step_capabilities(owner.model_copy(update={
++                        "required_components": (*owner.required_components, _retrieval_component(ref)),
++                    }), graph).status == "supported"
++                    for owner in promotable
++                    if getattr(owner, "classifier", None) in (None, producer) and getattr(owner, "catalog", None) in (None, producer)
++                ):
++                    # The canonical reference pass strengthens this occurrence
++                    # without scheduling another retrieval.
++                    continue
++                components.append(ref)
+             if not components:
+                 continue
+-            question = and_predicates(ExistsPredicate(reference=ref) for ref in components)
+-            prefix = [item.model_copy(update={"sources": [source]}) if item is root else item
+-                      for item in steps]
+-            absent = set(initial_material_gaps(question, prefix, graph))
+-            missing = tuple(ref for ref in components
+-                            if f"{ref.qualified_record_type}.{ref.field_path}" in absent)
+-            if not missing:
+-                continue
+-            retrieval = RetrieveSummaryStep(sources=[source], required_components=missing)
+-            if validate_step_capabilities(retrieval, graph).status == "supported":
+-                completions.append(retrieval)
+-            else:
++            required = tuple(ref for ref in components if ref.field_path and not classification_derived_reference(ref))
++            probe = retrieval.model_copy(update={"sources": [source], "required_components": required})
++            if (isinstance(probe, RetrieveClassificationStep) and classification_material_capabilities(probe, tuple(prefix), graph)
++                or validate_step_capabilities(probe, graph).status == "supported"):
++                completions.append(probe)
++            elif noun == "summary":
+                 raise SurfaceLoweringError(
+                     f"{source.broker}/{source.origin} cannot complete summary fields: "
+-                    + ", ".join(ref.field_path for ref in missing),
++                    + ", ".join(ref.field_path for ref in components),
+                     code="summary_completion_unavailable",
+                 )
+-        target = len(steps) + len(completions)
+-        steps.extend(item.model_copy(update={"evidence_for": target}) for item in completions)
++    for item in (*steps, *completions):
++        if not isinstance(item, RetrieveClassificationStep) or item.classifier is None:
++            continue
++        for source in item.sources:
++            producers = {ref.producer for ref in references
++                         if ref.semantic_type == "classification" and ref.channel in (None, source.broker)
++                         and ref.producer not in (None, "headline")}
++            if len(producers) > 1:
++                raise SurfaceLoweringError(
++                    "classification evidence would replace a different producer on the same source",
++                    code="conflicting_classification_producers",
++                )
++    return tuple(completions)
++
++
++def _append_condition(steps, predicate, graph, surface, record_types, *, protected_prefix=0):
++    if predicate is None:
++        return
++    completions = _condition_completions(
++        steps, predicate, graph, surface, record_types, protected_prefix=protected_prefix,
++    )
++    target = len(steps) + len(completions)
++    steps.extend(item.model_copy(update={"evidence_for": target}) for item in completions)
+     steps.append(PruneStep(where=predicate))
+ 
+ 
+-def _append_filter(steps, surface, clause, *, record_types, graph, index):
++def _append_filter(steps, surface, clause, *, record_types, graph, index, protected_prefix=0):
+     if clause.provider_selection is not None:
+         queries = _native_queries(clause.provider_selection, _candidate_sources(surface), clause_index=index)
+         steps.append(PruneStep(where=and_predicates(queries)))
+     if clause.condition is not None:
+         predicate = _semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
+-        _append_condition(steps, predicate, graph)
++        _append_condition(steps, predicate, graph, surface, record_types, protected_prefix=protected_prefix)
+ 
+ 
+ def _owns_conjunct(step: RetrieveStep, node: Predicate) -> bool:
+     if isinstance(node, NativeQuery):
+         return node.source in step.sources
++    if is_search(step) and contains_collection_predicate(node):
++        return False
+     if isinstance(step, RetrievePopulationStep) and any(
+         cone_separation_reference(ref) for ref in iter_semantic_references(node)
+     ):
+@@ -1354,6 +1472,39 @@ def _append_retrieval_native_condition(steps, surface, clause, index):
+     steps.append(PruneStep(where=and_predicates(queries)))
+ 
+ 
++def _initial_classification_condition(surface, candidate, consumed, record_types, graph):
++    """Canonicalize the initial class question without crossing a selection."""
++    from alertissimo.orchestration.validation import intrinsic_discovery_selectors
++
++    if not is_search(candidate) or candidate.native_query is not None:
++        return None, None
++
++    def is_class_question(predicate):
++        return predicate is not None and (
++            any(classification_derived_reference(ref) for ref in iter_semantic_references(predicate))
++            or bool(graph and intrinsic_discovery_selectors(predicate, graph))
++        )
++
++    if candidate.condition is not None:
++        return (candidate.condition, None) if is_class_question(candidate.condition) else (None, None)
++    for index, clause in enumerate(surface.clauses):
++        if index in consumed or isinstance(clause, (OrderByClause, ExportClause, MonitorClause, NotifyClause)):
++            continue
++        if (isinstance(clause, RequirementClause) and clause.product == "classification"
++            and clause.predicates and not (clause.via or clause.brokers or clause.method)
++            and clause.provider_selection is None):
++            return _scoped_requirement_predicate(
++                surface, clause, noun="classification", record_types=record_types,
++                clause_index=index, default_channel=False,
++            ), index
++        if isinstance(clause, FilterClause) and clause.condition is not None and clause.provider_selection is None:
++            predicate = _semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
++            if is_class_question(predicate):
++                return predicate, index
++        break
++    return None, None
++
++
+ def _lower_surface_intent(
+     surface: SurfaceScript, *, record_types: frozenset[str], name: str | None = None,
+     stop_before: tuple[str, str | None, str | None] | None = None,
+@@ -1362,6 +1513,12 @@ def _lower_surface_intent(
+     """Lower the search and each subsequent selection at its authored position."""
+     semantic_paths = semantic_paths or _semantic_path_model()
+     candidate, consumed = _candidate_operation(surface, record_types=record_types)
++    initial, initial_clause = (None, None) if stop_before is not None else _initial_classification_condition(
++        surface, candidate, consumed, record_types, graph,
++    )
++    if initial_clause is not None:
++        consumed = consumed | {initial_clause}
++        candidate = _replace_condition(candidate, initial)
+     provider_filter = None
+     condition = candidate.condition
+     local = None
+@@ -1378,10 +1535,10 @@ def _lower_surface_intent(
+     elif condition is not None and any(cone_separation_reference(ref) for ref in iter_semantic_references(condition)):
+         local = condition
+         candidate = _replace_condition(candidate, None)
+-    elif condition is not None and graph is not None:
++    elif condition is not None and graph is not None and initial is None:
+         from alertissimo.orchestration.validation import initial_material_gaps
+ 
+-        if initial_material_gaps(condition, (candidate,), graph, discovery_only=True):
++        if contains_collection_predicate(condition) or initial_material_gaps(condition, (candidate,), graph, discovery_only=True):
+             local = condition
+             root = _replace_condition(candidate, None)
+             try:
+@@ -1425,9 +1582,16 @@ def _lower_surface_intent(
+                     if not bounded and (needs_population or narrows_class):
+                         raise  # An unaudited condition cannot turn into a full archive scan.
+     steps = [candidate]
++    if initial is not None and local is None:
++        requirement = surface.clauses[initial_clause] if initial_clause is not None else None
++        completions = _condition_completions(
++            steps, initial, graph, surface, record_types, population=True,
++            full_classification=isinstance(requirement, RequirementClause) and requirement.source is None,
++        )
++        steps.extend(step.model_copy(update={"evidence_for": 0}) for step in completions)
+     if provider_filter is not None:
+         steps.append(PruneStep(where=provider_filter))
+-    _append_condition(steps, local, graph)
++    _append_condition(steps, local, graph, surface, record_types)
+     view = ResultViewSpec()
+     for index, clause in enumerate(surface.clauses):
+         if index in consumed or isinstance(clause, (WhereClause, ExportClause, MonitorClause, NotifyClause)):
+@@ -1453,14 +1617,14 @@ def _lower_surface_intent(
+                 scoped = _scoped_requirement_predicate(
+                     surface, clause, noun=signature[0], record_types=record_types, clause_index=index,
+                 )
+-                _append_condition(steps, scoped, graph)
++                _append_condition(steps, scoped, graph, surface, record_types)
+             _append_retrieval_native_condition(steps, surface, clause, index)
+         elif isinstance(clause, FilterClause):
+             _append_filter(steps, surface, clause, record_types=record_types, graph=graph, index=index)
+         elif isinstance(clause, LatestClause):
+             if clause.condition is not None:
+                 predicate = _semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
+-                _append_condition(steps, predicate, graph)
++                _append_condition(steps, predicate, graph, surface, record_types)
+             steps.append(RecencyStep(count=clause.count))
+         elif isinstance(clause, ConfirmClause):
+             predicate = (_semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
+@@ -1569,6 +1733,10 @@ def compile_surface_fragment(
+ ) -> SurfaceCompilation:
+     """Lower additional DSL clauses directly onto canonical WorkflowIR intent."""
+ 
++    if graph is None:
++        from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++
++        graph = build_capability_graph()
+     semantic_model = semantic_paths or _semantic_path_model()
+     try:
+         context = fragment_surface_context(fragment, base_workflow)
+@@ -1638,10 +1806,7 @@ def _lower_fragment_intent(
+                 if _requirement_signature(context, requirement, record_types) == stop_before:
+                     step = requested[0]
+                     prior = next((i for i, previous in enumerate(steps)
+-                                  if previous == step or isinstance(step, EnrichStep)
+-                                  and isinstance(previous, EnrichStep)
+-                                  and previous.model_dump(exclude={"where", "required_components"})
+-                                  == step.model_dump(exclude={"where", "required_components"})), len(steps))
++                                  if previous == step or _same_retrieval(previous, step, i)), len(steps))
+                     prefix = steps[:prior]
+                     if not prefix:
+                         raise SurfaceLoweringError(
+@@ -1665,11 +1830,12 @@ def _lower_fragment_intent(
+                     record_types=record_types,
+                     clause_index=index,
+                 )
+-                _append_condition(steps, scoped, graph)
++                _append_condition(steps, scoped, graph, context, record_types, protected_prefix=len(base_workflow.steps))
+             _append_retrieval_native_condition(steps, context, clause, index)
+             continue
+         if isinstance(clause, FilterClause):
+-            _append_filter(steps, context, clause, record_types=record_types, graph=graph, index=index)
++            _append_filter(steps, context, clause, record_types=record_types, graph=graph, index=index,
++                           protected_prefix=len(base_workflow.steps))
+             continue
+         if isinstance(clause, ConfirmClause):
+             steps.append(_lower_confirm(context, clause, predicate=confirm_predicates[index]))
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index 8010595..a38044d 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -613,7 +613,6 @@ def _validate_expression_paths(
+     brokers: tuple[str, ...] = (),
+     scoped_brokers: tuple[str, ...] = (),
+     delivery=None,
+-    collection_delivery=None,
+ ) -> list[SurfaceValidationIssue]:
+     from .expression import contains_collection_expression, contains_unit_literal_expression
+     from .predicate_lowering import UnitLiteralError, lower_expression_predicate
+@@ -742,16 +741,6 @@ def _validate_expression_paths(
+                 seen.add(key)
+                 if issue := delivery(reference, clause_index, scoped_brokers=scoped_brokers):
+                     issues.append(issue)
+-    if collection_delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
+-        from alertissimo.orchestration.ir.predicates import SemanticReference
+-        for ref in iter_references(resolved):
+-            if ref.record_type is None or ref.record_type == "summary":
+-                continue
+-            reference = SemanticReference(semantic_type=ref.record_type, field_path=ref.field_path,
+-                                          producer=ref.producer, channel=ref.channel)
+-            if issue := collection_delivery(reference, clause_index):
+-                issues.append(issue)
+-                break
+     return issues
+ 
+ 
+@@ -796,7 +785,19 @@ def _delivery_issues(surface: SurfaceScript):
+                             "absolute first within and last within windows cannot be used with monitor", position)
+ 
+     for index, clause in enumerate(surface.clauses):
+-        if isinstance(clause, ExportClause):
++        if isinstance(clause, WithinClause) and clause.duration is None:
++            from .lowering import _within_bounds
++
++            try:
++                start, end = _within_bounds(clause)
++            except ValueError:
++                continue  # Lowering diagnoses malformed timestamps.
++            if start.anchor.at > end.anchor.at:
++                yield issue("invalid_time_window", "the window starts after it ends", index)
++        elif isinstance(clause, FilterClause) and clause.provider_selection is not None:
++            if clause.provider_selection.broker is None and len(set(surface.candidates.effective_brokers)) > 1:
++                yield issue("ambiguous_native_broker", 'name the broker: `native via lasair "…"`', index)
++        elif isinstance(clause, ExportClause):
+             if clause.format not in EXPORT_FORMATS:
+                 yield issue("unknown_export_format", f"export format must be one of {', '.join(EXPORT_FORMATS)}", index)
+             if clause.path is not None and (not clause.path.strip() or "\0" in clause.path):
+@@ -830,40 +831,7 @@ def validate_surface_semantics(
+     issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
+     delivery = _condition_delivery(surface, base_workflow, model, graph)
+ 
+-    from alertissimo.orchestration.ir.steps import RetrieveLightcurveStep, DeriveLightcurveStep
+-    from alertissimo.orchestration.ir.steps import EnrichStep
+-
+-    def require_product(reference, index):
+-        noun = reference.semantic_type
+-        channel = reference.channel
+-        fetched = any(
+-            isinstance(step, EnrichStep) and step.op == "get_" + noun
+-            and step.evidence_for is None
+-            and (reference.producer is None or (getattr(step, "classifier", None)
+-                 or getattr(step, "catalog", None)) in (None, reference.producer))
+-            and (channel is None or any(source.broker in (None, channel) for source in retrieval_sources(step)))
+-            for step in base_workflow.steps if base_workflow
+-        ) if base_workflow else False
+-        for clause in surface.clauses[:index + 1]:
+-            if not isinstance(clause, RequirementClause):
+-                continue
+-            if resolve_record_type(clause.product, model.record_types) != noun:
+-                continue
+-            if reference.producer is not None and clause.source not in (None, reference.producer):
+-                continue
+-            if channel is None or channel in (clause.brokers or ((clause.via,) if clause.via else surface.candidates.effective_brokers)):
+-                fetched = True
+-                break
+-        if not fetched:
+-            return SurfaceValidationIssue(
+-                severity=ValidationSeverity.ERROR, code="condition_requires_product", clause_index=index,
+-                message=f"add `with {noun}` before this condition",
+-            )
+-        return None
+-
+-    def condition_delivery(reference, index, **scope):
+-        issue = delivery(reference, index, **scope)
+-        return issue or (require_product(reference, index) if reference.semantic_type != "summary" else None)
++    from alertissimo.orchestration.ir.steps import RetrieveLightcurveStep
+ 
+     native_material = set()
+     for step in base_workflow.steps if base_workflow else ():
+@@ -961,8 +929,7 @@ def validate_surface_semantics(
+                             origins=surface.candidates.origins,
+                             brokers=clause.brokers or surface.candidates.effective_brokers,
+                             scoped_producer=clause.source,
+-                            delivery=condition_delivery, scoped_brokers=clause.brokers,
+-                            collection_delivery=require_product,
++                            delivery=delivery, scoped_brokers=clause.brokers,
+                             scoped_channel=(
+                                 None if clause.brokers else clause.via or surface.candidates.broker
+                             ),
+@@ -995,8 +962,7 @@ def validate_surface_semantics(
+                     code="invalid_condition_path",
+                     origins=surface.candidates.origins,
+                     brokers=surface.candidates.effective_brokers,
+-                    delivery=condition_delivery,
+-                    collection_delivery=require_product,
++                    delivery=delivery,
+                 )
+             )
+ 
+diff --git a/alertissimo/orchestration/confirmation/confirm.py b/alertissimo/orchestration/confirmation/confirm.py
+index 067fcef..0d35c21 100644
+--- a/alertissimo/orchestration/confirmation/confirm.py
++++ b/alertissimo/orchestration/confirmation/confirm.py
+@@ -15,8 +15,7 @@ from collections import defaultdict
+ from dataclasses import replace
+ 
+ from alertissimo.data_layer.representations import Portfolio
+-from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, materialize_headlines
+-from alertissimo.orchestration.ir.predicates import iter_semantic_references
++from alertissimo.data_layer.runtime.classification_headline import materialize_headlines
+ from alertissimo.orchestration.ir.steps import ConfirmStep
+ from alertissimo.orchestration.ir.operations import Source
+ from .capability import reviewed_classifier_voice, voice_predicate
+@@ -25,7 +24,7 @@ from alertissimo.orchestration.normalization.models import (
+     consolidate_portfolios,
+     summary_object_identity,
+ )
+-from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate
++from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate, prune_portfolios
+ 
+ 
+ class ConfirmExecutionError(ValueError):
+@@ -65,23 +64,29 @@ def _voices_for_candidate(step, broker, origin):
+ 
+ 
+ def _voice_attests(step, portfolio, voice, identity):
+-    if voice.producer is None:
+-        return _portfolio_attests(step, portfolio)
+-    if not reviewed_classifier_voice(voice.broker, identity[0], voice.producer):
+-        return False  # Unavailable in this survey, even when another survey admits it.
+-    # Read-only witness projection. Keep every original assertion in stored output;
+-    # only this classifier's records may witness its vote. Status and condition
+-    # bind the same assertion through the existing scalar predicate evaluator.
+-    records = tuple(record for record in portfolio.records
+-                    if record.semantic_type.partition("@")[0] != "classification"
+-                    or record.semantic_type.partition("@")[2].partition(":")[0] == voice.producer)
+-    removed = {record.internal_record_id for record in portfolio.records} - {
+-        record.internal_record_id for record in records
+-    }
+-    edges = tuple(edge for edge in portfolio.edges
+-                  if not any(value in removed for value in (edge.subject, edge.target)))
+-    witness = replace(portfolio, records=records, edges=edges)
+-    return evaluate_portfolio_predicate(witness, voice_predicate(step.condition, voice))
++    witness = portfolio
++    if voice.producer is not None:
++        if not reviewed_classifier_voice(voice.broker, identity[0], voice.producer):
++            return False  # Unavailable in this survey, even when another survey admits it.
++        # Evaluate the named producer's records while keeping the stored witness intact.
++        records = tuple(record for record in portfolio.records
++                        if record.semantic_type.partition("@")[0] != "classification"
++                        or record.semantic_type.partition("@")[2].partition(":")[0] == voice.producer)
++        removed = {record.internal_record_id for record in portfolio.records} - {
++            record.internal_record_id for record in records
++        }
++        edges = tuple(edge for edge in portfolio.edges if edge.subject not in removed and edge.target not in removed)
++        witness = replace(portfolio, records=records, edges=edges)
++    question = voice_predicate(step.condition, voice)
++    if question is None:
++        return True
++    # Complementary calls by the same voice can carry fields of its one summary.
++    # Use the same transient completion and conflict handling as a Filter.
++    sources = {execution.endpoint for execution in witness.executions}
++    summary_evidence = (frozenset(execution.internal_execution_id.value for execution in witness.executions)
++                        if len(sources) > 1 else frozenset())
++    return bool(prune_portfolios((witness,), question, summary_evidence=summary_evidence))
++
+ 
+ 
+ 
+@@ -201,11 +206,7 @@ def confirm_step_portfolios(
+     }
+     declared_brokers = _declared_brokers(step)
+     votes: dict[tuple[str, str], set[tuple[str, str | None]]] = defaultdict(set)
+-    normalized = any(source.producer is not None for source in retrieval_sources(step)) or (
+-        step.condition is not None and any(
+-            classification_derived_reference(ref) for ref in iter_semantic_references(step.condition)
+-        )
+-    )
++    composite = step.condition is not None or any(source.producer is not None for source in retrieval_sources(step))
+     broker_material = defaultdict(list)
+     for portfolio in prior_evidence:
+         brokers = {execution.broker for execution in portfolio.executions}
+@@ -221,7 +222,7 @@ def confirm_step_portfolios(
+             raise ConfirmExecutionError(
+                 f"confirm execution broker {broker!r} is not one of the declared sources"
+             )
+-        if normalized:
++        if composite:
+             broker_material[broker].extend(execution.portfolios)
+             continue
+         for portfolio in execution.portfolios:
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+index 2fdc7ce..95028ab 100644
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -203,12 +203,14 @@ def _require_extension_prefix(
+                 raise IncrementalExecutionError(
+                     f"previous temporal reference is inconsistent at step_index {index}"
+                 )
+-        if any(not (warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith((
++        if any(not (warning in extended_step_run.warnings or warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith((
+                     "ambiguous_product:", "terminal_value_conflict:",
+                     "candidate_position_ambiguous:", "candidate_position_missing:",
+                     "candidate_survey_identity_missing:",
+                     )) or
+                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
++                    previous_step_run.latest_walk is not None and previous_step_run.latest_walk.status == "budget_exhausted"
++                    and warning.startswith("latest walk reached its call budget;") or
+                     ((isinstance(previous_steps[index], EnrichStep) and previous_steps[index].evidence_for is not None)
+                      or isinstance(previous_steps[index], MatchStep) and bool(retrieval_sources(previous_steps[index])))
+                     and warning.startswith("evidence_unavailable:") or
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 5c85c39..6aa3189 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -7,7 +7,8 @@ from typing import Any, Literal
+ from pydantic import model_validator
+ 
+ from .operations import IRModel, NonEmptyStr
+-from .steps import EnrichStep, MatchStep, PruneStep, RecencyPlacement, RecencyStep, RetrievePopulationStep, RetrieveSummaryStep, StepUnion
++from .predicates import Predicate, and_predicates
++from .steps import EnrichStep, MatchStep, PruneStep, RecencyPlacement, RecencyStep, RetrievePopulationStep, StepUnion
+ 
+ 
+ CONTEST_QUANTIFIER_VERSION = 31
+@@ -82,16 +83,24 @@ class WorkflowIR(_VersionedWorkflow):
+             if not isinstance(step, EnrichStep) or step.evidence_for is None:
+                 continue
+             target = step.evidence_for
+-            if not index <= target < len(self.steps):
++            if not 0 <= target < len(self.steps):
+                 raise ValueError("evidence_for must reference a condition in the same workflow")
+             owner = self.steps[target]
++            if target < index:
++                if (target != population or not isinstance(owner, RetrievePopulationStep)
++                    or owner.condition is None or step.target is not None or any(
++                        not isinstance(item, EnrichStep) or item.evidence_for != target or item.condition is not None
++                        for item in self.steps[target + 1:index]
++                    )):
++                    raise ValueError("population evidence must immediately follow its conditioned population")
++                continue
+             if not isinstance(owner, (PruneStep, EnrichStep)) or owner.condition is None:
+                 raise ValueError("evidence_for must reference a prune or a conditioned enrichment")
+-            if population is None or step.target is not None or not isinstance(step, RetrieveSummaryStep) and any(
++            if population is None or step.target is not None or any(
+                 not isinstance(item, EnrichStep) or item.condition is not None
+-                for item in self.steps[population + 1:target]
++                for item in self.steps[index:target]
+             ):
+-                raise ValueError("evidence_for must serve the first initial-condition filter of its population")
++                raise ValueError("evidence_for must serve the next condition of its population")
+         return self
+ 
+ 
+@@ -125,6 +134,25 @@ class WorkflowIR(_VersionedWorkflow):
+         self.steps = steps
+         return self
+ 
++    def population_evidence_end(self, population: int) -> int:
++        """Index at which a population's full condition can be evaluated."""
++        end = population
++        for index in range(population + 1, len(self.steps)):
++            step = self.steps[index]
++            if not isinstance(step, EnrichStep) or step.evidence_for != population:
++                break
++            end = index
++        return end
++
++    def local_retrieval_condition(self, index: int) -> Predicate | None:
++        step = self.steps[index]
++        if isinstance(step, RetrievePopulationStep) and self.population_evidence_end(index) > index:
++            return None
++        if (isinstance(step, EnrichStep) and step.evidence_for is not None
++            and step.evidence_for < index and self.population_evidence_end(step.evidence_for) == index):
++            return and_predicates((self.steps[step.evidence_for].condition, step.condition))
++        return step.condition
++
+     def recency_for(self, population: int) -> tuple[int, RecencyStep] | None:
+         """Locate the recency occurrence belonging to a discovery population."""
+         companions = self.counterpart_populations()
+diff --git a/alertissimo/orchestration/local_semantics.py b/alertissimo/orchestration/local_semantics.py
+index 8052e87..87b0a13 100644
+--- a/alertissimo/orchestration/local_semantics.py
++++ b/alertissimo/orchestration/local_semantics.py
+@@ -238,7 +238,7 @@ def finalize_local_semantics(
+         if (isinstance(step, RecencyStep) or step_index in run.workflow.counterpart_populations()
+             or filters_retrieved_population(step)
+             or (is_lookup(step) or isinstance(step, EnrichStep) or is_search(step) and step.native_query is not None)
+-            and step.condition is not None):
++            and run.workflow.local_retrieval_condition(step_index) is not None):
+             continue
+ 
+         if not isinstance(step, (DeriveStep, MatchStep)):
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 0015a72..e31cb61 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -250,7 +250,7 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
+         stage = "Filter" if step.op == "get_summary" else "initial Filter"
+         message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for {stage} "
+                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
+-        if step.op == "get_summary":
++        if step.op == "get_summary" or step.evidence_for < step_run.step_index:
+             warnings.append(message)
+             continue  # A different Boolean arm can still establish the condition.
+         budget_unknown = any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
+@@ -473,7 +473,7 @@ def _filtered_retrieval_view(view, portfolios, *, executions=None):
+ 
+ def filter_material_view(step, view, run, results, *, graph, registry, cache, diagnostics):
+     """Evaluate a folded or native-adjacent local condition on the delivered view."""
+-    predicate = step.condition
++    predicate = run.workflow.local_retrieval_condition(view.step_index)
+     if predicate is None:
+         return view
+     boundary = view.step_index + int(isinstance(step, EnrichStep))
+@@ -1288,11 +1288,19 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
+                 "cannot be both executed and vacuous"
+             )
+ 
++        walk = result.run.steps[0].latest_walk
++        root = result.run.workflow.steps[0]
++        empty_walk_prefix = (
++            walk is not None and walk.status == "budget_exhausted" and walk.cutoff is None
++            and is_search(root) and root.recency is not None
++            and step_run.step_index <= (root.recency.after or 0)
++        )
+         missing_plan_indexes = set(range(len(step_run.endpoint_plans))) - set(step_run.active_execution_plan_indexes)
+         missing_required = tuple(
+             index
+             for index in sorted(missing_plan_indexes)
+             if step_run.endpoint_plans[index].required
++            and not empty_walk_prefix
+             and index not in step_run.vacuous_plan_indexes
+             and not (allow_partial_evidence and isinstance(step, EnrichStep) and step.evidence_for is not None)
+             and not (step.op == "get_summary" and step.evidence_for is not None and any(
+diff --git a/alertissimo/orchestration/normalization/selection.py b/alertissimo/orchestration/normalization/selection.py
+index dff05f9..9c28f43 100644
+--- a/alertissimo/orchestration/normalization/selection.py
++++ b/alertissimo/orchestration/normalization/selection.py
+@@ -63,8 +63,10 @@ def walk_position(portfolio, step_run=None, *, time_scale=None):
+ 
+ def apply_walk_cutoff(step_run, view):
+     receipt = step_run.latest_walk
+-    if receipt is None or receipt.cutoff is None:
++    if receipt is None:
+         return view
++    if receipt.cutoff is None:
++        return replace(view, materialized_portfolios=()) if receipt.status == "budget_exhausted" else view
+     cutoff = receipt.cutoff
+     position = (-cutoff.mjd, cutoff.origin, cutoff.object_id)
+     return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 937dff8..7e087f5 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -321,7 +321,7 @@ def _candidate_source_indices(run: WorkflowRun) -> frozenset[int]:
+         if step_run.material_input_from is not None
+     )
+     indices.update(index for index, step in enumerate(run.workflow.steps)
+-                   if isinstance(step, EnrichStep) and step.condition is not None)
++                   if isinstance(step, EnrichStep) and run.workflow.local_retrieval_condition(index) is not None)
+     return frozenset(indices)
+ 
+ 
+@@ -765,7 +765,7 @@ def execute_staged_workflow_run(
+         vacuous_plan_indexes: list[int] = []
+         executions: list[ExecutionResult] = []
+         execution_plan_indexes: list[int] = []
+-        warnings: list[str] = (list(original_step_run.warnings) if step_index < len(_prior_steps) else [])
++        warnings = list(original_step_run.warnings)
+         candidate_ids_by_origin_by_plan: dict[int, dict[str, tuple[str, ...]]] = {}
+ 
+         for plan_index, plan in enumerate(original_step_run.endpoint_plans):
+@@ -906,6 +906,10 @@ def execute_staged_workflow_run(
+                             budget=evidence_budget if step_index >= len(_prior_steps) and _is_evidence_plan(step, plan) else None,
+                             normalized_cache=normalized_execution_cache,
+                             validate_semantic_model=validate_semantic_model,
++                            allow_unknown=not (
++                                isinstance(step, EnrichStep) and step.evidence_for is not None
++                                and step.evidence_for < step_index
++                            ),
+                         )
+                     else:
+                         key = (
+@@ -919,6 +923,8 @@ def execute_staged_workflow_run(
+                                 "reused execution is not available from its declared "
+                                 f"owner {key}"
+                             ) from error
++                except _LatestWalkBudget:
++                    raise
+                 except Exception as error:
+                     if not plan.required and not isinstance(error, EndpointPaginationError):
+                         warnings.append(
+@@ -1131,6 +1137,10 @@ __all__ = [
+ ]
+ 
+ 
++class _LatestWalkBudget(ExecutionPolicyLimitError):
++    """Stop an ordered walk at its own call budget."""
++
++
+ class _RecencyOrderViolation(ValueError):
+     def __init__(self, plan):
+         self.route = f"{plan.broker}/{plan.origin}/{plan.endpoint}"
+@@ -1206,7 +1216,6 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+     """
+     from dataclasses import replace
+     import heapq
+-    from alertissimo.data_layer.execution import ExecutionPolicyLimitError
+     from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
+     from alertissimo.orchestration.ir.steps import RetrievePopulationStep
+     from alertissimo.orchestration.runtime.models import LatestWalkCutoff, LatestWalkReceipt
+@@ -1227,9 +1236,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+ 
+         def execute(self, broker, origin, endpoint, params=None, headers=None):
+             if self.calls >= policy.evidence_latest_walk_max_calls:
+-                raise ExecutionPolicyLimitError(
+-                    "newest-first walk would exceed evidence_latest_walk_max_calls="
+-                    f"{policy.evidence_latest_walk_max_calls}; narrow your search")
++                raise _LatestWalkBudget
+             self.calls += 1
+             result = executor.execute(broker, origin, endpoint, params=params, headers=headers)
+             return replace(result, execution_provenance=replace(result.execution_provenance,
+@@ -1242,10 +1249,13 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+     last_examined = None
+     normalized_cache = {}
+ 
+-    def root_snapshot(cutoff):
++    def root_snapshot(cutoff, *, budget_exhausted=False):
+         calls = sorted(root_calls, key=lambda pair: pair[0])
+         results = sorted(root_executions, key=lambda pair: pair[0])
+-        receipt = LatestWalkReceipt(status="completed", exhausted_plan_indexes=tuple(sorted(exhausted)), cutoff=cutoff)
++        receipt = LatestWalkReceipt(
++            status="budget_exhausted" if budget_exhausted else "completed",
++            exhausted_plan_indexes=tuple(sorted(exhausted)), cutoff=cutoff,
++        )
+         owner = run.steps[0].model_copy(update={
+             "state": StepRunState.SUCCEEDED, "latest_walk": receipt,
+             "time_reference": clock if endpoint_time_context(search) is not None else None,
+@@ -1299,8 +1309,8 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+                 params[offset_contract[0]] = page_number * size
+                 params[offset_contract[1]] = size
+             call = replace(bound, params=params)
+-            root_calls.append((index, call))
+             execution = execute_bound_call(call, counted)
++            root_calls.append((index, call))
+             root_executions.append((index, execution))
+             page_number += 1
+             values = rows(execution.payload)
+@@ -1339,14 +1349,15 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+                     yield from sorted(group)
+                 return
+ 
+-    def combine(fresh=None, *, fallback=False):
++    def combine(fresh=None, *, fallback=False, budget_exhausted=False):
+         length = len(run.steps) if fresh is not None else len(prefix_run.steps)
+         workflow = run.workflow if fresh is not None else prefix_workflow
+         owners, results, bindings = [], [], []
+-        root_owner, root_result, root_binding = root_snapshot(last_examined)
++        root_owner, root_result, root_binding = root_snapshot(last_examined, budget_exhausted=budget_exhausted)
+         for index in range(length):
+             old_results, old_calls, old_warnings = [], [], []
+             if index == 0:
++                old_warnings.extend(root_owner.warnings)
+                 indexes = root_owner.execution_plan_indexes
+                 old_results = list(zip(indexes, root_result.executions))
+                 old_calls = list(zip(root_binding.plan_indexes, root_binding.bound_calls))
+@@ -1388,6 +1399,9 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+                             and (plan.candidate_input_from is not None or plan.candidate_input_from_plan is not None))
+             receipt = None
+             warnings = owner.warnings if fallback else tuple(dict.fromkeys(old_warnings))
++            if index == 0 and budget_exhausted:
++                warnings += (f"latest walk reached its call budget; scanned the {len(attempted):,} newest objects; "
++                             f"{passed:,} passed",)
+             if index == 0 or fallback and (old_calls or old_results):
+                 receipt = (LatestWalkReceipt(status="fell_back", exhausted_plan_indexes=(tuple(range(len(owner.endpoint_plans))) if index == 0 else ()) ,
+                                             discarded_execution_ids=discarded)
+@@ -1410,6 +1424,15 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+         execution = replace(execution, run=normalized.run)
+         return StagedWorkflowResult(execution=execution, bindings=tuple(bindings), normalized=normalized)
+ 
++    def finish(prefix, tail_executor):
++        if boundary + 1 == len(run.steps):
++            return prefix
++        return execute_staged_workflow_run(run, registry, tail_executor, graph=graph,
++            reference_time=clock, validate_semantic_model=validate_semantic_model,
++            _disable_walk=True, _prior_steps=prefix.normalized.steps, _preserved_execution=prefix,
++            _evidence_budget=evidence_budget)
++
++    passed = 0
+     try:
+         streams = [iter(stream(index, plan)) for index, plan in enumerate(run.steps[0].endpoint_plans)]
+         heap = []
+@@ -1417,7 +1440,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+             position = next(iterator, None)
+             if position is not None:
+                 heapq.heappush(heap, (position, index))
+-        visited, passed = set(), 0
++        visited = set()
+         while heap:
+             position, index = heapq.heappop(heap)
+             identity = position[1:]
+@@ -1454,13 +1477,9 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+             attempted.append(execute_staged_workflow_run(prefix_run, registry, counted, graph=graph,
+                 reference_time=clock, validate_semantic_model=validate_semantic_model, _disable_walk=True,
+                 _walk_root=(root_owner, root_result, root_binding, view), _evidence_budget=evidence_budget))
+-        prefix = combine()
+-        if boundary + 1 == len(run.steps):
+-            return prefix
+-        return execute_staged_workflow_run(run, registry, counted, graph=graph,
+-            reference_time=clock, validate_semantic_model=validate_semantic_model,
+-            _disable_walk=True, _prior_steps=prefix.normalized.steps, _preserved_execution=prefix,
+-            _evidence_budget=evidence_budget)
++        return finish(combine(), executor)
++    except _LatestWalkBudget:
++        return finish(combine(budget_exhausted=True), executor)
+     except _RecencyOrderViolation as error:
+         fresh = execute_staged_workflow_run(run, registry, counted, graph=graph,
+             reference_time=clock, validate_semantic_model=validate_semantic_model,
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 658d970..5153d36 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -81,6 +81,9 @@ from alertissimo.orchestration.validation import (
+     confirmation_voice_issues,
+     predicate_material_gaps,
+     initial_discovery_steps,
++    alternative_discovery_sources,
++    population_route_note,
++    population_routes,
+     native_selection_params,
+     retrieval_record_requirement as _get_record_requirement,
+     validate_step_capabilities,
+@@ -915,7 +918,7 @@ def _mark_equivalent_retrieval_reuse(
+     for index, step in enumerate(workflow.steps):
+         if not isinstance(step, EnrichStep):
+             continue
+-        can_reuse_product = workflow.dsl_version >= CLAUSE_CONDITION_VERSION and step.evidence_for is None
++        can_reuse_product = workflow.dsl_version >= CLAUSE_CONDITION_VERSION
+         if not step.required_components and not can_reuse_product:
+             continue
+         plans = list(rewritten[index].endpoint_plans)
+@@ -1090,7 +1093,7 @@ def _counterpart_plans(step, graph):
+ 
+ 
+ def _plan_workflow_step(
+-    step: Step, graph: CapabilityGraph, workflow: WorkflowIR, earlier: list[StepRun],
++    step: Step, graph: CapabilityGraph, workflow: WorkflowIR, earlier: list[StepRun], *, routes=(),
+ ) -> tuple[EndpointPlan, ...]:
+     """Plan one workflow occurrence, admitting orchestrated local steps."""
+ 
+@@ -1120,6 +1123,22 @@ def _plan_workflow_step(
+         for candidate in candidates:
+             plans.extend(plan_step(candidate, graph, plan_offset=len(plans)))
+         return tuple(plans)
++    if routes:
++        supported = tuple(item for _, item in routes if item.status == "supported")
++        errors = tuple(item for _, item in routes if item.status != "supported"
++                       and not alternative_discovery_sources(item, supported))
++        if errors:
++            status = "unsupported" if any(item.status == "unsupported" for item in errors) else "deferred"
++            validation = CapabilityValidationResult(step.op, step.semantic_type, status, errors,
++                "; ".join(f"{_source_text(item.source)}: {item.reason}" for item in errors))
++            if status == "unsupported":
++                raise _unsupported(validation)
++            raise PlanningDeferredError(validation.reason)
++        plans = []
++        for candidate, item in routes:
++            if item.status == "supported":
++                plans.extend(plan_step(candidate, graph, plan_offset=len(plans)))
++        return tuple(plans)
+     # Prefer proven, already-required discovery material even when a fresh
+     # probabilities retrieval can now realize the selector locally.
+     if isinstance(step, RetrieveClassificationStep):
+@@ -1337,8 +1356,17 @@ def plan_workflow(
+         raise PlanningDeferredError(f"step_index {index}: {reason}")
+     pending_run = WorkflowRun.from_workflow(workflow)
+     earlier: list[StepRun] = []
++    discovery_notes = []
++    counterparts = workflow.counterpart_populations()
+     for step_run in pending_run.steps:
+         step = pending_run.step_at(step_run.step_index)
++        routes = (population_routes(workflow, step_run.step_index, graph)
++                  if isinstance(step, RetrievePopulationStep) and step_run.step_index not in counterparts else ())
++        supported = tuple(item for _, item in routes if item.status == "supported")
++        notes = tuple(population_route_note(item, peers, step)
++                      for _, item in routes if item.status != "supported"
++                      and (peers := alternative_discovery_sources(item, supported)))
++        discovery_notes.extend(notes)
+         if (previous_run is not None and step_run.step_index < previous_count
+             and isinstance(step, ConfirmStep) and any(source.producer is not None for source in retrieval_sources(step))
+             and previous_run.steps[step_run.step_index].state == StepRunState.SUCCEEDED):
+@@ -1351,7 +1379,7 @@ def plan_workflow(
+             if grouped and (topic_lookup or previous_run.steps[0].endpoint_plans == grouped):
+                 endpoint_plans = grouped
+             else:
+-                endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
++                endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier, routes=routes)
+             if previous_run is not None and step_run.step_index < previous_count and is_cone(step):
+                 recorded = previous_run.steps[step_run.step_index].endpoint_plans
+                 additions = endpoint_plans[len(recorded):]
+@@ -1363,7 +1391,7 @@ def plan_workflow(
+                     endpoint_plans = recorded
+         earlier.append(StepRun(
+             step_index=step_run.step_index, state=StepRunState.PLANNED,
+-            endpoint_plans=endpoint_plans,
++            endpoint_plans=endpoint_plans, warnings=notes,
+         ))
+     planned_steps = _mark_candidate_dependencies(workflow, tuple(earlier), graph)
+     planned_steps = _mark_equivalent_retrieval_reuse(workflow, planned_steps)
+@@ -1379,7 +1407,7 @@ def plan_workflow(
+         previous_run=previous_run,
+     )
+     return WorkflowRun(workflow=workflow, steps=planned_steps,
+-                       expected_calls=expected_calls, plan_warnings=plan_warnings)
++                       expected_calls=expected_calls, plan_warnings=tuple(dict.fromkeys((*plan_warnings, *discovery_notes))))
+ 
+ 
+ __all__ = [
+diff --git a/alertissimo/orchestration/runtime/models.py b/alertissimo/orchestration/runtime/models.py
+index 5c2a78c..b53841f 100644
+--- a/alertissimo/orchestration/runtime/models.py
++++ b/alertissimo/orchestration/runtime/models.py
+@@ -233,7 +233,7 @@ class LatestWalkCutoff(RuntimeModel):
+ 
+ class LatestWalkReceipt(RuntimeModel):
+     """Receipt for an ordered prefix or its complete fallback, never a new IR operation."""
+-    status: Literal["completed", "fell_back"]
++    status: Literal["completed", "fell_back", "budget_exhausted"]
+     exhausted_plan_indexes: tuple[StrictInt, ...] = ()
+     cutoff: LatestWalkCutoff | None = None
+     discarded_execution_ids: tuple[str, ...] = ()
+@@ -245,7 +245,7 @@ class LatestWalkReceipt(RuntimeModel):
+                 raise ValueError("latest walk receipt indexes and IDs must be distinct")
+         if any(not value for value in self.discarded_execution_ids):
+             raise ValueError("latest walk discarded execution ID cannot be empty")
+-        if self.status == "completed" and self.discarded_execution_ids:
++        if self.status != "fell_back" and self.discarded_execution_ids:
+             raise ValueError("only a fallback may discard walk executions")
+         return self
+ 
+@@ -310,7 +310,7 @@ class StepRun(RuntimeModel):
+             walked = {index for index, plan in enumerate(self.endpoint_plans)
+                       if plan.candidate_input_from is None and plan.candidate_input_from_plan is None
+                       and plan.execution_reuse_from is None}
+-            if receipt.cutoff is None and not walked <= set(receipt.exhausted_plan_indexes):
++            if receipt.status != "budget_exhausted" and receipt.cutoff is None and not walked <= set(receipt.exhausted_plan_indexes):
+                 raise ValueError("null cutoff requires every walked plan to be exhausted")
+             if receipt.status == "fell_back":
+                 active = set(self.active_execution_plan_indexes) | set(self.vacuous_plan_indexes)
+diff --git a/alertissimo/orchestration/runtime/runner.py b/alertissimo/orchestration/runtime/runner.py
+index 03922e4..9e59896 100644
+--- a/alertissimo/orchestration/runtime/runner.py
++++ b/alertissimo/orchestration/runtime/runner.py
+@@ -113,7 +113,7 @@ def _native_receipt(step, call, result):
+ 
+ 
+ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cache=None,
+-                           validate_semantic_model=True):
++                           validate_semantic_model=True, allow_unknown=True):
+     """One acquisition path for strict confirmation/Gets and automatic evidence."""
+     automatic = call.endpoint_plan.required and (
+         isinstance(step, EnrichStep) and step.evidence_for is not None or bool(call.endpoint_plan.discovery_evidence_from)
+@@ -142,7 +142,7 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
+     except (EndpointPaginationError, ExecutionPolicyLimitError):
+         raise  # Limits and unverified/truncated populations are always fatal.
+     except Exception:
+-        if not automatic:
++        if not automatic or not allow_unknown:
+             raise
+         return ()  # Missing required receipts identify failed candidates on replay.
+ 
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index b765d64..2f88638 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -636,7 +636,9 @@ class _InitialEvidencePopulationError(ValueError):
+     """No bounded or natively narrowed population for this initial condition."""
+ 
+ 
+-def initial_discovery_candidate(step, predicate, graph):
++def initial_discovery_candidate(
++    step, predicate, graph, *, allow_recency=False, defer_cone_classification=False,
++):
+     """Keep safe conjunctive native narrowing, then verify the whole question."""
+     from alertissimo.orchestration.planner.predicate_realization import realize_predicate, discovery_predicate_variants
+     from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
+@@ -647,6 +649,10 @@ def initial_discovery_candidate(step, predicate, graph):
+     for part in parts:
+         narrowed = part
+         if any(classification_derived_reference(ref) for ref in iter_semantic_references(part)):
++            if defer_cone_classification and is_cone(step):
++                # A cone already supplies its population. Its projected rows
++                # need not deliver the material used to resolve a headline.
++                continue
+             source = retrieval_sources(step)[0] if len(retrieval_sources(step)) == 1 else None
+             if source is not None and source.broker and source.origin:
+                 narrowed, reason = headline_search_predicate(part, broker=source.broker,
+@@ -655,6 +661,8 @@ def initial_discovery_candidate(step, predicate, graph):
+                     taxon_reasons.append(reason)
+                     continue
+         probe = with_condition(step, narrowed)
++        if allow_recency:
++            probe._recency = None  # A route's ability to narrow is independent of its ability to rank.
+         validation = validate_step_capabilities(probe, graph)
+         if validation.status != "supported" or not validation.candidates:
+             admission_reasons.extend(
+@@ -675,13 +683,52 @@ def initial_discovery_candidate(step, predicate, graph):
+         ).pushdown is not None
+                for endpoint, call in routes for branch in discovery_predicate_variants(narrowed)):
+             native.append(narrowed)
+-    if not native and not is_cone(step) and endpoint_time_context(step) is None:
++    if not native and not is_cone(step) and endpoint_time_context(step) is None and not (allow_recency and step.recency):
+         reasons = "; ".join(dict.fromkeys(taxon_reasons or admission_reasons))
+         message = "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing"
+         raise _InitialEvidencePopulationError(f"{message}. {reasons}" if reasons else message)
+     return with_condition(step, and_predicates(native))
+ 
+ 
++def population_routes(workflow, index, graph):
++    """Resolve discovery independently of the brokers that serve later steps."""
++    step = workflow.steps[index]
++    verify_later = workflow.population_evidence_end(index) > index
++    if not is_search(step) or step.native_query is not None or (len(step.sources) < 2 and not verify_later):
++        return ()
++    routes = []
++    for source in step.sources:
++        candidate = step.model_copy(update={"sources": [source]})
++        if verify_later:
++            root = with_condition(candidate, None)
++            try:
++                candidate = initial_discovery_candidate(
++                    root, step.condition, graph, allow_recency=True, defer_cone_classification=True,
++                )
++            except _InitialEvidencePopulationError as error:
++                routes.append((candidate, SourceCapabilityResult(source, "deferred", (), str(error))))
++                continue
++        result = validate_step_capabilities(candidate, graph)
++        routes.extend((candidate, item) for item in result.source_results)
++    return tuple(routes)
++
++
++def alternative_discovery_sources(item, supported):
++    """A skipped pair needs a different broker covering the same survey."""
++    return tuple(other.source.broker for other in supported
++                 if other.source.origin == item.source.origin and other.source.broker != item.source.broker)
++
++
++def population_route_note(item, peers, step):
++    source = item.source
++    reason = item.reason
++    if endpoint_time_context(step) is not None and not is_cone(step) and (
++        "required physical parameters" in reason or "no compatible registered endpoint" in reason
++    ):
++        reason = "no search by time window alone"
++    return f"{source.broker}/{source.origin}: {reason}; objects found through {", ".join(dict.fromkeys(peers))}"
++
++
+ def initial_discovery_steps(workflow, graph):
+     """Prove per-pair realization from an existing Search/Get/Filter prefix.
+ 
+@@ -710,13 +757,13 @@ def initial_discovery_steps(workflow, graph):
+     return candidates if expected == step.condition else None
+ 
+ 
+-def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = False):
++def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = False, allow_parameters: bool = False):
+     """Missing references after required calls, retaining alternative-route proof.
+ 
+     A later Filter sees every required call in each completed Step. An early
+     discovery residual must request only the primary call's projected material.
+     """
+-    missing = set(predicate_material_gaps(predicate, (), broker=""))
++    missing = set(predicate_material_gaps(predicate, (), broker="", allow_parameters=allow_parameters))
+     for step in steps:
+         if not isinstance(step, (RetrievePopulationStep, EnrichStep)):
+             continue
+@@ -734,7 +781,7 @@ def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = Fal
+                 source, graph, discovery_only=discovery_only and is_search(step),
+             )
+             absent = {gap for fields in variants or ((),)
+-                      for gap in predicate_material_gaps(predicate, fields, broker="")}
++                      for gap in predicate_material_gaps(predicate, fields, broker="", allow_parameters=allow_parameters)}
+             missing.intersection_update(absent)
+     return tuple(sorted(missing))
+ 
+@@ -1073,6 +1120,47 @@ def _crossmatch_endpoint_honors_radius(endpoint: EndpointCapability) -> bool:
+     )
+ 
+ 
++def _complete_confirmation_recipe(recipe, predicates, graph):
++    """Use this voice's existing, independently object-bound material recipes."""
++    calls = list(recipe.calls)
++    if any(predicate is not None and predicate_material_gaps(
++        predicate, tuple(field for call in calls for field in call.outputs), broker=recipe.broker,
++    ) for predicate in predicates):
++        references = tuple(dict.fromkeys(
++            ref for predicate in predicates if predicate is not None for ref in iter_semantic_references(predicate)
++        ))
++        for noun in dict.fromkeys(ref.semantic_type for ref in references):
++            from .ir.predicates import ExistsPredicate
++
++            fields = tuple(field for call in calls for field in call.outputs)
++            missing = tuple(ExistsPredicate(reference=ref) for ref in references if ref.semantic_type == noun
++                            and predicate_material_gaps(ExistsPredicate(reference=ref), fields, broker=recipe.broker))
++            if not missing:
++                continue
++            alternatives = tuple(dict.fromkeys(
++                option.calls for option in graph.query_recipes(broker=recipe.broker, origin=recipe.origin, op="get_" + noun)
++                if option.target_kind in (None, "object") and all(
++                    call.required
++                    and any(isinstance(param.source, StepValueSource) and param.source.path == ("target", "ids")
++                            for param in call.params)
++                    and all(isinstance(param.source, ConstantValueSource)
++                            or isinstance(param.source, StepValueSource) and param.source.path == ("target", "ids")
++                            for param in call.params)
++                    for call in option.calls
++                ) and not any(predicate_material_gaps(
++                    question, tuple(field for call in option.calls for field in call.outputs), broker=recipe.broker,
++                ) for question in missing)
++            ))
++            additions = tuple(dict.fromkeys(tuple(call for call in option if call not in calls)
++                                           for option in alternatives))
++            minimum = min(map(len, additions), default=0)
++            alternatives = tuple(option for option in additions if len(option) == minimum)
++            if len(alternatives) != 1:
++                return None
++            calls.extend(call for call in alternatives[0] if call not in calls)
++    return replace(recipe, op="confirm", calls=tuple(calls))
++
++
+ def _confirmation_recipe_evidence(
+     step: ConfirmStep, graph: CapabilityGraph, source: Source | None,
+ ) -> _CandidateEvidence | None:
+@@ -1095,20 +1183,18 @@ def _confirmation_recipe_evidence(
+             return _CandidateEvidence(raw=(), compatible=(), recipes=(),
+                                       empty_status="unsupported",
+                                       empty_reason="no targeted headline evidence recipe")
+-        def supplies_voices(recipe):
+-            fields = tuple(field for call in recipe.calls for field in call.outputs)
++        def complete_voices(recipe):
+             voices = tuple(item for item in retrieval_sources(step)
+                            if item.broker in (None, recipe.broker) and item.origin in (None, recipe.origin)
+                            and (item.producer is None or reviewed_classifier_voice(
+                                recipe.broker, recipe.origin, item.producer)))
+             if retrieval_sources(step) and not voices:
+-                return False
++                return None
+             predicates = (tuple(voice_predicate(step.condition, item) for item in voices)
+                           if voices else (step.condition,))
+-            return all(predicate is None or not predicate_material_gaps(
+-                predicate, fields, broker=recipe.broker,
+-            ) for predicate in predicates)
+-        recipes = tuple(recipe for recipe in evidence.recipes if supplies_voices(recipe))
++            return _complete_confirmation_recipe(recipe, predicates, graph)
++        recipes = tuple(completed for recipe in evidence.recipes
++                        if (completed := complete_voices(recipe)) is not None)
+         keys = {(r.broker, r.origin, r.calls[0].endpoint) for r in recipes}
+         return replace(evidence,
+                        compatible=tuple(e for e in evidence.compatible
+@@ -1171,6 +1257,20 @@ def _confirmation_recipe_evidence(
+         lookup_endpoints=tier("lookup"), history_endpoints=tier("get_lightcurve"),
+     )
+     selected = tuple(recipe for endpoint, recipe in choices if endpoint in ranked)
++    if not selected and step.condition is not None and any(
++        ref.semantic_type != "classification" for ref in iter_semantic_references(step.condition)
++    ):
++        witnesses = confirmation_endpoints(
++            graph, broker=source.broker if source else None, origin=source.origin if source else None,
++            candidates=tuple(endpoint for endpoint, _ in choices),
++            lookup_endpoints=tier("lookup"), history_endpoints=tier("get_lightcurve"),
++        )
++        assembled = tuple(
++            (endpoint, completed) for endpoint, recipe in choices if endpoint in witnesses
++            and (completed := _complete_confirmation_recipe(recipe, (step.condition,), graph)) is not None
++        )
++        ranked = tuple(endpoint for endpoint, _ in assembled)
++        selected = tuple(recipe for _, recipe in assembled)
+     return _CandidateEvidence(
+         raw=legacy + tuple(endpoints[(recipe.broker, recipe.origin, recipe.calls[0].endpoint)] for recipe in declared),
+         compatible=legacy + ranked, recipes=selected,
+@@ -2006,8 +2106,8 @@ def collection_workflow_issues(
+             if step.target is not None or retrieval_sources(step) or step.bands is not None or endpoint_time_context(step) is not None:
+                 return ((index, f"{LIGHTCURVE_DERIVATION_METHOD} uses earlier broker lightcurves without extra target/source/band/time selection"),)
+     targets = tuple(index for index, step in enumerate(workflow.steps)
+-                    if contains_collection_predicate(step.condition) or
+-                    (not isinstance(step, ConfirmStep) and contains_container_reference(step.condition)))
++                    if contains_collection_predicate(workflow.local_retrieval_condition(index)) or
++                    (not isinstance(step, ConfirmStep) and contains_container_reference(workflow.local_retrieval_condition(index))))
+     if not targets:
+         return ()
+     forbidden = tuple((index, "collection predicates in confirm are not admitted (item 6)")
+@@ -2017,7 +2117,7 @@ def collection_workflow_issues(
+     for owner_index, step in enumerate(workflow.steps):
+         if is_search(step) and step.recency is not None:
+             boundary = step.recency.after
+-            if contains_collection_predicate(step.condition):
++            if contains_collection_predicate(workflow.local_retrieval_condition(owner_index)):
+                 owner = boundary if boundary in targets else owner_index
+                 return ((owner, "item 4a: initial collection predicates with latest require complete selection scheduling"),)
+ 
+@@ -2052,7 +2152,7 @@ def collection_workflow_issues(
+         return tuple(missing)
+ 
+     for index, step in enumerate(workflow.steps[:max(targets) + 1]):
+-        predicate = step.condition
++        predicate = workflow.local_retrieval_condition(index)
+         collection = index in targets
+         if isinstance(step, RetrievePopulationStep) or isinstance(step, EnrichStep) and step.target is not None:
+             groups = []
+@@ -2079,9 +2179,13 @@ def collection_workflow_issues(
+ 
+         available = []
+         if isinstance(step, (RetrievePopulationStep, EnrichStep)) and not is_sql_search(step):
+-            candidates = initial_discovery_steps(workflow, graph) if index == 0 else None
+-            source_results = tuple(source for candidate in (candidates or (step,))
+-                                   for source in validate_step_capabilities(candidate, graph).source_results)
++            projected = population_routes(workflow, index, graph) if isinstance(step, RetrievePopulationStep) else ()
++            if projected:
++                source_results = tuple(source for _, source in projected)
++            else:
++                candidates = initial_discovery_steps(workflow, graph) if index == 0 else None
++                source_results = tuple(source for candidate in (candidates or (step,))
++                                       for source in validate_step_capabilities(candidate, graph).source_results)
+             for source in source_results:
+                 if source.status != "supported":
+                     continue
+diff --git a/scripts/check_release_package.py b/scripts/check_release_package.py
+index 2ce77c1..7621ec1 100644
+--- a/scripts/check_release_package.py
++++ b/scripts/check_release_package.py
+@@ -211,7 +211,9 @@ taxon = validate_dsl(
+ if not taxon.is_runnable:
+     raise RuntimeError(f"installed-wheel taxon discovery failed: {taxon!r}")
+ if ([step.op for step in taxon.compilation.workflow.steps] != ["population", "get_classification"]
+-    or taxon.compilation.workflow.steps[-1].where is None):
++    or taxon.compilation.workflow.steps[0].condition is None
++    or taxon.compilation.workflow.steps[1].where is not None
++    or taxon.compilation.workflow.steps[1].evidence_for != 0):
+     raise RuntimeError("installed-wheel taxon discovery lost shared evidence/local verification")
+ taxon_run = plan_workflow(taxon.compilation.workflow, graph)
+ if len(taxon_run.steps[0].endpoint_plans) != 5:
+diff --git a/tests/test_classification_headline_integration.py b/tests/test_classification_headline_integration.py
+index 28b115d..2f4c05f 100644
+--- a/tests/test_classification_headline_integration.py
++++ b/tests/test_classification_headline_integration.py
+@@ -213,7 +213,10 @@ def test_cone_normalized_selection_precedes_latest(graph):
+         'objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
+         'with classification where classification.best.taxon = "supernova"\nlatest 1'), graph=graph).workflow
+     assert [step.op for step in workflow.steps] == ["population", "get_classification", "latest"]
+-    assert workflow.steps[-2].where is not None
++    population, evidence, latest = workflow.steps
++    assert population.condition is not None and latest.count == 1
++    assert evidence.where is None and evidence.evidence_for == 0
++    assert workflow.local_retrieval_condition(1) == population.condition
+ 
+ 
+ def test_bounded_discovery_filters_taxon_before_global_latest(graph):
+diff --git a/tests/test_dsl_classification_recipes.py b/tests/test_dsl_classification_recipes.py
+index 0e248c2..4d215c3 100644
+--- a/tests/test_dsl_classification_recipes.py
++++ b/tests/test_dsl_classification_recipes.py
+@@ -55,16 +55,21 @@ def test_fresh_classification_matches_lowered_get(graph, source, status):
+         assert caught.value.code == f"{status}_capability"
+ 
+ 
+-@pytest.mark.parametrize("clauses", [
+-    'with classification from lc_classifier where best.class = "SN"\n',
+-    'with classification from lc_classifier\nwhere classification@lc_classifier.best.class = "SN"\n',
+-    'with classification from lc_classifier\nfilter classification@lc_classifier.best.class = "SN"\n',
++@pytest.mark.parametrize("clauses, population_owns_condition", [
++    ('with classification from lc_classifier where best.class = "SN"\n', True),
++    ('with classification from lc_classifier\nwhere classification@lc_classifier.best.class = "SN"\n', True),
++    ('with classification from lc_classifier\nfilter classification@lc_classifier.best.class = "SN"\n', False),
+ ])
+-def test_qualified_discovery_material_preserves_emitted_retrieval(graph, clauses):
++def test_qualified_discovery_material_preserves_emitted_retrieval(graph, clauses, population_owns_condition):
+     surface = parse_surface_script("objects from lsst via alerce\n" + clauses)
+     workflow = compile_surface_to_ir(surface, graph=graph)
+     owner, consumer = workflow.steps
+-    assert consumer.where is not None
++    assert owner.condition is not None
++    if population_owns_condition:
++        assert consumer.where is None and consumer.evidence_for == 0
++        assert workflow.local_retrieval_condition(1) == owner.condition
++    else:
++        assert consumer.where is not None
+     material, = classification_material_capabilities(consumer, (owner,), graph)
+     report = validate_surface_capabilities(surface, graph=graph)
+     check = classification_check(report)
+diff --git a/tests/test_dsl_clause_conditions.py b/tests/test_dsl_clause_conditions.py
+index c12f573..2b9c65c 100644
+--- a/tests/test_dsl_clause_conditions.py
++++ b/tests/test_dsl_clause_conditions.py
+@@ -80,14 +80,30 @@ def test_confirm_uses_its_where_and_bare_confirm_has_no_proposition():
+     assert attached.compilation.workflow.steps[-1].where is not None
+ 
+ 
++def test_confirm_assembles_its_own_proposition_material_and_retains_it():
++    executor = Replay()
++    source = LOOKUP + f"alerce\nconfirm by 1 via alerce where summary.position.ra > 9 and {MAG}"
++    result = execute_dsl(source, executor=executor, continue_from=None)
++    assert [step.op for step in result.workflow.steps] == ["population", "confirm"]
++    assert result.workflow.steps[0].condition is None
++    assert [p.endpoint for p in result.run.steps[-1].endpoint_plans] == ["query_object", "query_magstats"]
++    assert tuple(summary_object_identity(p)[1] for p in result.portfolios) == IDS[:1]
++    assert any(r.get("photometry.g.psf.mag.mean") == 18 for r in result.portfolios[0].records)
++    receipt = result.staged.execution.steps[-1]
++    assert {e.execution_provenance.endpoint for e in receipt.executions} == {"query_object", "query_magstats"}
++
++
+ @pytest.mark.parametrize("suffix", [
+     "where any lightcurve.points.photometry.g.psf.mag < 19mag",
+     "filter any lightcurve.points.photometry.g.psf.mag < 19mag\nwith lightcurve",
+ ])
+-def test_conditions_cannot_implicitly_fetch_a_lightcurve(suffix):
++def test_conditions_fetch_a_lightcurve_at_their_own_stage(suffix):
+     result = validate_dsl(LOOKUP + "alerce\n" + suffix, continue_from=None)
+-    assert not result.is_valid
+-    assert "add `with lightcurve` before this condition" in str(result.semantic.errors)
++    assert result.is_runnable, result.lowering_error
++    evidence = result.compilation.workflow.steps[1]
++    assert evidence.op == "get_lightcurve"
++    assert evidence.evidence_for == 1
++    assert evidence.where is not None
+ 
+ 
+ def test_with_where_attaches_on_either_line():
+@@ -122,6 +138,57 @@ def test_native_filter_preserves_source_text_and_bounds_the_lasair_call():
+     assert [summary_object_identity(p)[1] for p in replay.steps[-1].portfolios] == [IDS[0]]
+ 
+ 
++def test_native_filter_on_multiple_brokers_requires_a_named_broker():
++    base = LOOKUP + "alerce, lasair"
++    result = validate_dsl(base + '\nfilter native "objects.ncand > 3"', continue_from=None)
++    issue, = result.semantic.errors
++    assert issue.message == 'name the broker: `native via lasair "…"`'
++    assert result.capabilities is None
++    assert validate_dsl(base + '\nfilter native via lasair "objects.ncand > 3"',
++                        continue_from=None).is_runnable
++    parent = execute_dsl(base, executor=Replay(), continue_from=None)
++    continuation = validate_dsl('filter native "objects.ncand > 3"', continue_from=parent)
++    assert [item.message for item in continuation.semantic.errors] == [issue.message]
++    assert continuation.capabilities is None
++
++
++
++def test_older_saved_run_continues_only_when_its_meaning_is_unchanged():
++    from dataclasses import replace
++    import json
++
++    from pydantic import ValidationError
++
++    from alertissimo.orchestration.runtime.models import WorkflowRun
++    from stored_ir_fixtures import v45_snapshot
++
++    executor = Replay()
++    result = execute_dsl(LOOKUP + "alerce", executor=executor, continue_from=None)
++    raw = result.run.model_dump(mode="json")
++    raw["workflow"] = v45_snapshot(result.workflow, 15)
++    loaded = WorkflowRun.model_validate_json(json.dumps(raw))
++    staged = replace(
++        result.staged, execution=replace(result.staged.execution, run=loaded),
++        normalized=replace(result.staged.normalized, run=loaded),
++    )
++    parent = replace(result, staged=staged, result=staged.normalized,
++                     compilation=result.compilation.model_copy(update={"workflow": loaded.workflow}))
++    calls = list(executor.calls)
++    child = execute_dsl("filter exists summary.identity.object_id", executor=executor, continue_from=parent)
++    assert child.workflow.dsl_version == 46
++    assert child.workflow.steps[:len(loaded.workflow.steps)] == loaded.workflow.steps
++    assert {summary_object_identity(p) for p in child.portfolios} == {("ztf", oid) for oid in IDS}
++    assert executor.calls == calls
++
++    raw["workflow"]["steps"].append({
++        "op": "filter", "predicate": {"kind": "exists", "reference": {
++            "kind": "reference", "semantic_type": "crossmatch", "field_path": "redshift.value",
++        }},
++    })
++    with pytest.raises(ValidationError, match="version 16; recompile from its DSL text"):
++        WorkflowRun.model_validate_json(json.dumps(raw))
++
++
+ def test_native_search_on_first_line_uses_its_named_channel():
+     result = validate_dsl('native via lasair "objects.ncand > 3" from ztf via lasair, alerce',
+                           continue_from=None)
+diff --git a/tests/test_dsl_collection_syntax.py b/tests/test_dsl_collection_syntax.py
+index 124cda4..2003acf 100644
+--- a/tests/test_dsl_collection_syntax.py
++++ b/tests/test_dsl_collection_syntax.py
+@@ -94,12 +94,14 @@ def test_extended_counts_upgrade_only_the_new_continuation(requirement, conditio
+     "for any {output}: (classification.assessment.{output}.probability >= 0.8)",
+     "for every {output}: (classification@lc_classifier:alerce.assessment.{output}.probability >= 0.8)",
+ ])
+-def test_conditions_without_explicit_products_fail_before_planning(source):
++def test_conditions_plan_the_product_they_test(source):
+     result = validate_dsl("object ZTF20acpwljl from ztf via alerce\nfilter " + source, continue_from=None)
+-    assert not result.is_valid
+-    assert not result.is_runnable
+-    assert all(issue.code == "condition_requires_product" for issue in result.semantic.errors)
+-
++    assert result.is_runnable, result.lowering_error
++    evidence, = result.compilation.workflow.steps[1:]
++    expected = "measurement" if "measurement" in source else "classification" if "classification" in source else "lightcurve"
++    assert evidence.op == f"get_{expected}"
++    assert evidence.sources[0].broker == ("fink" if ":fink" in source else "alerce")
++    assert evidence.evidence_for == 1 and evidence.condition is not None
+ 
+ def test_multiline_quantifier_comments_and_json_round_trip(paths):
+     source = """objects from ztf via fink
+@@ -399,10 +401,12 @@ def test_legacy_filter_spelling_and_extremum_load_without_rewriting():
+ 
+ 
+ @pytest.mark.parametrize("prefix", ["", "any "])
+-def test_search_conditions_cannot_use_products_retrieved_later(prefix):
++def test_search_conditions_complete_material_before_later_retrieval_and_latest(prefix):
+     source = ("objects from ztf via alerce\n"
+               f"where {prefix}lightcurve@ztf:alerce.points.photometry.g.psf.mag < 20\n"
+               "with lightcurve via alerce\nlatest 2")
+     result = validate_dsl(source, continue_from=None)
+-    assert not result.is_runnable
+-    assert "add `with lightcurve` before this condition" in str(result.semantic.errors)
++    assert result.is_runnable, result.lowering_error
++    evidence = result.compilation.workflow.steps[1]
++    assert evidence.op == "get_lightcurve" and evidence.evidence_for == 1
++    assert result.compilation.workflow.steps[-1].op == "latest"
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index a321674..2249b6c 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -189,9 +189,11 @@ def test_plan_exposes_walk_confirmation_cost_and_budget_enforces_it(graph):
+     assert ids(result.portfolios) == [A]
+     assert [params["ztf_object_id"] for broker, _, params in executor.calls if broker == "antares"] == [A]
+     limited = Executor(maximum=1)
+-    with pytest.raises(WorkflowExecutionError, match="[Nn]arrow"):
+-        execute_dsl(source, graph=graph, executor=limited, continue_from=None)
+-    assert len([call for call in limited.calls if call[0] == "antares"]) == 0
++    partial = execute_dsl(source, graph=graph, executor=limited, continue_from=None)
++    assert partial.portfolios == ()
++    assert partial.run.steps[0].latest_walk.status == "budget_exhausted"
++    assert any("scanned the 0 newest objects; 0 passed" in warning for warning in partial.run.steps[0].warnings)
++    assert len(limited.calls) == 1 and limited.calls[0][0] == "alerce"
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+ 
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index d308bc2..65a846f 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -157,7 +157,7 @@ def test_explicit_classification_wins_once_and_stays_strict(graph, requirement):
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     gets = [step for step in validation.compilation.workflow.steps if isinstance(step, RetrieveClassificationStep)]
+-    assert len(gets) == 1 and gets[0].evidence_for is None
++    assert len(gets) == 1 and gets[0].evidence_for == 0
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert identities(result.portfolios) == set(IDS[:2])
+@@ -187,10 +187,12 @@ def test_existing_native_class_material_needs_no_new_classification_calls(graph)
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert identities(result.portfolios) == set(IDS[:2])
+     assert len(executor.calls) == 1 and executor.calls[0][0] == "query_objects"
+-    assert all(step.evidence_for is None for step in result.workflow.steps if isinstance(step, RetrieveClassificationStep))
++    evidence, = (step for step in result.workflow.steps if isinstance(step, RetrieveClassificationStep))
++    assert evidence.evidence_for == 0
++    assert result.run.steps[1].endpoint_plans[0].execution_reuse_from.step_index == 0
+ 
+ 
+-def test_incidental_classification_from_measurement_needs_its_own_with(graph):
++def test_delivered_classification_from_measurement_needs_no_second_retrieval(graph):
+     class WithFink(Executor):
+         def execute(self, broker, origin, endpoint, params=None, headers=None):
+             if broker != "fink":
+@@ -211,11 +213,10 @@ def test_incidental_classification_from_measurement_needs_its_own_with(graph):
+     source = (CONE + "with measurement via fink\n"
+               'filter classification@headline:fink.best.taxon = "supernova"\n')
+     executor = WithFink()
+-    result = validate_dsl(source, graph=graph, continue_from=None)
+-    assert "add `with classification` before this condition" in str(result.semantic.errors)
+-    result = execute_dsl(source.replace("filter ", "with classification via fink\nfilter "),
++    result = execute_dsl(source,
+                          graph=graph, executor=executor, continue_from=None)
+     assert identities(result.portfolios) == set(IDS[:2])
++    assert [step.op for step in result.workflow.steps] == ["population", "get_measurement"]
+ 
+ 
+ def test_composite_classification_calls_share_the_existing_hard_budget(graph):
+@@ -277,9 +278,9 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["population", "get_classification", "confirm", "latest"]
+-    assert workflow.dsl_version == 46 and workflow.steps[1].evidence_for is None
++    assert workflow.dsl_version == 46
+     assert workflow.steps[0].recency.after == 2
+-    assert workflow.steps[1].condition is not None and workflow.steps[2].condition is not None
++    assert workflow.local_retrieval_condition(1) is not None and workflow.steps[2].condition is not None
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+     assert len(checks) == 1 and checks[0].broker == "fink" and checks[0].clause_index is not None
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+@@ -326,7 +327,7 @@ def test_explicit_initial_classification_is_strict_without_a_duplicate_before_co
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     gets = [step for step in validation.compilation.workflow.steps if isinstance(step, RetrieveClassificationStep)]
+-    assert len(gets) == 1 and gets[0].evidence_for is None
++    assert len(gets) == 1 and gets[0].evidence_for == 0
+     executor = ConfirmingExecutor(fail=[("query_probabilities", IDS[0], None)])
+     with pytest.raises(WorkflowExecutionError, match="controlled classification evidence outage"):
+         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -343,7 +344,7 @@ def test_systemic_initial_outage_fails_before_any_confirmation(graph):
+ 
+ @pytest.mark.parametrize("source", [
+     CONE + "where " + TAXON + "\nconfirm by 1 via unknown_broker\n",
+-    CONE + "where count(measurement@ztf:alerce) >= 1\nconfirm by 1 via fink\n",
++    CONE + "confirm by 1 via fink where count(measurement@ztf:fink) >= 1\n",
+     "objects from lsst via alerce\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
+ ])
+ def test_unavailable_confirmation_collection_votes_and_unaudited_taxon_make_no_calls(graph, source):
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 8aea6fc..644697f 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -220,11 +220,11 @@ def test_evidence_index_rejects_invalid_targets(target):
+         WorkflowIR.model_validate(raw)
+ 
+ 
+-def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
++def test_evidence_index_cannot_skip_a_condition_and_only_gets_accept_it():
+     raw = evidence_workflow().model_dump()
+     raw["steps"].append(deepcopy(raw["steps"][-1]))
+     raw["steps"][1]["evidence_for"] = 3
+-    with pytest.raises(ValidationError, match="initial-condition"):
++    with pytest.raises(ValidationError, match="evidence_for must serve the next condition of its population"):
+         WorkflowIR.model_validate(raw)
+     raw = evidence_workflow().model_dump()
+     raw["steps"][0]["evidence_for"] = 2
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 9c05b7d..96384fa 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -1,5 +1,6 @@
+ """Declared newest-first streams, immutable receipts and safe fallback; offline."""
+ from copy import deepcopy
++from datetime import datetime, timedelta, timezone
+ from dataclasses import replace
+ from itertools import count
+ from pathlib import Path
+@@ -156,6 +157,86 @@ def test_taxon_label_streams_share_one_global_walk_and_confirmation(graph):
+     assert len([call for call in executor.calls if call[0] == "fink"]) == 3
+ 
+ 
++class MultiBrokerExecutor(Executor):
++    """The newest object is returned by discovery but fails the complete class check."""
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        params = dict(params or {})
++        if broker == "lasair" or endpoint == "query_object":
++            self.calls.append((broker, origin, endpoint, params))
++            # A route may have no covered objects. ALeRCE and Fink know every
++            # fixture identity, which is enough to reach the existence quorum.
++            payload = [] if broker == "lasair" else {
++                "oid": params["oid"], "meanra": 10., "meandec": 20.,
++                "lastmjd": self.recency[params["oid"]],
++            }
++            return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++                InternalExecutionId(f"walk:{next(self.sequence)}"), broker, origin, endpoint, params))
++
++        result = super().execute(broker, origin, endpoint, params, headers)
++        newest = self.ids[-1]
++        if endpoint == "query_probabilities" and params.get("oid") == newest:
++            return replace(result, payload=[{**row, "class_name": "AGN"} for row in result.payload])
++        if endpoint == "query_objects" and params.get("oid") == newest and params.get("classifier") == "lc_classifier":
++            return replace(result, payload={**result.payload, "items": [
++                {**row, "class": "AGN"} for row in result.payload["items"]]})
++        if broker == "fink":
++            return replace(result, payload=[
++                {**row, "v:classification": "AGN"} if row["i:objectId"] == newest else row
++                for row in result.payload])
++        return result
++
++
++MULTI = "objects from ztf via alerce, fink, lasair"
++CLASS_QUESTION = 'classification.best.taxon = "supernova"'
++
++
++def test_windowed_headline_condition_has_one_canonical_representation(graph):
++    base = "objects from ztf via alerce\nwithin 7d\n"
++    programs = (base + f"where {CLASS_QUESTION}", base + f"filter {CLASS_QUESTION}",
++                base + 'with classification where best.taxon = "supernova"')
++    compiled = [validate_dsl(program, graph=graph, continue_from=None) for program in programs]
++    assert all(result.is_runnable for result in compiled)
++    workloads = [result.compilation.workflow for result in compiled]
++    assert workloads[0] == workloads[1] == workloads[2]
++    population, classification = workloads[0].steps
++    assert population.condition is not None
++    assert classification.condition is None and classification.evidence_for == 0
++    assert {plan.predicate_realization.params.get("class_name") for plan in compiled[0].plan.steps[0].endpoint_plans
++            if plan.predicate_realization is not None} == {"SNIa", "SNIbc", "SNII", "SLSN", "SN"}
++
++
++@pytest.mark.parametrize("windowed", [True, False])
++def test_target_programs_find_locally_verified_supernovae_and_keep_all_voices(graph, windowed):
++    executor = MultiBrokerExecutor(size=4)
++    clause = f"where {CLASS_QUESTION}"
++    selection = f"within 7d\n{clause}" if windowed else f"{clause}\nlatest 100"
++    program = f"{MULTI}\n{selection}\nconfirm by 2"
++    clock = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=60005)
++    result = execute_dsl(program, graph=graph, executor=executor, reference_time=clock, continue_from=None)
++    assert set(ids(result.portfolios)) == set(executor.ids[:-1])
++    assert all(plan.broker != "fink" for plan in result.run.steps[0].endpoint_plans)
++    assert {voice.broker for voice in result.workflow.steps[-1].voices} == {"alerce", "fink", "lasair"}
++    assert any(e.execution_provenance.broker == "fink" for e in result.staged.execution.steps[-1].executions)
++    if windowed:
++        note = "fink/ztf: no search by time window alone; objects found through alerce, lasair"
++        assert note in result.to_dict()["run"]["steps"][0]["warnings"]
++    else:
++        assert result.run.steps[0].latest_walk.status == "completed"
++    assert all(plan.predicate_realization is None for plan in result.run.steps[-1].endpoint_plans)
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert set(ids(replay.steps[-1].portfolios)) == set(ids(result.portfolios))
++
++
++def test_latest_before_class_condition_does_not_refill(graph):
++    before = f"{MULTI}\nlatest 1\nfilter {CLASS_QUESTION}"
++    after = f"{MULTI}\nwhere {CLASS_QUESTION}\nlatest 1"
++    rejected = MultiBrokerExecutor(size=4)
++    kept = MultiBrokerExecutor(size=4)
++    assert not execute_dsl(before, graph=graph, executor=rejected, continue_from=None).portfolios
++    assert ids(execute_dsl(after, graph=graph, executor=kept, continue_from=None).portfolios) == [kept.ids[-2]]
++
++
+ @pytest.mark.parametrize("temporal", [False, True])
+ def test_out_of_order_fallback_retains_discarded_calls_only_as_audit(graph, monkeypatch, temporal):
+     executor = Executor(size=40, broken=True, page_size=7)
+@@ -199,11 +280,24 @@ def test_missing_order_claim_keeps_complete_evaluate_then_rank(graph):
+     assert not any("page" in params for _, _, _, params in executor.calls)
+ 
+ 
+-def test_walk_budget_is_fatal_not_a_successful_truncated_result(graph):
+-    executor = Executor(size=60, maximum=5)
+-    with pytest.raises(WorkflowExecutionError, match="narrow your search"):
+-        execute_dsl(COUNT_DSL, graph=graph, executor=executor, continue_from=None)
+-    assert len(executor.calls) <= 5
++@pytest.mark.parametrize("maximum", [1, 5, 12])
++def test_walk_budget_returns_only_verified_candidates(graph, maximum):
++    executor = Executor(size=60, maximum=maximum)
++    result = execute_dsl(COUNT_DSL, graph=graph, executor=executor, continue_from=None)
++    assert len(executor.calls) == maximum
++    owner = result.run.steps[0]
++    assert owner.latest_walk.status == "budget_exhausted"
++    assert any(f"{len(result.portfolios)} passed" in warning for warning in owner.warnings)
++    assert len(result.portfolios) < 20
++    if maximum == 12:
++        assert result.portfolios
++    assert all(executor.ids.index(identity) % 3 for identity in ids(result.portfolios))
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert ids(replay.steps[-1].portfolios) == ids(result.portfolios)
++    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
++    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=result)
++    assert ids(child.portfolios) == ids(result.portfolios)
++    assert len(executor.calls) == maximum
+ 
+ 
+ def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):
+diff --git a/tests/test_dsl_lowering.py b/tests/test_dsl_lowering.py
+index 44a2a14..8ae9986 100644
+--- a/tests/test_dsl_lowering.py
++++ b/tests/test_dsl_lowering.py
+@@ -318,8 +318,7 @@ def test_scoped_classification_preserves_retrieval_and_condition_stage(productio
+         RetrieveClassificationStep,
+     ]
+     search = compilation.workflow.steps[0]
+-    assert search.where is None
+-    condition = compilation.workflow.steps[-1].where
++    condition = search.where
+     assert isinstance(condition, BooleanPredicate)
+     assert condition.operator == "and"
+     _assert_reference_literal(
+@@ -341,6 +340,7 @@ def test_scoped_classification_preserves_retrieval_and_condition_stage(productio
+         channel="alerce",
+     )
+     classification = compilation.workflow.steps[1]
++    assert classification.where is None and classification.evidence_for == 0
+     assert classification.classifier == "lc_classifier"
+     assert [(source.origin, source.broker) for source in classification.sources] == [
+         ("lsst", "alerce")
+@@ -354,7 +354,7 @@ def test_inline_with_where_has_scoped_filter_semantics():
+         "best.probability >= 0.8\n"
+     )
+ 
+-    condition = compilation.workflow.steps[-1].where
++    condition = compilation.workflow.steps[0].where
+     assert isinstance(condition, BooleanPredicate)
+     _assert_reference_literal(
+         condition.operands[0],
+@@ -365,7 +365,9 @@ def test_inline_with_where_has_scoped_filter_semantics():
+         producer="lc_classifier",
+         channel="alerce",
+     )
+-    assert compilation.workflow.steps[1].classifier == "lc_classifier"
++    classification = compilation.workflow.steps[1]
++    assert classification.classifier == "lc_classifier"
++    assert classification.where is None and classification.evidence_for == 0
+ 
+ 
+ def test_fully_qualified_filter_uses_explicit_classification_requirement():
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 75234bc..e5785ce 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -313,12 +313,11 @@ def test_explicit_plural_measurement_retrieval_keeps_required_singular_fanout(gr
+     "measurement.quality.real_bogus > 0.5",
+     "measurement@ztf:lasair.quality.real_bogus > 0.5",
+ ])
+-def test_incidental_measurement_predicates_need_an_explicit_product(graph, condition):
++def test_lookup_measurements_can_be_filtered_without_retrieval(graph, condition):
+     executor = Executor("lasair", "ztf")
+-    validation = validate_dsl(executor.lookup + "where " + condition, graph=graph, continue_from=None)
+-    assert not validation.is_valid and not validation.is_runnable
+-    assert "add `with measurement` before this condition" in validation.semantic.errors[0].message
+-    result = execute_dsl(executor.lookup, graph=graph, executor=executor, continue_from=None)
++    result = execute_dsl(executor.lookup + "where " + condition, graph=graph,
++                         executor=executor, continue_from=None)
++    assert [step.op for step in result.workflow.steps] == ["population"]
+     assert len(measurements(result, "lasair", "ztf")) == 21
+     assert len(executor.calls) == 1
+ 
+diff --git a/tests/test_dsl_multi_broker_cone_evidence.py b/tests/test_dsl_multi_broker_cone_evidence.py
+index bd33126..795c202 100644
+--- a/tests/test_dsl_multi_broker_cone_evidence.py
++++ b/tests/test_dsl_multi_broker_cone_evidence.py
+@@ -213,12 +213,13 @@ def test_summary_condition_can_join_the_multi_broker_expression(graph, temporal_
+     assert identities(result.portfolios) == [IDS[0]]
+ 
+ 
+-def test_request_after_a_later_filter_cannot_supply_an_earlier_condition(graph):
++def test_early_condition_fetches_evidence_before_the_later_request(graph):
+     source = (program("with classification via alerce\n")
+               + f"filter {SUMMARY} >= 1\nwith classification via fink\n")
+-    validation = validate_dsl(source, graph=graph, continue_from=None)
+-    assert not validation.is_valid
+-    assert "add `with classification` before this condition" in str(validation.semantic.errors)
++    validated = validate_dsl(source, graph=graph, continue_from=None)
++    assert validated.is_runnable, validated.lowering_error
++    evidence = [step for step in validated.compilation.workflow.steps if getattr(step, "evidence_for", None) is not None]
++    assert any(step.op == "get_classification" and step.sources[0].broker == "fink" for step in evidence)
+ 
+ 
+ def test_unmapped_field_at_one_broker_cannot_borrow_another_brokers_probability(graph):
+diff --git a/tests/test_dsl_predicate_preservation.py b/tests/test_dsl_predicate_preservation.py
+index a20d4db..b390c07 100644
+--- a/tests/test_dsl_predicate_preservation.py
++++ b/tests/test_dsl_predicate_preservation.py
+@@ -5,6 +5,7 @@ The executor never contacts a provider; no captured payloads are modified.
+ """
+ 
+ from copy import deepcopy
++from datetime import datetime, timedelta, timezone
+ from itertools import count
+ 
+ import pytest
+@@ -55,6 +56,10 @@ class ReplayExecutor:
+             payload = summary(params["oid"])
+         elif (broker, endpoint) == ("alerce", "query_objects"):
+             payload = {"items": [summary(A), summary(B)]}
++        elif (broker, endpoint) == ("alerce", "query_lightcurve"):
++            payload = {"detections": [{"oid": params["oid"], "candid": 8000, "mjd": 60000.0,
++                                       "fid": 1, "magpsf": 19.0, "sigmapsf": 0.1}],
++                       "non_detections": []}
+         else:
+             assert (broker, endpoint) == ("fink", "objects")
+             payload = [
+@@ -277,12 +282,8 @@ def test_admitted_alerce_lsst_time_preserves_the_whole_cross_broker_condition(gr
+     assert condition.right.value == "SN candidate"
+ 
+ 
+-@pytest.mark.parametrize("source", [
+-    'objects from ztf via alerce\nwith classification via fink where best.class = "SN candidate"\n',
+-    f"objects from ztf via alerce\nwithin 7d\nwhere {CONDITION}\nconfirm by 1 via fink\n",
+-    CONE + f"where {CONDITION}\nconfirm by 1 via fink\n",
+-])
+-def test_unbounded_and_confirmation_cases_keep_their_existing_guards(graph, source):
++def test_unbounded_cross_broker_condition_still_requires_a_discovery_bound(graph):
++    source = 'objects from ztf via alerce\nwith classification via fink where best.class = "SN candidate"\n'
+     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+     executor = ReplayExecutor()
+     with pytest.raises((PlanningDeferredError, SurfaceLoweringError)):
+@@ -290,6 +291,25 @@ def test_unbounded_and_confirmation_cases_keep_their_existing_guards(graph, sour
+     assert executor.calls == []
+ 
+ 
++@pytest.mark.parametrize("population", ["objects from ztf via alerce\nwithin 7d\n", CONE])
++def test_bounded_cross_broker_condition_acquires_missing_evidence_before_confirmation(graph, population):
++    source = population + f"where {CONDITION}\nconfirm by 1 via fink\n"
++    clock = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=60002)
++    result = execute_dsl(source, graph=graph, executor=ReplayExecutor(), reference_time=clock, continue_from=None)
++    assert identities(result.portfolios) == {("ztf", A)}
++    root, evidence, confirm = result.workflow.steps
++    assert root.condition is None
++    assert evidence.op == "get_classification" and evidence.sources[0].broker == "fink"
++    assert evidence.evidence_for == 1 and evidence.where is not None
++    assert confirm.op == "confirm" and confirm.where is None
++    evidence_call, = result.staged.execution.steps[1].executions
++    assert evidence_call.execution_provenance.params["objectId"] == f"{A},{B}"
++    confirmation_call, = result.staged.execution.steps[2].executions
++    assert confirmation_call.execution_provenance.params["objectId"] == A
++    assert any(record.semantic_type == "classification@fink" and record.get("best.class") == "SN candidate"
++               for portfolio in result.portfolios for record in portfolio.records)
++
++
+ def test_available_discovery_residual_still_selects_from_real_material(graph):
+     executor = ReplayExecutor()
+     result = execute_dsl(CONE + "where summary.time.last_mjd < 60000\n",
+diff --git a/tests/test_dsl_predicate_realization.py b/tests/test_dsl_predicate_realization.py
+index 016de1e..a18d062 100644
+--- a/tests/test_dsl_predicate_realization.py
++++ b/tests/test_dsl_predicate_realization.py
+@@ -218,7 +218,10 @@ def test_alerce_unsupported_probability_direction_remains_residual():
+ 
+     assert realization is not None
+     assert realization.pushdown is not None
+-    assert workflow.steps[-1].condition.operands[1].operator == "<"
++    assert search.condition.operands[1].operator == "<"
++    assert workflow.steps[1].where is None
++    assert workflow.local_retrieval_condition(1) == search.condition
++    assert realization.residual == search.condition
+     assert realization.params == {
+         "classifier": "lc_classifier",
+         "class_name": "SN",
+diff --git a/tests/test_dsl_required_components.py b/tests/test_dsl_required_components.py
+index 3902c47..6eb97e9 100644
+--- a/tests/test_dsl_required_components.py
++++ b/tests/test_dsl_required_components.py
+@@ -169,12 +169,13 @@ def test_selection_and_retrieval_are_distinct(graph, empty, selection):
+     "where lightcurve.forced_photometry_points exists",
+     "filter lightcurve@ztf:alerce.forced_photometry_points exists",
+ ])
+-def test_missing_parent_retrieval_requires_an_explicit_with(graph, tail):
++def test_condition_fetches_the_parent_of_a_required_component(graph, tail):
+     executor = Executor()
+-    result = validate_dsl(executor.lookup + tail, graph=graph, continue_from=None)
+-    assert not result.is_valid and not result.is_runnable
+-    assert "add `with lightcurve` before this condition" in str(result.semantic.errors)
+-    assert executor.calls == []
++    result = execute_dsl(executor.lookup + tail, graph=graph, executor=executor, continue_from=None)
++    assert len(result.portfolios) == 1
++    assert [step.op for step in result.workflow.steps] == ["population", "get_lightcurve"]
++    assert result.workflow.steps[1].evidence_for == 1
++    assert any(endpoint == executor.forced_endpoint for endpoint, _ in executor.calls)
+ 
+ 
+ @pytest.mark.parametrize("clause", ["where", "filter"])
+@@ -274,13 +275,11 @@ def test_qualified_reference_does_not_promote_another_origin(graph):
+         assert len(calls) == (2 if source.source.origin == "ztf" else 1)
+ 
+ 
+-def test_sealed_prefix_is_immutable_and_explicit_new_request_reuses_only_required_calls(graph):
++def test_sealed_prefix_is_immutable_and_condition_fetches_only_missing_required_calls(graph):
+     executor = Executor()
+     first = execute_dsl(executor.lookup + "with lightcurve", graph=graph, executor=executor, continue_from=None)
+     calls, before = len(executor.calls), first.to_dict()
+-    unavailable = validate_dsl("filter " + count_for(executor), graph=graph, continue_from=first)
+-    assert not unavailable.is_runnable and "item 4a" in str(unavailable.lowering_error)
+-    second = execute_dsl("with lightcurve.forced_photometry_points\nfilter " + count_for(executor), graph=graph,
++    second = execute_dsl("filter " + count_for(executor), graph=graph,
+                          executor=executor, continue_from=first)
+     assert len(second.portfolios) == 1
+     assert [endpoint for endpoint, _ in executor.calls[calls:]] == ["query_forced_photometry"]
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index e389ec7..fcbab7b 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -214,16 +214,24 @@ def test_unplannable_pair_is_named_and_never_silently_dropped(graph, candidate):
+         if (recipe.op, recipe.origin, recipe.broker) == (operation, "lsst", "alerce")
+         else recipe for recipe in graph.recipe_capabilities))
+     result = validate_dsl(candidate, graph=missing, continue_from=None)
+-    assert not result.is_runnable
+-    assert "alerce/lsst" in str(result.lowering_error)
+     checks = [c for c in result.capabilities.checks if c.subject == "candidates"]
+     assert len(checks) == (2 if operation == "lookup" else 4)
+-    assert any(c.origin == "lsst" and c.broker == "alerce"
+-               and c.status.value != "supported" for c in checks)
++    pair, = (c for c in checks if (c.origin, c.broker) == ("lsst", "alerce"))
+     executor = Executor()
+-    with pytest.raises(SurfaceLoweringError, match="alerce/lsst"):
+-        execute_dsl(candidate, graph=missing, executor=executor, continue_from=None)
+-    assert executor.calls == []
++    if operation == "lookup":
++        assert not result.is_runnable and "alerce/lsst" in str(result.lowering_error)
++        assert pair.status.value != "supported"
++        with pytest.raises(SurfaceLoweringError, match="alerce/lsst"):
++            execute_dsl(candidate, graph=missing, executor=executor, continue_from=None)
++        assert executor.calls == []
++    else:
++        assert result.is_runnable and pair.status.value == "not_applicable"
++        assert pair.reason.startswith("alerce/lsst: ") and pair.reason.endswith("objects found through fink")
++        run = execute_dsl(candidate, graph=missing, executor=executor, continue_from=None)
++        assert pair.reason in run.to_dict()["run"]["steps"][0]["warnings"]
++        assert {(broker, origin) for broker, origin, _, _ in executor.calls} == {
++            ("fink", "lsst"), ("fink", "ztf"), ("alerce", "ztf"),
++        }
+ 
+ 
+ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immutable(graph):
+@@ -437,11 +445,15 @@ def test_unplannable_initial_evidence_pair_keeps_its_own_error(graph):
+     question = CONE + 'with classification where classification.best.taxon = "supernova"'
+     good = validate_dsl("objects from ztf via alerce\n" + question, graph=missing, continue_from=None)
+     assert good.is_runnable, good
+-    for brokers in ("fink", "fink, alerce"):
+-        failed = validate_dsl(f"objects from ztf via {brokers}\n" + question,
+-                              graph=missing, continue_from=None)
+-        assert not failed.is_runnable
+-        assert "fink/ztf" in str(failed.lowering_error)
++    failed = validate_dsl("objects from ztf via fink\n" + question, graph=missing, continue_from=None)
++    assert not failed.is_runnable and "fink/ztf" in str(failed.lowering_error)
++    source = "objects from ztf via fink, alerce\n" + question
++    result = execute_dsl(source, graph=missing, executor=EvidenceExecutor(), continue_from=None)
++    assert {plan.broker for plan in result.run.steps[0].endpoint_plans} == {"alerce"}
++    assert any(warning.startswith("fink/ztf: cone recipe") and warning.endswith("objects found through alerce")
++               for warning in result.to_dict()["run"]["steps"][0]["warnings"])
++    assert any(plan.broker == "fink" for step in result.run.steps[1:] for plan in step.endpoint_plans)
++    assert identities(result.portfolios) == {("ztf", SHARED), ("ztf", ALERCE_ONLY)}
+ 
+ 
+ def test_lookup_names_one_survey_but_keeps_all_brokers(graph):
+diff --git a/tests/test_dsl_within_modes.py b/tests/test_dsl_within_modes.py
+index a8918b8..8c4a73b 100644
+--- a/tests/test_dsl_within_modes.py
++++ b/tests/test_dsl_within_modes.py
+@@ -119,6 +119,17 @@ def test_bad_or_reversed_dates_fail_lowering(clause):
+     assert raised.value.code == "invalid_time_window"
+ 
+ 
++def test_reversed_window_is_a_validation_error_without_pydantic_text(graph):
++    validated = validate_dsl(
++        "objects from ztf via alerce\nwithin 2026-12-10, 2026-12-01",
++        graph=graph, continue_from=None,
++    )
++    issue, = validated.semantic.errors
++    assert issue.code == "invalid_time_window"
++    assert issue.message == "the window starts after it ends"
++    assert validated.capabilities is None
++
++
+ def test_old_serialized_context_defaults_to_detection_existence():
+     bounds = {"start_time": "2026-10-01T00:00:00Z", "end_time": "2026-10-08T00:00:00Z"}
+     step = stored_search(semantic_type="summary", time_context=bounds)
+diff --git a/tests/test_orchestration_collection_admission.py b/tests/test_orchestration_collection_admission.py
+index 8f84e75..549b5d2 100644
+--- a/tests/test_orchestration_collection_admission.py
++++ b/tests/test_orchestration_collection_admission.py
+@@ -115,13 +115,11 @@ def test_later_collection_filters_validate_and_plan_after_required_material(grap
+ 
+ @pytest.mark.parametrize('material', [GET, 'with classification via fink\n'])
+ def test_fink_contests_do_not_supply_assessment_output_probabilities(graph, material):
+-    source = LOOKUP + material + 'filter ' + OUTPUT
++    question = OUTPUT.replace("classification.assessment", "classification@*:fink.assessment")
++    source = LOOKUP + material + 'filter ' + question
+     result = validate_dsl(source, graph=graph, continue_from=None)
+-    assert not result.is_runnable
+-    if material == GET:
+-        assert 'add `with classification` before this condition' in str(result.semantic.errors)
+-    else:
+-        assert 'assessment.{output}.probability' in str(result.lowering_error)
++    assert result.is_valid and not result.is_runnable
++    assert 'assessment.{output}.probability' in str(result.lowering_error)
+     executor = Executor()
+     with pytest.raises(SurfaceLoweringError):
+         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -213,10 +211,13 @@ def test_initial_discovery_uses_explicit_history_before_its_initial_filter(graph
+     assert result.compilation.workflow.steps[1].evidence_for is None
+ 
+ 
+-def test_future_retrieval_does_not_supply_an_earlier_filter(graph):
++def test_filter_fetches_material_before_a_future_retrieval(graph):
+     result = validate_dsl(LOOKUP + 'filter ' + COUNT + '\n' + GET, graph=graph, continue_from=None)
+-    assert not result.is_valid and not result.is_runnable
+-    assert 'add `with lightcurve` before this condition' in str(result.semantic.errors)
++    assert result.is_runnable, result.lowering_error
++    evidence, requested = result.compilation.workflow.steps[1:]
++    assert evidence.op == requested.op == 'get_lightcurve'
++    assert evidence.evidence_for == 1 and evidence.condition is not None
++    assert requested.evidence_for is None and requested.condition is None
+ 
+ 
+ @pytest.mark.parametrize('separator', [' ', '\n'])
+@@ -392,7 +393,6 @@ def test_runtime_ambiguity_is_visible_through_the_public_facade(graph, monkeypat
+ 
+ 
+ @pytest.mark.parametrize('source', [
+-    LOOKUP + 'filter ' + COUNT + '\n' + GET,
+     LOOKUP + GET + 'confirm by 1 via fink where ' + COUNT,
+ ])
+ def test_rejected_collection_programs_make_no_provider_calls(graph, source):
+@@ -433,7 +433,7 @@ def test_initial_collection_latest_checks_evidence_before_ranking(graph, ordered
+     assert identities(replay.steps[-1].portfolios) == [IDS[0]]
+ 
+ 
+-def test_discovery_witnesses_require_an_explicit_measurement_product(graph):
++def test_discovery_witnesses_are_completed_by_an_identity_bound_history(graph):
+     class ConeExecutor(Executor):
+         def execute(self, broker, origin, endpoint, params=None, headers=None):
+             assert (broker, origin) == ('fink', 'ztf')
+@@ -449,9 +449,7 @@ def test_discovery_witnesses_require_an_explicit_measurement_product(graph):
+                 InternalExecutionId(f'collection:{endpoint}'), broker, origin, endpoint, dict(params or {})))
+     expression = 'count(measurement@ztf:fink where quality.real_bogus >= 0.8) >= 1'
+     population = 'objects from ztf via fink\ninside (10, 20, 30arcsec)\n'
+-    missing = validate_dsl(population + 'where ' + expression, graph=graph, continue_from=None)
+-    assert 'add `with measurement` before this condition' in str(missing.semantic.errors)
+-    source = population + 'with measurement where ' + expression
++    source = population + 'where ' + expression
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_valid and validation.is_runnable, validation.lowering_error
+     plans = plan_workflow(validation.compilation.workflow, graph)
+@@ -509,11 +507,13 @@ def test_discovery_residual_ambiguity_reaches_existing_warnings_in_each_phase(pa
+         assert messages == list(warnings)
+ 
+ 
+-def test_another_brokers_material_cannot_supply_a_qualified_collection(graph):
++def test_qualified_collection_fetches_from_the_named_broker(graph):
+     lasair_condition = COUNT.replace('lightcurve@ztf:fink', 'lightcurve@ztf:lasair')
+     result = validate_dsl(LOOKUP + GET + 'filter ' + lasair_condition, graph=graph, continue_from=None)
+-    assert not result.is_valid and not result.is_runnable
+-    assert 'add `with lightcurve` before this condition' in str(result.semantic.errors)
++    assert result.is_runnable, result.lowering_error
++    fink, lasair = result.compilation.workflow.steps[1:]
++    assert fink.sources == [Source(origin="ztf", broker="fink")] and fink.condition is None
++    assert lasair.sources == [Source(origin="ztf", broker="lasair")] and lasair.evidence_for == 2
+ 
+ 
+ @pytest.mark.parametrize('producer', ['custom_model', 'lsst'])
+diff --git a/tests/test_orchestration_fink_time.py b/tests/test_orchestration_fink_time.py
+index 41dc3d4..0401224 100644
+--- a/tests/test_orchestration_fink_time.py
++++ b/tests/test_orchestration_fink_time.py
+@@ -355,6 +355,15 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
+     assert len(transport.calls) == 1
+ 
+ 
++def test_anomaly_producer_where_is_identical_to_a_scoped_retrieval(graph):
++    explicit = "objects from ztf via fink\nwithin 3d\nwith classification from anomaly_detection where assessment.anomaly.flag = true"
++    implicit = f"objects from ztf via fink\nwithin 3d\nwhere {ANOMALY_FLAG} = true"
++    a, b = (validate_dsl(program, graph=graph, continue_from=None) for program in (explicit, implicit))
++    assert a.is_runnable and b.is_runnable
++    assert a.compilation.workflow == b.compilation.workflow
++    assert b.compilation.workflow.steps[1].classifier == "anomaly_detection"
++
++
+ def test_anomaly_score_is_a_separate_residual_on_the_tagged_route(graph):
+     transport = AnomalyReplay(ANOMALIES)
+     condition = f"{ANOMALY_FLAG} = true and {ANOMALY_PRODUCER}.assessment.anomaly.score < -0.67"
