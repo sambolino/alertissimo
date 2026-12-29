@@ -1,0 +1,308 @@
+diff --git a/alertissimo/data_layer/runtime/serialization.py b/alertissimo/data_layer/runtime/serialization.py
+index c6315a3..23d9943 100644
+--- a/alertissimo/data_layer/runtime/serialization.py
++++ b/alertissimo/data_layer/runtime/serialization.py
+@@ -185,13 +185,13 @@ def _export_path_values(fields, path):
+ 
+ 
+ def _export_references(results):
+-    from alertissimo.orchestration.ir.steps import ConfirmStep, PruneStep, RetrievePopulationStep
++    from alertissimo.orchestration.ir.steps import ConfirmStep, EnrichStep, PruneStep, RetrievePopulationStep
+     from alertissimo.orchestration.ir.predicates import iter_semantic_references
+ 
+     references = set()
+     for result in results:
+         for step in result.workflow.steps:
+-            if isinstance(step, (RetrievePopulationStep, PruneStep, ConfirmStep)) and step.condition is not None:
++            if isinstance(step, (RetrievePopulationStep, EnrichStep, PruneStep, ConfirmStep)) and step.condition is not None:
+                 references.update(iter_semantic_references(step.condition))
+         references.update(key.reference for key in result.view.order_by or ())
+     return sorted(references, key=lambda ref: (ref.qualified_record_type, ref.field_path))
+@@ -205,14 +205,11 @@ def _export_column(record_type, reference):
+ 
+ 
+ def _export_fields(portfolio, references):
++    from alertissimo.orchestration.normalization.models import qualified_record_type
+     from alertissimo.orchestration.normalization.predicate import _record_matches
+ 
+     for record in portfolio.records:
+-        qualifier = record.semantic_type
+-        if ":" not in qualifier and record.internal_source is not None:
+-            execution = portfolio.execution(record.internal_source.internal_execution_id)
+-            if execution is not None:
+-                qualifier = f"{qualifier}:{execution.broker}"
++        qualifier = qualified_record_type(record, portfolio)
+         for reference in references:
+             if _record_matches(record, reference, portfolio):
+                 yield _export_column(qualifier, reference), record, reference.field_path
+@@ -222,11 +219,19 @@ def _export_table(results, portfolios):
+     references = _export_references(results)
+     columns = {_export_column(ref.qualified_record_type, ref)
+                for ref in references if ref.producer and ref.channel}
+-    # Earlier views establish fields even when the final filter removes all rows.
++    # Earlier views and folded conditions establish columns even for an empty table.
+     for result in results:
+         for step in result.result.steps:
+             for portfolio in step.portfolios:
+                 columns.update(name for name, _, _ in _export_fields(portfolio, references))
++            for record_type in step.record_types_before_filter:
++                family_and_producer, _, channel = record_type.partition(":")
++                family, _, producer = family_and_producer.partition("@")
++                columns.update(
++                    _export_column(record_type, ref) for ref in references
++                    if ref.semantic_type == family
++                    and ref.producer in (None, producer) and ref.channel in (None, channel)
++                )
+ 
+     rows = []
+     for portfolio in portfolios:
+diff --git a/alertissimo/orchestration/normalization/models.py b/alertissimo/orchestration/normalization/models.py
+index 14625b6..b5ffa5b 100644
+--- a/alertissimo/orchestration/normalization/models.py
++++ b/alertissimo/orchestration/normalization/models.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++from collections.abc import Iterable
+ from dataclasses import dataclass
+ from functools import cached_property
+ from uuid import uuid4
+@@ -10,10 +11,29 @@ from alertissimo.data_layer.representations import (
+     InternalPortfolioId,
+     Portfolio,
+     SemanticEdge,
++    SemanticRecord,
+ )
+ from alertissimo.orchestration.runtime import WorkflowRun
+ 
+ 
++def qualified_record_type(record: SemanticRecord, portfolio: Portfolio) -> str:
++    """Use a legacy record's own provenance to complete its channel qualifier."""
++    semantic_type = record.semantic_type
++    if ":" not in semantic_type and record.internal_source is not None:
++        execution = portfolio.execution(record.internal_source.internal_execution_id)
++        if execution is not None:
++            return f"{semantic_type}:{execution.broker}"
++    return semantic_type
++
++
++def portfolio_record_types(portfolios: Iterable[Portfolio]) -> frozenset[str]:
++    return frozenset(
++        qualified_record_type(record, portfolio)
++        for portfolio in portfolios
++        for record in portfolio.records
++    )
++
++
+ def summary_object_identity(portfolio: Portfolio) -> tuple[str, str] | None:
+     """Return one positively established ``(origin, object_id)`` summary identity.
+ 
+@@ -258,6 +278,8 @@ class StepPortfolioResult:
+     step_index: int
+     executions: tuple[ExecutionPortfolioResult, ...]
+     materialized_portfolios: tuple[Portfolio, ...] | None = None
++    # Column discovery can use delivered types even when selection removes all rows.
++    record_types_before_filter: frozenset[str] = frozenset()
+ 
+     @cached_property
+     def portfolios(self) -> tuple[Portfolio, ...]:
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 293a09b..0015a72 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -52,6 +52,7 @@ from .models import (
+     StepPortfolioResult,
+     WorkflowPortfolioResult,
+     consolidate_portfolios,
++    portfolio_record_types,
+     summary_object_identity,
+ )
+ from .predicate import prune_portfolios
+@@ -76,9 +77,8 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
+     if isinstance(step, PruneStep):
+         return view  # Filtering retains the stored interpretation of its input.
+     if not isinstance(step, RetrieveClassificationStep) or step.classifier is None:
+-        return StepPortfolioResult(
+-            step_index=view.step_index, executions=view.executions,
+-            materialized_portfolios=tuple(materialize_headlines(
++        return replace(
++            view, materialized_portfolios=tuple(materialize_headlines(
+                 p, include_missing=isinstance(step, RetrieveClassificationStep),
+             ) for p in view.portfolios),
+         )
+@@ -133,11 +133,9 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
+             edges=tuple(edges),
+         ))
+     if not changed:
+-        return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
+-                                   materialized_portfolios=tuple(materialize_native_classifications(p) for p in view.portfolios))
+-    return StepPortfolioResult(
+-        step_index=view.step_index, executions=view.executions,
+-        materialized_portfolios=tuple(materialize_native_classifications(p) for p in selected),
++        selected = view.portfolios
++    return replace(
++        view, materialized_portfolios=tuple(materialize_native_classifications(p) for p in selected),
+     )
+ 
+ 
+@@ -458,7 +456,19 @@ def apply_folded_native_filters(step_run, native, view, cache, *, validate_seman
+         identity = summary_object_identity(portfolio)
+         if identity is not None and identity[0] in matches and all(identity in group for group in matches[identity[0]]):
+             retained.append(portfolio)
+-    return replace(view, materialized_portfolios=tuple(retained))
++    return _filtered_retrieval_view(view, tuple(retained))
++
++
++def _filtered_retrieval_view(view, portfolios, *, executions=None):
++    # Table exports can still resolve a column from material removed by a
++    # folded condition, including when a continuation exports an empty result.
++    record_types = view.record_types_before_filter
++    if len(portfolios) < len(view.portfolios):
++        record_types |= portfolio_record_types(view.portfolios)
++    return replace(
++        view, materialized_portfolios=portfolios, record_types_before_filter=record_types,
++        executions=view.executions if executions is None else executions,
++    )
+ 
+ 
+ def filter_material_view(step, view, run, results, *, graph, registry, cache, diagnostics):
+@@ -475,9 +485,9 @@ def filter_material_view(step, view, run, results, *, graph, registry, cache, di
+         collection_evidence=evidence, record_execution_ids=_record_execution_ids(cache),
+         summary_evidence=summary_completion_execution_ids(run.workflow, results, boundary),
+     )
+-    return StepPortfolioResult(step_index=view.step_index,
+-                               executions=filter_execution_groups(view, predicate, material),
+-                               materialized_portfolios=material)
++    return _filtered_retrieval_view(
++        view, material, executions=filter_execution_groups(view, predicate, material),
++    )
+ 
+ 
+ def _effective_residual(
+@@ -1501,6 +1511,17 @@ def normalize_workflow_execution(
+             step_run, native, view, normalized_by_execution_id,
+             validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
+         )
++        if is_search(step) and step.condition is not None:
++            # Discovery conditions can also run as per-execution residuals,
++            # before the semantic view is assembled.
++            residual_inputs = (
++                portfolio for group in own.executions
++                if len(group.portfolios) < len(normalized_by_execution_id[group.execution_id])
++                for portfolio in normalized_by_execution_id[group.execution_id]
++            )
++            view = replace(view, record_types_before_filter=(
++                view.record_types_before_filter | portfolio_record_types(residual_inputs)
++            ))
+         view = apply_search_selection(step, view, step_run)
+         if isinstance(step, EnrichStep):
+             view = apply_deferred_search_selection(
+diff --git a/alertissimo/orchestration/normalization/selection.py b/alertissimo/orchestration/normalization/selection.py
+index befcf09..dff05f9 100644
+--- a/alertissimo/orchestration/normalization/selection.py
++++ b/alertissimo/orchestration/normalization/selection.py
+@@ -6,6 +6,7 @@ from alertissimo.orchestration.ir.steps import is_search, endpoint_time_context
+ 
+ import math
+ from collections.abc import Mapping
++from dataclasses import replace
+ 
+ from alertissimo.orchestration.ir.steps import RetrievePopulationStep, RetrievePopulationStep, Step
+ from alertissimo.orchestration.ir.models import WorkflowIR
+@@ -16,7 +17,6 @@ from .models import StepPortfolioResult, summary_object_identity
+ 
+ def active_step_execution(step_run, result=None):
+     """Exclude discarded receipts from semantic inputs or metadata-only checks."""
+-    from dataclasses import replace
+     receipt = step_run.latest_walk
+     if receipt is None or not receipt.discarded_execution_ids:
+         return step_run, result
+@@ -284,11 +284,7 @@ def apply_search_selection(
+         # every record; choose the most recent known detection for this object.
+         ranked.append((-max(values), identity, portfolio))
+     ranked.sort(key=lambda item: (item[0], item[1]))
+-    return StepPortfolioResult(
+-        step_index=view.step_index,
+-        executions=view.executions,
+-        materialized_portfolios=tuple(item[2] for item in ranked[:step.recency.count]),
+-    )
++    return replace(view, materialized_portfolios=tuple(item[2] for item in ranked[:step.recency.count]))
+ 
+ 
+ def apply_deferred_search_selection(
+diff --git a/tests/test_dsl_export.py b/tests/test_dsl_export.py
+index 8a453d6..c3b20cd 100644
+--- a/tests/test_dsl_export.py
++++ b/tests/test_dsl_export.py
+@@ -28,11 +28,22 @@ class Broker:
+         self.calls = []
+ 
+     def execute(self, broker, origin, endpoint, params=None, headers=None):
+-        assert endpoint == "query_object"
+-        oid = params["oid"]
+-        self.calls.append(oid)
+-        payload = {"oid": oid, "meanra": 10.0 if oid == FIRST else 21.0, "meandec": 2.0,
+-                   "lastmjd": 61200.1, "unmapped_payload": "provider-only"}
++        if endpoint == "query_objects":
++            self.calls.append(endpoint)
++            payload = {"items": [{"oid": FIRST, "meanra": 10.0, "meandec": 2.0, "lastmjd": 61200.1}]}
++        else:
++            oid = params["oid"]
++            self.calls.append(oid)
++            if endpoint == "query_lightcurve":
++                payload = {"detections": [{"oid": oid, "candid": 1, "fid": 1,
++                                           "mjd": 61200.1, "magpsf": 18.0, "sigmapsf": 0.1}],
++                           "non_detections": []}
++            elif endpoint == "query_forced_photometry":
++                payload = []
++            else:
++                assert endpoint == "query_object"
++                payload = {"oid": oid, "meanra": 10.0 if oid == FIRST else 21.0, "meandec": 2.0,
++                           "lastmjd": 61200.1, "unmapped_payload": "provider-only"}
+         return ExecutionResult(payload, InternalExecutionProvenance(
+             InternalExecutionId(f"export:{len(self.calls)}"), broker, origin, endpoint,
+             params=dict(params), status="success",
+@@ -69,16 +80,39 @@ def test_export_formats_share_ordered_final_portfolios(tmp_path, graph):
+     assert paths["watchlist-csv"].read_text().splitlines() == [f"21.0,2.0,{SECOND},2", f"10.0,2.0,{FIRST},2"]
+ 
+ 
+-def test_empty_export_retains_columns_and_default_filename(tmp_path, monkeypatch, graph):
++@pytest.mark.parametrize("continuation", [False, True])
++def test_empty_export_retains_columns_and_default_filename(tmp_path, monkeypatch, graph, continuation):
+     monkeypatch.chdir(tmp_path)
+-    result = api.execute_dsl(f"{LOOKUP}\nfilter summary.position.ra > 100\nexport as csv\nexport as ecsv",
+-                             continue_from=None, graph=graph, executor=Broker())
++    source = f"{LOOKUP}\nfilter summary.position.ra > 100"
++    exports = "export as csv\nexport as ecsv"
++    executor = Broker()
++    if continuation:
++        parent = api.execute_dsl(source, continue_from=None, graph=graph, executor=executor)
++        result = api.execute_dsl(exports, continue_from=parent, graph=graph, executor=executor)
++    else:
++        result = api.execute_dsl(f"{source}\n{exports}", continue_from=None, graph=graph, executor=executor)
++
++    assert sorted(executor.calls) == [FIRST, SECOND]
+     assert not result.portfolios
+     assert (tmp_path / "alertissimo.csv").read_text() == f"survey,object_id,ra,dec,{POSITION}\n"
+     table = Table.read(tmp_path / "alertissimo.ecsv", format="ascii.ecsv")
+     assert not len(table) and str(table[POSITION].unit) == "deg"
+ 
+ 
++@pytest.mark.parametrize(("source", "columns"), [
++    ("objects from ztf via alerce\ninside (10, 2, 10arcsec)\nfilter summary.position.ra > 100", [POSITION]),
++    (f"object {FIRST} from ztf via alerce\nwith lightcurve where any points.photometry.g.psf.mag < 10mag",
++     ["lightcurve@ztf:alerce.points", "lightcurve@ztf:alerce.points.photometry.g.psf.mag"]),
++])
++def test_empty_export_resolves_columns_from_filtered_retrievals(tmp_path, graph, source, columns):
++    output = tmp_path / "filtered.csv"
++    result = api.execute_dsl(f'{source}\nexport as csv to "{output}"',
++                             continue_from=None, graph=graph, executor=Broker())
++
++    assert not result.portfolios
++    assert output.read_text() == ",".join(["survey", "object_id", "ra", "dec", *columns]) + "\n"
++
++
+ def test_incremental_export_preserves_an_existing_output(tmp_path, graph):
+     executor = Broker()
+     initial = tmp_path / "initial.json"
