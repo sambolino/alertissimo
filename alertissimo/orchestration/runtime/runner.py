@@ -113,7 +113,7 @@ def _native_receipt(step, call, result):
 
 
 def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cache=None,
-                           validate_semantic_model=True):
+                           validate_semantic_model=True, allow_unknown=True):
     """One acquisition path for strict confirmation/Gets and automatic evidence."""
     automatic = call.endpoint_plan.required and (
         isinstance(step, EnrichStep) and step.evidence_for is not None or bool(call.endpoint_plan.discovery_evidence_from)
@@ -142,7 +142,7 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
     except (EndpointPaginationError, ExecutionPolicyLimitError):
         raise  # Limits and unverified/truncated populations are always fatal.
     except Exception:
-        if not automatic:
+        if not automatic or not allow_unknown:
             raise
         return ()  # Missing required receipts identify failed candidates on replay.
 

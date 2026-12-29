@@ -318,8 +318,7 @@ def test_scoped_classification_preserves_retrieval_and_condition_stage(productio
         RetrieveClassificationStep,
     ]
     search = compilation.workflow.steps[0]
-    assert search.where is None
-    condition = compilation.workflow.steps[-1].where
+    condition = search.where
     assert isinstance(condition, BooleanPredicate)
     assert condition.operator == "and"
     _assert_reference_literal(
@@ -341,6 +340,7 @@ def test_scoped_classification_preserves_retrieval_and_condition_stage(productio
         channel="alerce",
     )
     classification = compilation.workflow.steps[1]
+    assert classification.where is None and classification.evidence_for == 0
     assert classification.classifier == "lc_classifier"
     assert [(source.origin, source.broker) for source in classification.sources] == [
         ("lsst", "alerce")
@@ -354,7 +354,7 @@ def test_inline_with_where_has_scoped_filter_semantics():
         "best.probability >= 0.8\n"
     )
 
-    condition = compilation.workflow.steps[-1].where
+    condition = compilation.workflow.steps[0].where
     assert isinstance(condition, BooleanPredicate)
     _assert_reference_literal(
         condition.operands[0],
@@ -365,7 +365,9 @@ def test_inline_with_where_has_scoped_filter_semantics():
         producer="lc_classifier",
         channel="alerce",
     )
-    assert compilation.workflow.steps[1].classifier == "lc_classifier"
+    classification = compilation.workflow.steps[1]
+    assert classification.classifier == "lc_classifier"
+    assert classification.where is None and classification.evidence_for == 0
 
 
 def test_fully_qualified_filter_uses_explicit_classification_requirement():

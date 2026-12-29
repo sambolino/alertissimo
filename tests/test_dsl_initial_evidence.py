@@ -220,11 +220,11 @@ def test_evidence_index_rejects_invalid_targets(target):
         WorkflowIR.model_validate(raw)
 
 
-def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+def test_evidence_index_cannot_skip_a_condition_and_only_gets_accept_it():
     raw = evidence_workflow().model_dump()
     raw["steps"].append(deepcopy(raw["steps"][-1]))
     raw["steps"][1]["evidence_for"] = 3
-    with pytest.raises(ValidationError, match="initial-condition"):
+    with pytest.raises(ValidationError, match="evidence_for must serve the next condition of its population"):
         WorkflowIR.model_validate(raw)
     raw = evidence_workflow().model_dump()
     raw["steps"][0]["evidence_for"] = 2

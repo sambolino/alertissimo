@@ -636,7 +636,9 @@ class _InitialEvidencePopulationError(ValueError):
     """No bounded or natively narrowed population for this initial condition."""
 
 
-def initial_discovery_candidate(step, predicate, graph):
+def initial_discovery_candidate(
+    step, predicate, graph, *, allow_recency=False, defer_cone_classification=False,
+):
     """Keep safe conjunctive native narrowing, then verify the whole question."""
     from alertissimo.orchestration.planner.predicate_realization import realize_predicate, discovery_predicate_variants
     from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
@@ -647,6 +649,10 @@ def initial_discovery_candidate(step, predicate, graph):
     for part in parts:
         narrowed = part
         if any(classification_derived_reference(ref) for ref in iter_semantic_references(part)):
+            if defer_cone_classification and is_cone(step):
+                # A cone already supplies its population. Its projected rows
+                # need not deliver the material used to resolve a headline.
+                continue
             source = retrieval_sources(step)[0] if len(retrieval_sources(step)) == 1 else None
             if source is not None and source.broker and source.origin:
                 narrowed, reason = headline_search_predicate(part, broker=source.broker,
@@ -655,6 +661,8 @@ def initial_discovery_candidate(step, predicate, graph):
                     taxon_reasons.append(reason)
                     continue
         probe = with_condition(step, narrowed)
+        if allow_recency:
+            probe._recency = None  # A route's ability to narrow is independent of its ability to rank.
         validation = validate_step_capabilities(probe, graph)
         if validation.status != "supported" or not validation.candidates:
             admission_reasons.extend(
@@ -675,11 +683,51 @@ def initial_discovery_candidate(step, predicate, graph):
         ).pushdown is not None
                for endpoint, call in routes for branch in discovery_predicate_variants(narrowed)):
             native.append(narrowed)
-    if not native and not is_cone(step) and endpoint_time_context(step) is None:
+    if not native and not is_cone(step) and endpoint_time_context(step) is None and not (allow_recency and step.recency):
         reasons = "; ".join(dict.fromkeys(taxon_reasons or admission_reasons))
         message = "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing"
         raise _InitialEvidencePopulationError(f"{message}. {reasons}" if reasons else message)
     return with_condition(step, and_predicates(native))
+
+
+def population_routes(workflow, index, graph):
+    """Resolve discovery independently of the brokers that serve later steps."""
+    step = workflow.steps[index]
+    verify_later = workflow.population_evidence_end(index) > index
+    if not is_search(step) or step.native_query is not None or (len(step.sources) < 2 and not verify_later):
+        return ()
+    routes = []
+    for source in step.sources:
+        candidate = step.model_copy(update={"sources": [source]})
+        if verify_later:
+            root = with_condition(candidate, None)
+            try:
+                candidate = initial_discovery_candidate(
+                    root, step.condition, graph, allow_recency=True, defer_cone_classification=True,
+                )
+            except _InitialEvidencePopulationError as error:
+                routes.append((candidate, SourceCapabilityResult(source, "deferred", (), str(error))))
+                continue
+        result = validate_step_capabilities(candidate, graph)
+        routes.extend((candidate, item) for item in result.source_results)
+    return tuple(routes)
+
+
+def alternative_discovery_sources(item, supported):
+    """A skipped pair needs a different broker covering the same survey."""
+    return tuple(other.source.broker for other in supported
+                 if other.source.origin == item.source.origin and other.source.broker != item.source.broker)
+
+
+def population_route_note(item, peers, step):
+    source = item.source
+    reason = item.reason
+    if endpoint_time_context(step) is not None and not is_cone(step) and (
+        "required physical parameters" in reason or "no compatible registered endpoint" in reason
+    ):
+        reason = "no search by time window alone"
+    brokers = ", ".join(dict.fromkeys(peers))
+    return f"{source.broker}/{source.origin}: {reason}; objects found through {brokers}"
 
 
 def initial_discovery_steps(workflow, graph):
@@ -710,13 +758,13 @@ def initial_discovery_steps(workflow, graph):
     return candidates if expected == step.condition else None
 
 
-def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = False):
+def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = False, allow_parameters: bool = False):
     """Missing references after required calls, retaining alternative-route proof.
 
     A later Filter sees every required call in each completed Step. An early
     discovery residual must request only the primary call's projected material.
     """
-    missing = set(predicate_material_gaps(predicate, (), broker=""))
+    missing = set(predicate_material_gaps(predicate, (), broker="", allow_parameters=allow_parameters))
     for step in steps:
         if not isinstance(step, (RetrievePopulationStep, EnrichStep)):
             continue
@@ -734,7 +782,7 @@ def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = Fal
                 source, graph, discovery_only=discovery_only and is_search(step),
             )
             absent = {gap for fields in variants or ((),)
-                      for gap in predicate_material_gaps(predicate, fields, broker="")}
+                      for gap in predicate_material_gaps(predicate, fields, broker="", allow_parameters=allow_parameters)}
             missing.intersection_update(absent)
     return tuple(sorted(missing))
 
@@ -1073,6 +1121,47 @@ def _crossmatch_endpoint_honors_radius(endpoint: EndpointCapability) -> bool:
     )
 
 
+def _complete_confirmation_recipe(recipe, predicates, graph):
+    """Use this voice's existing, independently object-bound material recipes."""
+    calls = list(recipe.calls)
+    if any(predicate is not None and predicate_material_gaps(
+        predicate, tuple(field for call in calls for field in call.outputs), broker=recipe.broker,
+    ) for predicate in predicates):
+        references = tuple(dict.fromkeys(
+            ref for predicate in predicates if predicate is not None for ref in iter_semantic_references(predicate)
+        ))
+        for noun in dict.fromkeys(ref.semantic_type for ref in references):
+            from .ir.predicates import ExistsPredicate
+
+            fields = tuple(field for call in calls for field in call.outputs)
+            missing = tuple(ExistsPredicate(reference=ref) for ref in references if ref.semantic_type == noun
+                            and predicate_material_gaps(ExistsPredicate(reference=ref), fields, broker=recipe.broker))
+            if not missing:
+                continue
+            alternatives = tuple(dict.fromkeys(
+                option.calls for option in graph.query_recipes(broker=recipe.broker, origin=recipe.origin, op="get_" + noun)
+                if option.target_kind in (None, "object") and all(
+                    call.required
+                    and any(isinstance(param.source, StepValueSource) and param.source.path == ("target", "ids")
+                            for param in call.params)
+                    and all(isinstance(param.source, ConstantValueSource)
+                            or isinstance(param.source, StepValueSource) and param.source.path == ("target", "ids")
+                            for param in call.params)
+                    for call in option.calls
+                ) and not any(predicate_material_gaps(
+                    question, tuple(field for call in option.calls for field in call.outputs), broker=recipe.broker,
+                ) for question in missing)
+            ))
+            additions = tuple(dict.fromkeys(tuple(call for call in option if call not in calls)
+                                           for option in alternatives))
+            minimum = min(map(len, additions), default=0)
+            alternatives = tuple(option for option in additions if len(option) == minimum)
+            if len(alternatives) != 1:
+                return None
+            calls.extend(call for call in alternatives[0] if call not in calls)
+    return replace(recipe, op="confirm", calls=tuple(calls))
+
+
 def _confirmation_recipe_evidence(
     step: ConfirmStep, graph: CapabilityGraph, source: Source | None,
 ) -> _CandidateEvidence | None:
@@ -1095,20 +1184,18 @@ def _confirmation_recipe_evidence(
             return _CandidateEvidence(raw=(), compatible=(), recipes=(),
                                       empty_status="unsupported",
                                       empty_reason="no targeted headline evidence recipe")
-        def supplies_voices(recipe):
-            fields = tuple(field for call in recipe.calls for field in call.outputs)
+        def complete_voices(recipe):
             voices = tuple(item for item in retrieval_sources(step)
                            if item.broker in (None, recipe.broker) and item.origin in (None, recipe.origin)
                            and (item.producer is None or reviewed_classifier_voice(
                                recipe.broker, recipe.origin, item.producer)))
             if retrieval_sources(step) and not voices:
-                return False
+                return None
             predicates = (tuple(voice_predicate(step.condition, item) for item in voices)
                           if voices else (step.condition,))
-            return all(predicate is None or not predicate_material_gaps(
-                predicate, fields, broker=recipe.broker,
-            ) for predicate in predicates)
-        recipes = tuple(recipe for recipe in evidence.recipes if supplies_voices(recipe))
+            return _complete_confirmation_recipe(recipe, predicates, graph)
+        recipes = tuple(completed for recipe in evidence.recipes
+                        if (completed := complete_voices(recipe)) is not None)
         keys = {(r.broker, r.origin, r.calls[0].endpoint) for r in recipes}
         return replace(evidence,
                        compatible=tuple(e for e in evidence.compatible
@@ -1171,6 +1258,20 @@ def _confirmation_recipe_evidence(
         lookup_endpoints=tier("lookup"), history_endpoints=tier("get_lightcurve"),
     )
     selected = tuple(recipe for endpoint, recipe in choices if endpoint in ranked)
+    if not selected and step.condition is not None and any(
+        ref.semantic_type != "classification" for ref in iter_semantic_references(step.condition)
+    ):
+        witnesses = confirmation_endpoints(
+            graph, broker=source.broker if source else None, origin=source.origin if source else None,
+            candidates=tuple(endpoint for endpoint, _ in choices),
+            lookup_endpoints=tier("lookup"), history_endpoints=tier("get_lightcurve"),
+        )
+        assembled = tuple(
+            (endpoint, completed) for endpoint, recipe in choices if endpoint in witnesses
+            and (completed := _complete_confirmation_recipe(recipe, (step.condition,), graph)) is not None
+        )
+        ranked = tuple(endpoint for endpoint, _ in assembled)
+        selected = tuple(recipe for _, recipe in assembled)
     return _CandidateEvidence(
         raw=legacy + tuple(endpoints[(recipe.broker, recipe.origin, recipe.calls[0].endpoint)] for recipe in declared),
         compatible=legacy + ranked, recipes=selected,
@@ -2006,8 +2107,8 @@ def collection_workflow_issues(
             if step.target is not None or retrieval_sources(step) or step.bands is not None or endpoint_time_context(step) is not None:
                 return ((index, f"{LIGHTCURVE_DERIVATION_METHOD} uses earlier broker lightcurves without extra target/source/band/time selection"),)
     targets = tuple(index for index, step in enumerate(workflow.steps)
-                    if contains_collection_predicate(step.condition) or
-                    (not isinstance(step, ConfirmStep) and contains_container_reference(step.condition)))
+                    if contains_collection_predicate(workflow.local_retrieval_condition(index)) or
+                    (not isinstance(step, ConfirmStep) and contains_container_reference(workflow.local_retrieval_condition(index))))
     if not targets:
         return ()
     forbidden = tuple((index, "collection predicates in confirm are not admitted (item 6)")
@@ -2017,7 +2118,7 @@ def collection_workflow_issues(
     for owner_index, step in enumerate(workflow.steps):
         if is_search(step) and step.recency is not None:
             boundary = step.recency.after
-            if contains_collection_predicate(step.condition):
+            if contains_collection_predicate(workflow.local_retrieval_condition(owner_index)):
                 owner = boundary if boundary in targets else owner_index
                 return ((owner, "item 4a: initial collection predicates with latest require complete selection scheduling"),)
 
@@ -2052,7 +2153,7 @@ def collection_workflow_issues(
         return tuple(missing)
 
     for index, step in enumerate(workflow.steps[:max(targets) + 1]):
-        predicate = step.condition
+        predicate = workflow.local_retrieval_condition(index)
         collection = index in targets
         if isinstance(step, RetrievePopulationStep) or isinstance(step, EnrichStep) and step.target is not None:
             groups = []
@@ -2079,9 +2180,13 @@ def collection_workflow_issues(
 
         available = []
         if isinstance(step, (RetrievePopulationStep, EnrichStep)) and not is_sql_search(step):
-            candidates = initial_discovery_steps(workflow, graph) if index == 0 else None
-            source_results = tuple(source for candidate in (candidates or (step,))
-                                   for source in validate_step_capabilities(candidate, graph).source_results)
+            projected = population_routes(workflow, index, graph) if isinstance(step, RetrievePopulationStep) else ()
+            if projected:
+                source_results = tuple(source for _, source in projected)
+            else:
+                candidates = initial_discovery_steps(workflow, graph) if index == 0 else None
+                source_results = tuple(source for candidate in (candidates or (step,))
+                                       for source in validate_step_capabilities(candidate, graph).source_results)
             for source in source_results:
                 if source.status != "supported":
                     continue

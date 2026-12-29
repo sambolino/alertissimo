@@ -5,6 +5,7 @@ The executor never contacts a provider; no captured payloads are modified.
 """
 
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from itertools import count
 
 import pytest
@@ -55,6 +56,10 @@ class ReplayExecutor:
             payload = summary(params["oid"])
         elif (broker, endpoint) == ("alerce", "query_objects"):
             payload = {"items": [summary(A), summary(B)]}
+        elif (broker, endpoint) == ("alerce", "query_lightcurve"):
+            payload = {"detections": [{"oid": params["oid"], "candid": 8000, "mjd": 60000.0,
+                                       "fid": 1, "magpsf": 19.0, "sigmapsf": 0.1}],
+                       "non_detections": []}
         else:
             assert (broker, endpoint) == ("fink", "objects")
             payload = [
@@ -277,17 +282,32 @@ def test_admitted_alerce_lsst_time_preserves_the_whole_cross_broker_condition(gr
     assert condition.right.value == "SN candidate"
 
 
-@pytest.mark.parametrize("source", [
-    'objects from ztf via alerce\nwith classification via fink where best.class = "SN candidate"\n',
-    f"objects from ztf via alerce\nwithin 7d\nwhere {CONDITION}\nconfirm by 1 via fink\n",
-    CONE + f"where {CONDITION}\nconfirm by 1 via fink\n",
-])
-def test_unbounded_and_confirmation_cases_keep_their_existing_guards(graph, source):
+def test_unbounded_cross_broker_condition_still_requires_a_discovery_bound(graph):
+    source = 'objects from ztf via alerce\nwith classification via fink where best.class = "SN candidate"\n'
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     executor = ReplayExecutor()
     with pytest.raises((PlanningDeferredError, SurfaceLoweringError)):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == []
+
+
+@pytest.mark.parametrize("population", ["objects from ztf via alerce\nwithin 7d\n", CONE])
+def test_bounded_cross_broker_condition_acquires_missing_evidence_before_confirmation(graph, population):
+    source = population + f"where {CONDITION}\nconfirm by 1 via fink\n"
+    clock = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=60002)
+    result = execute_dsl(source, graph=graph, executor=ReplayExecutor(), reference_time=clock, continue_from=None)
+    assert identities(result.portfolios) == {("ztf", A)}
+    root, evidence, confirm = result.workflow.steps
+    assert root.condition is None
+    assert evidence.op == "get_classification" and evidence.sources[0].broker == "fink"
+    assert evidence.evidence_for == 1 and evidence.where is not None
+    assert confirm.op == "confirm" and confirm.where is None
+    evidence_call, = result.staged.execution.steps[1].executions
+    assert evidence_call.execution_provenance.params["objectId"] == f"{A},{B}"
+    confirmation_call, = result.staged.execution.steps[2].executions
+    assert confirmation_call.execution_provenance.params["objectId"] == A
+    assert any(record.semantic_type == "classification@fink" and record.get("best.class") == "SN candidate"
+               for portfolio in result.portfolios for record in portfolio.records)
 
 
 def test_available_discovery_residual_still_selects_from_real_material(graph):

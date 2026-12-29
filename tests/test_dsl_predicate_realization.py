@@ -218,7 +218,10 @@ def test_alerce_unsupported_probability_direction_remains_residual():
 
     assert realization is not None
     assert realization.pushdown is not None
-    assert workflow.steps[-1].condition.operands[1].operator == "<"
+    assert search.condition.operands[1].operator == "<"
+    assert workflow.steps[1].where is None
+    assert workflow.local_retrieval_condition(1) == search.condition
+    assert realization.residual == search.condition
     assert realization.params == {
         "classifier": "lc_classifier",
         "class_name": "SN",

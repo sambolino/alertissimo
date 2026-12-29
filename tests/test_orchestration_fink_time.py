@@ -355,6 +355,15 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
     assert len(transport.calls) == 1
 
 
+def test_anomaly_producer_where_is_identical_to_a_scoped_retrieval(graph):
+    explicit = "objects from ztf via fink\nwithin 3d\nwith classification from anomaly_detection where assessment.anomaly.flag = true"
+    implicit = f"objects from ztf via fink\nwithin 3d\nwhere {ANOMALY_FLAG} = true"
+    a, b = (validate_dsl(program, graph=graph, continue_from=None) for program in (explicit, implicit))
+    assert a.is_runnable and b.is_runnable
+    assert a.compilation.workflow == b.compilation.workflow
+    assert b.compilation.workflow.steps[1].classifier == "anomaly_detection"
+
+
 def test_anomaly_score_is_a_separate_residual_on_the_tagged_route(graph):
     transport = AnomalyReplay(ANOMALIES)
     condition = f"{ANOMALY_FLAG} = true and {ANOMALY_PRODUCER}.assessment.anomaly.score < -0.67"

@@ -1,5 +1,6 @@
 """Declared newest-first streams, immutable receipts and safe fallback; offline."""
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from dataclasses import replace
 from itertools import count
 from pathlib import Path
@@ -156,6 +157,86 @@ def test_taxon_label_streams_share_one_global_walk_and_confirmation(graph):
     assert len([call for call in executor.calls if call[0] == "fink"]) == 3
 
 
+class MultiBrokerExecutor(Executor):
+    """The newest object is returned by discovery but fails the complete class check."""
+
+    def execute(self, broker, origin, endpoint, params=None, headers=None):
+        params = dict(params or {})
+        if broker == "lasair" or endpoint == "query_object":
+            self.calls.append((broker, origin, endpoint, params))
+            # A route may have no covered objects. ALeRCE and Fink know every
+            # fixture identity, which is enough to reach the existence quorum.
+            payload = [] if broker == "lasair" else {
+                "oid": params["oid"], "meanra": 10., "meandec": 20.,
+                "lastmjd": self.recency[params["oid"]],
+            }
+            return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
+                InternalExecutionId(f"walk:{next(self.sequence)}"), broker, origin, endpoint, params))
+
+        result = super().execute(broker, origin, endpoint, params, headers)
+        newest = self.ids[-1]
+        if endpoint == "query_probabilities" and params.get("oid") == newest:
+            return replace(result, payload=[{**row, "class_name": "AGN"} for row in result.payload])
+        if endpoint == "query_objects" and params.get("oid") == newest and params.get("classifier") == "lc_classifier":
+            return replace(result, payload={**result.payload, "items": [
+                {**row, "class": "AGN"} for row in result.payload["items"]]})
+        if broker == "fink":
+            return replace(result, payload=[
+                {**row, "v:classification": "AGN"} if row["i:objectId"] == newest else row
+                for row in result.payload])
+        return result
+
+
+MULTI = "objects from ztf via alerce, fink, lasair"
+CLASS_QUESTION = 'classification.best.taxon = "supernova"'
+
+
+def test_windowed_headline_condition_has_one_canonical_representation(graph):
+    base = "objects from ztf via alerce\nwithin 7d\n"
+    programs = (base + f"where {CLASS_QUESTION}", base + f"filter {CLASS_QUESTION}",
+                base + 'with classification where best.taxon = "supernova"')
+    compiled = [validate_dsl(program, graph=graph, continue_from=None) for program in programs]
+    assert all(result.is_runnable for result in compiled)
+    workloads = [result.compilation.workflow for result in compiled]
+    assert workloads[0] == workloads[1] == workloads[2]
+    population, classification = workloads[0].steps
+    assert population.condition is not None
+    assert classification.condition is None and classification.evidence_for == 0
+    assert {plan.predicate_realization.params.get("class_name") for plan in compiled[0].plan.steps[0].endpoint_plans
+            if plan.predicate_realization is not None} == {"SNIa", "SNIbc", "SNII", "SLSN", "SN"}
+
+
+@pytest.mark.parametrize("windowed", [True, False])
+def test_target_programs_find_locally_verified_supernovae_and_keep_all_voices(graph, windowed):
+    executor = MultiBrokerExecutor(size=4)
+    clause = f"where {CLASS_QUESTION}"
+    selection = f"within 7d\n{clause}" if windowed else f"{clause}\nlatest 100"
+    program = f"{MULTI}\n{selection}\nconfirm by 2"
+    clock = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=60005)
+    result = execute_dsl(program, graph=graph, executor=executor, reference_time=clock, continue_from=None)
+    assert set(ids(result.portfolios)) == set(executor.ids[:-1])
+    assert all(plan.broker != "fink" for plan in result.run.steps[0].endpoint_plans)
+    assert {voice.broker for voice in result.workflow.steps[-1].voices} == {"alerce", "fink", "lasair"}
+    assert any(e.execution_provenance.broker == "fink" for e in result.staged.execution.steps[-1].executions)
+    if windowed:
+        note = "fink/ztf: no search by time window alone; objects found through alerce, lasair"
+        assert note in result.to_dict()["run"]["steps"][0]["warnings"]
+    else:
+        assert result.run.steps[0].latest_walk.status == "completed"
+    assert all(plan.predicate_realization is None for plan in result.run.steps[-1].endpoint_plans)
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert set(ids(replay.steps[-1].portfolios)) == set(ids(result.portfolios))
+
+
+def test_latest_before_class_condition_does_not_refill(graph):
+    before = f"{MULTI}\nlatest 1\nfilter {CLASS_QUESTION}"
+    after = f"{MULTI}\nwhere {CLASS_QUESTION}\nlatest 1"
+    rejected = MultiBrokerExecutor(size=4)
+    kept = MultiBrokerExecutor(size=4)
+    assert not execute_dsl(before, graph=graph, executor=rejected, continue_from=None).portfolios
+    assert ids(execute_dsl(after, graph=graph, executor=kept, continue_from=None).portfolios) == [kept.ids[-2]]
+
+
 @pytest.mark.parametrize("temporal", [False, True])
 def test_out_of_order_fallback_retains_discarded_calls_only_as_audit(graph, monkeypatch, temporal):
     executor = Executor(size=40, broken=True, page_size=7)
@@ -199,11 +280,24 @@ def test_missing_order_claim_keeps_complete_evaluate_then_rank(graph):
     assert not any("page" in params for _, _, _, params in executor.calls)
 
 
-def test_walk_budget_is_fatal_not_a_successful_truncated_result(graph):
-    executor = Executor(size=60, maximum=5)
-    with pytest.raises(WorkflowExecutionError, match="narrow your search"):
-        execute_dsl(COUNT_DSL, graph=graph, executor=executor, continue_from=None)
-    assert len(executor.calls) <= 5
+@pytest.mark.parametrize("maximum", [1, 5, 12])
+def test_walk_budget_returns_only_verified_candidates(graph, maximum):
+    executor = Executor(size=60, maximum=maximum)
+    result = execute_dsl(COUNT_DSL, graph=graph, executor=executor, continue_from=None)
+    assert len(executor.calls) == maximum
+    owner = result.run.steps[0]
+    assert owner.latest_walk.status == "budget_exhausted"
+    assert any(f"{len(result.portfolios)} passed" in warning for warning in owner.warnings)
+    assert len(result.portfolios) < 20
+    if maximum == 12:
+        assert result.portfolios
+    assert all(executor.ids.index(identity) % 3 for identity in ids(result.portfolios))
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert ids(replay.steps[-1].portfolios) == ids(result.portfolios)
+    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=result)
+    assert ids(child.portfolios) == ids(result.portfolios)
+    assert len(executor.calls) == maximum
 
 
 def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):

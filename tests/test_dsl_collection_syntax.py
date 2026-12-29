@@ -94,12 +94,14 @@ def test_extended_counts_upgrade_only_the_new_continuation(requirement, conditio
     "for any {output}: (classification.assessment.{output}.probability >= 0.8)",
     "for every {output}: (classification@lc_classifier:alerce.assessment.{output}.probability >= 0.8)",
 ])
-def test_conditions_without_explicit_products_fail_before_planning(source):
+def test_conditions_plan_the_product_they_test(source):
     result = validate_dsl("object ZTF20acpwljl from ztf via alerce\nfilter " + source, continue_from=None)
-    assert not result.is_valid
-    assert not result.is_runnable
-    assert all(issue.code == "condition_requires_product" for issue in result.semantic.errors)
-
+    assert result.is_runnable, result.lowering_error
+    evidence, = result.compilation.workflow.steps[1:]
+    expected = "measurement" if "measurement" in source else "classification" if "classification" in source else "lightcurve"
+    assert evidence.op == f"get_{expected}"
+    assert evidence.sources[0].broker == ("fink" if ":fink" in source else "alerce")
+    assert evidence.evidence_for == 1 and evidence.condition is not None
 
 def test_multiline_quantifier_comments_and_json_round_trip(paths):
     source = """objects from ztf via fink
@@ -399,10 +401,12 @@ def test_legacy_filter_spelling_and_extremum_load_without_rewriting():
 
 
 @pytest.mark.parametrize("prefix", ["", "any "])
-def test_search_conditions_cannot_use_products_retrieved_later(prefix):
+def test_search_conditions_complete_material_before_later_retrieval_and_latest(prefix):
     source = ("objects from ztf via alerce\n"
               f"where {prefix}lightcurve@ztf:alerce.points.photometry.g.psf.mag < 20\n"
               "with lightcurve via alerce\nlatest 2")
     result = validate_dsl(source, continue_from=None)
-    assert not result.is_runnable
-    assert "add `with lightcurve` before this condition" in str(result.semantic.errors)
+    assert result.is_runnable, result.lowering_error
+    evidence = result.compilation.workflow.steps[1]
+    assert evidence.op == "get_lightcurve" and evidence.evidence_for == 1
+    assert result.compilation.workflow.steps[-1].op == "latest"

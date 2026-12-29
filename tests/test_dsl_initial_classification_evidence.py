@@ -157,7 +157,7 @@ def test_explicit_classification_wins_once_and_stays_strict(graph, requirement):
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     gets = [step for step in validation.compilation.workflow.steps if isinstance(step, RetrieveClassificationStep)]
-    assert len(gets) == 1 and gets[0].evidence_for is None
+    assert len(gets) == 1 and gets[0].evidence_for == 0
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == set(IDS[:2])
@@ -187,10 +187,12 @@ def test_existing_native_class_material_needs_no_new_classification_calls(graph)
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == set(IDS[:2])
     assert len(executor.calls) == 1 and executor.calls[0][0] == "query_objects"
-    assert all(step.evidence_for is None for step in result.workflow.steps if isinstance(step, RetrieveClassificationStep))
+    evidence, = (step for step in result.workflow.steps if isinstance(step, RetrieveClassificationStep))
+    assert evidence.evidence_for == 0
+    assert result.run.steps[1].endpoint_plans[0].execution_reuse_from.step_index == 0
 
 
-def test_incidental_classification_from_measurement_needs_its_own_with(graph):
+def test_delivered_classification_from_measurement_needs_no_second_retrieval(graph):
     class WithFink(Executor):
         def execute(self, broker, origin, endpoint, params=None, headers=None):
             if broker != "fink":
@@ -211,11 +213,10 @@ def test_incidental_classification_from_measurement_needs_its_own_with(graph):
     source = (CONE + "with measurement via fink\n"
               'filter classification@headline:fink.best.taxon = "supernova"\n')
     executor = WithFink()
-    result = validate_dsl(source, graph=graph, continue_from=None)
-    assert "add `with classification` before this condition" in str(result.semantic.errors)
-    result = execute_dsl(source.replace("filter ", "with classification via fink\nfilter "),
+    result = execute_dsl(source,
                          graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == set(IDS[:2])
+    assert [step.op for step in result.workflow.steps] == ["population", "get_measurement"]
 
 
 def test_composite_classification_calls_share_the_existing_hard_budget(graph):
@@ -277,9 +278,9 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
     assert [step.op for step in workflow.steps] == ["population", "get_classification", "confirm", "latest"]
-    assert workflow.dsl_version == 46 and workflow.steps[1].evidence_for is None
+    assert workflow.dsl_version == 46
     assert workflow.steps[0].recency.after == 2
-    assert workflow.steps[1].condition is not None and workflow.steps[2].condition is not None
+    assert workflow.local_retrieval_condition(1) is not None and workflow.steps[2].condition is not None
     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
     assert len(checks) == 1 and checks[0].broker == "fink" and checks[0].clause_index is not None
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
@@ -326,7 +327,7 @@ def test_explicit_initial_classification_is_strict_without_a_duplicate_before_co
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     gets = [step for step in validation.compilation.workflow.steps if isinstance(step, RetrieveClassificationStep)]
-    assert len(gets) == 1 and gets[0].evidence_for is None
+    assert len(gets) == 1 and gets[0].evidence_for == 0
     executor = ConfirmingExecutor(fail=[("query_probabilities", IDS[0], None)])
     with pytest.raises(WorkflowExecutionError, match="controlled classification evidence outage"):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -343,7 +344,7 @@ def test_systemic_initial_outage_fails_before_any_confirmation(graph):
 
 @pytest.mark.parametrize("source", [
     CONE + "where " + TAXON + "\nconfirm by 1 via unknown_broker\n",
-    CONE + "where count(measurement@ztf:alerce) >= 1\nconfirm by 1 via fink\n",
+    CONE + "confirm by 1 via fink where count(measurement@ztf:fink) >= 1\n",
     "objects from lsst via alerce\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
 ])
 def test_unavailable_confirmation_collection_votes_and_unaudited_taxon_make_no_calls(graph, source):

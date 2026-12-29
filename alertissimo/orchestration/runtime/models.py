@@ -233,7 +233,7 @@ class LatestWalkCutoff(RuntimeModel):
 
 class LatestWalkReceipt(RuntimeModel):
     """Receipt for an ordered prefix or its complete fallback, never a new IR operation."""
-    status: Literal["completed", "fell_back"]
+    status: Literal["completed", "fell_back", "budget_exhausted"]
     exhausted_plan_indexes: tuple[StrictInt, ...] = ()
     cutoff: LatestWalkCutoff | None = None
     discarded_execution_ids: tuple[str, ...] = ()
@@ -245,7 +245,7 @@ class LatestWalkReceipt(RuntimeModel):
                 raise ValueError("latest walk receipt indexes and IDs must be distinct")
         if any(not value for value in self.discarded_execution_ids):
             raise ValueError("latest walk discarded execution ID cannot be empty")
-        if self.status == "completed" and self.discarded_execution_ids:
+        if self.status != "fell_back" and self.discarded_execution_ids:
             raise ValueError("only a fallback may discard walk executions")
         return self
 
@@ -310,7 +310,7 @@ class StepRun(RuntimeModel):
             walked = {index for index, plan in enumerate(self.endpoint_plans)
                       if plan.candidate_input_from is None and plan.candidate_input_from_plan is None
                       and plan.execution_reuse_from is None}
-            if receipt.cutoff is None and not walked <= set(receipt.exhausted_plan_indexes):
+            if receipt.status != "budget_exhausted" and receipt.cutoff is None and not walked <= set(receipt.exhausted_plan_indexes):
                 raise ValueError("null cutoff requires every walked plan to be exhausted")
             if receipt.status == "fell_back":
                 active = set(self.active_execution_plan_indexes) | set(self.vacuous_plan_indexes)

@@ -36,7 +36,7 @@ from alertissimo.orchestration.ir.operations import Source
 from alertissimo.orchestration.ir.models import WorkflowIR
 from alertissimo.orchestration.validation import (
     _crossmatch_catalog_relation, classification_material_capabilities, collection_workflow_issues,
-    predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
+    alternative_discovery_sources, population_route_note, population_routes, predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
 )
 
 from .fragment import fragment_surface_context
@@ -269,7 +269,8 @@ def _candidate_checks(
     from alertissimo.orchestration.ir.steps import RetrievePopulationStep
 
     try:
-        step = _lower_surface_intent(surface, record_types=record_types, graph=graph, semantic_paths=semantic_paths).workflow.steps[0]
+        workflow = _lower_surface_intent(surface, record_types=record_types, graph=graph, semantic_paths=semantic_paths).workflow
+        step = workflow.steps[0]
         if (is_search(step) and step.native_query is None and endpoint_time_context(step) is None
             and any(isinstance(clause, MonitorClause) and clause.mode == "batch" for clause in surface.clauses)):
             step, = _monitor_admission_steps(surface, (step,))
@@ -284,21 +285,30 @@ def _candidate_checks(
             for source in _candidate_sources(surface)
         )
 
-    result = validate_step_capabilities(step, graph)
-    return tuple(
-        SurfaceCapabilityCheck(
-            subject="candidates", status=SurfaceCapabilityStatus(item.status),
-            reason=(f"{item.source.broker}/{item.source.origin}: {item.reason}"
-                    if item.status != "supported" and item.source is not None
-                    else item.reason),
-            origin=item.source.origin if item.source is not None else None,
-            broker=item.source.broker if item.source is not None else None,
-            semantic_noun=result.semantic_type,
-            channel=item.source.broker if item.source is not None else None,
+    routes = population_routes(workflow, 0, graph)
+    result = validate_step_capabilities(step, graph) if not routes else None
+    sources = tuple(item for _, item in routes) if routes else result.source_results
+    supported = tuple(item for item in sources if item.status == "supported") if routes else ()
+    checks = []
+    for item in sources:
+        origin = item.source.origin if item.source is not None else None
+        broker = item.source.broker if item.source is not None else None
+        status = SurfaceCapabilityStatus(item.status)
+        reason = item.reason
+        if item.status != "supported":
+            peers = alternative_discovery_sources(item, supported) if item.source is not None else ()
+            if peers:
+                status = SurfaceCapabilityStatus.NOT_APPLICABLE
+                reason = population_route_note(item, peers, step)
+            elif item.source is not None:
+                reason = f"{broker}/{origin}: {reason}"
+        checks.append(SurfaceCapabilityCheck(
+            subject="candidates", status=status, reason=reason,
+            origin=origin, broker=broker,
+            semantic_noun=step.semantic_type, channel=broker,
             evidence=_endpoint_evidence(item.candidates),
-        )
-        for item in result.source_results
-    )
+        ))
+    return tuple(checks)
 
 
 def _qualified_endpoint_evidence(
@@ -818,10 +828,18 @@ def _validate_surface_capabilities(
 
     for index, clause in enumerate(surface.clauses):
         if isinstance(clause, LatestClause) and component_ir is not None and surface.provider_selection is None:
-            result = validate_step_capabilities(component_ir.steps[0], capability_graph)
+            candidates = tuple(check for check in checks if check.subject == "candidates")
+            failures = tuple(check for check in candidates
+                             if check.status in (SurfaceCapabilityStatus.UNSUPPORTED, SurfaceCapabilityStatus.DEFERRED))
+            if failures:
+                failure = next((check for check in failures if check.status == SurfaceCapabilityStatus.UNSUPPORTED),
+                               failures[0])
+                status, reason = failure.status, failure.reason
+            else:
+                status, reason = SurfaceCapabilityStatus.SUPPORTED, "recency has an admitted discovery population"
             checks.append(SurfaceCapabilityCheck(
-                subject="selection", clause_index=index, status=SurfaceCapabilityStatus(result.status),
-                reason=result.reason, semantic_noun="summary", evidence=_endpoint_evidence(result.candidates),
+                subject="selection", clause_index=index, status=status, reason=reason, semantic_noun="summary",
+                evidence=tuple(item for check in candidates for item in check.evidence),
             ))
         elif isinstance(clause, RequirementClause):
             noun = resolve_record_type(clause.product, semantic_model.record_types)

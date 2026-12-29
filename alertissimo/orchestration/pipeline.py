@@ -321,7 +321,7 @@ def _candidate_source_indices(run: WorkflowRun) -> frozenset[int]:
         if step_run.material_input_from is not None
     )
     indices.update(index for index, step in enumerate(run.workflow.steps)
-                   if isinstance(step, EnrichStep) and step.condition is not None)
+                   if isinstance(step, EnrichStep) and run.workflow.local_retrieval_condition(index) is not None)
     return frozenset(indices)
 
 
@@ -765,7 +765,7 @@ def execute_staged_workflow_run(
         vacuous_plan_indexes: list[int] = []
         executions: list[ExecutionResult] = []
         execution_plan_indexes: list[int] = []
-        warnings: list[str] = (list(original_step_run.warnings) if step_index < len(_prior_steps) else [])
+        warnings = list(original_step_run.warnings)
         candidate_ids_by_origin_by_plan: dict[int, dict[str, tuple[str, ...]]] = {}
 
         for plan_index, plan in enumerate(original_step_run.endpoint_plans):
@@ -906,6 +906,10 @@ def execute_staged_workflow_run(
                             budget=evidence_budget if step_index >= len(_prior_steps) and _is_evidence_plan(step, plan) else None,
                             normalized_cache=normalized_execution_cache,
                             validate_semantic_model=validate_semantic_model,
+                            allow_unknown=not (
+                                isinstance(step, EnrichStep) and step.evidence_for is not None
+                                and step.evidence_for < step_index
+                            ),
                         )
                     else:
                         key = (
@@ -919,6 +923,8 @@ def execute_staged_workflow_run(
                                 "reused execution is not available from its declared "
                                 f"owner {key}"
                             ) from error
+                except _LatestWalkBudget:
+                    raise
                 except Exception as error:
                     if not plan.required and not isinstance(error, EndpointPaginationError):
                         warnings.append(
@@ -1131,6 +1137,10 @@ __all__ = [
 ]
 
 
+class _LatestWalkBudget(ExecutionPolicyLimitError):
+    """Stop an ordered walk at its own call budget."""
+
+
 class _RecencyOrderViolation(ValueError):
     def __init__(self, plan):
         self.route = f"{plan.broker}/{plan.origin}/{plan.endpoint}"
@@ -1206,7 +1216,6 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
     """
     from dataclasses import replace
     import heapq
-    from alertissimo.data_layer.execution import ExecutionPolicyLimitError
     from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
     from alertissimo.orchestration.ir.steps import RetrievePopulationStep
     from alertissimo.orchestration.runtime.models import LatestWalkCutoff, LatestWalkReceipt
@@ -1227,9 +1236,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
 
         def execute(self, broker, origin, endpoint, params=None, headers=None):
             if self.calls >= policy.evidence_latest_walk_max_calls:
-                raise ExecutionPolicyLimitError(
-                    "newest-first walk would exceed evidence_latest_walk_max_calls="
-                    f"{policy.evidence_latest_walk_max_calls}; narrow your search")
+                raise _LatestWalkBudget
             self.calls += 1
             result = executor.execute(broker, origin, endpoint, params=params, headers=headers)
             return replace(result, execution_provenance=replace(result.execution_provenance,
@@ -1242,10 +1249,13 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
     last_examined = None
     normalized_cache = {}
 
-    def root_snapshot(cutoff):
+    def root_snapshot(cutoff, *, budget_exhausted=False):
         calls = sorted(root_calls, key=lambda pair: pair[0])
         results = sorted(root_executions, key=lambda pair: pair[0])
-        receipt = LatestWalkReceipt(status="completed", exhausted_plan_indexes=tuple(sorted(exhausted)), cutoff=cutoff)
+        receipt = LatestWalkReceipt(
+            status="budget_exhausted" if budget_exhausted else "completed",
+            exhausted_plan_indexes=tuple(sorted(exhausted)), cutoff=cutoff,
+        )
         owner = run.steps[0].model_copy(update={
             "state": StepRunState.SUCCEEDED, "latest_walk": receipt,
             "time_reference": clock if endpoint_time_context(search) is not None else None,
@@ -1299,8 +1309,8 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                 params[offset_contract[0]] = page_number * size
                 params[offset_contract[1]] = size
             call = replace(bound, params=params)
-            root_calls.append((index, call))
             execution = execute_bound_call(call, counted)
+            root_calls.append((index, call))
             root_executions.append((index, execution))
             page_number += 1
             values = rows(execution.payload)
@@ -1339,14 +1349,15 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                     yield from sorted(group)
                 return
 
-    def combine(fresh=None, *, fallback=False):
+    def combine(fresh=None, *, fallback=False, budget_exhausted=False):
         length = len(run.steps) if fresh is not None else len(prefix_run.steps)
         workflow = run.workflow if fresh is not None else prefix_workflow
         owners, results, bindings = [], [], []
-        root_owner, root_result, root_binding = root_snapshot(last_examined)
+        root_owner, root_result, root_binding = root_snapshot(last_examined, budget_exhausted=budget_exhausted)
         for index in range(length):
             old_results, old_calls, old_warnings = [], [], []
             if index == 0:
+                old_warnings.extend(root_owner.warnings)
                 indexes = root_owner.execution_plan_indexes
                 old_results = list(zip(indexes, root_result.executions))
                 old_calls = list(zip(root_binding.plan_indexes, root_binding.bound_calls))
@@ -1388,6 +1399,9 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                             and (plan.candidate_input_from is not None or plan.candidate_input_from_plan is not None))
             receipt = None
             warnings = owner.warnings if fallback else tuple(dict.fromkeys(old_warnings))
+            if index == 0 and budget_exhausted:
+                warnings += (f"latest walk reached its call budget; scanned the {len(attempted):,} newest objects; "
+                             f"{passed:,} passed",)
             if index == 0 or fallback and (old_calls or old_results):
                 receipt = (LatestWalkReceipt(status="fell_back", exhausted_plan_indexes=(tuple(range(len(owner.endpoint_plans))) if index == 0 else ()) ,
                                             discarded_execution_ids=discarded)
@@ -1410,6 +1424,15 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
         execution = replace(execution, run=normalized.run)
         return StagedWorkflowResult(execution=execution, bindings=tuple(bindings), normalized=normalized)
 
+    def finish(prefix, tail_executor):
+        if boundary + 1 == len(run.steps):
+            return prefix
+        return execute_staged_workflow_run(run, registry, tail_executor, graph=graph,
+            reference_time=clock, validate_semantic_model=validate_semantic_model,
+            _disable_walk=True, _prior_steps=prefix.normalized.steps, _preserved_execution=prefix,
+            _evidence_budget=evidence_budget)
+
+    passed = 0
     try:
         streams = [iter(stream(index, plan)) for index, plan in enumerate(run.steps[0].endpoint_plans)]
         heap = []
@@ -1417,7 +1440,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
             position = next(iterator, None)
             if position is not None:
                 heapq.heappush(heap, (position, index))
-        visited, passed = set(), 0
+        visited = set()
         while heap:
             position, index = heapq.heappop(heap)
             identity = position[1:]
@@ -1454,13 +1477,9 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
             attempted.append(execute_staged_workflow_run(prefix_run, registry, counted, graph=graph,
                 reference_time=clock, validate_semantic_model=validate_semantic_model, _disable_walk=True,
                 _walk_root=(root_owner, root_result, root_binding, view), _evidence_budget=evidence_budget))
-        prefix = combine()
-        if boundary + 1 == len(run.steps):
-            return prefix
-        return execute_staged_workflow_run(run, registry, counted, graph=graph,
-            reference_time=clock, validate_semantic_model=validate_semantic_model,
-            _disable_walk=True, _prior_steps=prefix.normalized.steps, _preserved_execution=prefix,
-            _evidence_budget=evidence_budget)
+        return finish(combine(), executor)
+    except _LatestWalkBudget:
+        return finish(combine(budget_exhausted=True), executor)
     except _RecencyOrderViolation as error:
         fresh = execute_staged_workflow_run(run, registry, counted, graph=graph,
             reference_time=clock, validate_semantic_model=validate_semantic_model,

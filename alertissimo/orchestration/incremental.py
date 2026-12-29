@@ -203,12 +203,14 @@ def _require_extension_prefix(
                 raise IncrementalExecutionError(
                     f"previous temporal reference is inconsistent at step_index {index}"
                 )
-        if any(not (warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith((
+        if any(not (warning in extended_step_run.warnings or warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith((
                     "ambiguous_product:", "terminal_value_conflict:",
                     "candidate_position_ambiguous:", "candidate_position_missing:",
                     "candidate_survey_identity_missing:",
                     )) or
                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
+                    previous_step_run.latest_walk is not None and previous_step_run.latest_walk.status == "budget_exhausted"
+                    and warning.startswith("latest walk reached its call budget;") or
                     ((isinstance(previous_steps[index], EnrichStep) and previous_steps[index].evidence_for is not None)
                      or isinstance(previous_steps[index], MatchStep) and bool(retrieval_sources(previous_steps[index])))
                     and warning.startswith("evidence_unavailable:") or

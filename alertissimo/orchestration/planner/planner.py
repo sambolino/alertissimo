@@ -81,6 +81,9 @@ from alertissimo.orchestration.validation import (
     confirmation_voice_issues,
     predicate_material_gaps,
     initial_discovery_steps,
+    alternative_discovery_sources,
+    population_route_note,
+    population_routes,
     native_selection_params,
     retrieval_record_requirement as _get_record_requirement,
     validate_step_capabilities,
@@ -915,7 +918,7 @@ def _mark_equivalent_retrieval_reuse(
     for index, step in enumerate(workflow.steps):
         if not isinstance(step, EnrichStep):
             continue
-        can_reuse_product = workflow.dsl_version >= CLAUSE_CONDITION_VERSION and step.evidence_for is None
+        can_reuse_product = workflow.dsl_version >= CLAUSE_CONDITION_VERSION
         if not step.required_components and not can_reuse_product:
             continue
         plans = list(rewritten[index].endpoint_plans)
@@ -1090,7 +1093,7 @@ def _counterpart_plans(step, graph):
 
 
 def _plan_workflow_step(
-    step: Step, graph: CapabilityGraph, workflow: WorkflowIR, earlier: list[StepRun],
+    step: Step, graph: CapabilityGraph, workflow: WorkflowIR, earlier: list[StepRun], *, routes=(),
 ) -> tuple[EndpointPlan, ...]:
     """Plan one workflow occurrence, admitting orchestrated local steps."""
 
@@ -1119,6 +1122,22 @@ def _plan_workflow_step(
         plans = []
         for candidate in candidates:
             plans.extend(plan_step(candidate, graph, plan_offset=len(plans)))
+        return tuple(plans)
+    if routes:
+        supported = tuple(item for _, item in routes if item.status == "supported")
+        errors = tuple(item for _, item in routes if item.status != "supported"
+                       and not alternative_discovery_sources(item, supported))
+        if errors:
+            status = "unsupported" if any(item.status == "unsupported" for item in errors) else "deferred"
+            validation = CapabilityValidationResult(step.op, step.semantic_type, status, errors,
+                "; ".join(f"{_source_text(item.source)}: {item.reason}" for item in errors))
+            if status == "unsupported":
+                raise _unsupported(validation)
+            raise PlanningDeferredError(validation.reason)
+        plans = []
+        for candidate, item in routes:
+            if item.status == "supported":
+                plans.extend(plan_step(candidate, graph, plan_offset=len(plans)))
         return tuple(plans)
     # Prefer proven, already-required discovery material even when a fresh
     # probabilities retrieval can now realize the selector locally.
@@ -1337,8 +1356,17 @@ def plan_workflow(
         raise PlanningDeferredError(f"step_index {index}: {reason}")
     pending_run = WorkflowRun.from_workflow(workflow)
     earlier: list[StepRun] = []
+    discovery_notes = []
+    counterparts = workflow.counterpart_populations()
     for step_run in pending_run.steps:
         step = pending_run.step_at(step_run.step_index)
+        routes = (population_routes(workflow, step_run.step_index, graph)
+                  if isinstance(step, RetrievePopulationStep) and step_run.step_index not in counterparts else ())
+        supported = tuple(item for _, item in routes if item.status == "supported")
+        notes = tuple(population_route_note(item, peers, step)
+                      for _, item in routes if item.status != "supported"
+                      and (peers := alternative_discovery_sources(item, supported)))
+        discovery_notes.extend(notes)
         if (previous_run is not None and step_run.step_index < previous_count
             and isinstance(step, ConfirmStep) and any(source.producer is not None for source in retrieval_sources(step))
             and previous_run.steps[step_run.step_index].state == StepRunState.SUCCEEDED):
@@ -1351,7 +1379,7 @@ def plan_workflow(
             if grouped and (topic_lookup or previous_run.steps[0].endpoint_plans == grouped):
                 endpoint_plans = grouped
             else:
-                endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
+                endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier, routes=routes)
             if previous_run is not None and step_run.step_index < previous_count and is_cone(step):
                 recorded = previous_run.steps[step_run.step_index].endpoint_plans
                 additions = endpoint_plans[len(recorded):]
@@ -1363,7 +1391,7 @@ def plan_workflow(
                     endpoint_plans = recorded
         earlier.append(StepRun(
             step_index=step_run.step_index, state=StepRunState.PLANNED,
-            endpoint_plans=endpoint_plans,
+            endpoint_plans=endpoint_plans, warnings=notes,
         ))
     planned_steps = _mark_candidate_dependencies(workflow, tuple(earlier), graph)
     planned_steps = _mark_equivalent_retrieval_reuse(workflow, planned_steps)
@@ -1379,7 +1407,7 @@ def plan_workflow(
         previous_run=previous_run,
     )
     return WorkflowRun(workflow=workflow, steps=planned_steps,
-                       expected_calls=expected_calls, plan_warnings=plan_warnings)
+                       expected_calls=expected_calls, plan_warnings=tuple(dict.fromkeys((*plan_warnings, *discovery_notes))))
 
 
 __all__ = [

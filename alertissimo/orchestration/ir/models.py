@@ -7,7 +7,8 @@ from typing import Any, Literal
 from pydantic import model_validator
 
 from .operations import IRModel, NonEmptyStr
-from .steps import EnrichStep, MatchStep, PruneStep, RecencyPlacement, RecencyStep, RetrievePopulationStep, RetrieveSummaryStep, StepUnion
+from .predicates import Predicate, and_predicates
+from .steps import EnrichStep, MatchStep, PruneStep, RecencyPlacement, RecencyStep, RetrievePopulationStep, StepUnion
 
 
 CONTEST_QUANTIFIER_VERSION = 31
@@ -82,16 +83,24 @@ class WorkflowIR(_VersionedWorkflow):
             if not isinstance(step, EnrichStep) or step.evidence_for is None:
                 continue
             target = step.evidence_for
-            if not index <= target < len(self.steps):
+            if not 0 <= target < len(self.steps):
                 raise ValueError("evidence_for must reference a condition in the same workflow")
             owner = self.steps[target]
+            if target < index:
+                if (target != population or not isinstance(owner, RetrievePopulationStep)
+                    or owner.condition is None or step.target is not None or any(
+                        not isinstance(item, EnrichStep) or item.evidence_for != target or item.condition is not None
+                        for item in self.steps[target + 1:index]
+                    )):
+                    raise ValueError("population evidence must immediately follow its conditioned population")
+                continue
             if not isinstance(owner, (PruneStep, EnrichStep)) or owner.condition is None:
                 raise ValueError("evidence_for must reference a prune or a conditioned enrichment")
-            if population is None or step.target is not None or not isinstance(step, RetrieveSummaryStep) and any(
+            if population is None or step.target is not None or any(
                 not isinstance(item, EnrichStep) or item.condition is not None
-                for item in self.steps[population + 1:target]
+                for item in self.steps[index:target]
             ):
-                raise ValueError("evidence_for must serve the first initial-condition filter of its population")
+                raise ValueError("evidence_for must serve the next condition of its population")
         return self
 
 
@@ -124,6 +133,25 @@ class WorkflowIR(_VersionedWorkflow):
             steps[index] = step
         self.steps = steps
         return self
+
+    def population_evidence_end(self, population: int) -> int:
+        """Index at which a population's full condition can be evaluated."""
+        end = population
+        for index in range(population + 1, len(self.steps)):
+            step = self.steps[index]
+            if not isinstance(step, EnrichStep) or step.evidence_for != population:
+                break
+            end = index
+        return end
+
+    def local_retrieval_condition(self, index: int) -> Predicate | None:
+        step = self.steps[index]
+        if isinstance(step, RetrievePopulationStep) and self.population_evidence_end(index) > index:
+            return None
+        if (isinstance(step, EnrichStep) and step.evidence_for is not None
+            and step.evidence_for < index and self.population_evidence_end(step.evidence_for) == index):
+            return and_predicates((self.steps[step.evidence_for].condition, step.condition))
+        return step.condition
 
     def recency_for(self, population: int) -> tuple[int, RecencyStep] | None:
         """Locate the recency occurrence belonging to a discovery population."""

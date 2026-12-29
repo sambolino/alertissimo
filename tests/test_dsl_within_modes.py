@@ -119,6 +119,17 @@ def test_bad_or_reversed_dates_fail_lowering(clause):
     assert raised.value.code == "invalid_time_window"
 
 
+def test_reversed_window_is_a_validation_error_without_pydantic_text(graph):
+    validated = validate_dsl(
+        "objects from ztf via alerce\nwithin 2026-12-10, 2026-12-01",
+        graph=graph, continue_from=None,
+    )
+    issue, = validated.semantic.errors
+    assert issue.code == "invalid_time_window"
+    assert issue.message == "the window starts after it ends"
+    assert validated.capabilities is None
+
+
 def test_old_serialized_context_defaults_to_detection_existence():
     bounds = {"start_time": "2026-10-01T00:00:00Z", "end_time": "2026-10-08T00:00:00Z"}
     step = stored_search(semantic_type="summary", time_context=bounds)

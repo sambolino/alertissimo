@@ -613,7 +613,6 @@ def _validate_expression_paths(
     brokers: tuple[str, ...] = (),
     scoped_brokers: tuple[str, ...] = (),
     delivery=None,
-    collection_delivery=None,
 ) -> list[SurfaceValidationIssue]:
     from .expression import contains_collection_expression, contains_unit_literal_expression
     from .predicate_lowering import UnitLiteralError, lower_expression_predicate
@@ -742,16 +741,6 @@ def _validate_expression_paths(
                 seen.add(key)
                 if issue := delivery(reference, clause_index, scoped_brokers=scoped_brokers):
                     issues.append(issue)
-    if collection_delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
-        from alertissimo.orchestration.ir.predicates import SemanticReference
-        for ref in iter_references(resolved):
-            if ref.record_type is None or ref.record_type == "summary":
-                continue
-            reference = SemanticReference(semantic_type=ref.record_type, field_path=ref.field_path,
-                                          producer=ref.producer, channel=ref.channel)
-            if issue := collection_delivery(reference, clause_index):
-                issues.append(issue)
-                break
     return issues
 
 
@@ -796,7 +785,19 @@ def _delivery_issues(surface: SurfaceScript):
                             "absolute first within and last within windows cannot be used with monitor", position)
 
     for index, clause in enumerate(surface.clauses):
-        if isinstance(clause, ExportClause):
+        if isinstance(clause, WithinClause) and clause.duration is None:
+            from .lowering import _within_bounds
+
+            try:
+                start, end = _within_bounds(clause)
+            except ValueError:
+                continue  # Lowering diagnoses malformed timestamps.
+            if start.anchor.at > end.anchor.at:
+                yield issue("invalid_time_window", "the window starts after it ends", index)
+        elif isinstance(clause, FilterClause) and clause.provider_selection is not None:
+            if clause.provider_selection.broker is None and len(set(surface.candidates.effective_brokers)) > 1:
+                yield issue("ambiguous_native_broker", 'name the broker: `native via lasair "…"`', index)
+        elif isinstance(clause, ExportClause):
             if clause.format not in EXPORT_FORMATS:
                 yield issue("unknown_export_format", f"export format must be one of {', '.join(EXPORT_FORMATS)}", index)
             if clause.path is not None and (not clause.path.strip() or "\0" in clause.path):
@@ -830,40 +831,7 @@ def validate_surface_semantics(
     issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
     delivery = _condition_delivery(surface, base_workflow, model, graph)
 
-    from alertissimo.orchestration.ir.steps import RetrieveLightcurveStep, DeriveLightcurveStep
-    from alertissimo.orchestration.ir.steps import EnrichStep
-
-    def require_product(reference, index):
-        noun = reference.semantic_type
-        channel = reference.channel
-        fetched = any(
-            isinstance(step, EnrichStep) and step.op == "get_" + noun
-            and step.evidence_for is None
-            and (reference.producer is None or (getattr(step, "classifier", None)
-                 or getattr(step, "catalog", None)) in (None, reference.producer))
-            and (channel is None or any(source.broker in (None, channel) for source in retrieval_sources(step)))
-            for step in base_workflow.steps if base_workflow
-        ) if base_workflow else False
-        for clause in surface.clauses[:index + 1]:
-            if not isinstance(clause, RequirementClause):
-                continue
-            if resolve_record_type(clause.product, model.record_types) != noun:
-                continue
-            if reference.producer is not None and clause.source not in (None, reference.producer):
-                continue
-            if channel is None or channel in (clause.brokers or ((clause.via,) if clause.via else surface.candidates.effective_brokers)):
-                fetched = True
-                break
-        if not fetched:
-            return SurfaceValidationIssue(
-                severity=ValidationSeverity.ERROR, code="condition_requires_product", clause_index=index,
-                message=f"add `with {noun}` before this condition",
-            )
-        return None
-
-    def condition_delivery(reference, index, **scope):
-        issue = delivery(reference, index, **scope)
-        return issue or (require_product(reference, index) if reference.semantic_type != "summary" else None)
+    from alertissimo.orchestration.ir.steps import RetrieveLightcurveStep
 
     native_material = set()
     for step in base_workflow.steps if base_workflow else ():
@@ -961,8 +929,7 @@ def validate_surface_semantics(
                             origins=surface.candidates.origins,
                             brokers=clause.brokers or surface.candidates.effective_brokers,
                             scoped_producer=clause.source,
-                            delivery=condition_delivery, scoped_brokers=clause.brokers,
-                            collection_delivery=require_product,
+                            delivery=delivery, scoped_brokers=clause.brokers,
                             scoped_channel=(
                                 None if clause.brokers else clause.via or surface.candidates.broker
                             ),
@@ -995,8 +962,7 @@ def validate_surface_semantics(
                     code="invalid_condition_path",
                     origins=surface.candidates.origins,
                     brokers=surface.candidates.effective_brokers,
-                    delivery=condition_delivery,
-                    collection_delivery=require_product,
+                    delivery=delivery,
                 )
             )
 
