@@ -4,6 +4,7 @@ from functools import lru_cache
 from itertools import count
 
 import pytest
+from stored_ir_fixtures import v45_snapshot
 
 from alertissimo.api import execute_dsl, validate_dsl
 from alertissimo.data_layer.execution import ExecutionResult
@@ -76,7 +77,7 @@ def test_list_and_explicit_requirements_emit_identical_existing_ir():
     listed = lower(LOOKUP + MULTI)
     explicit = lower(LOOKUP + "with classification via alerce\nwith classification via fink\n")
     assert listed == explicit
-    assert [step.op for step in listed.steps] == ["lookup", "get_classification", "get_classification"]
+    assert [step.op for step in listed.steps] == ["population", "get_classification", "get_classification"]
     assert [step.sources[0].broker for step in listed.steps[1:]] == ["alerce", "fink"]
     assert WorkflowIR.model_validate_json(listed.model_dump_json()) == listed
     assert lower(LOOKUP + MULTI + "with classification via fink\n" + MULTI) == listed
@@ -94,12 +95,12 @@ def test_retrieval_list_uses_existing_broker_bound_gets(product):
 
 
 def test_new_retrieval_list_upgrades_a_v37_continuation_and_keeps_the_prefix(graph):
-    old = WorkflowIR(steps=lower(LOOKUP).steps, dsl_version=37)
+    old = WorkflowIR.model_validate(v45_snapshot(lower(LOOKUP), 37))
     fragment = parse_surface_fragment("with crossmatch via alerce, fink")
     result = compile_surface_fragment(fragment, old, graph=graph).workflow
-    assert result.dsl_version == 38
+    assert result.dsl_version == 46
     assert result.steps[:len(old.steps)] == old.steps
-    assert old.dsl_version == 37
+    assert old.dsl_version == 46
     with pytest.raises(ValueError, match="must name candidate brokers"):
         compile_surface_fragment(parse_surface_fragment("with crossmatch via alerce, lasair"), old, graph=graph)
 
@@ -118,7 +119,7 @@ def test_capability_reports_keep_original_clause_index_and_each_broker(graph):
 def test_scoped_condition_requires_one_brokers_whole_predicate():
     workflow = lower(LOOKUP +
         'with classification via alerce, fink where best.class = "SN" and best.probability >= 0.8\n')
-    condition = workflow.steps[-1].predicate
+    condition = workflow.steps[-1].condition
     assert condition.operator == "or"
     assert [{ref.channel for ref in iter_semantic_references(part)} for part in condition.operands] == [
         {"alerce"}, {"fink"},
@@ -233,6 +234,6 @@ def test_bounded_discovery_schedules_each_brokers_material_before_the_condition(
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
-    assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "get_classification", "filter"]
-    assert workflow.steps[0].predicate is None
-    assert {ref.channel for ref in iter_semantic_references(workflow.steps[-1].predicate)} == {"alerce", "fink"}
+    assert [step.op for step in workflow.steps] == ["population", "get_classification", "get_classification"]
+    assert workflow.steps[0].condition is None
+    assert {ref.channel for ref in iter_semantic_references(workflow.steps[-1].condition)} == {"alerce", "fink"}

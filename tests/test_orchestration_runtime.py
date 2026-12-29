@@ -16,13 +16,9 @@ from alertissimo.data_layer.representations import (
 )
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.ir import TargetSelector
-from alertissimo.orchestration.ir.models import (
-    ConeSearchStep,
-    FilterStep,
-    GetLightcurveStep,
-    Source,
-    WorkflowIR,
-)
+from alertissimo.orchestration.ir import PruneStep, RetrieveLightcurveStep, Source, WorkflowIR
+from stored_ir_fixtures import identity_prune, stored_cone as ConeSearchStep
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.normalization import (
     WorkflowNormalizationAlignmentError,
     normalize_workflow_execution,
@@ -44,8 +40,8 @@ def _repeated_workflow() -> WorkflowIR:
     source = [Source(broker="lasair", origin="ztf")]
     return WorkflowIR(
         steps=[
-            GetLightcurveStep(target=TargetSelector(ids=["A"], kind="object"), sources=source),
-            GetLightcurveStep(target=TargetSelector(ids=["B"], kind="object"), sources=source),
+            RetrieveLightcurveStep(target=TargetSelector(ids=["A"], kind="object"), sources=source),
+            RetrieveLightcurveStep(target=TargetSelector(ids=["B"], kind="object"), sources=source),
         ]
     )
 
@@ -136,7 +132,7 @@ def test_workflow_run_json_round_trip_preserves_discriminated_steps():
     restored = WorkflowRun.model_validate_json(run.model_dump_json())
 
     assert restored == run
-    assert isinstance(restored.workflow.steps[0], GetLightcurveStep)
+    assert isinstance(restored.workflow.steps[0], RetrieveLightcurveStep)
 
 
 class _OriginRoutingExecutor:
@@ -207,13 +203,13 @@ def _origin_routing_run(*, through_filter: bool = False) -> WorkflowRun:
         dec=-6.0205001,
         radius=300.0,
     )
-    get = GetLightcurveStep()
+    get = RetrieveLightcurveStep()
     search_plans = (
         EndpointPlan(broker="fink", origin="lsst", endpoint="conesearch"),
         EndpointPlan(broker="fink", origin="ztf", endpoint="conesearch"),
     )
     if through_filter:
-        workflow = WorkflowIR(steps=(search, FilterStep(), get))
+        workflow = WorkflowIR(steps=(search, identity_prune(), get))
         source_ref = CandidateInputRef(step_index=1)
         return WorkflowRun(
             workflow=workflow,

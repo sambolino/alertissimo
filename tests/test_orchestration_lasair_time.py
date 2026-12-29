@@ -205,11 +205,11 @@ def test_reuse_and_continuation_preserve_survivors_and_do_not_repeat_history(gra
                         reference_time=NOW + timedelta(days=2))
     if repeat_requirement:
         assert len(transport.calls) == old_calls
-        assert [step.op for step in third.workflow.steps] == [first.workflow.steps[0].op, "get_lightcurve", "filter"]
+        assert [step.op for step in third.workflow.steps] == [first.workflow.steps[0].op, "get_lightcurve", "prune"]
         assert third.run.steps[1].execution_ids == second.run.steps[1].execution_ids
     else:
         assert len(transport.calls) == old_calls
-        assert [step.op for step in third.workflow.steps] == [first.workflow.steps[0].op, "filter", "get_lightcurve"]
+        assert [step.op for step in third.workflow.steps] == [first.workflow.steps[0].op, "prune", "get_lightcurve"]
         plan, = third.run.steps[2].endpoint_plans
         assert plan.execution_reuse_from.plan_index == (2 if cone else 1)
         assert plan.candidate_input_from is None

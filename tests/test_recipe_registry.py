@@ -14,7 +14,8 @@ from alertissimo.data_layer.runtime.recipes import (
     CallValueSource, ConstantValueSource, EncoderValueSource, StepValueSource,
 )
 from alertissimo.orchestration.binding import ParameterBindingError, bind_endpoint
-from alertissimo.orchestration.ir import ConeSearchStep
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.runtime import EndpointPlan
 
 
@@ -284,9 +285,10 @@ def test_predicate_constants_use_existing_declared_constant_validation(tmp_path,
 @pytest.mark.parametrize("source", ["another_binding", "recipe", "selection"])
 def test_conflicting_binding_constants_fail_planning(tmp_path, source):
     from alertissimo.api import validate_dsl
-    from alertissimo.orchestration.ir import (
-        ComparisonPredicate, PredicateLiteral, SemanticReference, SemanticSearchStep, Source, SearchSelection,
-    )
+    from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference, Source
+    from stored_ir_fixtures import stored_search as SemanticSearchStep
+    from stored_ir_fixtures import stored_selection as SearchSelection
+    from alertissimo.orchestration.ir.steps import is_semantic_search
     from alertissimo.orchestration.planner import PlanningError, plan_step
 
     root, destination = provider(tmp_path, "alerce", "ztf")

@@ -20,7 +20,7 @@ from alertissimo.data_layer.execution import RegistryEndpointExecutor, Transport
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
 from alertissimo.dsl import SurfaceLoweringError
-from alertissimo.orchestration.ir import SearchSelection
+from stored_ir_fixtures import stored_selection as SearchSelection
 from alertissimo.orchestration.normalization import TimeSelectionError, normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -220,9 +220,12 @@ def test_latest_needs_object_recency_even_with_a_complete_class_window(graph, wi
         source = source.replace("within 10d\n", "")
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
+    from alertissimo.orchestration.ir import RecencyStep, WorkflowIR
+
     step = validation.compilation.workflow.steps[0]
     with pytest.raises(PlanningDeferredError, match="latest requires"):
-        plan_step(step.model_copy(update={"selection": SearchSelection(latest=1)}), graph)
+        workflow = WorkflowIR(steps=[step, RecencyStep(count=1)])
+        plan_step(workflow.steps[0], graph)
 
     # A downstream history request happens after discovery selection. It must
     # not turn mapped per-alert history dates into an object-recency proof.
@@ -259,7 +262,7 @@ def test_class_alert_recency_can_rank_objects_differently_from_later_history(gra
     assert max(enriched, key=enriched.get) == IDS[0]
     assert identities(result.portfolios) == set(IDS[:2])
     assert [step.op for step in result.run.workflow.steps] == [
-        "semantic_search", "get_classification", "filter", "get_lightcurve",
+        "population", "get_classification", "get_lightcurve",
     ]
     assert [name for name, _ in transport.calls] == ["latests", "objects"]
     for _, params in transport.calls[1:]:
@@ -335,8 +338,8 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
     result = execute(anomaly_program(), graph, transport)
-    assert result.workflow.dsl_version == 45
-    assert [step.op for step in result.workflow.steps] == ["semantic_search", "get_classification", "filter"]
+    assert result.workflow.dsl_version == 46
+    assert [step.op for step in result.workflow.steps] == ["population", "get_classification"]
     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
     assert len(transport.calls) == 1
     last_portfolio = next(p for p in result.portfolios if summary_object_identity(p)[1] == IDS[1])
@@ -346,7 +349,7 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
 
     plan, = plan_step(result.workflow.steps[0], graph)
     assert plan.predicate_realization.params == {}
-    assert plan.predicate_realization.residual == result.workflow.steps[0].predicate
+    assert plan.predicate_realization.residual == result.workflow.steps[0].condition
     replay = normalize_workflow_execution(result.staged.execution)
     assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
     assert len(transport.calls) == 1

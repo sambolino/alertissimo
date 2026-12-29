@@ -121,7 +121,7 @@ def test_count_best_taxon_keeps_unknown_status_and_legacy_ir():
     saved['left']['condition']['right']['value'] = 'snii'
     for version in (37, 38):
         legacy = WorkflowIR.model_validate({'dsl_version': version, 'steps': [{'op': 'filter', 'predicate': saved}]})
-        assert evaluate_portfolio_predicate_truth(available, legacy.steps[0].predicate) is None
+        assert evaluate_portfolio_predicate_truth(available, legacy.steps[0].condition) is None
 
 
 def test_default_six_band_domain_short_band_is_unknown_until_complete():
@@ -462,20 +462,20 @@ def test_material_audit_projection_does_not_reevaluate_partial_physical_products
     assert filter_execution_groups(source, condition, (p,))[0].portfolios == (raw,)
     assert prune_portfolios((raw,), condition) == ()
     assert source.portfolios == (p,)  # Immutable input snapshot.
-    from alertissimo.orchestration.ir import FilterStep
-    assert _filter_view(FilterStep(predicate=condition), 1, source).executions[0].portfolios == (raw,)
+    from alertissimo.orchestration.ir import PruneStep
+    assert _filter_view(PruneStep(where=condition), 1, source).executions[0].portfolios == (raw,)
 
 
 def test_ambiguity_warning_survives_rejection_run_serialization_and_replay():
-    from alertissimo.orchestration.ir import FilterStep, LookupStep, TargetSelector, WorkflowIR
+    from alertissimo.orchestration.ir import PruneStep, RetrievePopulationStep, TargetSelector, WorkflowIR
     from alertissimo.orchestration.runtime import (
         CandidateInputRef, StepExecutionResult, StepRun, StepRunState, WorkflowExecutionResult, WorkflowRun,
     )
     p = candidate(curve([point()] * 5), curve([point()] * 5))
     condition = predicate(f'count({LC}.points) >= 5')
     source = StepPortfolioResult(step_index=0, executions=(), materialized_portfolios=(p,))
-    workflow = WorkflowIR(steps=[LookupStep(target=TargetSelector(kind='object', ids=['object-1'])),
-                                 FilterStep(predicate=condition)])
+    workflow = WorkflowIR(steps=[RetrievePopulationStep(target=TargetSelector(kind='object', ids=['object-1'])),
+                                 PruneStep(where=condition)])
     run = WorkflowRun(workflow=workflow, steps=(
         StepRun(step_index=0, state=StepRunState.SUCCEEDED),
         StepRun(step_index=1, state=StepRunState.SUCCEEDED,

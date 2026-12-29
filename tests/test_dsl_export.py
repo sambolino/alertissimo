@@ -28,11 +28,22 @@ class Broker:
         self.calls = []
 
     def execute(self, broker, origin, endpoint, params=None, headers=None):
-        assert endpoint == "query_object"
-        oid = params["oid"]
-        self.calls.append(oid)
-        payload = {"oid": oid, "meanra": 10.0 if oid == FIRST else 21.0, "meandec": 2.0,
-                   "lastmjd": 61200.1, "unmapped_payload": "provider-only"}
+        if endpoint == "query_objects":
+            self.calls.append(endpoint)
+            payload = {"items": [{"oid": FIRST, "meanra": 10.0, "meandec": 2.0, "lastmjd": 61200.1}]}
+        else:
+            oid = params["oid"]
+            self.calls.append(oid)
+            if endpoint == "query_lightcurve":
+                payload = {"detections": [{"oid": oid, "candid": 1, "fid": 1,
+                                           "mjd": 61200.1, "magpsf": 18.0, "sigmapsf": 0.1}],
+                           "non_detections": []}
+            elif endpoint == "query_forced_photometry":
+                payload = []
+            else:
+                assert endpoint == "query_object"
+                payload = {"oid": oid, "meanra": 10.0 if oid == FIRST else 21.0, "meandec": 2.0,
+                           "lastmjd": 61200.1, "unmapped_payload": "provider-only"}
         return ExecutionResult(payload, InternalExecutionProvenance(
             InternalExecutionId(f"export:{len(self.calls)}"), broker, origin, endpoint,
             params=dict(params), status="success",
@@ -69,14 +80,37 @@ def test_export_formats_share_ordered_final_portfolios(tmp_path, graph):
     assert paths["watchlist-csv"].read_text().splitlines() == [f"21.0,2.0,{SECOND},2", f"10.0,2.0,{FIRST},2"]
 
 
-def test_empty_export_retains_columns_and_default_filename(tmp_path, monkeypatch, graph):
+@pytest.mark.parametrize("continuation", [False, True])
+def test_empty_export_retains_columns_and_default_filename(tmp_path, monkeypatch, graph, continuation):
     monkeypatch.chdir(tmp_path)
-    result = api.execute_dsl(f"{LOOKUP}\nfilter summary.position.ra > 100\nexport as csv\nexport as ecsv",
-                             continue_from=None, graph=graph, executor=Broker())
+    source = f"{LOOKUP}\nfilter summary.position.ra > 100"
+    exports = "export as csv\nexport as ecsv"
+    executor = Broker()
+    if continuation:
+        parent = api.execute_dsl(source, continue_from=None, graph=graph, executor=executor)
+        result = api.execute_dsl(exports, continue_from=parent, graph=graph, executor=executor)
+    else:
+        result = api.execute_dsl(f"{source}\n{exports}", continue_from=None, graph=graph, executor=executor)
+
+    assert sorted(executor.calls) == [FIRST, SECOND]
     assert not result.portfolios
     assert (tmp_path / "alertissimo.csv").read_text() == f"survey,object_id,ra,dec,{POSITION}\n"
     table = Table.read(tmp_path / "alertissimo.ecsv", format="ascii.ecsv")
     assert not len(table) and str(table[POSITION].unit) == "deg"
+
+
+@pytest.mark.parametrize(("source", "columns"), [
+    ("objects from ztf via alerce\ninside (10, 2, 10arcsec)\nfilter summary.position.ra > 100", [POSITION]),
+    (f"object {FIRST} from ztf via alerce\nwith lightcurve where any points.photometry.g.psf.mag < 10mag",
+     ["lightcurve@ztf:alerce.points", "lightcurve@ztf:alerce.points.photometry.g.psf.mag"]),
+])
+def test_empty_export_resolves_columns_from_filtered_retrievals(tmp_path, graph, source, columns):
+    output = tmp_path / "filtered.csv"
+    result = api.execute_dsl(f'{source}\nexport as csv to "{output}"',
+                             continue_from=None, graph=graph, executor=Broker())
+
+    assert not result.portfolios
+    assert output.read_text() == ",".join(["survey", "object_id", "ra", "dec", *columns]) + "\n"
 
 
 def test_incremental_export_preserves_an_existing_output(tmp_path, graph):

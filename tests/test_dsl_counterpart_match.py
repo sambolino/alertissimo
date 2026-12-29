@@ -108,15 +108,16 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
     assert executor.calls == []
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     other = "lsst" if origin == "ztf" else "ztf"
-    assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
-    assert result.workflow.dsl_version == 45
+    assert [step.op for step in result.workflow.steps] == ["population", "population", "match"]
+    assert result.workflow.steps[1].where is None
+    assert result.workflow.dsl_version == 46
     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
     assert all(call[3]["dec"] == -6. and call[3]["radius"] == 1. for call in cones)
-    assert result.run.steps[1].execution_plan_indexes == ((0, 0, 1) if broker == "fink" else (0, 0))
-    assert len(result.result.steps[1].executions) == (3 if broker == "fink" else 2)
-    assert OUTSIDE in {summary_object_identity(p)[1] for e in result.result.steps[1].executions for p in e.portfolios}
+    assert result.run.steps[2].execution_plan_indexes == ((0, 0, 1) if broker == "fink" else (0, 0))
+    assert len(result.result.steps[2].executions) == (3 if broker == "fink" else 2)
+    assert OUTSIDE in {summary_object_identity(p)[1] for e in result.result.steps[2].executions for p in e.portfolios}
     assert identities(result.result.steps[0].portfolios) == {(origin, oid) for oid in IDS}
     assert all(not p.edges for p in result.result.steps[0].portfolios)
     left, right = result.portfolios
@@ -137,7 +138,7 @@ def test_replay_and_continuation_make_no_new_calls_and_keep_completed_views(grap
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert len(result.portfolios) == expected_count
     if mode in {"partial-outage", "missing-position"}:
-        assert any(warning.startswith("evidence_unavailable:") for warning in result.run.steps[1].warnings)
+        assert any(warning.startswith("evidence_unavailable:") for warning in result.run.steps[2].warnings)
     before, calls = result.to_dict(), deepcopy(executor.calls)
     if mode == "same-position":
         assert len([c for c in calls if c[1] == "lsst"]) == 1
@@ -157,7 +158,7 @@ def test_composite_counterpart_cone_uses_declared_supplement_and_keeps_both_rece
     result = execute_dsl(program("lsst", "lasair"), graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == {("lsst", IDS[0]), ("ztf", LASAIR_IDS[0])}
     assert [call[2] for call in executor.calls] == ["query_object", "query_object", "cone", "cone", "query"]
-    assert result.run.steps[1].execution_plan_indexes == (0, 0, 1)
+    assert result.run.steps[2].execution_plan_indexes == (0, 0, 1)
     assert LASAIR_IDS[0] in executor.calls[-1][3]["conditions"]
     assert LASAIR_IDS[1] in executor.calls[-1][3]["conditions"]
 
@@ -186,13 +187,13 @@ def test_counterpart_pairs_plan_without_provider_calls_or_name_the_position_gap(
         assert "measurement positions cannot substitute" in str(validation.lowering_error)
         return
     assert validation.is_runnable, validation.lowering_error
-    assert validation.plan.steps[1].candidate_input_from.step_index == 0
-    root = validation.plan.steps[1].endpoint_plans[0]
+    assert validation.plan.steps[2].candidate_input_from.step_index == 0
+    root = validation.plan.steps[2].endpoint_plans[0]
     assert root.broker == broker and root.origin != origin
     assert root.candidate_input_from.step_index == 0
     if broker == "fink":
         assert any(plan.endpoint == "objects" and plan.required
-                   for plan in validation.plan.steps[1].endpoint_plans)
+                   for plan in validation.plan.steps[2].endpoint_plans)
     estimate = validation.plan.expected_calls[f"{root.origin}/{broker}"]["evidence_calls_worst_case"]
     assert estimate == (None if broker in {"fink", "lasair"} else 2)
 
@@ -213,7 +214,10 @@ def test_version_11_local_run_still_loads_and_continues_while_version_12_refuses
     from alertissimo.orchestration.ir import models
     source = program().split('match from')[0]
     validation = validate_dsl(source, graph=graph, continue_from=None)
-    legacy = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 11})
+    legacy = WorkflowIR.model_validate({"dsl_version": 11, "steps": [{
+        "op": "lookup", "sources": [{"broker": "alerce", "origin": "ztf"}],
+        "target": {"kind": "object", "ids": list(IDS)},
+    }]})
     run = plan_workflow(legacy, graph)
     executor = Executor()
     staged = execute_staged_workflow_run(run, EndpointRegistry(), executor, graph=graph)
@@ -223,7 +227,7 @@ def test_version_11_local_run_still_loads_and_continues_while_version_12_refuses
         staged=staged, result=finalized)
     calls = deepcopy(executor.calls)
     child = execute_dsl('filter exists summary.identity.object_id', graph=graph, executor=executor, continue_from=previous)
-    assert child.workflow.dsl_version == 11 and executor.calls == calls
+    assert child.workflow.dsl_version == 46 and executor.calls == calls
     current = execute_dsl(program(), graph=graph, executor=Executor(), continue_from=None)
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 11)
     with pytest.raises(ValidationError, match="newer than supported version 11"):
@@ -245,7 +249,7 @@ def test_later_filter_uses_the_matched_material_without_refilling_or_repeating_c
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == {("ztf", IDS[0])}
-    assert identities(result.result.steps[1].portfolios) == {("ztf", IDS[0]), ("lsst", IDS[0])}
+    assert identities(result.result.steps[2].portfolios) == {("ztf", IDS[0]), ("lsst", IDS[0])}
     assert len(executor.calls) == 4
     replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
     assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
@@ -259,7 +263,7 @@ def test_new_match_does_not_treat_an_inherited_counterpart_as_fresh_membership(g
             return super().execute(broker, origin, endpoint, params=params, headers=headers)
     source = program() + "match from lsst via alerce on position inside 1arcsec\n"
     result = execute_dsl(source, graph=graph, executor=Recheck(), continue_from=None)
-    assert len(result.result.steps[1].portfolios) == 2
+    assert len(result.result.steps[2].portfolios) == 2
     assert result.portfolios == ()
     replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
     assert replay.steps[-1].portfolios == ()

@@ -211,8 +211,8 @@ def test_proposition_quorum_does_not_count_a_missing_class_as_a_negative_vote():
         ))
     source, own = view(0, incoming), view(1, known, unknown)
     step = ConfirmStep(
-        sources=[Source(broker="alerce", origin="ztf"), Source(broker="lasair", origin="ztf")],
-        required_agreement=2, predicate=predicate('not (classification.best.class = "SN")'),
+        voices=[Source(broker="alerce", origin="ztf"), Source(broker="lasair", origin="ztf")],
+        required_agreement=2, where=predicate('not (classification.best.class = "SN")'),
     )
     result = confirm_step_portfolios(step, source, own, step_index=1)
     assert result.portfolios == ()
@@ -229,8 +229,8 @@ def test_proposition_quorum_cannot_mix_a_class_with_another_versions_score():
     own = StepPortfolioResult(step_index=1, executions=(ExecutionPortfolioResult(
         execution_id=split.executions[0].internal_execution_id.value, portfolios=(split,),
     ),))
-    step = ConfirmStep(sources=[Source(broker="alerce", origin="ztf")], required_agreement=1,
-                       predicate=predicate(f"{LABEL} and {SCORE} and {COUNT}"))
+    step = ConfirmStep(voices=[Source(broker="alerce", origin="ztf")], required_agreement=1,
+                       where=predicate(f"{LABEL} and {SCORE} and {COUNT}"))
     result = confirm_step_portfolios(step, source, own, step_index=1)
     assert result.portfolios == ()
     assert result.executions == own.executions

@@ -143,10 +143,10 @@ def test_confirm_quorum_survivor_is_bound_to_downstream_get():
         ("lasair", "objects"),
         ("fink", "objects"),
     ]
-    assert staged.bindings[2].bound_calls[0].params["objectId"] == TARGET
-    assert _summary_ids(finalized.steps[1]) == {TARGET}
+    assert staged.bindings[3].bound_calls[0].params["objectId"] == TARGET
     assert _summary_ids(finalized.steps[2]) == {TARGET}
-    assert len(finalized.steps[1].executions) == 2
+    assert _summary_ids(finalized.steps[3]) == {TARGET}
+    assert len(finalized.steps[2].executions) == 2
 
     distance_type = "summary@alertissimo:alerce"
     [discovered] = finalized.steps[0].portfolios
@@ -164,10 +164,10 @@ def test_below_quorum_makes_downstream_get_vacuous():
         ("fink", "objects"),
         ("lasair", "objects"),
     ]
-    assert staged.bindings[2].bound_calls == ()
-    assert staged.run.steps[2].vacuous_plan_indexes == (0,)
-    assert finalized.steps[1].portfolios == ()
+    assert staged.bindings[3].bound_calls == ()
+    assert staged.run.steps[3].vacuous_plan_indexes == (0,)
     assert finalized.steps[2].portfolios == ()
+    assert finalized.steps[3].portfolios == ()
 
 
 def test_adjacent_where_predicate_quorum_propagates_only_when_two_brokers_agree():
@@ -180,7 +180,7 @@ def test_adjacent_where_predicate_quorum_propagates_only_when_two_brokers_agree(
     )
     downstream_index = len(workflow.steps) - 1
 
-    assert workflow.steps[confirm_index].predicate is not None
+    assert workflow.steps[confirm_index].condition is not None
     assert [(broker, endpoint) for broker, _, endpoint, _ in executor.calls] == [
         ("alerce", "query_objects"),
         ("fink", "objects"),
@@ -204,7 +204,7 @@ def test_adjacent_where_predicate_disagreement_makes_downstream_get_vacuous():
     )
     downstream_index = len(workflow.steps) - 1
 
-    assert workflow.steps[confirm_index].predicate is not None
+    assert workflow.steps[confirm_index].condition is not None
     assert [(broker, endpoint) for broker, _, endpoint, _ in executor.calls] == [
         ("alerce", "query_objects"),
         ("fink", "objects"),

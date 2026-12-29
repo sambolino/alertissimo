@@ -11,7 +11,7 @@ from alertissimo.data_layer.representations import (
     Portfolio,
     SemanticRecord,
 )
-from alertissimo.orchestration.ir import MatchStep
+from stored_ir_fixtures import stored_match
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import (
     ExecutionPortfolioResult,
@@ -187,12 +187,7 @@ def test_match_can_use_position_inherited_before_immediately_preceding_get():
     )
 
     matched = match_step_portfolios(
-        MatchStep(
-            params={
-                "candidate_origins": ["lsst", "ztf"],
-                "predicate": "position inside 1arcsec",
-            }
-        ),
+        stored_match(predicate="position inside 1arcsec"),
         source,
         step_index=2,
     )

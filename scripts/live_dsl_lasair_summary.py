@@ -47,7 +47,7 @@ def _args() -> argparse.Namespace:
 
 
 def _assert_plan(workflow, run) -> None:
-    if len(workflow.steps) != 1 or workflow.steps[0].op != "cone_search":
+    if len(workflow.steps) != 1 or workflow.steps[0].op != "population":
         raise RuntimeError("expected exactly one semantic cone_search Step")
     plans = run.steps[0].endpoint_plans
     actual = [(plan.broker, plan.origin, plan.endpoint) for plan in plans]

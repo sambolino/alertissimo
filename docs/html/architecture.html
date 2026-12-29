@@ -110,7 +110,14 @@ IDs and calls registry transports. Normalization and local semantics produce
 immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
 presentation. <code>WorkflowIR</code> owns scientific intent; <code>ResultViewSpec</code> owns display
 intent. Neither stores UI session state or raw responses.
-Version 11 normalizes multi-key result ordering to a list with explicit directions;
+Version 46 stores retrieval, pruning, and recency as separate semantic operations.
+A population owns its spatial, temporal, native, and ontology conditions in
+<code>where</code>. Adjacent local prunes fold into their retrieval, and conjunctions and
+disjunctions have a stable operand order. A completed continuation prefix keeps
+its occurrences. The historical step classes live behind the stored-workflow
+migration boundary. Provider recipe keys still describe physical acquisition
+routes such as a cone search or an identifier lookup.</p>
+<p>Version 11 normalizes multi-key result ordering to a list with explicit directions;
 legacy single-key views remain readable. <code>orchestration.results.apply_result_view</code>
 is a pure presentation helper used by UI and JSON export. Execution preserves
 its scientific result order. An <code>order by</code> clause never selects candidates or

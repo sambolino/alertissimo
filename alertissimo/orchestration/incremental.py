@@ -13,13 +13,15 @@ Step or its plan, continuation is refused rather than silently re-running provid
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import retrieval_sources
+
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
 from alertissimo.data_layer.execution.models import OUTPUT_WARNING_PREFIXES
-from alertissimo.orchestration.ir.legacy import GetStep, MatchStep
+from alertissimo.orchestration.ir.steps import EnrichStep, MatchStep
 from alertissimo.orchestration.pipeline import (
     EndpointExecutor,
     StagedWorkflowResult,
@@ -90,8 +92,8 @@ def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
             successful.setdefault(index, []).append(execution)
         pending = {index: iter(executions) for index, executions in successful.items()}
         step = previous.run.step_at(step_run.step_index)
-        automatic = (isinstance(step, MatchStep) and bool(step.sources)
-                     or isinstance(step, GetStep) and step.evidence_for is not None
+        automatic = (isinstance(step, MatchStep) and bool(retrieval_sources(step))
+                     or isinstance(step, EnrichStep) and step.evidence_for is not None
                      or any(plan.discovery_evidence_from for plan in step_run.endpoint_plans))
         automatic_pending = {index: list(executions) for index, executions in successful.items()}
         if binding.plan_indexes:
@@ -207,8 +209,8 @@ def _require_extension_prefix(
                     "candidate_survey_identity_missing:",
                     )) or
                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
-                    ((isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None)
-                     or isinstance(previous_steps[index], MatchStep) and bool(previous_steps[index].sources))
+                    ((isinstance(previous_steps[index], EnrichStep) and previous_steps[index].evidence_for is not None)
+                     or isinstance(previous_steps[index], MatchStep) and bool(retrieval_sources(previous_steps[index])))
                     and warning.startswith("evidence_unavailable:") or
                     any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
                     and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):

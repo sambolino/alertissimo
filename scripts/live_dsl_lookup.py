@@ -6,7 +6,7 @@ Run from the repository root::
     PYTHONPATH=. python scripts/live_dsl_lookup.py
 
 The first call establishes the active generic WorkflowIR from a known object ID.
-The second call appends ``GetLightcurveStep`` to that IR and must reuse the lookup
+The second call appends ``RetrieveLightcurveStep`` to that IR and must reuse the lookup
 execution because the ANTARES object response already realizes the lightcurve.
 """
 
@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 
 from alertissimo.api import execute_dsl, validate_dsl
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
-from alertissimo.orchestration.ir import LookupStep
+from alertissimo.orchestration.ir import RetrievePopulationStep
 
 
 TARGET = "ZTF20aafqubg"
@@ -60,9 +60,9 @@ def main() -> int:
     _require_runnable(FIRST_DSL)
     first = execute_dsl(FIRST_DSL, registry=registry, executor=executor)
     if len(first.workflow.steps) != 1 or not isinstance(
-        first.workflow.steps[0], LookupStep
+        first.workflow.steps[0], RetrievePopulationStep
     ):
-        raise RuntimeError("first DSL call did not lower to exactly one LookupStep")
+        raise RuntimeError("first DSL call did not lower to exactly one RetrievePopulationStep")
     lookup = first.workflow.steps[0]
     if lookup.target.kind != "object" or lookup.target.ids != [TARGET]:
         raise RuntimeError(f"lookup target changed during lowering: {lookup.target}")
@@ -73,7 +73,7 @@ def main() -> int:
 
     _require_runnable(SECOND_DSL)
     second = execute_dsl(SECOND_DSL, registry=registry, executor=executor)
-    if [step.op for step in second.workflow.steps] != ["lookup", "get_lightcurve"]:
+    if [step.op for step in second.workflow.steps] != ["population", "get_lightcurve"]:
         raise RuntimeError("continuation did not extend the active WorkflowIR")
     if len(executor.calls) != 1:
         raise RuntimeError("continuation re-executed or added unnecessary provider work")

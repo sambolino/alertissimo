@@ -11,11 +11,9 @@ from alertissimo.data_layer.representations import (
     InternalPortfolioId,
     Portfolio,
 )
-from alertissimo.orchestration.ir import (
-    GetClassificationStep,
-    SemanticSearchStep,
-    WorkflowIR,
-)
+from alertissimo.orchestration.ir import RetrieveClassificationStep, Source, WorkflowIR
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.normalization import WorkflowNormalizationAlignmentError, normalize_workflow_execution
 from alertissimo.orchestration.runtime import (
     EndpointPlan,
@@ -31,8 +29,8 @@ from alertissimo.orchestration.runtime import (
 def test_reused_physical_execution_is_normalized_once_and_shares_portfolio(monkeypatch):
     workflow = WorkflowIR(
         steps=[
-            SemanticSearchStep(semantic_type="summary"),
-            GetClassificationStep(),
+            SemanticSearchStep(semantic_type="summary", sources=[Source(broker="generic", origin="survey")]),
+            RetrieveClassificationStep(),
         ]
     )
     owner_plan = EndpointPlan(
@@ -113,7 +111,7 @@ def _fanout_result(consumer_order):
     )) for index in range(4))
     consumed = tuple(executions[index] for index in consumer_order)
     owner_executions = executions[:3]
-    run = WorkflowRun(workflow=WorkflowIR(steps=[SemanticSearchStep(semantic_type="summary"), GetClassificationStep()]), steps=(
+    run = WorkflowRun(workflow=WorkflowIR(steps=[SemanticSearchStep(semantic_type="summary", sources=[Source(broker="generic", origin="survey")]), RetrieveClassificationStep()]), steps=(
         StepRun(step_index=0, state=StepRunState.SUCCEEDED, endpoint_plans=(owner,),
                 execution_ids=tuple(item.internal_execution_id.value for item in owner_executions), execution_plan_indexes=(0, 0, 0)),
         StepRun(step_index=1, state=StepRunState.SUCCEEDED, endpoint_plans=(consumer,),

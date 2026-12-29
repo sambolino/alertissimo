@@ -8,6 +8,7 @@ import shutil
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from alertissimo.data_layer.execution import (
     EndpointRegistry, ExecutionPolicy, ExecutionPolicyLimitError, ExecutionResult,
@@ -24,9 +25,20 @@ from alertissimo.data_layer.runtime.capability_graph import (
 from alertissimo.orchestration.binding import bind_endpoint
 from alertissimo.orchestration.incremental import execute_incremental_workflow_run
 from alertissimo.orchestration.ir import (
-    ComparisonPredicate, ConeSearchStep, ExistsPredicate, GetLightcurveStep, PredicateLiteral,
-    SearchSelection, SemanticReference, SemanticSearchStep, Source, TimeContext, WorkflowIR,
+    ComparisonPredicate,
+    ExistsPredicate,
+    RetrieveLightcurveStep,
+    RecencyStep,
+    PredicateLiteral,
+    SemanticReference,
+    Source,
+    WorkflowIR,
 )
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from stored_ir_fixtures import stored_selection as SearchSelection
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_cone, is_semantic_search
 from alertissimo.orchestration.normalization import (
     ExecutionPortfolioResult, SearchSelectionError, StepPortfolioResult,
     apply_search_selection, summary_object_identity,
@@ -59,9 +71,11 @@ def local_provider(tmp_path):
 
 @pytest.mark.parametrize("cone", [False, True])
 def test_latest_binds_verified_ordering_without_a_page_or_top_n_limit(cone):
-    step = search(latest=7)
+    fields = {"semantic_type": "summary", "sources": [Source(broker="alerce", origin="ztf")]}
     if cone:
-        step = ConeSearchStep(**step.model_dump(exclude={"op"}), ra=120, dec=-6, radius=30)
+        step = ConeSearchStep(**fields, ra=120, dec=-6, radius=30, selection=SearchSelection(latest=7))
+    else:
+        step = SemanticSearchStep(**fields, selection=SearchSelection(latest=7))
     graph = build_capability_graph()
     plan, = plan_step(step, graph)
     bound = bind_endpoint(step, plan, EndpointRegistry())
@@ -70,7 +84,7 @@ def test_latest_binds_verified_ordering_without_a_page_or_top_n_limit(cone):
         "order_by": "lastmjd", "order_mode": "DESC",
     }
     assert graph.latest_selection_for("alerce", "lsst", "query_objects").time_scale == "tai"
-    assert plan_step(step.model_copy(update={"selection": None}), graph)[0].request_params == {}
+    assert plan_step(WorkflowIR(steps=[step]).steps[0], graph)[0].request_params == {}
 
 
 @pytest.mark.parametrize("broker, origin", [("fink", "lsst"), ("fink", "ztf")])
@@ -172,7 +186,8 @@ def test_recipe_cannot_narrow_latest_to_one_explicit_page(tmp_path):
     def single_page(doc):
         doc["recipes"]["cone_search"][0]["calls"][0]["params"]["page"] = {"value": 1}
     edit_yaml(destination / "capabilities.yaml", single_page)
-    step = ConeSearchStep(**search().model_dump(exclude={"op"}), ra=120, dec=-6, radius=30)
+    step = ConeSearchStep(semantic_type="summary", sources=search().sources, ra=120, dec=-6, radius=30,
+                          selection=SearchSelection(latest=1))
     assert validate_step_capabilities(step, build_capability_graph(root)).status == "deferred"
 
 
@@ -248,7 +263,11 @@ def test_latest_defers_unmaterialized_predicates_and_untranslated_criteria(kind)
         ),
         operator="=", right=PredicateLiteral(value="SN"),
     )}
-    assert validate_step_capabilities(search(**kwargs), build_capability_graph()).status == "deferred"
+    if kind == "criteria":
+        with pytest.raises(ValidationError, match=r"cannot migrate SemanticSearchStep\.criteria"):
+            search(**kwargs)
+    else:
+        assert validate_step_capabilities(search(**kwargs), build_capability_graph()).status == "deferred"
 
 
 @pytest.mark.parametrize("mapped_producer, expected", [
@@ -345,16 +364,17 @@ def test_residual_then_latest_feeds_selected_ids_and_survives_continuation():
         left=SemanticReference(semantic_type="summary", field_path="detection_count"),
         operator=">=", right=PredicateLiteral(value=3),
     ))
-    first_workflow = WorkflowIR(steps=[step])
+    first_workflow = WorkflowIR(steps=[step, RecencyStep(count=1)])
     first = execute_staged_workflow_run(plan_workflow(first_workflow, graph), registry, executor)
-    assert [summary_object_identity(item)[1] for item in first.normalized.steps[0].portfolios] == ["B"]
+    assert [summary_object_identity(item)[1] for item in first.normalized.steps[-1].portfolios] == ["B"]
     assert {summary_object_identity(item)[1] for item in first.normalized.steps[0].executions[0].portfolios} == {"B", "C"}
-    extended = WorkflowIR(steps=[step, GetLightcurveStep(sources=[Source(broker="fink", origin="ztf")])])
+    extended = WorkflowIR(steps=[*first_workflow.steps,
+                                 RetrieveLightcurveStep(sources=[Source(broker="fink", origin="ztf")])])
     continued = execute_incremental_workflow_run(plan_workflow(extended, graph), first, registry, executor)
     assert [call[0] for call in executor.calls] == ["alerce", "fink"]
     assert executor.calls[-1][3]["objectId"] == "B"
-    assert [summary_object_identity(item)[1] for item in continued.normalized.steps[0].portfolios] == ["B"]
     assert [summary_object_identity(item)[1] for item in continued.normalized.steps[1].portfolios] == ["B"]
+    assert [summary_object_identity(item)[1] for item in continued.normalized.steps[2].portfolios] == ["B"]
 
 
 class PageTransport:
@@ -389,7 +409,7 @@ def test_pagination_is_exhaustive_and_policy_exhaustion_cannot_return_false_late
         policy=ExecutionPolicy(2, max_pages, Path("selection-fixture")),
         execution_id_factory=lambda: InternalExecutionId("selection:paged"),
     )
-    run = plan_workflow(WorkflowIR(steps=[search()]), graph)
+    run = plan_workflow(WorkflowIR(steps=[search(), RecencyStep(count=1)]), graph)
     if max_pages == 1:
         with pytest.raises(WorkflowExecutionError) as error:
             execute_staged_workflow_run(run, registry, executor, graph=graph)

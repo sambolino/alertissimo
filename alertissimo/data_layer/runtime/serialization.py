@@ -185,14 +185,14 @@ def _export_path_values(fields, path):
 
 
 def _export_references(results):
-    from alertissimo.orchestration.ir.legacy import ConfirmStep, FilterStep, SearchStep
+    from alertissimo.orchestration.ir.steps import ConfirmStep, EnrichStep, PruneStep, RetrievePopulationStep
     from alertissimo.orchestration.ir.predicates import iter_semantic_references
 
     references = set()
     for result in results:
         for step in result.workflow.steps:
-            if isinstance(step, (SearchStep, FilterStep, ConfirmStep)) and step.predicate is not None:
-                references.update(iter_semantic_references(step.predicate))
+            if isinstance(step, (RetrievePopulationStep, EnrichStep, PruneStep, ConfirmStep)) and step.condition is not None:
+                references.update(iter_semantic_references(step.condition))
         references.update(key.reference for key in result.view.order_by or ())
     return sorted(references, key=lambda ref: (ref.qualified_record_type, ref.field_path))
 
@@ -205,14 +205,11 @@ def _export_column(record_type, reference):
 
 
 def _export_fields(portfolio, references):
+    from alertissimo.orchestration.normalization.models import qualified_record_type
     from alertissimo.orchestration.normalization.predicate import _record_matches
 
     for record in portfolio.records:
-        qualifier = record.semantic_type
-        if ":" not in qualifier and record.internal_source is not None:
-            execution = portfolio.execution(record.internal_source.internal_execution_id)
-            if execution is not None:
-                qualifier = f"{qualifier}:{execution.broker}"
+        qualifier = qualified_record_type(record, portfolio)
         for reference in references:
             if _record_matches(record, reference, portfolio):
                 yield _export_column(qualifier, reference), record, reference.field_path
@@ -222,11 +219,19 @@ def _export_table(results, portfolios):
     references = _export_references(results)
     columns = {_export_column(ref.qualified_record_type, ref)
                for ref in references if ref.producer and ref.channel}
-    # Earlier views establish fields even when the final filter removes all rows.
+    # Earlier views and folded conditions establish columns even for an empty table.
     for result in results:
         for step in result.result.steps:
             for portfolio in step.portfolios:
                 columns.update(name for name, _, _ in _export_fields(portfolio, references))
+            for record_type in step.record_types_before_filter:
+                family_and_producer, _, channel = record_type.partition(":")
+                family, _, producer = family_and_producer.partition("@")
+                columns.update(
+                    _export_column(record_type, ref) for ref in references
+                    if ref.semantic_type == family
+                    and ref.producer in (None, producer) and ref.channel in (None, channel)
+                )
 
     rows = []
     for portfolio in portfolios:

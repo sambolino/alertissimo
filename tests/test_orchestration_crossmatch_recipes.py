@@ -20,7 +20,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
 )
 from alertissimo.orchestration.binding import bind_endpoint_calls
 from alertissimo.orchestration.ir import (
-    FilterStep, GetCrossmatchStep, LookupStep, Source, TargetSelector, WorkflowIR,
+    PruneStep, RetrieveCrossmatchStep, RetrievePopulationStep, Source, TargetSelector, WorkflowIR,
 )
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import (
@@ -37,7 +37,7 @@ def graph():
 
 
 def crossmatch(broker="fink", origin="ztf", catalog="panstarrs_dr1", ids=("1", "2"), radius=None):
-    return GetCrossmatchStep(
+    return RetrieveCrossmatchStep(
         target=TargetSelector(ids=list(ids), kind="object") if ids is not None else None,
         catalog=catalog, radius=radius, sources=[Source(broker=broker, origin=origin)],
     )
@@ -237,9 +237,11 @@ def test_duplicate_crossmatch_recipes_remain_ambiguous(tmp_path):
 @pytest.mark.parametrize("filtered", [False, True])
 def test_candidate_population_can_reuse_the_same_execution(graph, filtered):
     get = crossmatch(ids=None)
-    steps = [LookupStep(target=TargetSelector(ids=["1", "2"], kind="object"), sources=get.sources)]
+    steps = [RetrievePopulationStep(target=TargetSelector(ids=["1", "2"], kind="object"), sources=get.sources)]
     if filtered:
-        steps.append(FilterStep(criteria={}))
+        from stored_ir_fixtures import identity_prune
+
+        steps.append(identity_prune())
     steps.append(get)
     run = plan_workflow(WorkflowIR(steps=steps), graph)
     restored = WorkflowRun.model_validate_json(run.model_dump_json())

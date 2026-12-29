@@ -4,14 +4,15 @@ from datetime import timedelta
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor, TransportResult
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint
-from alertissimo.orchestration.ir import (
-    ComparisonPredicate, PredicateLiteral, SemanticReference,
-    SemanticSearchStep, Source, TimeContext,
-)
+from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference, Source
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_semantic_search, with_condition
 from alertissimo.orchestration.planner import PlanningDeferredError, UnsupportedStepError, plan_step
 from alertissimo.orchestration.validation import candidate_capabilities, validate_step_capabilities
 
@@ -45,7 +46,7 @@ def test_antares_lsst_still_requires_an_authored_coordinate_condition(graph):
         plan_step(step, graph)
     predicate = ComparisonPredicate(left=SemanticReference(semantic_type="summary",field_path="position.ra"),
                                     operator=">=",right=PredicateLiteral(value=50))
-    assert plan_step(step.model_copy(update={"predicate":predicate}), graph)[0].endpoint == "search"
+    assert plan_step(with_condition(step, predicate), graph)[0].endpoint == "search"
 
 
 @pytest.mark.parametrize("windowed", [False, True], ids=["physical-defaults", "within"])
@@ -68,7 +69,7 @@ def test_owned_fink_discovery_requires_an_eligible_class_before_planning(graph, 
         left=SemanticReference(semantic_type="classification", field_path="best.class"),
         operator="=", right=PredicateLiteral(value="SN candidate"),
     )
-    supplied = step.model_copy(update={"predicate": predicate})
+    supplied = with_condition(step, predicate)
     admitted = validate_step_capabilities(supplied, graph)
     assert admitted.status == "supported"
     recipe, = admitted.source_results[0].recipes
@@ -204,7 +205,6 @@ def test_physical_defaults_are_not_missing_caller_inputs(tmp_path):
     {"criteria": {"query": {"match_all": {}}}},
     {"time_context": TimeContext(window=timedelta(days=1))},
 ])
-def test_legacy_discovery_does_not_discard_untranslated_ir_inputs(tmp_path, kwargs):
-    _, graph = local_contract(tmp_path)
-    with pytest.raises(PlanningDeferredError, match="criteria/time_context"):
-        plan_step(search(**kwargs), graph)
+def test_legacy_discovery_does_not_discard_untranslated_ir_inputs(kwargs):
+    with pytest.raises(ValidationError, match="cannot migrate|relative time requires"):
+        search(**kwargs)

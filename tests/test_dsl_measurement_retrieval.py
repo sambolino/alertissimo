@@ -18,7 +18,7 @@ from alertissimo.dsl import (
     parse_surface_fragment, parse_surface_script, validate_surface_capabilities,
 )
 from alertissimo.orchestration.ir import (
-    GetForcedPhotometryStep, GetMeasurementStep, LookupStep, Source, TargetSelector, WorkflowIR,
+    RetrieveForcedPhotometryStep, RetrieveMeasurementStep, RetrievePopulationStep, Source, TargetSelector, WorkflowIR,
 )
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.binding import bind_workflow_run
@@ -130,9 +130,9 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 45
-    assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
-    assert isinstance(workflow.steps[-1], GetMeasurementStep)
+    assert workflow.dsl_version == 46
+    assert [step.op for step in workflow.steps] == ["population", "get_measurement"]
+    assert isinstance(workflow.steps[-1], RetrieveMeasurementStep)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
     run = plan_workflow(workflow, graph)
     # Existing policy omits optional singular calls when the target population is
@@ -204,7 +204,7 @@ def test_incidental_reference_cannot_discharge_an_explicit_acquisition_requireme
 ])
 def test_supplementary_forced_calls_stay_optional(graph, broker, origin, endpoint):
     executor = Executor(broker, origin, fail=endpoint)
-    workflow = WorkflowIR(steps=[GetMeasurementStep(
+    workflow = WorkflowIR(steps=[RetrieveMeasurementStep(
         target=TargetSelector(ids=[executor.object_id], kind="object"),
         sources=[Source(broker=broker, origin=origin)],
     )])
@@ -294,12 +294,12 @@ def test_scoped_and_later_predicates_use_the_retrieved_measurements(graph, tail)
     executor = Executor("lasair", "ztf", summary_only=True)
     result = execute_dsl(executor.lookup + tail, graph=graph, executor=executor, continue_from=None)
     assert len(result.portfolios) == 1
-    assert [step.op for step in result.workflow.steps] == ["lookup", "get_measurement", "filter"]
+    assert [step.op for step in result.workflow.steps] == ["population", "get_measurement"]
     assert [call[2] for call in executor.calls] == ["object", "lightcurves"]
 
 
 def test_explicit_plural_measurement_retrieval_keeps_required_singular_fanout(graph):
-    workflow = WorkflowIR(steps=[GetMeasurementStep(
+    workflow = WorkflowIR(steps=[RetrieveMeasurementStep(
         target=TargetSelector(ids=["A", "B"], kind="object"),
         sources=[Source(broker="alerce", origin="ztf")],
     )])
@@ -327,21 +327,24 @@ def test_incidental_measurement_predicates_need_an_explicit_product(graph, condi
 def test_existing_explicit_forced_retrieval_can_supply_the_measurement_supplement(graph, origin):
     target = TargetSelector(ids=["A"], kind="object")
     sources = [Source(broker="alerce", origin=origin)]
-    workflow = WorkflowIR(steps=[GetForcedPhotometryStep(target=target, sources=sources),
-                                 GetMeasurementStep(target=target, sources=sources)])
+    workflow = WorkflowIR(steps=[RetrieveForcedPhotometryStep(target=target, sources=sources),
+                                 RetrieveMeasurementStep(target=target, sources=sources)])
     run = plan_workflow(workflow, graph)
     assert run.steps[1].endpoint_plans[1].execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=0)
 
 
 @pytest.mark.parametrize("version", [1, 2])
-def test_old_versions_refuse_new_operation_without_implicit_upgrade(graph, version):
+def test_old_versions_refuse_new_operation_and_migrated_intent_can_continue(graph, version):
     with pytest.raises(ValidationError, match="measurement retrieval requires dsl_version 3"):
-        WorkflowIR(steps=[GetMeasurementStep()], dsl_version=version)
-    legacy = WorkflowIR(steps=[LookupStep(target=TargetSelector(ids=["A"], kind="object"),
-                                          sources=[Source(broker="alerce", origin="ztf")])], dsl_version=version)
+        WorkflowIR.model_validate({"dsl_version": version, "steps": [{"op": "get_measurement"}]})
+    legacy = WorkflowIR.model_validate({"dsl_version": version, "steps": [{
+        "op": "lookup", "target": {"ids": ["A"], "kind": "object"},
+        "sources": [{"broker": "alerce", "origin": "ztf"}],
+    }]})
     assert WorkflowIR.model_validate_json(legacy.model_dump_json()) == legacy
-    with pytest.raises(SurfaceLoweringError, match="older continuation is not implicitly upgraded"):
-        compile_surface_fragment(parse_surface_fragment("with measurement"), legacy, graph=graph)
+    child = compile_surface_fragment(parse_surface_fragment("with measurement"), legacy, graph=graph).workflow
+    assert child.dsl_version == 46 and child.steps[0] == legacy.steps[0]
+    assert child.steps[-1].op == "get_measurement"
 
 
 def test_unversioned_measurement_ir_is_not_misread_as_legacy():
@@ -352,7 +355,7 @@ def test_unversioned_measurement_ir_is_not_misread_as_legacy():
 def test_version_three_is_refused_by_the_previous_runtime_version_guard(monkeypatch):
     from alertissimo.orchestration.ir import models
 
-    encoded = WorkflowIR(steps=[GetMeasurementStep()]).model_dump_json()
+    encoded = WorkflowIR(steps=[RetrieveMeasurementStep()]).model_dump_json()
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 2)
     with pytest.raises(ValidationError, match="newer than supported version 2"):
         WorkflowIR.model_validate_json(encoded)

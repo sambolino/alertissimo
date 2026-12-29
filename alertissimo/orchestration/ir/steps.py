@@ -12,21 +12,42 @@ Action steps act outside the program.
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Annotated, Any, Literal
+import re
+from typing import Annotated, Any, Literal, NamedTuple
 
-from pydantic import Field, StrictInt, field_validator, model_validator
+from pydantic import Field, PrivateAttr, StrictInt, field_validator, model_serializer, model_validator
 
 from .operations import (
-    Binding, IRModel, NonEmptyStr, PositiveFloat, Source, Subject, TargetSelector,
+    Binding, Cone, Position, IRModel, NonEmptyStr, PositiveFloat, Source, Subject, TargetSelector,
     _require_non_negative_delta, validate_required_components,
 )
 from .predicates import (
-    NativeQuery, Predicate, QuantifierPredicate, SemanticReference, TemporalRelation,
-    predicate_children, relation_subjects, validate_collection_predicate,
+    NativeQuery, Predicate, QuantifierPredicate, SemanticReference, SpatialRelation, TemporalRelation,
+    and_predicates, conjuncts, predicate_children, relation_subjects, temporal_relation, validate_collection_predicate,
 )
 
 
 class Step(IRModel):
+    @property
+    def native_queries(self) -> tuple[NativeQuery, ...]:
+        return tuple(node for node in conjuncts(getattr(self, "where", None)) if isinstance(node, NativeQuery))
+
+    @property
+    def native_query(self) -> NativeQuery | None:
+        return next(iter(self.native_queries), None)
+
+    def native_query_for(self, broker: str, origin: str) -> NativeQuery | None:
+        return next((query for query in self.native_queries
+                     if query.source.broker in (None, broker) and query.source.origin in (None, origin)), None)
+
+    @property
+    def condition(self) -> Predicate | None:
+        """The ontology condition after extracting standalone routing relations."""
+        return and_predicates(tuple(
+            node for node in conjuncts(getattr(self, "where", None))
+            if not isinstance(node, (NativeQuery, SpatialRelation)) and temporal_relation(node) is None
+        ))
+
     @model_validator(mode="after")
     def validate_where(self):
         where = getattr(self, "where", None)
@@ -48,7 +69,7 @@ class Step(IRModel):
 
         def visit(node, quantified=()):
             if isinstance(node, NativeQuery):
-                if node.source not in sources:
+                if node.source not in sources and not isinstance(self, PruneStep):
                     raise ValueError("NativeQuery.source must be among the step's sources or voices")
                 if node.source.broker is None and len({source.broker for source in sources}) > 1:
                     raise ValueError("NativeQuery requires an explicit broker when several are available")
@@ -77,11 +98,40 @@ class RetrieveStep(Step):
         return self
 
 
+class RecencyPlacement(NamedTuple):
+    """Position of a recency operation relative to its discovery occurrence."""
+
+    count: int
+    after: int | None
+
+
 class RetrievePopulationStep(RetrieveStep):
+    _recency: RecencyPlacement | None = PrivateAttr(default=None)
     op: Literal["population"] = "population"
     name: NonEmptyStr | None = None
     target: TargetSelector | None = None
     where: Predicate | None = None
+
+    @property
+    def recency(self) -> RecencyPlacement | None:
+        return self._recency
+
+    @property
+    def cone(self) -> Cone | None:
+        return next((node.region for node in conjuncts(self.where)
+                     if isinstance(node, SpatialRelation) and isinstance(node.region, Cone)
+                     and isinstance(node.region.center, Position)), None)
+
+    @property
+    def interval(self) -> TemporalRelation | None:
+        return next((interval for node in conjuncts(self.where)
+                     if (interval := temporal_relation(node)) is not None
+                     and not any(bound is not None and bound.anchor.kind == "previous_run"
+                                 for bound in (interval.start, interval.end))), None)
+
+    @property
+    def semantic_type(self) -> str:
+        return "measurement" if self.target and self.target.kind == "alert" else "summary"
 
     @model_validator(mode="after")
     def validate_population(self) -> RetrievePopulationStep:
@@ -97,6 +147,15 @@ class EnrichStep(RetrieveStep):
     required_components: tuple[SemanticReference, ...] = ()
     evidence_for: Annotated[StrictInt, Field(ge=0)] | None = None
     where: Predicate | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_evidence_options(self, handler):
+        data = handler(self)
+        if not self.required_components:
+            data.pop("required_components", None)
+        if self.evidence_for is None:
+            data.pop("evidence_for", None)
+        return data
 
     @model_validator(mode="after")
     def validate_components(self) -> EnrichStep:
@@ -186,6 +245,8 @@ class RecencyStep(Step):
 
 
 class MatchStep(Step):
+    _counterpart: RetrievePopulationStep | None = PrivateAttr(default=None)
+    _candidate_origins: tuple[str, ...] = PrivateAttr(default=())
     op: Literal["match"] = "match"
     name: NonEmptyStr | None = None
     bindings: Annotated[list[Binding], Field(min_length=2)]
@@ -309,3 +370,86 @@ StepUnion = Annotated[
     | FollowupRequestStep | NotifyStep | ExportStep,
     Field(discriminator="op"),
 ]
+
+
+def retrieval_sources(step: Step) -> tuple[Source, ...]:
+    if isinstance(step, ConfirmStep):
+        return tuple(step.voices)
+    if isinstance(step, MatchStep) and step._counterpart is not None:
+        return tuple(step._counterpart.sources)
+    if isinstance(step, PruneStep) and step.native_query is not None:
+        return tuple({(query.source.broker, query.source.origin): query.source
+                      for query in step.native_queries}.values())
+    if isinstance(step, RetrieveStep):
+        return tuple(step.sources)
+    return ()
+
+
+def is_lookup(step: Step) -> bool:
+    return isinstance(step, RetrievePopulationStep) and step.target is not None
+
+
+def is_search(step: Step) -> bool:
+    return isinstance(step, RetrievePopulationStep) and step.target is None
+
+
+def is_cone(step: Step) -> bool:
+    return is_search(step) and step.cone is not None
+
+
+def recipe_op(step: Step) -> str:
+    """Select a registered route for a population's mode of acquisition."""
+    if is_lookup(step):
+        return "lookup"
+    if is_search(step):
+        if step.cone is not None:
+            return "cone_search"
+        return "sql_query" if is_sql_search(step) else "semantic_search"
+    return step.op
+
+
+def is_semantic_search(step: Step) -> bool:
+    return is_search(step) and step.cone is None and not is_sql_search(step)
+
+
+def endpoint_time_context(step: Step):
+    from alertissimo.data_layer.transforms.temporal import interval_context
+
+    if isinstance(step, RetrievePopulationStep):
+        return interval_context(step.interval)
+    return interval_context(getattr(step, "window", None))
+
+
+def with_condition(step: RetrievePopulationStep, condition: Predicate | None) -> RetrievePopulationStep:
+    routing = tuple(node for node in conjuncts(step.where)
+                    if isinstance(node, (NativeQuery, SpatialRelation)) or temporal_relation(node) is not None)
+    return step.model_copy(update={"where": and_predicates((*routing, condition))})
+
+
+def is_sql_search(step: Step) -> bool:
+    return (is_search(step) and step.native_query is not None and step.native_query.form == "query"
+            and re.match(r"\s*(?:select|with)\b", step.native_query.text, flags=re.IGNORECASE) is not None)
+
+
+def cone_population(*, sources, ra: float, dec: float, radius: float) -> RetrievePopulationStep:
+    from .operations import Quantity
+
+    return RetrievePopulationStep(sources=list(sources), where=SpatialRelation(
+        subject=Subject(grain="object"),
+        region=Cone(center=Position(ra=ra, dec=dec), radius=Quantity(value=radius, unit="arcsec")),
+    ))
+
+
+def filters_retrieved_population(step: Step) -> bool:
+    """Apply native text to acquired identities when the retrieval is already bounded."""
+    query = step.native_query
+    return query is not None and query.form == "query" and (
+        isinstance(step, EnrichStep) or isinstance(step, RetrievePopulationStep)
+        and (step.target is not None or step.cone is not None or step.interval is not None)
+    )
+
+
+def without_native_queries(step: RetrieveStep) -> RetrieveStep:
+    return step.model_copy(update={"where": and_predicates(tuple(
+        node for node in conjuncts(step.where) if not isinstance(node, NativeQuery)
+    ))})

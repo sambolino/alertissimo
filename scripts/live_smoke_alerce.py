@@ -9,7 +9,7 @@ from alertissimo.data_layer.execution import (
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding import bind_workflow_run
 from alertissimo.orchestration.ir import (
-    GetLightcurveStep,
+    RetrieveLightcurveStep,
     Source,
     TargetSelector,
     WorkflowIR,
@@ -26,7 +26,7 @@ def main():
     # 1. Semantic intent
     workflow = WorkflowIR(
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[TARGET], kind="object"),
                 sources=[
                     Source(

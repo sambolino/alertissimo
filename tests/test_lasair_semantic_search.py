@@ -14,6 +14,7 @@ import shutil
 import sqlite3
 
 import pytest
+from pydantic import ValidationError
 import yaml
 
 from alertissimo.api import execute_dsl, validate_dsl
@@ -23,9 +24,17 @@ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
 from alertissimo.data_layer.transforms.sql import enum_comparison, numeric_comparison
 from alertissimo.orchestration.binding import bind_endpoint
 from alertissimo.orchestration.ir import (
-    BooleanPredicate, ComparisonPredicate, NotPredicate, PredicateLiteral,
-    SearchSelection, SemanticReference, SemanticSearchStep, Source, TimeContext,
+    BooleanPredicate,
+    ComparisonPredicate,
+    NotPredicate,
+    PredicateLiteral,
+    SemanticReference,
+    Source,
 )
+from stored_ir_fixtures import stored_selection as SearchSelection
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import EndpointPlan, WorkflowExecutionError
@@ -107,9 +116,9 @@ def test_ineligible_or_partially_translated_conditions_defer_before_binding(grap
     {"time_context": TimeContext(window=timedelta(days=7))},
     {"criteria": {"limit": 10}},
 ])
-def test_invalid_window_and_criteria_are_not_relabelled_as_object_summary_search(graph, kwargs):
-    with pytest.raises(PlanningDeferredError):
-        plan_step(search(predicate=comparison(), **kwargs), graph)
+def test_invalid_window_and_criteria_are_not_relabelled_as_object_summary_search(kwargs):
+    with pytest.raises(ValidationError, match="cannot migrate|relative time requires"):
+        search(predicate=comparison(), **kwargs)
 
 
 class SmallPageRegistry(EndpointRegistry):
@@ -440,7 +449,7 @@ def test_join_plan_keeps_conjunction_qualifiers_serialization_and_selection_orde
     assert validation.is_runnable, validation.lowering_error
     step = validation.compilation.workflow.steps[0]
     plan = EndpointPlan.model_validate_json(plan_step(step, graph)[0].model_dump_json())
-    assert plan.predicate_realization.residual == step.predicate
+    assert plan.predicate_realization.residual == step.condition
     assert "(objects.jdmax - 2400000.5) >= 59010" in plan.predicate_realization.params["conditions"]
     bound = bind_endpoint(step, plan, registry, reference_time=NOW)
     assert bound.params["conditions"].count(" ORDER BY ") == 1

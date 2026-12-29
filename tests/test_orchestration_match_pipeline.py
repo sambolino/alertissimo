@@ -132,13 +132,11 @@ def test_literal_multisurvey_dsl_executes_search_then_local_cross_survey_match()
 
     assert len(workflow.steps) == 2
     search, match = workflow.steps
-    assert search.op == "cone_search"
+    assert search.op == "population"
     assert isinstance(match, MatchStep)
-    assert match.method is None
-    assert match.params == {
-        "candidate_origins": ["lsst", "ztf"],
-        "predicate": "position inside 1arcsec",
-    }
+    assert {binding.set for binding in match.bindings} == {search.name}
+    assert match.where.region.radius.value == 1
+    assert match.where.region.radius.unit == "arcsec"
 
     run = plan_workflow(workflow, graph)
     assert {
@@ -227,12 +225,11 @@ def test_literal_single_survey_dsl_can_match_distinct_object_ids_locally():
 
     assert len(workflow.steps) == 2
     search, match = workflow.steps
-    assert search.op == "cone_search"
+    assert search.op == "population"
     assert isinstance(match, MatchStep)
-    assert match.params == {
-        "candidate_origins": ["lsst"],
-        "predicate": "position inside 1arcsec",
-    }
+    assert {binding.set for binding in match.bindings} == {search.name}
+    assert match.where.region.radius.value == 1
+    assert match.where.region.radius.unit == "arcsec"
 
     run = plan_workflow(workflow, graph)
     assert {

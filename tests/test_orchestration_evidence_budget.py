@@ -12,7 +12,7 @@ from alertissimo.data_layer.execution.policy import ExecutionPolicy, ExecutionPo
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding.models import BoundEndpointCall, StepBindingResult
-from alertissimo.orchestration.ir import GetLightcurveStep, Source, TargetSelector, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveLightcurveStep, Source, TargetSelector, WorkflowIR
 from alertissimo.orchestration.runtime import (
     EndpointPlan, StepRun, StepRunState, WorkflowExecutionError, WorkflowRun, execute_workflow_run,
 )
@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
     assert "expected_calls" not in result.plan.model_dump()
     assert "plan_warnings" not in result.plan.model_dump()
     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
-    assert result.compilation.workflow.dsl_version == 45
+    assert result.compilation.workflow.dsl_version == 46
 
 
 def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
@@ -137,7 +137,7 @@ def test_replayed_prefix_consumes_no_new_evidence_budget(graph):
 def test_low_level_runner_limit_is_global_across_origins_and_not_optional():
     plans = (EndpointPlan(broker="fink", origin="ztf", endpoint="objects"),
              EndpointPlan(broker="fink", origin="lsst", endpoint="sources", required=False))
-    workflow = WorkflowIR(steps=(GetLightcurveStep(target=TargetSelector(ids=["one"], kind="object"),
+    workflow = WorkflowIR(steps=(RetrieveLightcurveStep(target=TargetSelector(ids=["one"], kind="object"),
         sources=[Source(broker=plan.broker, origin=plan.origin) for plan in plans]),))
     run = WorkflowRun(workflow=workflow, steps=(StepRun(step_index=0, state=StepRunState.PLANNED,
                                                      endpoint_plans=plans),))
@@ -164,7 +164,7 @@ def test_optional_transport_pagination_limit_is_fatal():
     from alertissimo.data_layer.execution.executor import ExecutionPolicyLimitError
 
     plan = EndpointPlan(broker="fink", origin="ztf", endpoint="objects", required=False)
-    workflow = WorkflowIR(steps=[GetLightcurveStep(target=TargetSelector(ids=["one"], kind="object"),
+    workflow = WorkflowIR(steps=[RetrieveLightcurveStep(target=TargetSelector(ids=["one"], kind="object"),
                                                  sources=[Source(broker="fink", origin="ztf")])])
     run = WorkflowRun(workflow=workflow, steps=(StepRun(step_index=0, state=StepRunState.PLANNED,
                                                      endpoint_plans=(plan,)),))

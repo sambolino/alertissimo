@@ -12,7 +12,8 @@ from alertissimo.data_layer.execution import ExecutionResult
 from alertissimo.data_layer.execution.policy import ExecutionPolicy
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
-from alertissimo.orchestration.ir import FilterStep, GetMeasurementStep, GetSummaryStep, LookupStep, Source, TargetSelector, WorkflowIR
+from stored_ir_fixtures import v45_snapshot
+from alertissimo.orchestration.ir import PruneStep, RetrieveMeasurementStep, RetrieveSummaryStep, RetrievePopulationStep, Source, TargetSelector, WorkflowIR
 from alertissimo.orchestration.ir.predicates import ComparisonPredicate, PredicateLiteral, SemanticReference
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -93,7 +94,7 @@ def test_initial_missing_material_is_retrieved_then_the_whole_condition_selects(
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
-    retrieval, = (step for step in workflow.steps if isinstance(step, GetSummaryStep))
+    retrieval, = (step for step in workflow.steps if isinstance(step, RetrieveSummaryStep))
     assert retrieval.evidence_for == len(workflow.steps) - 1
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -129,7 +130,8 @@ def test_latest_ranks_only_after_all_initial_evidence(graph):
                          executor=executor, continue_from=None)
     assert ids(result) == [IDS[0]]  # Newest B fails; A outranks the other supporter C.
     assert len([1 for endpoint, _ in executor.calls if endpoint == "query_magstats"]) == 3
-    assert result.compilation.workflow.steps[0].selection.after_step == len(result.run.steps) - 1
+    assert result.compilation.workflow.steps[-1].op == "latest"
+    assert result.compilation.workflow.steps[-2].where is not None
 
 
 def test_one_failed_candidate_is_excluded_with_bounded_route_warning_and_replay(graph):
@@ -177,7 +179,7 @@ def test_explicit_retrieval_wins_without_duplicate_calls_and_stays_strict(graph,
     source = f"object {IDS[0]} from ztf via alerce\n{requirement}\nwhere {MAG}"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    retrievals = [step for step in validation.compilation.workflow.steps if isinstance(step, GetMeasurementStep)]
+    retrievals = [step for step in validation.compilation.workflow.steps if isinstance(step, RetrieveMeasurementStep)]
     assert len(retrievals) == 1 and retrievals[0].evidence_for is None
     executor = Executor()
     assert ids(execute_dsl(source, graph=graph, executor=executor, continue_from=None)) == [IDS[0]]
@@ -194,7 +196,7 @@ def test_roundtrip_and_continuation_preserve_the_evidence_index_without_new_call
     saved, calls = parent.to_dict(), deepcopy(executor.calls)
     workflow = WorkflowIR.model_validate_json(parent.compilation.workflow.model_dump_json())
     assert workflow == parent.compilation.workflow
-    assert next(step.evidence_for for step in workflow.steps if isinstance(step, GetSummaryStep)) == 2
+    assert next(step.evidence_for for step in workflow.steps if isinstance(step, RetrieveSummaryStep)) == 1
     child = execute_dsl("filter " + MEAN, graph=graph, executor=executor, continue_from=parent)
     assert ids(child) == [IDS[2]] and executor.calls == calls
     assert parent.to_dict() == saved
@@ -204,10 +206,10 @@ def test_roundtrip_and_continuation_preserve_the_evidence_index_without_new_call
 def evidence_workflow():
     predicate = ComparisonPredicate(left=SemanticReference(semantic_type="measurement", field_path="time.mjd"),
                                     operator=">", right=PredicateLiteral(value=60000))
-    return WorkflowIR(steps=[LookupStep(target=TargetSelector(ids=[IDS[0]], kind="object"),
+    return WorkflowIR(steps=[RetrievePopulationStep(target=TargetSelector(ids=[IDS[0]], kind="object"),
                                         sources=[Source(broker="alerce", origin="ztf")]),
-                             GetMeasurementStep(sources=[Source(broker="alerce", origin="ztf")], evidence_for=2),
-                             FilterStep(predicate=predicate)])
+                             RetrieveMeasurementStep(sources=[Source(broker="alerce", origin="ztf")], evidence_for=2),
+                             PruneStep(where=predicate)])
 
 
 @pytest.mark.parametrize("target", [0, 1, 9, -1, True, 2.0])
@@ -233,10 +235,9 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
 def test_evidence_version_and_unset_serialization(monkeypatch):
     from alertissimo.orchestration.ir import models
     workflow = evidence_workflow()
-    assert workflow.dsl_version == 45
-    assert "evidence_for" not in GetMeasurementStep().model_dump()
-    raw = workflow.model_dump()
-    raw["dsl_version"] = 3
+    assert workflow.dsl_version == 46
+    assert "evidence_for" not in RetrieveMeasurementStep().model_dump()
+    raw = v45_snapshot(workflow, 3)
     with pytest.raises(ValidationError, match="initial evidence requires dsl_version 4"):
         WorkflowIR.model_validate(raw)
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 3)

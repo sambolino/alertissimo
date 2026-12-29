@@ -16,6 +16,7 @@ from alertissimo.data_layer.execution import RegistryEndpointExecutor
 from alertissimo.data_layer.execution.models import TransportResult
 from alertissimo.data_layer.execution.policy import load_execution_policy
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+from alertissimo.orchestration.planner import plan_workflow
 from alertissimo.orchestration.ir import WorkflowIR
 from alertissimo.orchestration.planner import BatchRunnerRequiredError
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -52,32 +53,38 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
     if kind == "topic":
         assert "where topic requires monitor batch or monitor live" in str(result.lowering_error)
     workflow = result.compilation.workflow
-    discovery, local = workflow.steps
-    assert workflow.dsl_version == 45
-    assert discovery.provider_selection.model_dump() == {"kind": kind, "text": text}
-    assert (discovery.sources[0].broker, discovery.sources[0].origin) == (broker, origin)
-    assert discovery.predicate is None
-    if discovery.selection is not None:
-        assert discovery.selection.after_step == 1
-    assert local.op == "filter"
-    assert local.predicate.operator == "and"
-    assert local.predicate.operands[0].operator == "or"
+    discovery = workflow.steps[0]
+    assert workflow.dsl_version == 46
+    assert discovery.native_query.form == ("query" if kind == "native" else "topic")
+    assert discovery.native_query.text == text
+    assert (discovery.native_query.source.broker, discovery.native_query.source.origin) == (broker, origin)
+    assert discovery.condition.operator == "and"
+    assert any(getattr(child, "operator", None) == "or" for child in discovery.condition.operands)
+    if kind == "topic" or broker == "lasair":
+        assert workflow.steps[-1].op == "latest" and workflow.steps[-1].count == 2
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
 
+    raw = {"dsl_version": 40, "steps": [{
+        "op": "semantic_search", "semantic_type": "summary", "sources": [{"broker": broker, "origin": origin}],
+        "provider_selection": {"kind": kind, "text": text},
+    }]}
     with pytest.raises(ValidationError, match="require dsl_version 41"):
-        WorkflowIR.model_validate({**workflow.model_dump(), "dsl_version": 40})
-    raw = workflow.model_dump()
-    raw["steps"][0]["predicate"] = raw["steps"][1]["predicate"]
+        WorkflowIR.model_validate(raw)
+    raw["dsl_version"] = 45
+    raw["steps"][0]["predicate"] = discovery.condition.model_dump()
     with pytest.raises(ValidationError, match="must be in a local filter"):
         WorkflowIR.model_validate(raw)
 
 
 def test_ordinary_version_40_search_loads_without_delivery_fields(graph):
-    result = validate_dsl("objects from ztf via alerce", graph=graph, continue_from=None)
-    assert result.is_runnable
-    raw = {**result.compilation.workflow.model_dump(), "dsl_version": 40}
-    assert "provider_selection" not in raw["steps"][0]
-    assert WorkflowIR.model_validate(raw).model_dump() == raw
+    raw = {"dsl_version": 40, "steps": [{
+        "op": "cone_search", "semantic_type": "summary",
+        "sources": [{"broker": "alerce", "origin": "ztf"}], "ra": 1, "dec": 2, "radius": 3,
+    }]}
+    workflow = WorkflowIR.model_validate(raw)
+    assert workflow.steps[0].native_query is None
+    assert workflow.steps[0].cone.radius.value == 3
+    assert plan_workflow(workflow, graph).steps[0].endpoint_plans
 
 
 @pytest.mark.parametrize("origin", ("ztf", "lsst"))
@@ -277,7 +284,7 @@ def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, t
     ("where native 'x' or summary.position.ra > 5", "top-level and"),
     ("filter native 'x' or summary.position.ra > 5", "top-level and"),
     ('filter not (native "x")', "top-level and"),
-    ('with summary where topic "x"', "only allowed in a search or filter"),
+    ('with summary where topic "x"', "only allowed in a search"),
 ])
 def test_provider_source_scope_is_formally_enforced(clauses, message):
     result = validate_dsl(f"objects from ztf via lasair\n{clauses}", continue_from=None)
@@ -320,9 +327,9 @@ def test_topic_delivery_targets_final_result_and_requires_monitor_runner(graph, 
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and not result.is_runnable
     assert "monitor live requires monitor_dsl" in str(result.lowering_error)
-    search, lightcurve, local, monitor, notification, export = result.compilation.workflow.steps
-    assert search.provider_selection.text == "lasair_2MyTopic"
-    assert [lightcurve.op, local.op] == ["get_lightcurve", "filter"]
+    search, lightcurve, monitor, notification, export = result.compilation.workflow.steps
+    assert search.native_query.text == "lasair_2MyTopic"
+    assert lightcurve.op == "get_lightcurve" and lightcurve.where is not None
     assert monitor.mode == "live" and monitor.interval is None
     assert notification.channel == "email" and notification.recipient is None
     assert export.destination == str(output) and export.format == "watchlist-csv"
@@ -334,7 +341,7 @@ def test_topic_delivery_targets_final_result_and_requires_monitor_runner(graph, 
 
 @pytest.mark.parametrize("name", ("json", "jsonl", "csv", "ecsv", "watchlist-csv"))
 def test_one_off_export_without_destination(graph, name):
-    result = validate_dsl(f"objects from ztf via alerce\nexport as {name}", graph=graph, continue_from=None)
+    result = validate_dsl(f"object ZTF20aaaaaaa from ztf via alerce\nexport as {name}", graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable
     export = result.compilation.workflow.steps[-1]
     assert (export.format, export.destination) == (name, None)
@@ -355,7 +362,7 @@ def test_monitor_batch_uses_configured_limits_and_defers_window_materialization(
     result = validate_dsl(source, graph=graph, policy=policy, continue_from=None)
     assert result.lowering_error.code == "monitor_batch_runner"
     search, monitor, notify = result.compilation.workflow.steps
-    assert search.time_context is None
+    assert search.interval is None
     assert monitor.mode == "batch" and monitor.interval == timedelta(minutes=30)
     assert notify.recipient == "a@example.org"
 

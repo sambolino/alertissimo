@@ -10,9 +10,9 @@ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph, bui
 from alertissimo.orchestration.binding import bind_workflow_run
 from alertissimo.orchestration.derivation import derive_workflow_portfolios
 from alertissimo.orchestration.ir import (
-    ColorMagnitudeStep,
-    GetForcedPhotometryStep,
-    GetLightcurveStep,
+    DeriveColorMagnitudeStep,
+    RetrieveForcedPhotometryStep,
+    RetrieveLightcurveStep,
     Source,
     TargetSelector,
     WorkflowIR,
@@ -63,18 +63,18 @@ def multi_provider_workflow(targets: tuple[str, ...] = (DEFAULT_TARGET,)) -> Wor
     return WorkflowIR(
         name="multi-provider enrichment",
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[target], kind="object"),
                 sources=[
                     Source(broker="fink", origin="ztf"),
                     Source(broker="lasair", origin="ztf"),
                 ],
             ),
-            GetForcedPhotometryStep(
+            RetrieveForcedPhotometryStep(
                 target=TargetSelector(ids=[target], kind="object"),
                 sources=[Source(broker="alerce", origin="ztf")],
             ),
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[target], kind="object"),
                 sources=[Source(broker="alerce", origin="ztf")],
             ),
@@ -90,11 +90,12 @@ def color_magnitude_workflow(
     return WorkflowIR(
         name="post-normalization color-magnitude derivation",
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[targets[0]], kind="object"),
                 sources=[Source(broker="fink", origin="ztf")],
             ),
-            ColorMagnitudeStep(
+            DeriveColorMagnitudeStep(
+                method="color_magnitude",
                 color="g-r",
                 magnitude_field="photometry.r.psf.mag",
             ),
@@ -108,11 +109,11 @@ def multi_target_workflow(targets: tuple[str, ...] = BATCH_TARGETS) -> WorkflowI
     return WorkflowIR(
         name="multi-target batch retrieval",
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=list(targets), kind="object"),
                 sources=[Source(broker="fink", origin="ztf")],
             ),
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=list(targets), kind="object"),
                 sources=[Source(broker="lasair", origin="ztf")],
             ),
@@ -128,20 +129,20 @@ def partial_failure_workflow(
     target = targets[0]
     return WorkflowIR(
         name="expected fail-fast partial execution",
-        dsl_version=44,
         steps=[
-            GetLightcurveStep(
+            RetrieveForcedPhotometryStep(
                 target=TargetSelector(ids=[target], kind="object"),
-                sources=[Source(broker="fink", origin="ztf")],
+                # Use an independent route so the next step makes its own calls.
+                sources=[Source(broker="alerce", origin="ztf")],
             ),
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[target], kind="object"),
                 sources=[
                     Source(broker="fink", origin="ztf"),
                     Source(broker="lasair", origin="ztf"),
                 ],
             ),
-            GetForcedPhotometryStep(
+            RetrieveForcedPhotometryStep(
                 target=TargetSelector(ids=[target], kind="object"),
                 sources=[Source(broker="alerce", origin="ztf")],
             ),

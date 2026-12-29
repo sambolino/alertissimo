@@ -13,13 +13,9 @@ from alertissimo.data_layer.runtime.capability_graph import (
 )
 from alertissimo.dsl import lower_surface, parse_surface_script
 from alertissimo.orchestration.binding import bind_endpoint
-from alertissimo.orchestration.ir import (
-    BooleanPredicate,
-    ComparisonPredicate,
-    PredicateLiteral,
-    SemanticReference,
-    SemanticSearchStep,
-)
+from alertissimo.orchestration.ir import BooleanPredicate, ComparisonPredicate, PredicateLiteral, SemanticReference
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.normalization import (
     evaluate_portfolio_predicate,
     prune_portfolios,
@@ -78,7 +74,7 @@ def test_real_alerce_lsst_search_predicate_is_fully_pushable():
     )
     compilation = lower_surface(surface, graph=build_capability_graph())
     search = compilation.workflow.steps[0]
-    assert isinstance(search, SemanticSearchStep)
+    assert is_semantic_search(search)
 
     graph = build_capability_graph()
     plans = plan_step(search, graph)
@@ -92,7 +88,7 @@ def test_real_alerce_lsst_search_predicate_is_fully_pushable():
     )
     realization = plan.predicate_realization
     assert realization is not None
-    assert realization.pushdown == search.predicate
+    assert realization.pushdown == search.condition
     assert realization.residual is None
     assert realization.params == {
         "classifier": "lc_classifier",
@@ -125,7 +121,7 @@ def test_general_qualified_where_reaches_same_alerce_physical_constraints():
         "probability": 0.8,
     }
     # The classification data requirement is still a separate semantic Step.
-    assert len(compilation.workflow.steps) == 3
+    assert len(compilation.workflow.steps) == 2
 
 
 def test_partial_conjunction_pushdown_keeps_unsupported_part_residual():
@@ -222,7 +218,7 @@ def test_alerce_unsupported_probability_direction_remains_residual():
 
     assert realization is not None
     assert realization.pushdown is not None
-    assert workflow.steps[-1].predicate.operands[1].operator == "<"
+    assert workflow.steps[-1].condition.operands[1].operator == "<"
     assert realization.params == {
         "classifier": "lc_classifier",
         "class_name": "SN",
@@ -349,8 +345,8 @@ def test_lowering_resolves_codes_without_changing_surface_words():
     compiled = lower_surface(surface)
     assert surface.model_dump(mode="json") == before
     assert text in str(before)
-    literals = [s.predicate.right.value for s in compiled.workflow.steps
-                if isinstance(getattr(s, "predicate", None), ComparisonPredicate)]
+    literals = [s.condition.right.value for s in compiled.workflow.steps
+                if isinstance(getattr(s, "condition", None), ComparisonPredicate)]
     assert literals and all(v == (2220, 2242, 2246) for v in literals)
     for literal in ('2222', '"2222"', '"snia"'):
         assert lower_expression_predicate('classification.best.taxon = ' + literal,

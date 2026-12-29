@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
+from stored_ir_fixtures import v45_snapshot
 from pydantic import ValidationError
 
 from alertissimo.api import execute_dsl, validate_dsl
@@ -16,7 +17,7 @@ from alertissimo.data_layer.runtime.capability_graph import build_capability_gra
 from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
 from alertissimo.dsl import SurfaceLoweringError, compile_surface_fragment, parse_surface_fragment
 from alertissimo.orchestration.binding import bind_endpoint_calls
-from alertissimo.orchestration.ir import GetClassificationStep, GetCrossmatchStep, Source, TargetSelector, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveClassificationStep, RetrieveCrossmatchStep, Source, TargetSelector, WorkflowIR
 from alertissimo.orchestration.planner import plan_step
 from alertissimo.orchestration.runtime import EndpointPlan, EndpointPlanRef, WorkflowExecutionError
 from alertissimo.orchestration.normalization import summary_object_identity
@@ -35,7 +36,7 @@ def fixture(origin, name):
 
 
 def get(origin, *, classifier=None, ids=None):
-    return GetClassificationStep(
+    return RetrieveClassificationStep(
         sources=[Source(broker="lasair", origin=origin)], classifier=classifier,
         target=TargetSelector(ids=ids, kind="object") if ids is not None else None,
     )
@@ -123,14 +124,14 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
     executor = Executor("lsst")
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == ["object"]
-    assert result.workflow.dsl_version == 45
+    assert result.workflow.dsl_version == 46
     with pytest.raises(ValidationError, match="version 30; recompile"):
-        WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
-    legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)
+        WorkflowIR.model_validate(v45_snapshot(result.workflow, 29))
+    legacy_lookup = WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=result.workflow.steps[:1]), 29))
     continuation = compile_surface_fragment(
         parse_surface_fragment("with classification from r0b_lvra via lasair"), legacy_lookup, graph=graph,
     )
-    assert continuation.workflow.dsl_version == 30
+    assert continuation.workflow.dsl_version == 46
     assert continuation.workflow.steps[:1] == legacy_lookup.steps
     portfolio, = result.portfolios
     edge, = portfolio.edges
@@ -147,13 +148,13 @@ def test_stored_classification_count_only_changes_for_lsst_lasair(graph, origin)
               "filter count(classification) > 1\n")
     current = validate_dsl(source, graph=graph)
     assert current.is_runnable, current.lowering_error
-    old = {**current.compilation.workflow.model_dump(), "dsl_version": 29}
+    old = v45_snapshot(current.compilation.workflow, 29)
     del old["steps"][-1]["predicate"]["left"]["combine"]
     if origin == "lsst":
         with pytest.raises(ValidationError, match="version 30; recompile"):
             WorkflowIR.model_validate(old)
     else:
-        assert WorkflowIR.model_validate(old).dsl_version == 29
+        assert WorkflowIR.model_validate(old).dsl_version == 46
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
@@ -247,7 +248,7 @@ def test_failed_canonical_route_does_not_fall_back_to_sherlock(graph):
 def test_sherlock_endpoints_and_crossmatch_routes_remain_registered(graph):
     for origin in CASES:
         assert "sherlock_object" in {endpoint.endpoint for endpoint in graph.endpoints_for("lasair", origin)}
-        result = validate_step_capabilities(GetCrossmatchStep(sources=[Source(broker="lasair", origin=origin)]), graph)
+        result = validate_step_capabilities(RetrieveCrossmatchStep(sources=[Source(broker="lasair", origin=origin)]), graph)
         assert result.status == "supported"
         context, associations = (("objects", "sherlock_objects") if origin == "ztf"
                                  else ("object", "sherlock_object"))

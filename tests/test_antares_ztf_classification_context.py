@@ -14,7 +14,7 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
-from alertissimo.orchestration.ir import GetClassificationStep, Source
+from alertissimo.orchestration.ir import RetrieveClassificationStep, Source
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.validation import validate_step_capabilities
 
@@ -157,7 +157,7 @@ def test_catalogue_taxon_filter_uses_the_same_source_as_the_probability(graph):
 
 
 def test_candidate_get_does_not_promote_catalogue_classification_to_candidate_evidence(graph):
-    step = GetClassificationStep(sources=[Source(broker="antares", origin="ztf")])
+    step = RetrieveClassificationStep(sources=[Source(broker="antares", origin="ztf")])
     assert validate_step_capabilities(step, graph).status == "supported"
     source = f"object {OID} from ztf via antares\nwith classification via antares\n"
     assert validate_dsl(source, graph=graph, continue_from=None).is_runnable

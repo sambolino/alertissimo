@@ -90,9 +90,9 @@ def test_lookup_conditions_retrieve_then_select_instead_of_disappearing(graph, t
     assert executor.calls == []
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
 
-    assert [step.op for step in result.workflow.steps] == ["lookup", "get_classification", "filter"]
+    assert [step.op for step in result.workflow.steps] == ["population", "get_classification"]
     assert identities(result.portfolios) == {("ztf", A)}
-    assert identities(result.result.steps[1].portfolios) == {("ztf", A), ("ztf", B)}
+    assert identities(result.result.steps[1].portfolios) == identities(result.portfolios)
     assert [endpoint for _, endpoint, _ in executor.calls] == ["query_object", "query_object", "objects"]
     assert executor.calls[-1][2] == {"objectId": f"{A},{B}"}
     # Candidate selection retains all observations of the survivor.
@@ -119,8 +119,8 @@ def test_lookup_conditions_run_before_an_explicit_later_filter(graph):
     source = (LOOKUP + 'with classification via fink where best.class = "SN candidate"\n'
               + "filter summary.detection_count >= 1\n")
     result = execute_dsl(source, graph=graph, executor=ReplayExecutor(), continue_from=None)
-    assert [step.op for step in result.workflow.steps] == ["lookup", "get_classification", "filter", "filter"]
-    assert identities(result.result.steps[2].portfolios) == {("ztf", A)}
+    assert [step.op for step in result.workflow.steps] == ["population", "get_classification"]
+    assert identities(result.result.steps[1].portfolios) == identities(result.portfolios)
     assert identities(result.portfolios) == {("ztf", A)}
 
 
@@ -128,7 +128,7 @@ def test_summary_only_lookup_condition_is_not_silently_ignored(graph):
     executor = ReplayExecutor()
     result = execute_dsl(LOOKUP + "where summary.detection_count > 2\n",
                          graph=graph, executor=executor, continue_from=None)
-    assert [step.op for step in result.workflow.steps] == ["lookup", "filter"]
+    assert [step.op for step in result.workflow.steps] == ["population"]
     assert result.portfolios == ()
     assert len(executor.calls) == 2
 
@@ -137,8 +137,8 @@ def test_lookup_adjacent_confirmation_keeps_its_proposition_in_confirm():
     workflow = lower_surface(parse_surface_script(
         LOOKUP + 'with classification via fink\nconfirm by 1 via fink where classification.best.class = "SN candidate"\n'
     )).workflow
-    assert [step.op for step in workflow.steps] == ["lookup", "get_classification", "confirm"]
-    assert workflow.steps[2].predicate is not None
+    assert [step.op for step in workflow.steps] == ["population", "get_classification", "confirm"]
+    assert workflow.steps[2].condition is not None
 
 
 @pytest.mark.parametrize("clause", [
@@ -193,7 +193,7 @@ def test_missing_discovery_summary_field_has_a_batched_completion_route(graph):
               "where summary.detection_count >= 5\n")
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    assert [step.op for step in validation.compilation.workflow.steps] == ["cone_search", "get_summary", "filter"]
+    assert [step.op for step in validation.compilation.workflow.steps] == ["population", "get_summary"]
     assert [plan.endpoint for plan in validation.plan.steps[1].endpoint_plans] == ["objects"]
 
 
@@ -211,11 +211,11 @@ def test_cross_broker_cone_condition_runs_after_its_classification_retrieval(gra
     assert validation.is_runnable, validation.lowering_error
     assert executor.calls == []
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert [step.op for step in result.workflow.steps] == ["cone_search", "get_classification", "filter"]
-    assert result.workflow.steps[0].predicate is None
-    assert result.workflow.steps[-1].predicate is not None
+    assert [step.op for step in result.workflow.steps] == ["population", "get_classification"]
+    assert result.workflow.steps[0].condition is None
+    assert result.workflow.steps[-1].condition is not None
     assert identities(result.result.steps[0].portfolios) == {("ztf", A), ("ztf", B)}
-    assert identities(result.result.steps[1].portfolios) == {("ztf", A), ("ztf", B)}
+    assert identities(result.result.steps[1].portfolios) == identities(result.portfolios)
     assert identities(result.portfolios) == {("ztf", A)}
     assert [name for _, name, _ in executor.calls] == ["query_objects", "objects"]
     assert executor.calls[-1][2] == {"objectId": f"{A},{B}"}
@@ -241,8 +241,9 @@ def test_later_explicit_request_does_not_suppress_initial_evidence_retrieval(gra
               + "filter summary.detection_count >= 1\nwith classification from fink via fink\n")
     executor = ReplayExecutor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert [step.op for step in result.workflow.steps[:3]] == ["cone_search", "get_classification", "filter"]
-    assert identities(result.result.steps[1].portfolios) == {("ztf", A), ("ztf", B)}
+    assert [step.op for step in result.workflow.steps] == ["population", "get_classification", "get_classification"]
+    assert identities(result.result.steps[0].portfolios) == {("ztf", A), ("ztf", B)}
+    assert identities(result.result.steps[1].portfolios) == {("ztf", A)}
     assert identities(result.portfolios) == {("ztf", A)}
     assert executor.calls[1][2] == {"objectId": f"{A},{B}"}
 
@@ -270,8 +271,8 @@ def test_admitted_alerce_lsst_time_preserves_the_whole_cross_broker_condition(gr
     assert {plan.origin: plan.time_selection.time_scale for plan in validation.plan.steps[0].endpoint_plans
             if plan.time_selection is not None} == scales
     workflow = validation.compilation.workflow
-    assert workflow.steps[-1].op == "filter"
-    condition = workflow.steps[-1].predicate
+    assert workflow.steps[-1].op == "get_classification"
+    condition = workflow.steps[-1].condition
     assert condition.operator == "=" and condition.left.field_path == "best.class"
     assert condition.right.value == "SN candidate"
 

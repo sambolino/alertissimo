@@ -18,7 +18,8 @@ from alertissimo.data_layer.semantic_model import SemanticPathModel
 from alertissimo.dsl import compile_surface_fragment, parse_surface_fragment
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
 from alertissimo.orchestration.derivation import derive_portfolio
-from alertissimo.orchestration.ir import LightcurveStep, WorkflowIR
+from stored_ir_fixtures import v45_snapshot
+from alertissimo.orchestration.ir import DeriveLightcurveStep, WorkflowIR
 from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD as METHOD
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from alertissimo.orchestration.normalization import normalize_workflow_execution
@@ -62,7 +63,7 @@ def portfolio(*curves, origin='ztf'):
 
 
 def derive(source):
-    return derive_portfolio(LightcurveStep(), source, step_index=2)
+    return derive_portfolio(DeriveLightcurveStep(method="photometry_v1"), source, step_index=2)
 
 
 class Executor:
@@ -119,8 +120,8 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
     assert validation.compilation.workflow.steps[1].required_components == ()
     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
     assert len(result.portfolios) == 1
-    assert result.workflow.dsl_version == 45
-    assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+    assert result.workflow.dsl_version == 46
+    assert [s.op for s in result.workflow.steps] == ['population', 'get_lightcurve', 'lightcurve', 'prune']
     assert result.run.steps[2].state.value == 'succeeded'
     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
     assert result.staged.bindings[2].bound_calls == ()
@@ -281,7 +282,7 @@ def test_absent_array_cannot_erase_a_witness_or_close_the_pooled_count(paths, gr
 def test_version_12_run_loads_and_continues_unchanged_and_version_12_runtime_refuses_13(graph, monkeypatch):
     from alertissimo.orchestration.ir import models
     validation = validate_dsl(LOOKUP + GET, graph=graph, continue_from=None)
-    legacy = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), 'dsl_version': 12})
+    legacy = WorkflowIR.model_validate(v45_snapshot(validation.compilation.workflow, 12))
     run = plan_workflow(legacy, graph)
     assert WorkflowRun.model_validate_json(run.model_dump_json()) == run
     executor = Executor()
@@ -291,11 +292,11 @@ def test_version_12_run_loads_and_continues_unchanged_and_version_12_runtime_ref
         staged=staged, result=finalize_local_semantics(staged.normalized))
     calls = deepcopy(executor.calls)
     child = execute_dsl('filter count(lightcurve.points) >= 1', executor=executor, graph=graph, continue_from=previous)
-    assert child.workflow.dsl_version == 44 and executor.calls == calls
+    assert child.workflow.dsl_version == 46 and executor.calls == calls
     assert child.workflow.steps[:len(legacy.steps)] == legacy.steps
-    assert previous.workflow.dsl_version == 12
+    assert previous.workflow.dsl_version == 46
     addition = compile_surface_fragment(parse_surface_fragment(USING), legacy, graph=graph)
-    assert addition.workflow.dsl_version == 13 and addition.workflow.steps[:-1] == legacy.steps
+    assert addition.workflow.dsl_version == 46 and addition.workflow.steps[:-1] == legacy.steps
     current = execute_dsl(LOOKUP + GET + USING, executor=Executor(), graph=graph, continue_from=None)
     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 12)
     with pytest.raises(ValidationError, match='newer than supported version 12'):
@@ -326,7 +327,7 @@ def test_each_using_occurrence_consumes_the_material_available_at_that_point(gra
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_runnable, result.lowering_error
     assert [s.op for s in result.compilation.workflow.steps] == [
-        'lookup', 'get_lightcurve', 'lightcurve', 'get_lightcurve', 'lightcurve']
+        'population', 'get_lightcurve', 'lightcurve', 'get_lightcurve', 'lightcurve']
     assert result.plan.steps[-1].material_input_from.step_index == 3
 
 

@@ -1,6 +1,6 @@
 # Language reference
 
-An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 45. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
+An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 46. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
 
 Every program on this page is checked against the current code when the documentation is built.
 
@@ -165,7 +165,7 @@ filter every lightcurve@ztf:alerce.points.photometry.g.psf.mag < 19mag and not a
 
 [Collection expressions](dsl_collections.md) gives the full rules, including completeness and how unknown values combine.
 
-**Broker queries.** `where native "<text>"` passes a Lasair SQL condition or an ANTARES Elasticsearch query through unchanged, and `where topic "<name>"` reads a saved Lasair filter's stream. Both are described in [Monitoring, native queries and delivery](monitoring.md).
+**Broker queries.** `where native "<text>"` passes a Lasair SQL condition or an ANTARES Elasticsearch query through unchanged, and `where topic "<name>"` reads a saved Lasair filter's stream. After a retrieval, `where native via <broker> "<text>"` tests the working set through that broker, just as a following `filter native` does. See [Monitoring, native queries and delivery](monitoring.md).
 
 ## 5. Products: `with`
 
@@ -256,4 +256,4 @@ filter min(lightcurve@ztf:fink.points.photometry.g.psf.mag) < 16mag
 
 ## 10. Versions
 
-Every compiled program records the language version it was written for; the current version is 45. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning; saved workflows keep the version they were compiled with. Version 44 added the value quantifiers `any` and `every`, extended the implicit `any` from records to the elements of a record, allowed a count to combine products, added the channel-only qualifier `@*:<channel>`, removed `min` and `max`, and renamed the band parameter from `{filter}` to `{band}`. Programs that use `min`, `max` or `{filter}` are refused with a message giving the new form; saved workflows of earlier versions load unchanged.
+Every compiled program records the language version it was written for; the current version is 46. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning. Version 44 added the value quantifiers `any` and `every`, extended the implicit `any` from records to the elements of a record, allowed a count to combine products, added the channel-only qualifier `@*:<channel>`, removed `min` and `max`, and renamed the band parameter from `{filter}` to `{band}`. Programs that use `min`, `max` or `{filter}` are refused with a message giving the new form; Version 46 stores conditions on the steps that use them and represents `latest` as a step. Loading a saved workflow upgrades compatible intent to this representation.

@@ -330,7 +330,7 @@ def _assert_result(name, result, args, program_index):
                            for record in portfolio.records_of_type("classification@sherlock:lasair")):
                     raise RuntimeError("native Sherlock discovery lacks its own AGN assertion")
         if name == "discovery-filter-retrieve":
-            filter_index, = [i for i, step in enumerate(result.workflow.steps) if step.op == "filter"]
+            filter_index, = [i for i, step in enumerate(result.workflow.steps) if step.op == "get_measurement" and step.where is not None]
             if final != _identities(result.result.steps[filter_index].portfolios):
                 raise RuntimeError("final retrieval differs from Filter survivors")
         if (name in TIME_SCENARIOS or name == "lasair-ztf-sherlock") and len(final) > args.latest:

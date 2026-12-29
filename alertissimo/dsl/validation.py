@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_cone, retrieval_sources
+
 from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
 
 from enum import Enum
@@ -332,7 +334,7 @@ def extract_semantic_record_references(
 def resolve_order_reference(expression, surface, semantic_paths, *, base_workflow=None):
     """Resolve one scalar in the final material scope; never choose a broker."""
     from alertissimo.orchestration.results import ResultOrderSpec
-    from alertissimo.orchestration.ir.legacy import ConeSearchStep, GetStep, SearchStep, LookupStep
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep, EnrichStep
     from alertissimo.orchestration.ir.predicates import cone_separation_reference
 
     key = ResultOrderSpec(expression=expression)
@@ -347,8 +349,8 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
             material.update(("alertissimo", broker, origin) for origin in surface.candidates.origins
                             for broker in surface.candidates.effective_brokers)
         for step in base_workflow.steps if base_workflow is not None else ():
-            if isinstance(step, ConeSearchStep):
-                material.update(("alertissimo", source.broker, source.origin) for source in step.sources)
+            if is_cone(step):
+                material.update(("alertissimo", source.broker, source.origin) for source in retrieval_sources(step))
     for origin in surface.candidates.origins:
         if reference.semantic_type == "summary" and not cone_field:
             material.update((origin, broker, origin)
@@ -370,11 +372,11 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
                         producers = (req.source or origin,)
                     material.update((producer, broker, origin) for producer in producers)
     for step in base_workflow.steps if base_workflow is not None else ():
-        noun = ("summary" if isinstance(step, (SearchStep, LookupStep))
-                else step.op.removeprefix("get_") if isinstance(step, GetStep) else None)
+        noun = ("summary" if isinstance(step, RetrievePopulationStep)
+                else step.op.removeprefix("get_") if isinstance(step, EnrichStep) else None)
         if noun != reference.semantic_type or cone_field:
             continue
-        for source in step.sources:
+        for source in retrieval_sources(step):
             for origin in ((source.origin,) if source.origin else surface.candidates.origins):
                 material.add((getattr(step, "classifier", None) or origin, source.broker, origin))
     matches = {(producer, channel, origin) for producer, channel, origin in material
@@ -476,10 +478,10 @@ def _slash_feature_hint(expression, model, *, offset, origins, brokers, scoped_n
 def _condition_delivery(surface, base_workflow, model, graph):
     """Check declared availability before the planner proves physical routes."""
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
-    from alertissimo.orchestration.ir.legacy import (
-        ConeSearchStep,
-        GetLightcurveStep,
-        LightcurveStep,
+    from alertissimo.orchestration.ir.steps import (
+        RetrievePopulationStep,
+        RetrieveLightcurveStep,
+        DeriveLightcurveStep,
     )
     from alertissimo.orchestration.ir.predicates import ExistsPredicate
     from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
@@ -502,7 +504,7 @@ def _condition_delivery(surface, base_workflow, model, graph):
         registered = {(origin, broker) for origin, broker, _ in endpoints}
         candidates = {(origin, broker) for origin, broker in registered
                       if origin in origins and (not authored_brokers or broker in authored_brokers)}
-        pairs = candidates | {(source.origin, source.broker) for step in prefix for source in step.sources}
+        pairs = candidates | {(source.origin, source.broker) for step in prefix for source in retrieval_sources(step)}
         for clause in surface.clauses:
             if isinstance(clause, RequirementClause):
                 pairs.update((origin, req.via) for req in clause.broker_requirements() if req.via for origin in origins)
@@ -517,17 +519,17 @@ def _condition_delivery(surface, base_workflow, model, graph):
     def derived_material(stop):
         _, _, registered, candidates, _ = delivery_sources()
         clauses = surface.clauses[:stop]
-        cones = {(source.origin, source.broker) for step in prefix if isinstance(step, ConeSearchStep)
-                 for source in step.sources}
+        cones = {(source.origin, source.broker) for step in prefix if is_cone(step)
+                 for source in retrieval_sources(step)}
         if any(isinstance(clause, InsideClause) for clause in clauses):
             cones.update(candidates)
         native = set()
         lightcurves = set()
         for step in prefix:
-            if isinstance(step, GetLightcurveStep):
+            if isinstance(step, RetrieveLightcurveStep):
                 native.update((source.origin or origin, source.broker or broker)
-                              for source in step.sources for origin, broker in candidates)
-            elif isinstance(step, LightcurveStep) and step.method == LIGHTCURVE_DERIVATION_METHOD:
+                              for source in retrieval_sources(step) for origin, broker in candidates)
+            elif isinstance(step, DeriveLightcurveStep) and step.method == LIGHTCURVE_DERIVATION_METHOD:
                 lightcurves.update(native)
         for clause in clauses:
             if not isinstance(clause, RequirementClause):
@@ -828,18 +830,18 @@ def validate_surface_semantics(
     issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
     delivery = _condition_delivery(surface, base_workflow, model, graph)
 
-    from alertissimo.orchestration.ir.legacy import GetLightcurveStep, LightcurveStep
-    from alertissimo.orchestration.ir.legacy import GetStep
+    from alertissimo.orchestration.ir.steps import RetrieveLightcurveStep, DeriveLightcurveStep
+    from alertissimo.orchestration.ir.steps import EnrichStep
 
     def require_product(reference, index):
         noun = reference.semantic_type
         channel = reference.channel
         fetched = any(
-            isinstance(step, GetStep) and step.op == "get_" + noun
+            isinstance(step, EnrichStep) and step.op == "get_" + noun
             and step.evidence_for is None
             and (reference.producer is None or (getattr(step, "classifier", None)
                  or getattr(step, "catalog", None)) in (None, reference.producer))
-            and (channel is None or any(source.broker in (None, channel) for source in step.sources))
+            and (channel is None or any(source.broker in (None, channel) for source in retrieval_sources(step)))
             for step in base_workflow.steps if base_workflow
         ) if base_workflow else False
         for clause in surface.clauses[:index + 1]:
@@ -865,8 +867,8 @@ def validate_surface_semantics(
 
     native_material = set()
     for step in base_workflow.steps if base_workflow else ():
-        if isinstance(step, GetLightcurveStep):
-            native_material.update((source.origin or origin, source.broker) for source in step.sources
+        if isinstance(step, RetrieveLightcurveStep):
+            native_material.update((source.origin or origin, source.broker) for source in retrieval_sources(step)
                                    for origin in surface.candidates.origins if source.broker)
 
     for index, clause in enumerate(surface.clauses):

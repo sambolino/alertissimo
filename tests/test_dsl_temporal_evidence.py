@@ -11,6 +11,8 @@ import sqlite3
 
 import pytest
 
+from alertissimo.orchestration.ir.steps import endpoint_time_context
+
 from alertissimo.api import execute_dsl, validate_dsl
 from alertissimo.data_layer.execution import (
     ExecutionPolicy, ExecutionPolicyLimitError, RegistryEndpointExecutor, TransportResult,
@@ -164,20 +166,22 @@ def test_time_membership_precedes_classification_then_optional_latest(graph, mon
     result = execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport),
                          continue_from=None, reference_time=NOW)
     assert [step.op for step in result.workflow.steps] == [
-        "cone_search" if spatial else "semantic_search", "get_classification", "filter",
+        "population", "get_classification", *(["latest"] if latest is not None else []),
     ]
-    assert result.workflow.steps[0].time_context.mode == mode
-    assert result.workflow.steps[0].predicate is None
+    assert endpoint_time_context(result.workflow.steps[0])["mode"] == mode
+    assert result.workflow.steps[0].condition is None
     assert result.run.steps[0].time_reference == result.staged.bindings[0].reference_time == NOW
     assert set(identities(result.result.steps[0].portfolios)) == TEMPORAL[mode]
-    assert set(identities(result.result.steps[1].portfolios)) == TEMPORAL[mode]
     candidates = TEMPORAL[mode] - {IDS[0]}
+    selected = sorted(candidates, key=lambda oid: (-max(HISTORY[oid]), oid))[:latest]
+    expected_retrieved = set(selected) if latest is not None and mode == "detection" else candidates
+    assert set(identities(result.result.steps[1].portfolios)) == expected_retrieved
     if latest is None:
-        assert result.workflow.steps[0].selection is None
+        assert all(step.op != "latest" for step in result.workflow.steps)
         assert set(identities(result.portfolios)) == candidates
     else:
-        assert result.workflow.steps[0].selection.after_step == 2
-        assert identities(result.portfolios) == sorted(candidates, key=lambda oid: (-max(HISTORY[oid]), oid))[:latest]
+        assert result.workflow.steps[-1].op == "latest"
+        assert identities(result.portfolios) == selected
     fink_calls = [params for owner, _, params in transport.calls if owner == "fink"]
     walks = latest is not None and mode != "detection" and (broker == "alerce" or not spatial)
     assert (result.run.steps[0].latest_walk is not None) == walks
@@ -201,7 +205,7 @@ def test_time_membership_precedes_classification_then_optional_latest(graph, mon
                      if record.semantic_type == f"measurement@ztf:{broker}"}
             assert set(HISTORY[summary_object_identity(portfolio)[1]]) <= times
     rebuilt = normalize_workflow_execution(result.staged.execution)
-    assert identities(rebuilt.steps[2].portfolios) == identities(result.portfolios)
+    assert identities(rebuilt.steps[-1].portfolios) == identities(result.portfolios)
     assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
 
 
@@ -259,7 +263,7 @@ def test_temporal_latest_and_where_respect_each_stage(graph, monkeypatch, broker
     later = execute_dsl(later_source, graph=graph, executor=executor(monkeypatch, later_transport),
                         continue_from=None, reference_time=NOW)
     assert later.portfolios == ()
-    assert later.workflow.steps[0].selection.after_step is None
+    assert later.workflow.steps[1].op == "latest"
     assert later_transport.calls[-1][2]["objectId"] == IDS[0]
 
 

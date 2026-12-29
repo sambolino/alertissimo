@@ -199,7 +199,7 @@ family = validate_dsl(
 if not family.is_runnable:
     raise RuntimeError(f"installed-wheel enrichment validation failed: {family!r}")
 if {step.op for step in family.compilation.workflow.steps} != {
-    "lookup", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
+    "population", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
 }:
     raise RuntimeError("installed-wheel enrichment expansion lost supported concrete retrievals")
 plan_workflow(family.compilation.workflow, graph)
@@ -210,7 +210,8 @@ taxon = validate_dsl(
 )
 if not taxon.is_runnable:
     raise RuntimeError(f"installed-wheel taxon discovery failed: {taxon!r}")
-if [step.op for step in taxon.compilation.workflow.steps] != ["semantic_search", "get_classification", "filter"]:
+if ([step.op for step in taxon.compilation.workflow.steps] != ["population", "get_classification"]
+    or taxon.compilation.workflow.steps[-1].where is None):
     raise RuntimeError("installed-wheel taxon discovery lost shared evidence/local verification")
 taxon_run = plan_workflow(taxon.compilation.workflow, graph)
 if len(taxon_run.steps[0].endpoint_plans) != 5:

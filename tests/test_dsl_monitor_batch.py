@@ -129,11 +129,11 @@ def test_structured_authored_window_intersects_the_batch_window(graph, clock, tm
     with closing(api.monitor_dsl(source, state_path=tmp_path / "windows.json", graph=graph, executor=executor,
                                  availability_path=unmeasured)) as runner:
         batch = next(runner)
-    actual = batch.results[0].workflow.steps[0].time_context
-    assert actual.mode == "last"
+    actual = batch.results[0].workflow.steps[0].interval
+    assert actual.subject.element == "last"
     overlap = timedelta(seconds=executor.policy.monitor_default_delay_seconds)
-    assert actual.start_time == NOW - timedelta(minutes=5) - overlap and actual.end_time == NOW
-    assert executor.calls[0][-1]["lastmjd"] == pytest.approx([mjd(actual.start_time), mjd(actual.end_time)])
+    assert actual.start.anchor.at == NOW - timedelta(minutes=5) - overlap and actual.end.anchor.at == NOW
+    assert executor.calls[0][-1]["lastmjd"] == pytest.approx([mjd(actual.start.anchor.at), mjd(actual.end.anchor.at)])
 
 
 @pytest.mark.parametrize("from_fragment", [False, True])

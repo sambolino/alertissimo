@@ -25,7 +25,8 @@ def test_validate_dsl_runs_real_static_pipeline_without_provider_execution():
     assert validation.capabilities is not None
     assert validation.compilation is not None
     assert [step.op for step in validation.compilation.workflow.steps] == [
-        "cone_search",
+        "population",
+        "latest",
         "get_lightcurve",
     ]
     assert validation.compilation.workflow.name == "UI validation"
@@ -54,7 +55,7 @@ def test_validate_dsl_accepts_object_lookup_as_a_fresh_program():
     assert validation.is_runnable
     assert validation.compilation is not None
     lookup = validation.compilation.workflow.steps[0]
-    assert lookup.op == "lookup"
+    assert lookup.op == "population"
     assert lookup.target.kind == "object"
     assert lookup.target.ids == ["ZTF20aafqubg"]
 
@@ -157,6 +158,7 @@ def test_public_facade_live_script_static_contract_is_offline():
 
     assert validation.compilation is not None
     assert [step.op for step in validation.compilation.workflow.steps] == [
-        "cone_search",
+        "population",
+        "latest",
         "get_lightcurve",
     ]

@@ -1,21 +1,9 @@
 import pytest
+from pydantic import ValidationError
 
-from alertissimo.orchestration.ir import MatchStep
-from alertissimo.orchestration.matching import UnsupportedMatchError, match_step_portfolios
-from alertissimo.orchestration.normalization import StepPortfolioResult
+from stored_ir_fixtures import stored_match
 
 
-def test_positional_match_does_not_reuse_temporal_within_keyword():
-    step = MatchStep(
-        params={
-            "candidate_origins": ["lsst", "ztf"],
-            "predicate": "position within 1arcsec",
-        }
-    )
-
-    with pytest.raises(UnsupportedMatchError, match="position inside <angle>"):
-        match_step_portfolios(
-            step,
-            StepPortfolioResult(step_index=0, executions=()),
-            step_index=1,
-        )
+def test_stored_positional_match_does_not_accept_temporal_within_keyword():
+    with pytest.raises(ValidationError, match="without a positive positional radius"):
+        stored_match(predicate="position within 1arcsec")

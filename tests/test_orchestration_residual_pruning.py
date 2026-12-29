@@ -11,7 +11,9 @@ from alertissimo.data_layer.representations import (
     Portfolio,
     SemanticRecord,
 )
-from alertissimo.orchestration.ir import SemanticSearchStep, WorkflowIR
+from alertissimo.orchestration.ir import Source, WorkflowIR
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.ir.predicates import (
     ComparisonPredicate,
     PredicateLiteral,
@@ -72,7 +74,7 @@ def _result(
     plans: tuple[EndpointPlan, ...],
     executions: tuple[ExecutionResult, ...],
 ) -> WorkflowExecutionResult:
-    workflow = WorkflowIR(steps=[SemanticSearchStep(semantic_type="summary")])
+    workflow = WorkflowIR(steps=[SemanticSearchStep(semantic_type="summary", sources=[Source(broker="test", origin="ztf")])])
     run = WorkflowRun(
         workflow=workflow,
         steps=(

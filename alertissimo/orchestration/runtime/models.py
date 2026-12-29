@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_search, retrieval_sources
+
 from enum import StrEnum
 import math
 from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
 
-from alertissimo.orchestration.ir.models import CLAUSE_CONDITION_VERSION, WorkflowIR
-from alertissimo.orchestration.ir.legacy import (
+from alertissimo.orchestration.ir.models import IR_OPERATIONS_VERSION, WorkflowIR
+from alertissimo.orchestration.ir.steps import (
     ConfirmStep,
-    FilterStep,
-    GetStep,
-    LookupStep,
+    PruneStep,
+    EnrichStep,
+    RetrievePopulationStep,
     MatchStep,
-    SearchStep,
     Step,
 )
 from alertissimo.orchestration.ir.predicates import Predicate
@@ -154,6 +155,7 @@ class EndpointPlan(RuntimeModel):
     # Clock of mapped recency; only comparison keys convert, never raw fields.
     recency_time_scale: Literal["utc", "tai"] = "utc"
     request_params: dict[str, Any] = Field(default_factory=dict)
+    native_filter_text: str | None = None
     # None retains legacy endpoint-role binding. A recipe supplies an authoritative
     # map from physical parameters to IR paths, named operands, or a runtime role.
     parameter_sources: dict[
@@ -170,6 +172,8 @@ class EndpointPlan(RuntimeModel):
         data = handler(self)
         if not self.discovery_evidence_from:
             data.pop("discovery_evidence_from", None)
+        if self.native_filter_text is None:
+            data.pop("native_filter_text", None)
         if self.recency_time_scale == "utc":
             data.pop("recency_time_scale", None)
         return data
@@ -369,45 +373,19 @@ class WorkflowRun(RuntimeModel):
         # their existing scientific/lifecycle equality without persisting costs.
         return self.workflow == other.workflow and self.steps == other.steps
 
+    @model_validator(mode="before")
+    @classmethod
+    def load_stored_run(cls, value):
+        if isinstance(value, dict) and isinstance(value.get("workflow"), dict):
+            version = value["workflow"].get("dsl_version", 1)
+            if type(version) is int and 1 <= version < IR_OPERATIONS_VERSION:
+                from alertissimo.orchestration.ir.migration import migrate_run
+
+                return migrate_run(value)
+        return value
+
     @model_validator(mode="after")
     def validate_step_alignment(self) -> "WorkflowRun":
-        # Full workflow validation belongs here: compiler material proofs may
-        # inspect a temporary IR prefix before its initial Filter is emitted.
-        for owner, step in enumerate(self.workflow.steps):
-            if not isinstance(step, (SearchStep, LookupStep)) or step.selection is None:
-                continue
-            boundary = step.selection.after_step
-            if boundary is None:
-                continue
-            if not owner < boundary < len(self.workflow.steps):
-                raise ValueError("latest after_step must reference a later existing initial Filter")
-            selected_at = self.workflow.steps[boundary]
-            if self.workflow.dsl_version >= CLAUSE_CONDITION_VERSION:
-                if not isinstance(selected_at, (FilterStep, ConfirmStep)):
-                    raise ValueError("latest after_step must reference a selection stage")
-                if any(isinstance(item, (SearchStep, LookupStep))
-                       or isinstance(item, (GetStep, ConfirmStep)) and item.target is not None
-                       for item in self.workflow.steps[owner + 1:boundary + 1]):
-                    raise ValueError("latest after_step must stay within its candidate population")
-                continue
-            if isinstance(selected_at, ConfirmStep):
-                initial_filter_seen = confirmation_seen = False
-                for item in self.workflow.steps[owner + 1:boundary + 1]:
-                    if isinstance(item, GetStep) and item.target is None:
-                        continue
-                    if isinstance(item, FilterStep) and item.predicate is not None and not initial_filter_seen and not confirmation_seen:
-                        initial_filter_seen = True
-                        continue
-                    if isinstance(item, ConfirmStep) and item.target is None:
-                        confirmation_seen = True
-                        continue
-                    raise ValueError("latest after_step Confirm may cross only initial evidence and confirmation")
-                continue
-            if not isinstance(selected_at, FilterStep) or selected_at.predicate is None:
-                raise ValueError("latest after_step must reference an initial Filter with a predicate")
-            if any(not isinstance(item, GetStep) or item.target is not None
-                   for item in self.workflow.steps[owner + 1:boundary]):
-                raise ValueError("latest after_step may cross only targetless evidence Gets")
         expected = list(range(len(self.workflow.steps)))
         actual = [step.step_index for step in self.steps]
         if actual != expected:
@@ -417,15 +395,15 @@ class WorkflowRun(RuntimeModel):
             )
         for step_run in self.steps:
             step = self.workflow.steps[step_run.step_index]
-            if isinstance(step, MatchStep) and step.sources and step_run.endpoint_plans and self.workflow.dsl_version < 12:
+            if isinstance(step, MatchStep) and retrieval_sources(step) and step_run.endpoint_plans and self.workflow.dsl_version < 12:
                 raise ValueError("external counterpart acquisition requires version 12; recompile from its DSL text")
-            if isinstance(step, MatchStep) and step.sources and step_run.endpoint_plans:
+            if isinstance(step, MatchStep) and retrieval_sources(step) and step_run.endpoint_plans:
                 from alertissimo.orchestration.matching.match import _position_match_contract
                 _position_match_contract(step)
                 if step_run.candidate_input_from is None or step_run.material_input_from is not None:
                     raise ValueError("external Match requires one candidate/material input on its StepRun")
                 for plan in step_run.endpoint_plans:
-                    source = step.sources[0]
+                    source = retrieval_sources(step)[0]
                     if (plan.broker, plan.origin) != (source.broker, source.origin):
                         raise ValueError("counterpart endpoint plans must belong to the declared source pair")
                     if plan.execution_reuse_from is not None or plan.discovery_evidence_from:
@@ -459,7 +437,7 @@ class WorkflowRun(RuntimeModel):
                     if evidence.step_index >= step_run.step_index:
                         raise ValueError("discovery evidence must reference an earlier Step")
                     owner = self.steps[evidence.step_index]
-                    if not isinstance(self.workflow.steps[evidence.step_index], SearchStep):
+                    if not is_search(self.workflow.steps[evidence.step_index]):
                         raise ValueError("discovery evidence must reference a discovery Search")
                     if evidence.plan_index >= len(owner.endpoint_plans):
                         raise ValueError("discovery evidence references unknown endpoint plan")

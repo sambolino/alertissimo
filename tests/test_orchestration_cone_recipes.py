@@ -12,7 +12,11 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.transforms import request as request_transforms
 from alertissimo.orchestration.binding import bind_endpoint
-from alertissimo.orchestration.ir import ConeSearchStep, Source, TimeContext, WorkflowIR
+from pydantic import ValidationError
+from alertissimo.orchestration.ir import Source, WorkflowIR
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.planner import (
     PlanningAmbiguityError, PlanningDeferredError, UnsupportedStepError,
     plan_step, plan_workflow,
@@ -124,16 +128,15 @@ def test_equal_recipes_stay_ambiguous_even_with_the_same_endpoint(tmp_path):
     {"magnitude_limit": 20}, {"time_context": TimeContext(window=timedelta(days=1))},
     {"criteria": {"untranslated": True}},
 ])
-def test_untranslated_optional_cone_inputs_are_deferred(kwargs):
-    with pytest.raises(PlanningDeferredError, match="no declared translation"):
-        plan_step(cone(**kwargs), build_capability_graph())
+def test_unsupported_stored_cone_inputs_are_refused(kwargs):
+    with pytest.raises(ValidationError, match="magnitude_limit|relative time|criteria"):
+        cone(**kwargs)
 
 
 def test_record_mismatch_and_unconstrained_ambiguity_are_preserved():
     graph = build_capability_graph()
-    missing = cone().model_copy(update={"semantic_type": "spectrum"})
-    with pytest.raises(UnsupportedStepError):
-        plan_step(missing, graph)
+    with pytest.raises(ValidationError, match="semantic_type other than summary"):
+        ConeSearchStep(semantic_type="spectrum", ra=1, dec=2, radius=3)
     with pytest.raises(PlanningAmbiguityError):
         plan_step(cone().model_copy(update={"sources": []}), graph)
     legacy = replace(graph, recipe_capabilities=())

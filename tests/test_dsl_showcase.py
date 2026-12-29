@@ -157,7 +157,7 @@ def test_showcase_status_agrees_with_offline_execution(case, graph):
     if case.name == '15-limit-predecessor-unknown':
         # Prove this is unknown, not false, using the actual unfiltered fixture view.
         portfolio, = result.result.steps[-2].portfolios
-        assert evaluate_portfolio_predicate_truth(portfolio, result.workflow.steps[-1].predicate, graph=graph) is None
+        assert evaluate_portfolio_predicate_truth(portfolio, result.workflow.steps[-1].condition, graph=graph) is None
     if case.name == '20-multi-key-result-view':
         assert len(result.view.order_by) == 2
         assert [summary_object_identity(p)[1] for p in apply_result_view(result.portfolios, result.view)] == [

@@ -473,7 +473,7 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
     from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     from alertissimo.orchestration.binding import bind_endpoint_calls
-    from alertissimo.orchestration.ir import GetClassificationStep, Source, TargetSelector
+    from alertissimo.orchestration.ir import RetrieveClassificationStep, Source, TargetSelector
     from alertissimo.orchestration.planner import plan_step
 
     broker, origin = policy["broker"], policy["origin"]
@@ -500,7 +500,7 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
             # Transport exceptions may embed headers/tokens or response bodies.
             failures.append("listing unavailable or malformed")
     for object_id in policy["audit"]["probes"]:
-        step = GetClassificationStep(sources=[Source(broker=broker, origin=origin)],
+        step = RetrieveClassificationStep(sources=[Source(broker=broker, origin=origin)],
                                      target=TargetSelector(ids=[object_id], kind="object"))
         try:
             plans = plan_step(step, graph)
@@ -520,9 +520,9 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
             except Exception:
                 failures.append(f"{object_id}/{plan.endpoint}: request or extraction failed")
     if broker == "lasair":
-        from alertissimo.orchestration.ir import GetCrossmatchStep
+        from alertissimo.orchestration.ir import RetrieveCrossmatchStep
         for object_id in policy["audit"]["probes"]:
-            step = GetCrossmatchStep(sources=[Source(broker=broker, origin=origin)],
+            step = RetrieveCrossmatchStep(sources=[Source(broker=broker, origin=origin)],
                                     target=TargetSelector(ids=[object_id], kind="object"))
             try:
                 for plan in plan_step(step, graph):

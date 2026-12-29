@@ -2,30 +2,31 @@
 
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.ir import (
-    ColorColorStep,
-    ColorMagnitudeStep,
-    ConeSearchStep,
-    GetLightcurveStep,
-    SearchSelection,
+    DeriveColorColorStep,
+    DeriveColorMagnitudeStep,
+    RetrieveLightcurveStep,
     Source,
     TargetSelector,
     WorkflowIR,
 )
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from stored_ir_fixtures import stored_selection as SearchSelection
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.planner import plan_workflow
 
 
 def test_direct_get_then_consecutive_derivations_chain_material_ownership():
     workflow = WorkflowIR(
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=["ZTF18abbuksn"], kind="object"),
                 sources=[Source(broker="fink", origin="ztf")],
             ),
-            ColorMagnitudeStep(
+            DeriveColorMagnitudeStep(method="color_magnitude",
                 color="g-r",
                 magnitude_field="photometry.r.psf.mag",
             ),
-            ColorColorStep(color_x="g-r", color_y="r-i"),
+            DeriveColorColorStep(method="color_color", color_x="g-r", color_y="r-i"),
         ]
     )
 
@@ -52,14 +53,14 @@ def test_derive_advances_material_but_not_candidate_binding_owner():
                 selection=SearchSelection(latest=1),
                 sources=[Source(broker="alerce", origin="ztf")],
             ),
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 sources=[Source(broker="fink", origin="ztf")],
             ),
-            ColorMagnitudeStep(
+            DeriveColorMagnitudeStep(method="color_magnitude",
                 color="g-r",
                 magnitude_field="photometry.r.psf.mag",
             ),
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 sources=[Source(broker="lasair", origin="ztf")],
             ),
         ]

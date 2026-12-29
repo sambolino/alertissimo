@@ -55,13 +55,13 @@ def test_public_json_exports_only_final_semantic_portfolios_as_primary_result():
 
 
 def test_v46_definition_load_does_not_reindex_the_public_receipt():
-    from alertissimo.orchestration.ir import LookupStep, SearchSelection, TargetSelector, WorkflowIR, WorkflowIRV46
+    from alertissimo.orchestration.ir import WorkflowIR, WorkflowIRV46
     from alertissimo.orchestration.runtime.models import WorkflowRun
 
-    workflow = WorkflowIR(steps=[LookupStep(
-        target=TargetSelector(ids=["ZTF1"], kind="object"),
-        selection=SearchSelection(latest=1),
-    )])
+    workflow = WorkflowIR.model_validate({"dsl_version": 45, "steps": [{
+        "op": "lookup", "target": {"ids": ["ZTF1"], "kind": "object"},
+        "selection": {"latest": 1},
+    }]})
     run = WorkflowRun.from_workflow(workflow)
     result = DSLExecutionResult(
         source="object ZTF1 latest 1",
@@ -74,5 +74,5 @@ def test_v46_definition_load_does_not_reindex_the_public_receipt():
     upgraded = WorkflowIRV46.model_validate(result.to_dict()["workflow"])
     assert [step.op for step in upgraded.steps] == ["population", "latest"]
     assert result.to_json() == before
-    assert result.to_dict()["workflow"]["dsl_version"] == 45
-    assert [step["step_index"] for step in result.to_dict()["run"]["steps"]] == [0]
+    assert result.to_dict()["workflow"]["dsl_version"] == 46
+    assert [step["step_index"] for step in result.to_dict()["run"]["steps"]] == [0, 1]

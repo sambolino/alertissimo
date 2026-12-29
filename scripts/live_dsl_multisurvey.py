@@ -133,8 +133,8 @@ def main() -> int:
     print("=== PRE-LIVE INVARIANTS ===")
     if len(workflow.steps) != 1:
         raise RuntimeError(f"expected 1 semantic Step, got {len(workflow.steps)}")
-    if workflow.steps[0].op != "cone_search":
-        raise RuntimeError(f"expected cone_search, got {workflow.steps[0].op}")
+    if workflow.steps[0].op != "population":
+        raise RuntimeError(f"expected population, got {workflow.steps[0].op}")
 
     expected_plans = {
         ("alerce", "lsst", "query_objects"),

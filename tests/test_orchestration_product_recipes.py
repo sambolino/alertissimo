@@ -23,8 +23,9 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
 from alertissimo.orchestration.binding import bind_endpoint_calls
+from stored_ir_fixtures import identity_prune
 from alertissimo.orchestration.ir import (
-    FilterStep, GetCutoutStep, GetDataProductStep, LookupStep, Source, TargetSelector, WorkflowIR,
+    RetrieveCutoutStep, RetrieveDataProductStep, RetrievePopulationStep, Source, TargetSelector, WorkflowIR,
 )
 from alertissimo.orchestration.planner import PlanningDeferredError, UnsupportedStepError, plan_step, plan_workflow
 from alertissimo.orchestration.normalization import normalize_workflow_execution
@@ -37,7 +38,7 @@ def graph():
     return build_capability_graph()
 
 
-def product(step_type=GetCutoutStep, broker="fink", origin="ztf", kind="object", ids=("1", "2"), **inputs):
+def product(step_type=RetrieveCutoutStep, broker="fink", origin="ztf", kind="object", ids=("1", "2"), **inputs):
     return step_type(
         target=TargetSelector(ids=list(ids), kind=kind) if ids is not None else None,
         sources=[Source(broker=broker, origin=origin)], **inputs,
@@ -57,7 +58,7 @@ def edit_yaml(path, update):
     path.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
 
 
-@pytest.mark.parametrize("step_type", [GetCutoutStep, GetDataProductStep])
+@pytest.mark.parametrize("step_type", [RetrieveCutoutStep, RetrieveDataProductStep])
 def test_fink_lsst_explicit_alert_product_still_requires_ownership_evidence(graph, step_type):
     step = product(step_type, "fink", "lsst", "alert")
     result = validate_step_capabilities(step, graph)
@@ -67,7 +68,7 @@ def test_fink_lsst_explicit_alert_product_still_requires_ownership_evidence(grap
         plan_step(step, graph)
 
 
-@pytest.mark.parametrize("step_type", [GetCutoutStep, GetDataProductStep])
+@pytest.mark.parametrize("step_type", [RetrieveCutoutStep, RetrieveDataProductStep])
 def test_lsst_object_and_implicit_candidate_ids_use_the_object_recipe(graph, step_type):
     for ids in (("1",), None):
         plan, = plan_step(product(step_type, origin="lsst", ids=ids), graph)
@@ -76,7 +77,7 @@ def test_lsst_object_and_implicit_candidate_ids_use_the_object_recipe(graph, ste
         plan_step(product(step_type, origin="lsst", kind=None), graph)
 
 
-@pytest.mark.parametrize("step_type", [GetCutoutStep, GetDataProductStep])
+@pytest.mark.parametrize("step_type", [RetrieveCutoutStep, RetrieveDataProductStep])
 def test_object_product_recipes_do_not_accept_alert_ids(graph, step_type):
     with pytest.raises(UnsupportedStepError, match="target kind 'alert'"):
         plan_step(product(step_type, kind="alert"), graph)
@@ -151,7 +152,7 @@ def json_product_provider(tmp_path):
     return root, destination
 
 
-@pytest.mark.parametrize("step_type", [GetCutoutStep, GetDataProductStep])
+@pytest.mark.parametrize("step_type", [RetrieveCutoutStep, RetrieveDataProductStep])
 def test_verified_json_product_uses_existing_fanout_and_normalization(tmp_path, step_type):
     root, _ = json_product_provider(tmp_path)
     step = product(step_type)
@@ -188,8 +189,8 @@ def test_declared_json_type_does_not_override_unverified_response_modes(tmp_path
 
 
 @pytest.mark.parametrize("step_type,inputs", [
-    (GetCutoutStep, {"format": "FITS"}), (GetCutoutStep, {"size": 3.0}),
-    (GetDataProductStep, {"product_type": "cutout"}),
+    (RetrieveCutoutStep, {"format": "FITS"}), (RetrieveCutoutStep, {"size": 3.0}),
+    (RetrieveDataProductStep, {"product_type": "cutout"}),
 ])
 def test_unverified_product_selectors_are_not_silently_ignored(tmp_path, step_type, inputs):
     root, _ = json_product_provider(tmp_path)
@@ -201,8 +202,8 @@ def test_recipe_target_assignment_preserves_cutout_candidate_flow(tmp_path):
     root, _ = json_product_provider(tmp_path)
     get = product(ids=None)
     workflow = WorkflowIR(steps=[
-        LookupStep(target=TargetSelector(ids=["1", "2"], kind="object"), sources=get.sources),
-        FilterStep(criteria={}), get,
+        RetrievePopulationStep(target=TargetSelector(ids=["1", "2"], kind="object"), sources=get.sources),
+        identity_prune(), get,
     ])
     run = plan_workflow(workflow, build_capability_graph(root))
     assert WorkflowRun.model_validate_json(run.model_dump_json()) == run

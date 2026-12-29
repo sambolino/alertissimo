@@ -164,14 +164,16 @@ def _keys(value: dict, allowed: set[str], required: set[str], where: str) -> Non
 
 def _step_models() -> dict[str, type[BaseModel]]:
     # Lazy: registries without recipes retain their current import footprint.
-    from alertissimo.orchestration.ir.legacy import StepUnion
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep, StepUnion
 
     union = get_args(StepUnion)[0]
-    return {
+    models = {
         op: model
         for model in get_args(union)
         for op in get_args(model.model_fields["op"].annotation)
     }
+    models.update(dict.fromkeys(("lookup", "semantic_search", "cone_search", "sql_query"), RetrievePopulationStep))
+    return models
 
 
 def _model_types(annotation: Any) -> tuple[type[BaseModel], ...]:
@@ -198,6 +200,10 @@ def _step_source(value: str, model: type[BaseModel], where: str) -> StepValueSou
     path = tuple(relative.split("."))
     if prefix != "step" or not separator or any(not part.isidentifier() for part in path):
         raise RecipeRegistryError(f"{where}: expected a direct step field path")
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep
+    # Registry input roles for population acquisition are projections of where.
+    if model is RetrievePopulationStep and path in {("ra",), ("dec",), ("radius",), ("time_context",), ("query",), ("selection", "latest")}:
+        return StepValueSource(path)
     current = model
     for index, part in enumerate(path):
         field = current.model_fields.get(part)
@@ -598,7 +604,6 @@ def _latest_selections(
     *, broker: str, origin: str, defaults: Mapping[str, Any],
     predicates: tuple[RequestConstraintCapability, ...],
 ) -> tuple[LatestSelectionCapability, ...]:
-    from alertissimo.orchestration.ir.legacy import SearchSelection
     from .capability_graph import canonical_semantic_path
 
     compiled = []
@@ -608,8 +613,6 @@ def _latest_selections(
             raise RecipeRegistryError(f"{where}: unknown endpoint")
         selectors = _mapping(raw_selectors, where)
         _keys(selectors, {"latest"}, {"latest"}, where)
-        if "latest" not in SearchSelection.model_fields:
-            raise RecipeRegistryError(f"{where}: latest is not an IR selector")
         latest = _mapping(selectors["latest"], where)
         _keys(latest, {"path", "params", "order", "time_scale"}, {"path", "params"}, where)
         if "order" in latest and latest["order"] != "newest_first":
@@ -984,7 +987,6 @@ def load_provider_capabilities(
         ):
             raise RecipeRegistryError("selection parameters conflict with predicate bindings")
         models = _step_models()
-        from alertissimo.orchestration.ir.legacy import SearchStep
         compiled = []
         for op, alternatives in sorted(recipes.items()):
             if op not in models:
@@ -996,7 +998,7 @@ def load_provider_capabilities(
                 recipe = _mapping(raw_recipe, where)
                 targeted = op in {"lookup", "get_cutout", "get_data_product", "get_summary"}
                 required_keys = {"calls", "target_kind"} if targeted else {"calls"}
-                keys = required_keys | ({"time_selection", "latest_selection"} if issubclass(models[op], SearchStep) else set())
+                keys = required_keys | ({"time_selection", "latest_selection"} if op in {"cone_search", "semantic_search", "sql_query"} else set())
                 _keys(recipe, keys, required_keys, where)
                 raw_temporal = _mapping(recipe["time_selection"], where) if "time_selection" in recipe else {}
                 target_kind = None
@@ -1059,7 +1061,7 @@ def load_provider_capabilities(
                         raise RecipeRegistryError(f"{call_where}: only one candidate owner is supported")
                     if required and any(not calls[owner].required for owner in dependencies):
                         raise RecipeRegistryError(f"{call_where}: required call depends on an optional call")
-                    if index == 0 and issubclass(models[op], SearchStep):
+                    if index == 0 and op in {"cone_search", "semantic_search", "sql_query"}:
                         bounds = set()
                         padded = False
                         for assignment in assignments:
@@ -1087,7 +1089,7 @@ def load_provider_capabilities(
                             raise RecipeRegistryError(f"{call_where}: discovery time_context must encode both start and end")
                     call_bindings = tuple(
                         item for item in predicates if item.endpoint == endpoint
-                    ) if index == 0 and required and issubclass(models[op], SearchStep) else ()
+                    ) if index == 0 and required and op in {"cone_search", "semantic_search", "sql_query"} else ()
                     sql_join = None
                     if "sql_join" in call:
                         join = _mapping(call["sql_join"], call_where)
@@ -1164,7 +1166,7 @@ def load_provider_capabilities(
                             raise RecipeRegistryError(f"{call_where}: SQL discovery requires automatic limit/offset pagination")
                     latest_selection = next((
                         item for item in selections if item.endpoint == endpoint
-                    ), None) if index == 0 and required and issubclass(models[op], SearchStep) else None
+                    ), None) if index == 0 and required and op in {"cone_search", "semantic_search", "sql_query"} else None
                     if latest_selection is not None and any(
                         item.parameter in params for item in latest_selection.params
                     ):

@@ -12,7 +12,8 @@ from alertissimo.dsl import (
     compile_surface_to_ir, lower_surface, parse_surface_fragment, parse_surface_script,
     validate_surface_capabilities, validate_surface_fragment_capabilities,
 )
-from alertissimo.orchestration.ir import FilterStep, LookupStep, SearchSelection, TargetSelector, WorkflowIR
+from alertissimo.orchestration.ir import PruneStep, RetrievePopulationStep, TargetSelector, WorkflowIR
+from alertissimo.orchestration.ir import RecencyStep
 from alertissimo.orchestration.planner import plan_workflow
 from alertissimo.orchestration.runtime import EndpointPlanRef
 from alertissimo.orchestration.validation import classification_material_capabilities, validate_step_capabilities
@@ -62,8 +63,8 @@ def test_fresh_classification_matches_lowered_get(graph, source, status):
 def test_qualified_discovery_material_preserves_emitted_retrieval(graph, clauses):
     surface = parse_surface_script("objects from lsst via alerce\n" + clauses)
     workflow = compile_surface_to_ir(surface, graph=graph)
-    owner, consumer, condition = workflow.steps
-    assert condition.op == "filter"
+    owner, consumer = workflow.steps
+    assert consumer.where is not None
     material, = classification_material_capabilities(consumer, (owner,), graph)
     report = validate_surface_capabilities(surface, graph=graph)
     check = classification_check(report)
@@ -84,13 +85,13 @@ def test_later_explicit_requirement_keeps_the_intervening_filter(graph):
         "with classification from lc_classifier\n"
     )
     workflow = compile_surface_to_ir(surface, graph=graph)
-    assert [step.op for step in workflow.steps] == ["semantic_search", "filter", "get_classification"]
+    assert [step.op for step in workflow.steps] == ["population", "get_classification"]
     check = classification_check(validate_surface_capabilities(surface, graph=graph))
     assert check.status is SurfaceCapabilityStatus.SUPPORTED
     plan, = plan_workflow(workflow, graph).steps[-1].endpoint_plans
     assert plan.endpoint == "query_probabilities"
     assert plan.execution_reuse_from is None
-    assert plan.candidate_input_from.step_index == 1
+    assert plan.candidate_input_from.step_index == 0
 
 
 def test_a_later_lowering_failure_does_not_erase_earlier_discovery_proof(graph):
@@ -162,11 +163,11 @@ def test_continuation_uses_actual_base_workflow(graph, barrier):
     base = discovery_base(graph)
     owner = base.steps[0]
     if barrier == "filter":
-        base = WorkflowIR(steps=[owner, FilterStep(predicate=owner.predicate)])
+        base = WorkflowIR(steps=[owner, PruneStep(where=owner.condition)])
     elif barrier == "selection":
-        base = WorkflowIR(steps=[owner.model_copy(update={"selection": SearchSelection(latest=1)})])
+        base = WorkflowIR(steps=[owner, RecencyStep(count=1)])
     elif barrier == "lookup":
-        base = WorkflowIR(steps=[LookupStep(target=TargetSelector(ids=["1"], kind="object"), sources=owner.sources)])
+        base = WorkflowIR(steps=[RetrievePopulationStep(target=TargetSelector(ids=["1"], kind="object"), sources=owner.sources)])
     fragment = parse_surface_fragment("with classification from lc_classifier\n")
     check = classification_check(validate_surface_fragment_capabilities(fragment, base, graph=graph))
     assert check.status is SurfaceCapabilityStatus.SUPPORTED
@@ -177,7 +178,7 @@ def test_continuation_uses_actual_base_workflow(graph, barrier):
         assert classification_material_capabilities(
             compilation.workflow.steps[-1], tuple(compilation.workflow.steps[:-1]), graph,
         ) == ()
-        assert compilation.workflow.steps[0].selection.latest == 1
+        assert compilation.workflow.steps[1].count == 1
     run = plan_workflow(compilation.workflow, graph)
     if barrier is None:
         assert run.steps[1].endpoint_plans[0].execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=0)

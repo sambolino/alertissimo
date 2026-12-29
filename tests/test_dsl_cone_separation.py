@@ -126,13 +126,13 @@ def test_multi_broker_where_filter_order_and_continuation(graph):
                                executor=executor, continue_from=result)
     assert [summary_object_identity(item) for item in filtered.portfolios] == [("ztf", FIRST)]
     assert tuple(executor.calls) == calls
-    literal = filtered.to_dict()["workflow"]["steps"][-1]["predicate"]["right"]
+    literal = filtered.to_dict()["workflow"]["steps"][-1]["where"]["right"]
     assert literal["value"] == pytest.approx(0.5)
     assert literal["authored_literal"] == "500mas"
 
     where = api.execute_dsl(program + "\nwhere summary@alertissimo:lasair.separation.total < 0.5",
                             graph=graph, executor=executor, continue_from=None)
-    assert [step.op for step in where.workflow.steps] == ["cone_search", "filter"]
+    assert [step.op for step in where.workflow.steps] == ["population", "prune"]
     assert [summary_object_identity(item) for item in where.portfolios] == [("ztf", SECOND)]
     assert len(executor.calls) == 2 * len(calls)
 
@@ -178,4 +178,4 @@ def test_cone_where_runs_before_latest(graph):
     program = source("ztf", "alerce") + "\nwhere summary@alertissimo:alerce.separation.total < 0.5\nlatest 1"
     result = api.execute_dsl(program, graph=graph, executor=executor, continue_from=None)
     assert [summary_object_identity(item) for item in result.portfolios] == [("ztf", SECOND)]
-    assert result.workflow.steps[0].selection.after_step == 1
+    assert result.workflow.steps[-1].op == "latest"

@@ -4,6 +4,7 @@
 The workflow deliberately uses different semantic roles::
 
     ALeRCE discovery
+        -> Latest candidate
         -> Confirm existence via Fink + ALeRCE + ANTARES (2-of-3)
         -> Fink lightcurve retrieval from Confirm survivors
 
@@ -34,7 +35,7 @@ from typing import Literal
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.dsl import compile_surface_to_ir, parse_surface_script
-from alertissimo.orchestration.ir import ConfirmStep
+from alertissimo.orchestration.ir import ConfirmStep, RecencyStep
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.pipeline import execute_staged_workflow_run
@@ -101,7 +102,8 @@ def compile_and_plan(*, ra: float, dec: float, radius_arcsec: float, quorum: int
 
 def assert_plan_contract(workflow, run) -> None:
     if [step.op for step in workflow.steps] != [
-        "cone_search",
+        "population",
+        "latest",
         "confirm",
         "get_lightcurve",
     ]:
@@ -109,11 +111,15 @@ def assert_plan_contract(workflow, run) -> None:
             f"unexpected workflow operations: {[step.op for step in workflow.steps]!r}"
         )
 
-    confirm_step = workflow.steps[1]
+    _, latest_step, confirm_step, _ = workflow.steps
+    if latest_step != RecencyStep(count=1):
+        raise RuntimeError("Latest must select one candidate")
     if not isinstance(confirm_step, ConfirmStep):
-        raise RuntimeError("Step 1 is not ConfirmStep")
+        raise RuntimeError("Step 2 is not ConfirmStep")
 
-    search_run, confirm_run, downstream_run = run.steps
+    search_run, latest_run, confirm_run, downstream_run = run.steps
+    if latest_run.endpoint_plans or latest_run.material_input_from != MaterialInputRef(step_index=0):
+        raise RuntimeError("Latest must rank the population locally")
     if search_run.endpoint_plans[0].candidate_input_from is not None:
         raise RuntimeError("Search physical plan unexpectedly has candidate input")
 
@@ -122,7 +128,7 @@ def assert_plan_contract(workflow, run) -> None:
             "Confirm StepRun must not overload candidate_input_from; physical candidate "
             "binding belongs on its EndpointPlans"
         )
-    if confirm_run.material_input_from != MaterialInputRef(step_index=0):
+    if confirm_run.material_input_from != MaterialInputRef(step_index=1):
         raise RuntimeError(
             f"Confirm material input mismatch: {confirm_run.material_input_from!r}"
         )
@@ -138,19 +144,19 @@ def assert_plan_contract(workflow, run) -> None:
             f"got {actual_brokers!r}"
         )
     for plan in confirm_run.endpoint_plans:
-        if plan.candidate_input_from != CandidateInputRef(step_index=0):
+        if plan.candidate_input_from != CandidateInputRef(step_index=1):
             raise RuntimeError(
                 f"Confirm physical plan {plan.broker}/{plan.origin}/{plan.endpoint} "
-                f"does not bind Search candidates: {plan.candidate_input_from!r}"
+                f"does not bind the latest candidate: {plan.candidate_input_from!r}"
             )
 
     if downstream_run.endpoint_plans[0].candidate_input_from != CandidateInputRef(
-        step_index=1
+        step_index=2
     ):
         raise RuntimeError(
             "downstream physical plan does not bind Confirm survivors"
         )
-    if downstream_run.material_input_from != MaterialInputRef(step_index=1):
+    if downstream_run.material_input_from != MaterialInputRef(step_index=2):
         raise RuntimeError("downstream Step does not inherit Confirm semantic material")
 
 
@@ -199,12 +205,11 @@ def _attesting_brokers(confirm_output, identity: tuple[str, str]) -> set[str]:
 
 def assert_live_contract(staged, finalized, *, expected_object_id: str, quorum: int) -> tuple[bool, str]:
     identity = ("ztf", expected_object_id)
-    search_map = _identity_map(finalized.steps[0])
-    if identity not in search_map:
-        return False, f"expected candidate {identity!r} was not discovered"
+    _, latest_output, confirm_output, downstream_output = finalized.steps
+    if identity not in _identity_map(latest_output):
+        return False, f"latest selection omitted the expected candidate {identity!r}"
 
-    confirm_run = finalized.run.steps[1]
-    confirm_output = finalized.steps[1]
+    confirm_run = finalized.run.steps[confirm_output.step_index]
     if confirm_run.state is not StepRunState.SUCCEEDED:
         raise RuntimeError(
             f"Confirm runtime state is {confirm_run.state.value!r}, expected succeeded"
@@ -233,9 +238,8 @@ def assert_live_contract(staged, finalized, *, expected_object_id: str, quorum: 
             f"only {len(attesting)} brokers attest {identity!r}, but Confirm retained it"
         )
 
-    downstream_output = finalized.steps[2]
     downstream_map = _identity_map(downstream_output)
-    downstream_binding = staged.bindings[2]
+    downstream_binding = staged.bindings[downstream_output.step_index]
 
     if not confirmed:
         if downstream_binding.bound_calls:

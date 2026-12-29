@@ -6,51 +6,52 @@ import pytest
 from pydantic import ValidationError
 
 from alertissimo.orchestration.ir import (
-    ActionStep, AggregateStep, AnalyzeStep, ClassifyStep, CompareStep,
-    ConeSearchStep, ConfirmStep, ExportStep, FilterStep, FollowupRequestStep,
-    GetClassificationStep, GetCrossmatchStep, GetCutoutStep, GetDataProductStep,
-    GetForcedPhotometryStep, GetLightcurveStep, GetMeasurementStep, GetSpectrumStep, GetStep,
-    LightcurveStep, LookupStep, MatchStep, MethodAnalysisStep, MonitorStep,
-    NotifyStep, SearchStep, SemanticSearchStep, Source, SqlQueryStep, TimeContext,
-    Step, TargetKind, TargetSelector, UtilityScoreStep, WorkflowIR,
+    ActionStep, AggregateStep, AnalyzeStep, Binding, Bound, ClassifyStep, CompareStep,
+    ConfirmStep, Cone, DeriveColorColorStep, DeriveColorMagnitudeStep, DeriveLightcurveStep,
+    DeriveStep, EnrichStep, ExistsPredicate, ExportStep, FollowupRequestStep, Instant,
+    MatchStep, MethodAnalysisStep, MonitorStep, NotifyStep, PruneStep, Quantity, RecencyStep,
+    RetrieveClassificationStep, RetrieveCrossmatchStep, RetrieveCutoutStep, RetrieveDataProductStep,
+    RetrieveForcedPhotometryStep, RetrieveLightcurveStep, RetrieveMeasurementStep,
+    RetrievePopulationStep, RetrieveSpectrumStep, RetrieveStep, RetrieveSummaryStep,
+    SemanticReference, Source, SpatialRelation, Step, Subject, TargetKind, TargetSelector,
+    TemporalRelation, UtilityScoreStep, WorkflowIR,
 )
+from alertissimo.orchestration.ir.steps import cone_population
 
 
 def concrete_steps():
-    """Return one valid instance of every concrete operation in the census."""
+    """One instance of every concrete v46 operation."""
     source = Source(broker="fink", origin="ztf")
-    time = TimeContext(start_time="2025-01-01T00:00:00Z", end_time="2025-01-02T00:00:00Z")
+    target = TargetSelector(ids=["ZTF-object"], kind="object")
+    predicate = ExistsPredicate(reference=SemanticReference(semantic_type="summary", field_path="time.last_mjd"))
     return [
-        LookupStep(
-            target=TargetSelector(ids=["ZTF-object"], kind="object"),
-            sources=[source],
-        ),
-        SemanticSearchStep(semantic_type="summary", criteria={"classification": "SN"}, time_context=time),
-        ConeSearchStep(semantic_type="measurement", ra=12.5, dec=-20, radius=0.1),
-        SqlQueryStep(semantic_type="classification", query="SELECT class FROM classifications"),
-        FilterStep(criteria={"magnitude": {"lt": 20}}),
-        GetMeasurementStep(target=TargetSelector(ids=["target"], kind="object")),
-        GetLightcurveStep(target=TargetSelector(ids=["target"], kind="object"), bands=["g", "r"], time_context=time),
-        GetCrossmatchStep(target=TargetSelector(ids=["target"], kind="object"), catalog="gaia", radius=1.0),
-        GetCutoutStep(target=TargetSelector(ids=["target"], kind="object"), format="fits", size=30),
-        GetForcedPhotometryStep(target=TargetSelector(ids=["target"], kind="object"), bands=["g"], time_context=time),
-        GetClassificationStep(target=TargetSelector(ids=["target"], kind="object")),
-        GetSpectrumStep(target=TargetSelector(ids=["target"], kind="object"), time_context=time),
-        GetDataProductStep(target=TargetSelector(ids=["target"], kind="object"), product_type="image"),
-        LightcurveStep(target=TargetSelector(ids=["target"], kind="object"), bands=["g", "r"], time_context=time),
-        MatchStep(target=TargetSelector(ids=["target"], kind="object"), method="spatial", params={"radius": 1}),
-        MethodAnalysisStep(target=TargetSelector(ids=["target"], kind="object"), method="periodicity", params={"period_min": 1}),
-        ClassifyStep(target=TargetSelector(ids=["target"], kind="object"), method="random_forest"),
+        RetrievePopulationStep(sources=[source], target=target),
+        RetrieveSummaryStep(target=target),
+        RetrieveMeasurementStep(target=target),
+        RetrieveLightcurveStep(target=target, bands=["g", "r"]),
+        RetrieveCrossmatchStep(target=target, catalog="gaia", radius=1),
+        RetrieveCutoutStep(target=target, format="fits", size=30),
+        RetrieveForcedPhotometryStep(target=target, bands=["g"]),
+        RetrieveClassificationStep(target=target),
+        RetrieveSpectrumStep(target=target),
+        RetrieveDataProductStep(target=target, product_type="image"),
+        MonitorStep(mode="live"),
+        PruneStep(where=predicate),
+        ConfirmStep(voices=[source], target=target),
+        RecencyStep(count=2),
+        MatchStep(bindings=[Binding(set="left", grain="object"), Binding(set="right", grain="object")],
+                  where=SpatialRelation(subject=Subject(set="right", grain="object"),
+                                        region=Cone(center=Subject(set="left", grain="object"),
+                                                    radius=Quantity(value=1, unit="arcsec")))),
+        DeriveLightcurveStep(method="photometry_v1", bands=["g", "r"]),
+        DeriveColorMagnitudeStep(method="color_magnitude", color="g-r", magnitude_field="r"),
+        DeriveColorColorStep(method="color_color", color_x="g-r", color_y="r-i"),
+        MethodAnalysisStep(method="periodicity", target=target, params={"period_min": 1}),
+        ClassifyStep(method="random_forest", target=target),
         AggregateStep(method="mean", field="photometry.flux", group_by=["band"]),
-        CompareStep(
-            target=TargetSelector(ids=["target"], kind="object"),
-            comparison_target="classification",
-            method="disagreement",
-        ),
-        UtilityScoreStep(target=TargetSelector(ids=["target"], kind="object"), method="followup_priority"),
-        ConfirmStep(target=TargetSelector(ids=["target"], kind="object"), required_agreement=1, sources=[source]),
-        MonitorStep(stream="alerts", criteria={"survey": "ztf"}),
-        FollowupRequestStep(request_type="spectroscopy", target=TargetSelector(ids=["target"], kind="object"), facility="generic"),
+        CompareStep(target=target, comparison_target="classification", method="disagreement"),
+        UtilityScoreStep(method="followup_priority", target=target),
+        FollowupRequestStep(request_type="spectroscopy", target=target, facility="generic"),
         NotifyStep(channel="email", recipient="team@example.test", message="Candidate found"),
         ExportStep(destination="portfolio.json", format="json"),
     ]
@@ -58,66 +59,52 @@ def concrete_steps():
 
 def test_constructs_every_concrete_step():
     steps = concrete_steps()
-    assert len(steps) == 25
+    assert len(steps) == 26
     assert len({step.op for step in steps}) == len(steps)
 
 
 def test_hierarchies_express_operation_concepts():
-    searches = [
-        SemanticSearchStep(semantic_type="summary"),
-        ConeSearchStep(semantic_type="measurement", ra=1, dec=2, radius=0.1),
-        SqlQueryStep(semantic_type="classification", query="SELECT class FROM records"),
-    ]
-    assert all(isinstance(step, SearchStep) for step in searches)
-    assert not issubclass(FilterStep, SearchStep)
-
-    get_types = (GetMeasurementStep, GetLightcurveStep, GetCrossmatchStep, GetCutoutStep,
-                 GetForcedPhotometryStep, GetClassificationStep, GetSpectrumStep,
-                 GetDataProductStep)
-    assert all(issubclass(step_type, GetStep) for step_type in get_types)
-    assert not isinstance(LightcurveStep(), GetLightcurveStep)
-    assert not isinstance(MatchStep(), GetCrossmatchStep)
-    assert not issubclass(MatchStep, CompareStep)
-
-    analysis_types = (MethodAnalysisStep, ClassifyStep, AggregateStep,
-                      CompareStep, UtilityScoreStep)
-    assert all(issubclass(step_type, AnalyzeStep) for step_type in analysis_types)
-    assert all(issubclass(step_type, ActionStep) for step_type in
-               (FollowupRequestStep, NotifyStep, ExportStep))
-
-
-@pytest.mark.parametrize("step_type, kwargs", [
-    (SemanticSearchStep, {}),
-    (ConeSearchStep, {"ra": 1, "dec": 2, "radius": 0.1}),
-    (SqlQueryStep, {"query": "SELECT * FROM records"}),
-])
-def test_every_concrete_search_requires_semantic_type(step_type, kwargs):
-    with pytest.raises(ValidationError, match="semantic_type"):
-        step_type(**kwargs)
+    steps = concrete_steps()
+    assert all(("sources" in type(step).model_fields) == isinstance(step, RetrieveStep) for step in steps)
+    assert all(("voices" in type(step).model_fields) == isinstance(step, ConfirmStep) for step in steps)
+    assert all(issubclass(step, EnrichStep) for step in (
+        RetrieveSummaryStep, RetrieveMeasurementStep, RetrieveLightcurveStep, RetrieveForcedPhotometryStep,
+        RetrieveClassificationStep, RetrieveCrossmatchStep, RetrieveCutoutStep, RetrieveDataProductStep,
+        RetrieveSpectrumStep,
+    ))
+    assert issubclass(DeriveLightcurveStep, DeriveStep)
+    assert not issubclass(MatchStep, (EnrichStep, CompareStep))
+    assert all(issubclass(step, AnalyzeStep) for step in (
+        MethodAnalysisStep, ClassifyStep, AggregateStep, CompareStep, UtilityScoreStep,
+    ))
+    assert all(issubclass(step, ActionStep) for step in (FollowupRequestStep, NotifyStep, ExportStep))
 
 
 def test_heterogeneous_workflow_round_trip_preserves_concrete_types():
     workflow = WorkflowIR(name="candidate workflow", steps=concrete_steps())
-    reconstructed = WorkflowIR.model_validate(workflow.model_dump())
-    assert [type(step) for step in reconstructed.steps] == [type(step) for step in workflow.steps]
-    assert reconstructed == workflow
+    restored = WorkflowIR.model_validate(workflow.model_dump())
+    assert [type(step) for step in restored.steps] == [type(step) for step in workflow.steps]
+    assert restored == workflow
 
 
 def test_discriminated_union_reconstructs_from_plain_dictionaries():
-    workflow = WorkflowIR.model_validate({"steps": [
-        {"op": "semantic_search", "semantic_type": "summary"},
-        {"op": "lightcurve", "bands": ["g"]},
-        {"op": "utility_score", "params": {"objective": "early spectrum"}},
-    ]})
-    assert isinstance(workflow.steps[0], SemanticSearchStep)
-    assert isinstance(workflow.steps[1], LightcurveStep)
+    workflow = WorkflowIR.model_validate({
+        "dsl_version": 46,
+        "steps": [
+            {"op": "population", "sources": [{"broker": "fink", "origin": "ztf"}]},
+            {"op": "lightcurve", "method": "photometry_v1", "bands": ["g"]},
+            {"op": "utility_score", "params": {"objective": "early spectrum"}},
+        ],
+    })
+    assert isinstance(workflow.steps[0], RetrievePopulationStep)
+    assert isinstance(workflow.steps[1], DeriveLightcurveStep)
     assert isinstance(workflow.steps[2], UtilityScoreStep)
 
 
 def test_classification_retrieval_and_execution_remain_distinct():
-    workflow = WorkflowIR(steps=[GetClassificationStep(), ClassifyStep(method="model-v1")])
+    workflow = WorkflowIR(steps=[RetrieveClassificationStep(), ClassifyStep(method="model-v1")])
     reconstructed = WorkflowIR.model_validate(workflow.model_dump())
-    assert type(reconstructed.steps[0]) is GetClassificationStep
+    assert type(reconstructed.steps[0]) is RetrieveClassificationStep
     assert type(reconstructed.steps[1]) is ClassifyStep
     assert [step.op for step in reconstructed.steps] == ["get_classification", "classify"]
 
@@ -125,7 +112,7 @@ def test_classification_retrieval_and_execution_remain_distinct():
 def test_method_analysis_supports_open_algorithm_vocabulary():
     step = MethodAnalysisStep(method="periodicity")
     assert step.method == "periodicity"
-    assert step.sources == []
+    assert "sources" not in type(step).model_fields
 
 
 @pytest.mark.parametrize(
@@ -133,7 +120,7 @@ def test_method_analysis_supports_open_algorithm_vocabulary():
     [("object", "ZTF24abc"), ("alert", "alert:survey:123")],
 )
 def test_lookup_requires_explicit_supported_identifier_kind(kind, identifier):
-    step = LookupStep(target=TargetSelector(ids=[identifier], kind=kind))
+    step = RetrievePopulationStep(target=TargetSelector(ids=[identifier], kind=kind))
     assert step.target.ids == [identifier]
     assert step.target.kind == kind
 
@@ -141,7 +128,7 @@ def test_lookup_requires_explicit_supported_identifier_kind(kind, identifier):
 @pytest.mark.parametrize("value", ["", "   "])
 def test_empty_required_strings_are_rejected(value):
     with pytest.raises(ValidationError):
-        LookupStep(target=TargetSelector(ids=[value], kind="object"))
+        RetrievePopulationStep(target=TargetSelector(ids=[value], kind="object"))
     with pytest.raises(ValidationError):
         MethodAnalysisStep(method=value)
 
@@ -149,7 +136,7 @@ def test_empty_required_strings_are_rejected(value):
 @pytest.mark.parametrize("kind", [None, "source", "detection"])
 def test_lookup_rejects_unimplemented_target_kinds(kind):
     with pytest.raises(ValidationError, match="object.*alert"):
-        LookupStep(target=TargetSelector(ids=["id"], kind=kind))
+        RetrievePopulationStep(target=TargetSelector(ids=["id"], kind=kind))
 
 
 def test_source_requires_broker_or_origin():
@@ -159,10 +146,13 @@ def test_source_requires_broker_or_origin():
     assert Source(origin="ztf").broker is None
 
 
-def test_time_context_rejects_reversed_range():
-    with pytest.raises(ValidationError, match="start_time"):
-        TimeContext(start_time=datetime(2025, 1, 2, tzinfo=timezone.utc),
-                    end_time=datetime(2025, 1, 1, tzinfo=timezone.utc))
+def test_temporal_relation_rejects_reversed_range():
+    with pytest.raises(ValidationError, match="temporal start"):
+        TemporalRelation(
+            subject=Subject(grain="measurement"),
+            start=Bound(anchor=Instant(kind="at", at=datetime(2025, 1, 2, tzinfo=timezone.utc))),
+            end=Bound(anchor=Instant(kind="at", at=datetime(2025, 1, 1, tzinfo=timezone.utc))),
+        )
 
 
 @pytest.mark.parametrize("kwargs", [
@@ -172,24 +162,25 @@ def test_time_context_rejects_reversed_range():
 ])
 def test_cone_search_rejects_invalid_coordinates_or_radius(kwargs):
     with pytest.raises(ValidationError):
-        ConeSearchStep(semantic_type="measurement", **kwargs)
+        cone_population(sources=[], **kwargs)
 
 
 def test_crossmatch_radius_must_be_positive():
     with pytest.raises(ValidationError):
-        GetCrossmatchStep(radius=-1)
+        RetrieveCrossmatchStep(radius=-1)
 
 
 def test_confirmation_validates_required_agreement():
     with pytest.raises(ValidationError):
-        ConfirmStep(required_agreement=0)
-    with pytest.raises(ValidationError, match="distinct explicit broker count"):
-        ConfirmStep(required_agreement=2, sources=[Source(broker="fink")])
-    assert ConfirmStep(required_agreement=3).sources == []
+        ConfirmStep(voices=[Source(broker="fink")], required_agreement=0)
+    with pytest.raises(ValidationError, match="distinct voice count"):
+        ConfirmStep(required_agreement=2, voices=[Source(broker="fink")])
+    with pytest.raises(ValidationError, match="distinct voice count"):
+        ConfirmStep(voices=[], required_agreement=3)
 
 
 def test_target_collection_validation_and_round_trip():
-    step = GetLightcurveStep(target=TargetSelector(ids=["B", "A"], kind="object"))
+    step = RetrieveLightcurveStep(target=TargetSelector(ids=["B", "A"], kind="object"))
     assert step.model_dump()["target"] == {"ids": ["B", "A"], "kind": "object"}
     assert "target_id" not in step.model_dump() and "target_ids" not in step.model_dump()
     workflow = WorkflowIR(steps=[step])
@@ -231,8 +222,6 @@ def test_target_step_is_not_public():
     assert not issubclass(TargetSelector, Step)
     assert not hasattr(ir, "TargetStep")
     assert not hasattr(models, "TargetStep")
-    assert "TargetStep" not in ir.__all__
-    assert "TargetStep" not in models.__all__
     assert ir.TargetSelector is TargetSelector
     assert ir.TargetKind is TargetKind
 
@@ -240,8 +229,8 @@ def test_target_step_is_not_public():
 @pytest.mark.parametrize(
     "constructor",
     [
-        lambda: GetLightcurveStep(target_id="A"),
-        lambda: GetLightcurveStep(target_ids=["A", "B"]),
+        lambda: RetrieveLightcurveStep(target_id="A"),
+        lambda: RetrieveLightcurveStep(target_ids=["A", "B"]),
         lambda: FollowupRequestStep(request_type="spectroscopy", target_id="A"),
     ],
 )
@@ -282,10 +271,10 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
     from pydantic import TypeAdapter
 
     source = Source(broker="alerce", origin="ztf", producer=producer)
-    workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+    workflow = WorkflowIR(steps=[ConfirmStep(voices=[source])])
     raw = workflow.model_dump(mode="json")
-    assert workflow.dsl_version == 45
-    assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+    assert workflow.dsl_version == 46
+    assert ("producer" in raw["steps"][0]["voices"][0]) is (producer is not None)
     assert WorkflowIR.model_validate(raw) == workflow
     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
     assert TypeAdapter(list[WorkflowIR]).validate_json(json.dumps([raw])) == [workflow]
@@ -296,7 +285,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
 def test_classifier_producer_is_rejected_on_every_non_confirm_source(step):
     raw = step.model_dump()
     raw["sources"] = [{"broker": "alerce", "origin": "ztf", "producer": "lc_classifier"}]
-    with pytest.raises(ValidationError, match="permitted only in ConfirmStep"):
+    with pytest.raises(ValidationError, match="permitted only in ConfirmStep|extra"):
         type(step).model_validate(raw)
 
 
@@ -325,9 +314,7 @@ def test_producer_voice_older_workflow_requires_recompile_on_all_load_paths(vers
 def test_version_six_runtime_refuses_version_seven_producer_workflow(monkeypatch):
     from alertissimo.orchestration.ir import models
 
-    saved = WorkflowIR(steps=[ConfirmStep(sources=[
-        Source(broker="alerce", origin="ztf", producer="lc_classifier"),
-    ])], dsl_version=7).model_dump_json()
+    saved = '{"dsl_version":7,"steps":[{"op":"confirm","sources":[{"broker":"alerce","origin":"ztf","producer":"lc_classifier"}]}]}'
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 6)
     with pytest.raises(ValidationError, match="newer than supported"):
         WorkflowIR.model_validate_json(saved)

@@ -35,7 +35,7 @@ def test_live_match_downstream_plan_only_uses_match_as_candidate_owner():
     )
 
     assert completed.returncode == 0, completed.stderr
-    assert "Step 0: op=cone_search" in completed.stdout
+    assert "Step 0: op=population" in completed.stdout
     assert "Step 1: op=match" in completed.stdout
     assert "Step 2: op=get_lightcurve" in completed.stdout
     assert (

@@ -12,7 +12,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
 from alertissimo.orchestration.normalization import normalize_workflow_execution
-from alertissimo.orchestration.ir import GetLightcurveStep, Source, TargetSelector, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveLightcurveStep, Source, TargetSelector, WorkflowIR
 from alertissimo.orchestration.pipeline import execute_staged_workflow_run
 from alertissimo.orchestration.planner import plan_workflow
 
@@ -120,7 +120,7 @@ def test_retrieval_retains_distance_units_under_existing_supplement_policy(expli
     executor = RegistryEndpointExecutor(transports={"python_client": transport})
     if explicit_target:
         # A singleton target admits the optional singular forced-photometry call.
-        workflow = WorkflowIR(steps=[GetLightcurveStep(
+        workflow = WorkflowIR(steps=[RetrieveLightcurveStep(
             target=TargetSelector(ids=["ZTF18abbuksn"], kind="object"),
             sources=[Source(broker="alerce", origin="ztf")],
         )])
