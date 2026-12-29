@@ -3,6 +3,8 @@
 from dataclasses import replace
 from datetime import timedelta
 
+from pydantic import ValidationError
+from stored_ir_fixtures import identity_prune, v45_snapshot
 from alertissimo.orchestration.ir import TargetSelector
 import pytest
 
@@ -12,28 +14,29 @@ from alertissimo.data_layer.runtime.capability_graph import (
     SemanticRecordCapability,
     build_capability_graph,
 )
-from alertissimo.orchestration.ir.models import (
+from alertissimo.orchestration.ir import (
     ClassifyStep,
-    ConeSearchStep,
-    FilterStep,
-    GetClassificationStep,
-    GetCrossmatchStep,
-    GetCutoutStep,
-    GetDataProductStep,
-    GetForcedPhotometryStep,
-    GetLightcurveStep,
-    GetSpectrumStep,
-    LightcurveStep,
-    LookupStep,
+    RecencyStep,
+    RetrieveClassificationStep,
+    RetrieveCrossmatchStep,
+    RetrieveCutoutStep,
+    RetrieveDataProductStep,
+    RetrieveForcedPhotometryStep,
+    RetrieveLightcurveStep,
+    RetrieveSpectrumStep,
+    DeriveLightcurveStep,
+    RetrievePopulationStep,
     MatchStep,
     MethodAnalysisStep,
     NotifyStep,
-    SemanticSearchStep,
     Source,
-    SqlQueryStep,
-    TimeContext,
     WorkflowIR,
 )
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from stored_ir_fixtures import stored_sql as SqlQueryStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_cone, is_semantic_search, is_sql_search
 from alertissimo.orchestration.validation import (
     candidate_capabilities,
     validate_step_capabilities,
@@ -58,7 +61,7 @@ def test_cone_uses_recipes_and_untranslated_sql_defers():
     assert recipe.op == "cone_search"
     assert [call.endpoint for call in recipe.calls] == ["cone", "query"]
     assert result.candidates[0].operation_types == ()
-    assert validate_step_capabilities(sql, graph).status == "deferred"
+    assert validate_step_capabilities(sql, graph).status == "unsupported"
     assert candidate_capabilities(sql, graph) == ()
 
 
@@ -70,22 +73,23 @@ def test_semantic_search_checks_record_family_and_real_alerce_lsst_source(mode):
         sources=[Source(broker="alerce", origin="lsst")],
         time_context=TimeContext(mode=mode, window=timedelta(days=1), relative_to="now") if mode else None,
     )
-    unsupported = supported.model_copy(update={"semantic_type": "spectrum"})
     assert validate_step_capabilities(supported, graph).status == "supported"
-    assert validate_step_capabilities(unsupported, graph).status == "unsupported"
-    untranslated = supported.model_copy(update={"criteria": {"untranslated": True}})
-    assert validate_step_capabilities(untranslated, graph).status == "deferred"
+    raw = v45_snapshot(WorkflowIR(steps=[supported]), 45)
+    raw["steps"][0]["semantic_type"] = "spectrum"
+    with pytest.raises(ValidationError, match="semantic_type other than summary"):
+        WorkflowIR.model_validate(raw)
 
 
 def test_each_explicit_source_must_be_supported():
     graph = build_capability_graph()
-    step = SqlQueryStep(
-        semantic_type="summary", query="SELECT 1",
-        sources=[Source(broker="lasair", origin="ztf"), Source(broker="alerce")],
+    step = ConeSearchStep(
+        semantic_type="summary", ra=1, dec=2, radius=3,
+        sources=[Source(broker="lasair", origin="ztf"), Source(broker="unknown", origin="ztf")],
     )
     result = validate_step_capabilities(step, graph)
     assert result.status == "unsupported"
-    assert [item.status for item in result.source_results] == ["deferred", "unsupported"]
+    assert [item.status for item in result.source_results] == ["supported", "unsupported"]
+
 
 
 def test_full_lightcurve_does_not_accept_a_component_only_endpoint():
@@ -94,11 +98,11 @@ def test_full_lightcurve_does_not_accept_a_component_only_endpoint():
         ("lightcurve_component",), (), (), None, False, "array",
     )
     graph = CapabilityGraph((component,), (), (), (), ())
-    step = GetLightcurveStep(sources=[Source(broker="test")])
+    step = RetrieveLightcurveStep(sources=[Source(broker="test")])
     assert validate_step_capabilities(step, graph).status == "unsupported"
 
     real = validate_step_capabilities(
-        GetLightcurveStep(sources=[Source(broker="lasair", origin="ztf")]),
+        RetrieveLightcurveStep(sources=[Source(broker="lasair", origin="ztf")]),
         build_capability_graph(),
     )
     assert real.status == "supported"
@@ -117,7 +121,7 @@ def test_object_history_endpoints_can_realize_full_lightcurves(
     broker, origin, endpoint
 ):
     result = validate_step_capabilities(
-        GetLightcurveStep(sources=[Source(broker=broker, origin=origin)]),
+        RetrieveLightcurveStep(sources=[Source(broker=broker, origin=origin)]),
         build_capability_graph(),
     )
     assert result.status == "supported"
@@ -127,14 +131,14 @@ def test_object_history_endpoints_can_realize_full_lightcurves(
 def test_alerce_lsst_classification_retrieval_is_supported():
     graph = build_capability_graph()
     classification = validate_step_capabilities(
-        GetClassificationStep(sources=[Source(broker="alerce", origin="lsst")]), graph
+        RetrieveClassificationStep(sources=[Source(broker="alerce", origin="lsst")]), graph
     )
     assert classification.status == "supported"
 
 
 def test_lasair_ztf_classification_uses_targeted_semantic_recipes():
     classification = validate_step_capabilities(
-        GetClassificationStep(sources=[Source(broker="lasair", origin="ztf")]),
+        RetrieveClassificationStep(sources=[Source(broker="lasair", origin="ztf")]),
         build_capability_graph(),
     )
     assert classification.status == "supported"
@@ -155,7 +159,7 @@ def test_lasair_crossmatch_candidates_keep_the_full_recipe_at_each_cardinality(
 ):
     graph = build_capability_graph()
     ids = ["A", "B"] if origin == "ztf" else ["313761042336317573", "313761042336317574"]
-    step = GetCrossmatchStep(
+    step = RetrieveCrossmatchStep(
         target=TargetSelector(ids=ids[:target_count], kind="object"),
         sources=[Source(broker="lasair", origin=origin)],
     )
@@ -196,7 +200,7 @@ def test_classification_retrieval_requires_semantic_capability():
     )
     graph = CapabilityGraph((non_classification,), (), (), (), ())
     result = validate_step_capabilities(
-        GetClassificationStep(sources=[Source(broker="test")]), graph
+        RetrieveClassificationStep(sources=[Source(broker="test")]), graph
     )
     assert result.status == "unsupported"
 
@@ -204,10 +208,10 @@ def test_classification_retrieval_requires_semantic_capability():
 def test_other_retrieval_rules_use_explicit_and_semantic_registry_evidence():
     graph = build_capability_graph()
     forced = validate_step_capabilities(
-        GetForcedPhotometryStep(sources=[Source(broker="alerce", origin="lsst")]), graph
+        RetrieveForcedPhotometryStep(sources=[Source(broker="alerce", origin="lsst")]), graph
     )
     crossmatch = validate_step_capabilities(
-        GetCrossmatchStep(sources=[Source(broker="lasair", origin="ztf")]), graph
+        RetrieveCrossmatchStep(sources=[Source(broker="lasair", origin="ztf")]), graph
     )
     assert forced.status == crossmatch.status == "supported"
     assert {item.endpoint for item in forced.candidates} == {"query_forced_photometry"}
@@ -225,9 +229,9 @@ def test_other_retrieval_rules_use_explicit_and_semantic_registry_evidence():
 def test_known_and_missing_data_products_report_cleanly():
     graph = build_capability_graph()
     cutout = validate_step_capabilities(
-        GetCutoutStep(sources=[Source(broker="fink", origin="ztf")]), graph
+        RetrieveCutoutStep(sources=[Source(broker="fink", origin="ztf")]), graph
     )
-    spectrum = validate_step_capabilities(GetSpectrumStep(), graph)
+    spectrum = validate_step_capabilities(RetrieveSpectrumStep(), graph)
     assert cutout.status == "supported"
     assert {item.endpoint for item in cutout.candidates} == {"cutouts_array"}
     assert spectrum.status == "unsupported"
@@ -237,7 +241,7 @@ def test_known_and_missing_data_products_report_cleanly():
 def test_typed_lookup_is_supported_or_rejected_from_exact_capabilities():
     graph = build_capability_graph()
     lookup = validate_step_capabilities(
-        LookupStep(
+        RetrievePopulationStep(
             target=TargetSelector(ids=["ZTF20abc"], kind="object"),
             sources=[Source(broker="lasair", origin="ztf")],
         ),
@@ -247,7 +251,7 @@ def test_typed_lookup_is_supported_or_rejected_from_exact_capabilities():
     assert {item.endpoint for item in lookup.candidates} == {"object"}
 
     alert = validate_step_capabilities(
-        LookupStep(
+        RetrievePopulationStep(
             target=TargetSelector(ids=["123"], kind="alert"),
             sources=[Source(broker="lasair", origin="ztf")],
         ),
@@ -261,7 +265,7 @@ def test_local_steps_are_not_falsely_rejected():
     graph = build_capability_graph()
 
     local_steps = [
-        FilterStep(criteria={"x": 1}), LightcurveStep(), MatchStep(),
+        identity_prune(), DeriveLightcurveStep(method="photometry_v1"), RecencyStep(count=1),
         MethodAnalysisStep(method="periodogram"), ClassifyStep(),
         NotifyStep(channel="email", message="done"),
     ]
@@ -280,11 +284,11 @@ def test_workflow_validation_preserves_step_order():
     workflow = WorkflowIR(steps=[
         ConeSearchStep(semantic_type="summary", ra=1, dec=2, radius=3),
         ClassifyStep(),
-        GetSpectrumStep(),
+        RetrieveSpectrumStep(),
     ])
     results = validate_workflow_capabilities(workflow, graph)
     assert [item.operation for item in results] == [
-        "cone_search", "classify", "get_spectrum"
+        "population", "classify", "get_spectrum"
     ]
     assert [item.status for item in results] == [
         "supported", "not_applicable", "unsupported"
@@ -294,10 +298,10 @@ def test_workflow_validation_preserves_step_order():
 def test_multi_target_prefers_collection_but_allows_singular_fanout():
     graph = build_capability_graph()
     supported = validate_step_capabilities(
-        GetLightcurveStep(target=TargetSelector(ids=["A", "B"], kind="object"), sources=[Source(broker="fink", origin="lsst")]), graph
+        RetrieveLightcurveStep(target=TargetSelector(ids=["A", "B"], kind="object"), sources=[Source(broker="fink", origin="lsst")]), graph
     )
     fanned_out = validate_step_capabilities(
-        GetLightcurveStep(target=TargetSelector(ids=["1", "2"], kind="object"), sources=[Source(broker="alerce", origin="lsst")]), graph
+        RetrieveLightcurveStep(target=TargetSelector(ids=["1", "2"], kind="object"), sources=[Source(broker="alerce", origin="lsst")]), graph
     )
     assert supported.status == "supported"
     assert {item.endpoint for item in supported.candidates} == {"sources"}
@@ -307,8 +311,8 @@ def test_multi_target_prefers_collection_but_allows_singular_fanout():
 
 def test_product_response_evidence_is_required_before_physical_fanout():
     graph = build_capability_graph()
-    one = GetCutoutStep(target=TargetSelector(ids=["A"], kind="object"), sources=[Source(broker="fink", origin="ztf")])
-    many = GetCutoutStep(target=TargetSelector(ids=["A", "B"], kind="object"), sources=one.sources)
+    one = RetrieveCutoutStep(target=TargetSelector(ids=["A"], kind="object"), sources=[Source(broker="fink", origin="ztf")])
+    many = RetrieveCutoutStep(target=TargetSelector(ids=["A", "B"], kind="object"), sources=one.sources)
     for step in (one, many):
         result = validate_step_capabilities(step, graph)
         assert result.status == "supported"
@@ -337,7 +341,7 @@ def test_product_response_evidence_is_required_before_physical_fanout():
         ("target_id",), (),
     )
     product_graph = CapabilityGraph((singular_product,), (), (), (), ())
-    product = GetDataProductStep(
+    product = RetrieveDataProductStep(
         target=TargetSelector(ids=["A", "B"], kind="object"), sources=[Source(broker="test", origin="ztf")]
     )
     product_result = validate_step_capabilities(product, product_graph)
@@ -363,8 +367,8 @@ def _semantic_target_graph(noun):
 
 
 @pytest.mark.parametrize(("step_type", "noun"), [
-    (GetClassificationStep, "classification"),
-    (GetCrossmatchStep, "crossmatch"),
+    (RetrieveClassificationStep, "classification"),
+    (RetrieveCrossmatchStep, "crossmatch"),
 ])
 def test_semantic_gets_filter_singular_candidates_for_multiple_targets(step_type, noun):
     graph = _semantic_target_graph(noun)
@@ -385,7 +389,7 @@ def test_semantic_gets_filter_singular_candidates_for_multiple_targets(step_type
 
 
 def test_multi_target_spectrum_retains_semantic_absence_reason():
-    result = validate_step_capabilities(GetSpectrumStep(target=TargetSelector(ids=["A", "B"], kind="object")), build_capability_graph())
+    result = validate_step_capabilities(RetrieveSpectrumStep(target=TargetSelector(ids=["A", "B"], kind="object")), build_capability_graph())
     assert result.status == "unsupported"
     assert result.source_results[0].reason == "no compatible registered endpoint capability found"
 
@@ -401,5 +405,7 @@ def test_missing_temporal_context_defers_only_a_family_the_recipe_can_produce():
     result = validate_step_capabilities(summary, graph)
     assert result.status == "deferred"
     assert "matching time_context mode" in result.source_results[0].reason
-    absent = validate_step_capabilities(summary.model_copy(update={"semantic_type": "spectrum"}), graph)
-    assert absent.status == "unsupported" and absent.candidates == ()
+    raw = v45_snapshot(WorkflowIR(steps=[summary]), 45)
+    raw["steps"][0]["semantic_type"] = "spectrum"
+    with pytest.raises(ValidationError, match="semantic_type other than summary"):
+        WorkflowIR.model_validate(raw)

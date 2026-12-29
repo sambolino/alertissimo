@@ -19,7 +19,7 @@ from alertissimo.orchestration.validation import validate_step_capabilities
 
 
 def confirm(broker="alerce", origin="ztf", **kwargs):
-    return ConfirmStep(sources=[Source(broker=broker, origin=origin)], **kwargs)
+    return ConfirmStep(voices=[Source(broker=broker, origin=origin)], **kwargs)
 
 
 def classification(**qualifiers):
@@ -58,16 +58,16 @@ def test_field_on_another_endpoint_cannot_establish_a_confirmation_vote():
                 and item.endpoint == "query_object" and item.relative_field_path == "best.class")
     ))
     assert any("best.class" in item.fields for item in graph.records_for_endpoint("alerce", "ztf", "query_object"))
-    result = validate_step_capabilities(confirm(predicate=classification()), graph)
+    result = validate_step_capabilities(confirm(where=classification()), graph)
     assert result.status == "unsupported"
     assert result.candidates == ()
 
 
 def test_confirmation_preserves_producer_and_channel_requirements():
     graph = build_capability_graph()
-    assert validate_step_capabilities(confirm(predicate=classification(channel="alerce")), graph).status == "supported"
-    assert validate_step_capabilities(confirm(predicate=classification(channel="lasair")), graph).status == "unsupported"
-    assert validate_step_capabilities(confirm("lasair", predicate=classification(producer="missing")), graph).status == "unsupported"
+    assert validate_step_capabilities(confirm(where=classification(channel="alerce")), graph).status == "supported"
+    assert validate_step_capabilities(confirm(where=classification(channel="lasair")), graph).status == "unsupported"
+    assert validate_step_capabilities(confirm("lasair", where=classification(producer="missing")), graph).status == "unsupported"
 
 
 def test_predicate_fields_without_object_identity_cannot_establish_a_vote():
@@ -81,7 +81,7 @@ def test_predicate_fields_without_object_identity_cannot_establish_a_vote():
         left=SemanticReference(semantic_type="classification", field_path="provenance.producer.name"),
         operator="=", right=PredicateLiteral(value="lc_classifier"),
     )
-    assert validate_step_capabilities(confirm(predicate=predicate), graph).status == "unsupported"
+    assert validate_step_capabilities(confirm(where=predicate), graph).status == "unsupported"
 
 
 def test_confirmation_recipes_preserve_scalar_fanout_and_collection_binding():

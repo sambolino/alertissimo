@@ -122,12 +122,12 @@ def test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation(g
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None, reference_time=NOW)
     assert [step.op for step in result.workflow.steps] == [
-        "semantic_search" if temporal_only else "cone_search", "get_classification", "get_classification", "filter",
+        "population", "get_classification", "get_classification",
     ]
-    assert result.workflow.steps[0].predicate is None
-    assert result.workflow.steps[-1].predicate == lower_expression_predicate(CONDITION, frozenset({"classification"}))
+    assert result.workflow.steps[0].condition is None
+    assert result.workflow.steps[-1].condition == lower_expression_predicate(CONDITION, frozenset({"classification"}))
     assert identities(result.portfolios) == list(IDS[:2])
-    assert all(identities(view.portfolios) == list(IDS) for view in result.result.steps[:3])
+    assert all(identities(view.portfolios) == list(IDS) for view in result.result.steps[:2])
     # Discovery, four probability calls, eight selected summaries, one Fink batch.
     assert len(executor.calls) == 14
     summaries = [params for _, name, params in executor.calls if name == "query_objects" and "oid" in params]
@@ -148,7 +148,7 @@ def test_explicit_cross_broker_and_is_not_changed_to_or_or_quorum(graph):
     condition = f'{ALABEL} = "SNIa" and {FLABEL} = "SN candidate"'
     result = execute_dsl(program(condition=condition), graph=graph, executor=Executor(), continue_from=None)
     assert result.portfolios == ()  # The brokers disagree in this fixture.
-    assert result.workflow.steps[-1].predicate.operator == "and"
+    assert result.workflow.steps[-1].condition.operator == "and"
 
 
 @pytest.mark.parametrize("assessment,expected", [("SNIa", [IDS[0], IDS[2]]), ("AGN", [IDS[1]])])
@@ -158,7 +158,7 @@ def test_explicit_label_comparison_uses_both_qualified_assertions(graph, assessm
                          executor=Executor(), continue_from=None)
     assert identities(result.portfolios) == expected
     # This compares the supplied labels literally; no taxonomy or winner is inferred.
-    assert result.workflow.steps[-1].predicate.right.semantic_type == "classification"
+    assert result.workflow.steps[-1].condition.right.semantic_type == "classification"
 
 
 @pytest.mark.parametrize("brokers", ["alerce, fink", "fink, alerce"])
@@ -166,7 +166,7 @@ def test_scoped_broker_list_keeps_its_existing_whole_condition_or_semantics(grap
     source = MULTI_CONE + f'with classification via {brokers} where best.class = "SNIa" or best.class = "SN candidate"\n'
     result = execute_dsl(source, graph=graph, executor=Executor(discovery_classification=True), continue_from=None)
     assert identities(result.portfolios) == list(IDS[:3])
-    assert result.workflow.steps[-1].predicate.operator == "or"
+    assert result.workflow.steps[-1].condition.operator == "or"
 
 
 @pytest.mark.parametrize("empty,expected", [("alerce", [IDS[1]]), ("fink", [IDS[0]])])
@@ -187,7 +187,7 @@ def test_latest_and_continuation_follow_all_material_without_refill(graph, timed
     first = execute_dsl(program(latest=1, timed=timed, spatial=spatial), graph=graph, executor=executor,
                         continue_from=None, reference_time=NOW)
     assert identities(first.portfolios) == [IDS[0]]
-    assert first.workflow.steps[0].selection.after_step == 3
+    assert first.workflow.steps[-1].op == "latest"
     snapshot, before = first.to_dict(), deepcopy(executor.calls)
     second = execute_dsl("with lightcurve via fink\n", graph=graph, executor=executor,
                          continue_from=first, reference_time=NOW + timedelta(days=20))

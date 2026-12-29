@@ -8,6 +8,8 @@ views remain local demos; DSL execution is live and uses provider credentials.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_cone
+
 import json
 from pathlib import Path
 from typing import Any
@@ -34,7 +36,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     build_capability_graph,
 )
-from alertissimo.orchestration.ir.legacy import ConeSearchStep
+from alertissimo.orchestration.ir.steps import RetrievePopulationStep
 from alertissimo.orchestration.planner import PlanningError
 from alertissimo.orchestration.runtime import WorkflowExecutionError
 from alertissimo.ui_portfolios import (
@@ -386,7 +388,7 @@ def render_cone_search(candidates: list[dict[str, Any]], presets: dict[str, Any]
         render_cone_object_page(matches, str(selected_key))
 
 
-def compile_dsl_cone_preview(dsl_text: str) -> ConeSearchStep | None:
+def compile_dsl_cone_preview(dsl_text: str) -> RetrievePopulationStep | None:
     """Compile a DSL script and expose its cone selector for the local demo UI.
 
     The search page intentionally does not plan endpoints or execute providers.
@@ -396,7 +398,7 @@ def compile_dsl_cone_preview(dsl_text: str) -> ConeSearchStep | None:
 
     compilation = compile_surface(parse_surface_script(dsl_text))
     candidate_step = compilation.workflow.steps[0]
-    return candidate_step if isinstance(candidate_step, ConeSearchStep) else None
+    return candidate_step if is_cone(candidate_step) else None
 
 
 @st.cache_resource

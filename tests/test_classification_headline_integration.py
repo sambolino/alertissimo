@@ -109,9 +109,11 @@ def test_confirm_combines_own_broker_calls_before_selecting_and_deduplicates_vot
     lc = evidence("alerce", "lc_classifier", {"best.class": "AGN", "best.probability": 0.01}, execution="lc")
     def own(*portfolios):
         return StepPortfolioResult(1, tuple(ExecutionPortfolioResult(p.executions[0].internal_execution_id.value, (p,)) for p in portfolios))
-    step = ConfirmStep(sources=[Source(broker="alerce", origin="ztf")], predicate=predicate())
+    step = ConfirmStep(voices=[Source(broker="alerce", origin="ztf")], where=predicate())
     assert confirm_step_portfolios(step, source, own(stamp, lc), step_index=1).portfolios == ()
-    step = ConfirmStep(required_agreement=2, predicate=predicate())
+    step = ConfirmStep(required_agreement=2, where=predicate(), voices=[
+        Source(broker="alerce", origin="ztf"), Source(broker="fink", origin="ztf"),
+    ])
     assert confirm_step_portfolios(step, source, own(stamp, stamp), step_index=1).portfolios == ()
 
 
@@ -210,8 +212,8 @@ def test_cone_normalized_selection_precedes_latest(graph):
     workflow = lower_surface(parse_surface_script(
         'objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
         'with classification where classification.best.taxon = "supernova"\nlatest 1'), graph=graph).workflow
-    assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter"]
-    assert workflow.steps[0].selection.after_step == 2
+    assert [step.op for step in workflow.steps] == ["population", "get_classification", "latest"]
+    assert workflow.steps[-2].where is not None
 
 
 def test_bounded_discovery_filters_taxon_before_global_latest(graph):
@@ -258,7 +260,7 @@ def test_unmapped_label_abstains_in_confirmation():
     drift = evidence("alerce", "lc_classifier", {"best.class": "new-label"})
     source = StepPortfolioResult(0, (), (seed,))
     own = StepPortfolioResult(1, (ExecutionPortfolioResult(drift.executions[0].internal_execution_id.value, (drift,)),))
-    step = ConfirmStep(sources=[Source(broker="alerce", origin="ztf")], predicate=predicate())
+    step = ConfirmStep(voices=[Source(broker="alerce", origin="ztf")], where=predicate())
     assert confirm_step_portfolios(step, source, own, step_index=1).portfolios == ()
 
 
@@ -277,7 +279,7 @@ def test_saved_workflow_codes_survive_alias_dictionary_changes(monkeypatch):
     assert restored == workflow
     p = policy.materialize_headlines(evidence("alerce", "lc_classifier", {"best.class": "SNIa"}))
     from alertissimo.orchestration.ir import ComparisonPredicate
-    predicates = [s.predicate for s in restored.steps if isinstance(getattr(s, "predicate", None), ComparisonPredicate)]
+    predicates = [step.condition for step in restored.steps if isinstance(step.condition, ComparisonPredicate)]
     assert predicates and all(evaluate_portfolio_predicate(p, pred) for pred in predicates)
 
 
@@ -343,7 +345,7 @@ def test_two_explicit_alerce_classifier_voices_can_support_when_headline_opposes
     own = StepPortfolioResult(1, tuple(ExecutionPortfolioResult(
         p.executions[0].internal_execution_id.value, (p,),
     ) for p in (raw, bhrf, stamp)))
-    step = ConfirmStep(required_agreement=2, predicate=predicate(), sources=[
+    step = ConfirmStep(required_agreement=2, where=predicate(), voices=[
         Source(broker="alerce", origin="ztf", producer=BHRF_VOICE),
         Source(broker="alerce", origin="ztf", producer="stamp_classifier"),
     ])
@@ -366,7 +368,7 @@ def test_bhrf_voice_abstains_on_lsst_even_when_same_broker_headline_supports(gra
     own = StepPortfolioResult(1, tuple(ExecutionPortfolioResult(
         p.executions[0].internal_execution_id.value, (p,),
     ) for p in (ztf, ztf_bhrf, lsst)))
-    step = ConfirmStep(required_agreement=2, predicate=predicate(), sources=[
+    step = ConfirmStep(required_agreement=2, where=predicate(), voices=[
         Source(broker="alerce", origin=origin, producer=producer)
         for origin in ("ztf", "lsst") for producer in (None, BHRF_VOICE)
     ])
@@ -385,13 +387,13 @@ def test_superphot_explicit_voice_needs_proven_input_scope_and_headline_still_ab
     own = StepPortfolioResult(1, tuple(ExecutionPortfolioResult(
         p.executions[0].internal_execution_id.value, (p,),
     ) for p in (alerce, antares)))
-    step = ConfirmStep(required_agreement=2, predicate=predicate(), sources=[
+    step = ConfirmStep(required_agreement=2, where=predicate(), voices=[
         Source(broker="alerce", origin="ztf"),
         Source(broker="antares", origin="ztf", producer="superphot_plus"),
     ])
     result = confirm_step_portfolios(step, source, own, step_index=1)
     assert len(result.portfolios) == expected
-    default = step.model_copy(update={"sources": [
+    default = step.model_copy(update={"voices": [
         Source(broker="alerce", origin="ztf"), Source(broker="antares", origin="ztf"),
     ]})
     assert confirm_step_portfolios(default, source, own, step_index=1).portfolios == ()
@@ -407,7 +409,7 @@ def test_duplicate_versions_and_unknown_producer_evidence_never_add_voices(condi
     own = StepPortfolioResult(1, (ExecutionPortfolioResult(
         drift.executions[0].internal_execution_id.value, (drift,),
     ),))
-    step = ConfirmStep(predicate=predicate(condition), sources=[
+    step = ConfirmStep(where=predicate(condition), voices=[
         Source(broker="alerce", origin="ztf", producer=BHRF_VOICE),
     ])
     assert confirm_step_portfolios(step, source, own, step_index=1).portfolios == ()
@@ -415,7 +417,7 @@ def test_duplicate_versions_and_unknown_producer_evidence_never_add_voices(condi
     duplicate = StepPortfolioResult(1, (
         ExecutionPortfolioResult(known.executions[0].internal_execution_id.value, (known, known)),
     ))
-    quorum = ConfirmStep(required_agreement=2, predicate=predicate(condition), sources=[
+    quorum = ConfirmStep(required_agreement=2, where=predicate(condition), voices=[
         Source(broker="alerce", origin="ztf", producer=BHRF_VOICE),
         Source(broker="alerce", origin="ztf"),
     ])
@@ -423,13 +425,13 @@ def test_duplicate_versions_and_unknown_producer_evidence_never_add_voices(condi
 
 
 def test_classifier_from_another_origin_cannot_validate_an_lsst_only_program(graph):
-    from alertissimo.orchestration.ir import LookupStep, TargetSelector, WorkflowIR
+    from alertissimo.orchestration.ir import RetrievePopulationStep, TargetSelector, WorkflowIR
     from alertissimo.orchestration.validation import validate_workflow_capabilities
 
     workflow = WorkflowIR(steps=[
-        LookupStep(target=TargetSelector(ids=["123456"], kind="object"),
+        RetrievePopulationStep(target=TargetSelector(ids=["123456"], kind="object"),
                    sources=[Source(broker="alerce", origin="lsst")]),
-        ConfirmStep(sources=[Source(broker="alerce", producer=BHRF_VOICE)]),
+        ConfirmStep(voices=[Source(broker="alerce", producer=BHRF_VOICE)]),
     ])
     result = validate_workflow_capabilities(workflow, graph)[-1]
     assert result.status == "unsupported" and BHRF_VOICE in result.reason
@@ -465,8 +467,8 @@ def test_producer_voice_cannot_borrow_an_explicitly_qualified_other_classifier_a
     own = StepPortfolioResult(1, tuple(ExecutionPortfolioResult(
         p.executions[0].internal_execution_id.value, (p,),
     ) for p in (bhrf, lc)))
-    step = ConfirmStep(predicate=predicate('classification@lc_classifier:alerce.best.taxon = "supernova"'),
-                       sources=[Source(broker="alerce", origin="ztf", producer=BHRF_VOICE)])
+    step = ConfirmStep(where=predicate('classification@lc_classifier:alerce.best.taxon = "supernova"'),
+                       voices=[Source(broker="alerce", origin="ztf", producer=BHRF_VOICE)])
     assert confirm_step_portfolios(step, source, own, step_index=1).portfolios == ()
 
 
@@ -477,6 +479,6 @@ def test_available_status_and_producer_condition_share_one_version_witness():
     own = StepPortfolioResult(1, tuple(ExecutionPortfolioResult(
         p.executions[0].internal_execution_id.value, (p,),
     ) for p in (known, drift)))
-    step = ConfirmStep(predicate=predicate('classification.best.class = "unreviewed drift"'),
-                       sources=[Source(broker="alerce", origin="ztf", producer=BHRF_VOICE)])
+    step = ConfirmStep(where=predicate('classification.best.class = "unreviewed drift"'),
+                       voices=[Source(broker="alerce", origin="ztf", producer=BHRF_VOICE)])
     assert confirm_step_portfolios(step, source, own, step_index=1).portfolios == ()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cached_property
 from uuid import uuid4
@@ -10,8 +11,27 @@ from alertissimo.data_layer.representations import (
     InternalPortfolioId,
     Portfolio,
     SemanticEdge,
+    SemanticRecord,
 )
 from alertissimo.orchestration.runtime import WorkflowRun
+
+
+def qualified_record_type(record: SemanticRecord, portfolio: Portfolio) -> str:
+    """Use a legacy record's own provenance to complete its channel qualifier."""
+    semantic_type = record.semantic_type
+    if ":" not in semantic_type and record.internal_source is not None:
+        execution = portfolio.execution(record.internal_source.internal_execution_id)
+        if execution is not None:
+            return f"{semantic_type}:{execution.broker}"
+    return semantic_type
+
+
+def portfolio_record_types(portfolios: Iterable[Portfolio]) -> frozenset[str]:
+    return frozenset(
+        qualified_record_type(record, portfolio)
+        for portfolio in portfolios
+        for record in portfolio.records
+    )
 
 
 def summary_object_identity(portfolio: Portfolio) -> tuple[str, str] | None:
@@ -258,6 +278,8 @@ class StepPortfolioResult:
     step_index: int
     executions: tuple[ExecutionPortfolioResult, ...]
     materialized_portfolios: tuple[Portfolio, ...] | None = None
+    # Column discovery can use delivered types even when selection removes all rows.
+    record_types_before_filter: frozenset[str] = frozenset()
 
     @cached_property
     def portfolios(self) -> tuple[Portfolio, ...]:
@@ -277,12 +299,12 @@ class WorkflowPortfolioResult:
 
     def found_by(self, portfolio: Portfolio) -> tuple[str, ...]:
         """Brokers whose root discovery executions returned this exact survey/ID."""
-        from alertissimo.orchestration.ir.legacy import SearchStep, LookupStep
+        from alertissimo.orchestration.ir.steps import RetrievePopulationStep, RetrievePopulationStep
         identity = summary_object_identity(portfolio)
         if identity is None:
             return ()
         for index, step in enumerate(self.run.workflow.steps):
-            if not isinstance(step, (SearchStep, LookupStep)):
+            if not isinstance(step, RetrievePopulationStep):
                 continue
             owner = self.run.steps[index]
             indexes = owner.execution_plan_indexes or tuple(range(len(owner.execution_ids)))

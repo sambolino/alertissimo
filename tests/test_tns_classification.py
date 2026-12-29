@@ -162,7 +162,7 @@ def test_explicit_tns_voice_votes_but_default_lasair_never_borrows_it(graph, voi
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert len(result.portfolios) == expected
-    assert [(s.broker, s.producer) for s in result.workflow.steps[-1].sources] == [
+    assert [(s.broker, s.producer) for s in result.workflow.steps[-1].voices] == [
         ("fink", None), ("lasair", "tns" if expected else None)]
 
 

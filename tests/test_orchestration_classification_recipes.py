@@ -9,10 +9,17 @@ from alertissimo.data_layer.execution import EndpointRegistry
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint_calls
+from stored_ir_fixtures import identity_prune
 from alertissimo.orchestration.ir import (
-    FilterStep, GetClassificationStep, LookupStep, SemanticSearchStep,
-    Source, TargetSelector, WorkflowIR,
+    PruneStep,
+    RetrieveClassificationStep,
+    RetrievePopulationStep,
+    Source,
+    TargetSelector,
+    WorkflowIR,
 )
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.ir.predicates import (
     ComparisonPredicate, NotPredicate, PredicateLiteral, SemanticReference,
 )
@@ -30,7 +37,7 @@ def graph():
 
 
 def classification(broker="alerce", origin="lsst", classifier=None, ids=("1", "2")):
-    return GetClassificationStep(
+    return RetrieveClassificationStep(
         target=TargetSelector(ids=list(ids), kind="object") if ids is not None else None,
         classifier=classifier, sources=[Source(broker=broker, origin=origin)],
     )
@@ -174,7 +181,7 @@ def test_duplicate_classification_recipes_remain_ambiguous(tmp_path):
 def test_targetless_classification_preserves_candidate_binding_after_json_round_trip(graph):
     get = classification(ids=None)
     workflow = WorkflowIR(steps=[
-        LookupStep(target=TargetSelector(ids=["1", "2"], kind="object"), sources=get.sources),
+        RetrievePopulationStep(target=TargetSelector(ids=["1", "2"], kind="object"), sources=get.sources),
         get,
     ])
     run = plan_workflow(workflow, graph)
@@ -238,9 +245,9 @@ def test_dynamic_material_reuse_needs_a_positive_requirement_and_the_same_popula
     get = classification(classifier="lc_classifier", ids=None)
     search = qualified_search(get.sources)
     if changed_population:
-        steps = [search, FilterStep(criteria={}), get]
+        steps = [search, identity_prune(), get]
     else:
-        search = search.model_copy(update={"predicate": NotPredicate(operand=search.predicate)})
+        search = search.model_copy(update={"where": NotPredicate(operand=search.condition)})
         steps = [search, get]
     run = plan_workflow(WorkflowIR(steps=steps), graph)
     plan, = run.steps[-1].endpoint_plans

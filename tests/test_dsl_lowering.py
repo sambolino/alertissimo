@@ -19,18 +19,17 @@ from alertissimo.dsl import (
 from alertissimo.orchestration.ir import (
     BooleanPredicate,
     ClassifyStep,
-    ColorMagnitudeStep,
+    DeriveColorMagnitudeStep,
     ComparisonPredicate,
-    ConeSearchStep,
-    FilterStep,
-    GetClassificationStep,
-    GetCrossmatchStep,
-    LookupStep,
+    PruneStep,
+    RetrieveClassificationStep,
+    RetrieveCrossmatchStep,
+    RetrievePopulationStep,
     MatchStep,
     PredicateLiteral,
-    SearchSelection,
+    RecencyStep,
     SemanticReference,
-    SemanticSearchStep,
+    Source,
     WorkflowIR,
 )
 
@@ -126,7 +125,7 @@ def test_explicit_identifier_population_lowers_to_typed_lookup_step():
     )
 
     lookup = workflow.steps[0]
-    assert isinstance(lookup, LookupStep)
+    assert isinstance(lookup, RetrievePopulationStep)
     assert lookup.target.ids == ["ZTF20abc", "ZTF21def"]
     assert lookup.target.kind == "object"
     assert [(source.broker, source.origin) for source in lookup.sources] == [
@@ -140,7 +139,7 @@ def test_alert_spelling_lowers_to_alert_lookup_before_capability_planning():
         semantic_paths=_FakeSemanticPaths(),
     )
     lookup = workflow.steps[0]
-    assert isinstance(lookup, LookupStep)
+    assert isinstance(lookup, RetrievePopulationStep)
     assert lookup.target.ids == ["123456"]
     assert lookup.target.kind == "alert"
 
@@ -222,7 +221,7 @@ def _assert_reference_literal(
     assert predicate.right == PredicateLiteral(value=value)
 
 
-def test_latest_is_search_selection_not_ir_step():
+def test_latest_lowers_to_recency_after_the_population():
     compilation = _lower(
         """objects from lsst, ztf via fink
 within 7d
@@ -230,16 +229,15 @@ latest 100
 """
     )
 
-    assert len(compilation.workflow.steps) == 1
-    search = compilation.workflow.steps[0]
-    assert isinstance(search, SemanticSearchStep)
+    search, latest = compilation.workflow.steps
+    assert isinstance(search, RetrievePopulationStep)
     assert [(source.origin, source.broker) for source in search.sources] == [
         ("lsst", "fink"),
         ("ztf", "fink"),
     ]
-    assert search.time_context.window == timedelta(days=7)
-    assert search.time_context.relative_to == "now"
-    assert search.selection == SearchSelection(latest=100)
+    assert search.interval.start.offset == -timedelta(days=7)
+    assert search.interval.start.anchor.kind == "now"
+    assert latest == RecencyStep(count=100)
 
 
 def test_inside_lowers_to_summary_cone_search_with_selection_and_radius_conversion():
@@ -251,10 +249,10 @@ latest 25
     )
 
     step = compilation.workflow.steps[0]
-    assert isinstance(step, ConeSearchStep)
+    assert isinstance(step, RetrievePopulationStep)
     assert step.semantic_type == "summary"
-    assert step.radius == 1800.0
-    assert step.selection.latest == 25
+    assert step.cone.radius.value == 1800.0
+    assert compilation.workflow.steps[-1] == RecencyStep(count=25)
     assert step.sources[0].origin == "lsst"
     assert step.sources[0].broker == "fink"
 
@@ -272,7 +270,7 @@ def test_order_by_lowers_only_to_result_view_not_workflow_step():
     )
 
     assert len(compilation.workflow.steps) == 1
-    assert isinstance(compilation.workflow.steps[0], SemanticSearchStep)
+    assert isinstance(compilation.workflow.steps[0], RetrievePopulationStep)
     assert compilation.view.order_by[0].expression == "summary@lsst.time.last_mjd"
     assert compilation.view.order_by[0].direction == "desc"
 
@@ -295,10 +293,9 @@ def test_general_where_is_candidate_search_predicate_not_filter_step():
 
     assert len(compilation.workflow.steps) == 1
     search = compilation.workflow.steps[0]
-    assert isinstance(search, SemanticSearchStep)
-    assert search.criteria == {}
+    assert isinstance(search, RetrievePopulationStep)
     _assert_reference_literal(
-        search.predicate,
+        search.where,
         semantic_type="summary",
         field_path="time.last_mjd",
         operator=">",
@@ -317,14 +314,12 @@ def test_scoped_classification_preserves_retrieval_and_condition_stage(productio
     ), semantic_paths=paths)
 
     assert [type(step) for step in compilation.workflow.steps] == [
-        SemanticSearchStep,
-        GetClassificationStep,
-        FilterStep,
+        RetrievePopulationStep,
+        RetrieveClassificationStep,
     ]
     search = compilation.workflow.steps[0]
-    assert search.criteria == {}
-    assert search.predicate is None
-    condition = compilation.workflow.steps[-1].predicate
+    assert search.where is None
+    condition = compilation.workflow.steps[-1].where
     assert isinstance(condition, BooleanPredicate)
     assert condition.operator == "and"
     _assert_reference_literal(
@@ -359,7 +354,7 @@ def test_inline_with_where_has_scoped_filter_semantics():
         "best.probability >= 0.8\n"
     )
 
-    condition = compilation.workflow.steps[-1].predicate
+    condition = compilation.workflow.steps[-1].where
     assert isinstance(condition, BooleanPredicate)
     _assert_reference_literal(
         condition.operands[0],
@@ -382,11 +377,10 @@ def test_fully_qualified_filter_uses_explicit_classification_requirement():
     )
 
     assert [type(step) for step in compilation.workflow.steps] == [
-        SemanticSearchStep,
-        GetClassificationStep,
-        FilterStep,
+        RetrievePopulationStep,
+        RetrieveClassificationStep,
     ]
-    condition = compilation.workflow.steps[-1].predicate
+    condition = compilation.workflow.steps[-1].where
     assert isinstance(condition, BooleanPredicate)
     _assert_reference_literal(
         condition.operands[0],
@@ -395,6 +389,7 @@ def test_fully_qualified_filter_uses_explicit_classification_requirement():
         operator="=",
         value="SN",
         producer="lc_classifier",
+        channel="alerce",
     )
     assert compilation.workflow.steps[1].classifier == "lc_classifier"
 
@@ -407,7 +402,7 @@ def test_explicit_with_deduplicates_repeating_the_same_product():
     )
 
     assert sum(
-        isinstance(step, GetClassificationStep)
+        isinstance(step, RetrieveClassificationStep)
         for step in compilation.workflow.steps
     ) == 1
 
@@ -421,23 +416,21 @@ def test_second_pass_scoped_with_enriches_then_filters_current_candidates():
     )
 
     assert [type(step) for step in compilation.workflow.steps] == [
-        SemanticSearchStep,
-        FilterStep,
-        GetClassificationStep,
-        FilterStep,
+        RetrievePopulationStep,
+        RetrieveClassificationStep,
     ]
-    first_filter = compilation.workflow.steps[1]
+    first_filter = compilation.workflow.steps[0]
     _assert_reference_literal(
-        first_filter.predicate,
+        first_filter.where,
         semantic_type="summary",
         field_path="time.last_mjd",
         operator=">",
         value=60000,
     )
     scoped_filter = compilation.workflow.steps[-1]
-    assert isinstance(scoped_filter.predicate, BooleanPredicate)
+    assert isinstance(scoped_filter.where, BooleanPredicate)
     _assert_reference_literal(
-        scoped_filter.predicate.operands[0],
+        scoped_filter.where.operands[0],
         semantic_type="classification",
         field_path="best.class",
         operator="=",
@@ -454,7 +447,7 @@ def test_with_crossmatch_preserves_fixed_origin_and_local_broker_override():
     )
 
     step = compilation.workflow.steps[1]
-    assert isinstance(step, GetCrossmatchStep)
+    assert isinstance(step, RetrieveCrossmatchStep)
     assert step.catalog == "gaia_dr3"
     assert [(source.origin, source.broker) for source in step.sources] == [
         ("lsst", "antares")
@@ -470,7 +463,7 @@ def test_classification_using_method_lowers_to_local_classify():
     step = compilation.workflow.steps[1]
     assert isinstance(step, ClassifyStep)
     assert step.method == "alertissimo:clasMeV2"
-    assert step.sources == []
+    assert "sources" not in type(step).model_fields
 
 
 def test_color_magnitude_requirement_lowers_to_local_derivation():
@@ -479,40 +472,35 @@ def test_color_magnitude_requirement_lowers_to_local_derivation():
     )
 
     step = compilation.workflow.steps[1]
-    assert isinstance(step, ColorMagnitudeStep)
+    assert isinstance(step, DeriveColorMagnitudeStep)
     assert step.color == "g-r"
     assert step.magnitude_field == "r"
 
 
 def test_match_between_candidate_origins_keeps_candidates_as_working_context():
-    compilation = _lower(
-        "objects from lsst, ztf\nmatch on position within 1arcsec\n"
-    )
-
-    step = compilation.workflow.steps[1]
-    assert isinstance(step, MatchStep)
-    assert step.sources == []
-    assert step.params == {
-        "candidate_origins": ["lsst", "ztf"],
-        "predicate": "position within 1arcsec",
-    }
+    compilation = _lower("objects from lsst, ztf\nmatch on position inside 1arcsec\n")
+    population, match = compilation.workflow.steps
+    assert isinstance(match, MatchStep)
+    assert [binding.set for binding in match.bindings] == [population.name, population.name]
+    assert match.where.region.radius.value == 1
 
 
-def test_external_match_uses_counterpart_source_without_mutating_candidates():
+def test_external_match_uses_counterpart_population_without_mutating_candidates():
     compilation = _lower(
         "objects from lsst via fink\n"
-        "match from icecube within 3d on position within 2deg\n"
+        "match from ztf on position inside 2deg\n"
     )
+    population, counterpart, match = compilation.workflow.steps
+    assert isinstance(match, MatchStep)
+    assert [(source.origin, source.broker) for source in population.sources] == [("lsst", "fink")]
+    assert [(source.origin, source.broker) for source in counterpart.sources] == [("ztf", "fink")]
+    assert counterpart.where is None and counterpart.target is None
+    assert [binding.set for binding in match.bindings] == [population.name, counterpart.name]
 
-    step = compilation.workflow.steps[1]
-    assert isinstance(step, MatchStep)
-    assert step.params["candidate_origins"] == ["lsst"]
-    assert step.params["counterpart_origin"] == "icecube"
-    assert step.params["max_time_delta"] == timedelta(days=3)
-    assert step.params["predicate"] == "position within 2deg"
-    assert [(source.origin, source.broker) for source in step.sources] == [
-        ("icecube", "fink")
-    ]
+
+def test_temporal_counterpart_matching_is_still_deferred():
+    with pytest.raises(SurfaceLoweringError, match="time anchors"):
+        _lower("objects from lsst via fink\nmatch from icecube within 3d on position inside 2deg\n")
 
 
 def test_ranked_by_remains_preserved_but_outside_the_beta_dsl():
@@ -528,10 +516,9 @@ def test_ranked_by_remains_preserved_but_outside_the_beta_dsl():
 def test_search_selection_classifier_and_predicate_round_trip_through_workflow_union():
     workflow = WorkflowIR(
         steps=[
-            SemanticSearchStep(
-                semantic_type="summary",
-                selection=SearchSelection(latest=5),
-                predicate=ComparisonPredicate(
+            RetrievePopulationStep(
+                sources=[Source(broker="alerce", origin="lsst")],
+                where=ComparisonPredicate(
                     operator=">",
                     left=SemanticReference(
                         semantic_type="summary", field_path="time.last_mjd"
@@ -539,15 +526,16 @@ def test_search_selection_classifier_and_predicate_round_trip_through_workflow_u
                     right=PredicateLiteral(value=60000),
                 ),
             ),
-            GetClassificationStep(classifier="lc_classifier"),
+            RecencyStep(count=5),
+            RetrieveClassificationStep(classifier="lc_classifier"),
         ]
     )
 
     restored = WorkflowIR.model_validate(workflow.model_dump())
     assert restored == workflow
-    assert restored.steps[0].selection.latest == 5
-    assert restored.steps[0].predicate == workflow.steps[0].predicate
-    assert restored.steps[1].classifier == "lc_classifier"
+    assert restored.steps[1] == RecencyStep(count=5)
+    assert restored.steps[0].where == workflow.steps[0].where
+    assert restored.steps[2].classifier == "lc_classifier"
 
 
 def test_compile_supports_alerce_dynamic_classifier_when_selector_is_registered():
@@ -564,8 +552,8 @@ def test_compile_supports_alerce_dynamic_classifier_when_selector_is_registered(
         semantic_paths=_FakeSemanticPaths(),
     )
 
-    assert isinstance(compilation.workflow.steps[0], SemanticSearchStep)
-    assert isinstance(compilation.workflow.steps[1], GetClassificationStep)
+    assert isinstance(compilation.workflow.steps[0], RetrievePopulationStep)
+    assert isinstance(compilation.workflow.steps[1], RetrieveClassificationStep)
     assert compilation.workflow.steps[1].classifier == "lc_classifier"
 
 
@@ -582,8 +570,8 @@ def test_compile_runs_capabilities_before_lowering_exact_crossmatch_requirement(
         semantic_paths=_FakeSemanticPaths(),
     )
 
-    assert isinstance(compilation.workflow.steps[0], ConeSearchStep)
-    assert isinstance(compilation.workflow.steps[1], GetCrossmatchStep)
+    assert isinstance(compilation.workflow.steps[0], RetrievePopulationStep)
+    assert isinstance(compilation.workflow.steps[1], RetrieveCrossmatchStep)
     assert compilation.workflow.steps[1].catalog == "gaia_dr3"
 
 

@@ -74,7 +74,7 @@ def graph():return build_capability_graph()
 def test_public_taxon_discovery_finds_stamp_fallback_rejects_contradiction_and_deduplicates(graph):
     validated=validate_dsl(DSL,graph=graph,continue_from=None)
     assert validated.is_runnable,validated
-    assert [s.op for s in validated.compilation.workflow.steps]==["semantic_search","get_classification","filter"]
+    assert [s.op for s in validated.compilation.workflow.steps]==["population","get_classification"]
     executor=Executor()
     result=execute_dsl(DSL,graph=graph,executor=executor,continue_from=None)
     assert {summary_object_identity(p) for p in result.portfolios}=={("ztf","ZTF20stampaa"),("ztf","ZTF20shareda")}
@@ -132,7 +132,7 @@ def test_latest_is_global_after_verification_not_per_label_stream(graph):
     executor=Executor()
     result=execute_dsl(DSL+'\nlatest 1',graph=graph,executor=executor,continue_from=None)
     assert [summary_object_identity(p) for p in result.portfolios]==[("ztf","ZTF20stampaa")]
-    assert result.workflow.steps[0].selection.after_step==2
+    assert result.workflow.steps[-1].op == "latest"
     assert [p["oid"] for e,p in executor.calls if e=="query_probabilities"]==[
         "ZTF20opposea","ZTF20stampaa"]
     assert result.run.steps[0].latest_walk.cutoff.object_id=="ZTF20stampaa"
@@ -205,8 +205,8 @@ def test_confirmation_and_latest_consume_the_verified_union(graph):
     executor=Executor()
     result=execute_dsl(DSL+'\nconfirm by 1 via alerce where classification.best.taxon = "supernova"\nlatest 1',graph=graph,executor=executor,continue_from=None)
     assert [summary_object_identity(p) for p in result.portfolios]==[("ztf","ZTF20stampaa")]
-    assert [s.op for s in result.workflow.steps]==["semantic_search","get_classification","filter","confirm"]
-    assert result.workflow.steps[0].selection.after_step==3
+    assert [s.op for s in result.workflow.steps]==["population","get_classification","confirm","latest"]
+    assert result.workflow.steps[-1].op == "latest"
 
 
 def test_an_explicit_narrowed_classification_view_cannot_remove_fallback_material(graph):

@@ -21,6 +21,8 @@ only role resolution, conflicts, and endpoint-call construction.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import endpoint_time_context
+
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
@@ -37,7 +39,7 @@ from alertissimo.data_layer.transforms.request import (
     transform_collection,
 )
 from alertissimo.data_layer.transforms.sql import conjoin_ordered_conditions
-from alertissimo.orchestration.ir.legacy import Step
+from alertissimo.orchestration.ir.steps import RetrievePopulationStep, Step
 from alertissimo.orchestration.runtime.models import (
     EndpointPlan,
     StepRunState,
@@ -133,6 +135,16 @@ def _step_binding_value(
             return target_ids_override
         target = getattr(step, "target", None)
         return target.ids if target is not None else None
+    if isinstance(step, RetrievePopulationStep):
+        if role == "time_context":
+            return endpoint_time_context(step)
+        if role == "query":
+            return step.native_query.text if step.native_query is not None else None
+        if step.cone is not None:
+            if role in {"ra", "dec"}:
+                return getattr(step.cone.center, role)
+            if role == "radius":
+                return step.cone.radius.value * {"arcsec": 1, "arcmin": 60, "deg": 3600}[step.cone.radius.unit]
     return getattr(step, role, None)
 
 
@@ -248,6 +260,10 @@ def _encode_parameter_values(
 
 
 def _recipe_field_value(step: Step, path: tuple[str, ...]) -> Any:
+    if isinstance(step, RetrievePopulationStep) and path in {("ra",), ("dec",), ("radius",), ("time_context",), ("query",)}:
+        return _step_binding_value(step, path[0], None)
+    if isinstance(step, RetrievePopulationStep) and path == ("selection", "latest"):
+        return step.recency.count if step.recency is not None else None
     current: Any = step
     if not path:
         raise ParameterBindingError("recipe IR field path must not be empty")
@@ -347,7 +363,7 @@ def bind_endpoint(
 
     if reference_time is not None:
         reference_time = utc_instant(reference_time)
-    elif getattr(step, "time_context", None) is not None:
+    elif endpoint_time_context(step) is not None:
         reference_time = datetime.now(timezone.utc)
     spec = registry.resolve(
         endpoint_plan.broker, endpoint_plan.origin, endpoint_plan.endpoint
@@ -542,7 +558,7 @@ def bind_endpoint_calls(
 
     if reference_time is not None:
         reference_time = utc_instant(reference_time)
-    elif getattr(step, "time_context", None) is not None:
+    elif endpoint_time_context(step) is not None:
         reference_time = datetime.now(timezone.utc)
     spec = registry.resolve(
         endpoint_plan.broker, endpoint_plan.origin, endpoint_plan.endpoint
@@ -558,14 +574,14 @@ def bind_endpoint_calls(
         if runtime_ids_raw is not None
         else None
     )
-    if runtime_ids is not None and explicit_ids is not None and runtime_ids != explicit_ids:
+    if runtime_ids is not None and explicit_ids is not None and runtime_ids != explicit_ids and endpoint_plan.native_filter_text is None:
         raise UnsupportedParameterBindingError(
             f"runtime binding for {_context(endpoint_plan)} role 'target_id' "
             "conflicts with explicit WorkflowIR value"
         )
     target_ids = runtime_ids if runtime_ids is not None else explicit_ids
-    from alertissimo.orchestration.ir.legacy import FilterStep
-    if isinstance(step, FilterStep) and step.provider_selection is not None:
+    from alertissimo.orchestration.ir.steps import PruneStep
+    if endpoint_plan.native_filter_text is not None or isinstance(step, PruneStep) and step.native_query is not None:
         from alertissimo.data_layer.transforms.sql import intersect_native_condition
 
         declarations = [(name, declaration) for name, declaration in spec.params.items()
@@ -577,7 +593,9 @@ def bind_endpoint_calls(
         batch = int(declaration.get("binding", {}).get("max_items", len(ids)))
         if batch <= 0:
             raise ParameterBindingError(f"invalid target collection size for {_context(endpoint_plan)}")
-        text = step.provider_selection.text
+        query = step.native_query_for(endpoint_plan.broker, endpoint_plan.origin)
+        text = endpoint_plan.native_filter_text if endpoint_plan.native_filter_text is not None else query.text
+        filter_step = step if isinstance(step, PruneStep) else PruneStep(where=query)
         calls = []
         for offset in range(0, len(ids), batch):
             candidates = _encode_parameter_values(
@@ -587,7 +605,7 @@ def bind_endpoint_calls(
             plan = endpoint_plan.model_copy(update={"request_params": {
                 **endpoint_plan.request_params, physical_name: intersect_native_condition(text, candidates),
             }})
-            calls.append(bind_endpoint(step, plan, registry, reference_time=reference_time))
+            calls.append(bind_endpoint(filter_step, plan, registry, reference_time=reference_time))
         return tuple(calls)
     if target_ids is None or len(target_ids) <= 1:
         return (
@@ -673,7 +691,7 @@ def bind_workflow_run(
         plan_indexes = []
         step = run.step_at(step_run.step_index)
         step_reference = None
-        if getattr(step, "time_context", None) is not None:
+        if endpoint_time_context(step) is not None:
             step_reference = reference_time if reference_time is not None else datetime.now(timezone.utc)
         for plan_index, plan in enumerate(step_run.endpoint_plans):
             bound = bind_endpoint_calls(step, plan, registry, reference_time=step_reference)

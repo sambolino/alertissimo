@@ -3,17 +3,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import TYPE_CHECKING
 
 from alertissimo.data_layer.transforms.temporal import utc_instant, validate_time_context
 
 from . import legacy
 from .operations import Binding, Bound, Cone, Instant, Position, Quantity, Source, Subject
 from .predicates import NativeQuery, QuantifierPredicate, SpatialRelation, TemporalRelation, and_predicates
-
-if TYPE_CHECKING:
-    from .models import WorkflowIR
-
 
 def _window(context: legacy.TimeContext) -> TemporalRelation:
     for field in ("offset", "sampling"):
@@ -34,11 +29,11 @@ def _window(context: legacy.TimeContext) -> TemporalRelation:
     return TemporalRelation(subject=subject, start=start, end=end)
 
 
-def _native(form: str, text: str, sources: list[Source], broker: str | None = None) -> NativeQuery:
-    matches = [source for source in sources if broker is None or source.broker == broker]
-    if not matches or any(source != matches[0] for source in matches):
-        raise ValueError("cannot migrate native query without one unambiguous source")
-    return NativeQuery(form=form, text=text, source=matches[0])
+def _native(form: str, text: str, sources: list[Source], broker: str | None = None) -> tuple[NativeQuery, ...]:
+    matches = tuple(source for source in sources if broker is None or source.broker == broker)
+    if not matches or len({source.broker for source in matches}) != 1 or form == "topic" and len(matches) != 1:
+        raise ValueError("cannot migrate native query without an unambiguous source")
+    return tuple(NativeQuery(form=form, text=text, source=source) for source in matches)
 
 
 def _population(step: legacy.LookupStep | legacy.SearchStep) -> dict:
@@ -63,9 +58,9 @@ def _population(step: legacy.LookupStep | legacy.SearchStep) -> dict:
     if isinstance(step, legacy.SqlQueryStep):
         if step.provider_selection is not None:
             raise ValueError("cannot migrate SqlQueryStep.query together with provider_selection")
-        predicates.append(_native("query", step.query, step.sources))
+        predicates.extend(_native("query", step.query, step.sources))
     if (selection := step.provider_selection) is not None:
-        predicates.append(_native(
+        predicates.extend(_native(
             "topic" if selection.kind == "topic" else "query",
             selection.text, step.sources, selection.broker,
         ))
@@ -76,7 +71,7 @@ def _population(step: legacy.LookupStep | legacy.SearchStep) -> dict:
 
 def _match(step: legacy.MatchStep, *, working_set: str, counterpart_set: str) -> dict:
     # Use the same units and admission contract as the legacy positional match.
-    from alertissimo.orchestration.matching.match import _position_match_contract
+    from alertissimo.orchestration.matching.match import position_match_radius
 
     unknown = step.params.keys() - {
         "candidate_origins", "counterpart_origin", "predicate", "max_angular_separation_arcsec",
@@ -84,7 +79,15 @@ def _match(step: legacy.MatchStep, *, working_set: str, counterpart_set: str) ->
     }
     if unknown:
         raise ValueError(f"cannot migrate MatchStep.params fields: {', '.join(sorted(unknown))}")
-    _, radius = _position_match_contract(step)
+    if step.target is not None or step.method not in (None, "position") or step.params.get("max_time_delta") is not None:
+        raise ValueError("cannot migrate a non-positional or target-scoped MatchStep")
+    authored = position_match_radius(step.params.get("predicate"))
+    radius = step.params.get("max_angular_separation_arcsec", authored)
+    if isinstance(radius, bool) or radius is None or (step.method is None and authored is None):
+        raise ValueError("cannot migrate MatchStep without a positive positional radius")
+    radius = float(radius)
+    if authored is not None and abs(radius - authored) > 1e-12:
+        raise ValueError("cannot migrate MatchStep with conflicting positional radii")
     return {
         "op": "match",
         "bindings": [
@@ -138,7 +141,7 @@ def _translate(step: legacy.Step) -> dict:
     return data
 
 
-def migrate_steps(workflow: WorkflowIR) -> list[dict]:
+def _migrate_steps(workflow: legacy.StoredWorkflow) -> tuple[list[dict], dict[int, int]]:
     """Keep step order and remap references when migration inserts new steps."""
     recency = defaultdict(list)
     for owner, step in enumerate(workflow.steps):
@@ -160,6 +163,12 @@ def migrate_steps(workflow: WorkflowIR) -> list[dict]:
     working = None
     working_index = None
     for index, step in enumerate(workflow.steps):
+        if (isinstance(step, legacy.FilterStep) and step.predicate is None
+            and not step.sources and not step.criteria and step.provider_selection is None and recency[index]):
+            # Version 45 inserted an empty Filter solely to hold delayed latest.
+            indices[index] = len(migrated)
+            migrated.extend({"op": "latest", "count": count} for count in recency[index])
+            continue
         if isinstance(step, legacy.MatchStep):
             if working is None:
                 raise ValueError("cannot migrate MatchStep without a preceding population")
@@ -180,4 +189,90 @@ def migrate_steps(workflow: WorkflowIR) -> list[dict]:
     for data in migrated:
         if data.get("evidence_for") is not None:
             data["evidence_for"] = indices[data["evidence_for"]]
-    return migrated
+    return migrated, indices
+
+
+def migrate_workflow(value: dict) -> dict:
+    """Validate historical intent before translating it into current steps."""
+    from .models import IR_OPERATIONS_VERSION
+
+    stored = legacy.StoredWorkflow.model_validate(value)
+    steps, _ = _migrate_steps(stored)
+    return {
+        "dsl_version": IR_OPERATIONS_VERSION,
+        "name": stored.name,
+        "description": stored.description,
+        "steps": steps,
+    }
+
+
+def migrate_run(value: dict) -> dict:
+    """Translate occurrence references in a stored runtime receipt."""
+    from .models import IR_OPERATIONS_VERSION
+
+    raw_workflow = value["workflow"]
+    stored = legacy.StoredWorkflow.model_validate(raw_workflow)
+    steps, indices = _migrate_steps(stored)
+    raw_runs = value.get("steps")
+    if not isinstance(raw_runs, (list, tuple)):
+        raise ValueError("stored run must provide its Step occurrences")
+    if [run.get("step_index") if isinstance(run, dict) else None for run in raw_runs] != list(range(len(stored.steps))):
+        raise ValueError("stored StepRun indices must cover its workflow in order")
+
+    view_indices = dict(indices)
+    for old, index in indices.items():
+        while index + 1 < len(steps) and steps[index + 1]["op"] == "latest":
+            index += 1
+        view_indices[old] = index
+
+    def remap(ref, *, material=False):
+        if ref is None:
+            return None
+        mapping = view_indices if material else indices
+        old_index = ref.get("step_index")
+        if type(old_index) is not int or old_index not in mapping:
+            raise ValueError("stored run references an unknown Step occurrence")
+        return {**ref, "step_index": mapping[old_index]}
+
+    migrated_runs = {}
+    for old, run in enumerate(raw_runs):
+        index = indices[old]
+        if steps[index]["op"] == "latest" and stored.steps[old].op == "filter":
+            # This was the empty selection boundary of a v45 workflow.
+            remapped = {"material_input_from": remap(run.get("candidate_input_from"), material=True)}
+        else:
+            remapped = {
+                "candidate_input_from": remap(run.get("candidate_input_from"), material=True),
+                "material_input_from": remap(run.get("material_input_from"), material=True),
+            }
+        plans = []
+        for plan in run.get("endpoint_plans", ()):
+            plans.append({
+                **plan,
+                **{name: remap(plan[name], material=name == "candidate_input_from")
+                   for name in ("candidate_input_from", "execution_reuse_from") if name in plan},
+                "discovery_evidence_from": [remap(ref) for ref in plan.get("discovery_evidence_from", ())],
+            })
+        migrated_runs[index] = {**run, **remapped, "step_index": index, "endpoint_plans": plans}
+
+    for index, step in enumerate(steps):
+        if index in migrated_runs:
+            continue
+        if step["op"] == "population":  # An external Match's declared counterpart.
+            reference = migrated_runs[index + 1].get("candidate_input_from")
+            owner = migrated_runs[index + 1]
+        else:
+            reference = {"step_index": index - 1}
+            owner = migrated_runs[index - 1]
+        migrated_runs[index] = {
+            "step_index": index, "state": owner.get("state", "pending"), "material_input_from": reference,
+        }
+
+    return {
+        **value,
+        "workflow": {
+            "dsl_version": IR_OPERATIONS_VERSION, "name": stored.name, "description": stored.description,
+            "steps": steps,
+        },
+        "steps": [migrated_runs[index] for index in range(len(steps))],
+    }

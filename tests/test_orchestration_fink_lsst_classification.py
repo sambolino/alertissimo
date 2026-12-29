@@ -17,7 +17,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.dsl import SurfaceLoweringError
 from alertissimo.orchestration.binding import bind_endpoint_calls
-from alertissimo.orchestration.ir import GetClassificationStep, Source, TargetSelector
+from alertissimo.orchestration.ir import RetrieveClassificationStep, Source, TargetSelector
 from alertissimo.orchestration.planner import PlanningAmbiguityError, PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import EndpointPlan, EndpointPlanRef, WorkflowExecutionError
 from alertissimo.orchestration.normalization import summary_object_identity
@@ -39,7 +39,7 @@ def graph():
 
 
 def get(classifier=None, ids=(OID,)):
-    return GetClassificationStep(
+    return RetrieveClassificationStep(
         sources=[Source(broker="fink", origin="lsst")], classifier=classifier,
         target=TargetSelector(ids=list(ids), kind="object") if ids is not None else None,
     )

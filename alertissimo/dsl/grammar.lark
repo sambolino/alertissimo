@@ -93,7 +93,8 @@ voice: NAME (":" NAME)?
 
 // WITH predicates are inline and explicit. There is no indentation-based scope
 // and no implicit conjunction between physical lines.
-with_clause: "with"i requirement scoped_where?
+with_clause: "with"i requirement retrieval_where?
+retrieval_where: "where"i initial_predicate_text
 scoped_where: "where"i predicate_text
 
 // Outside quoted strings, a predicate can span lines inside an open parenthesis.

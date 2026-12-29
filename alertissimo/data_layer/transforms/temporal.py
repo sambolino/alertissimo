@@ -204,3 +204,21 @@ def time_bound(*, time_context: Mapping, bound: str, encoding: str, mode: str = 
     if bound == "range":
         return [padded("start"), padded("end")]
     return padded(bound)
+
+
+def interval_context(interval):
+    """Project a temporal relation onto the existing endpoint time roles."""
+    if interval is None:
+        return None
+    start, end = interval.start, interval.end
+    context = {"mode": interval.subject.element or "detection"}
+    if start is not None and end is not None and start.anchor.kind == end.anchor.kind == "now":
+        if end.offset != timedelta(0) or start.offset >= end.offset:
+            raise ValueError("relative endpoint time requires a positive window ending at now")
+        return {**context, "window": -start.offset, "relative_to": "now"}
+    for key, bound in (("start_time", start), ("end_time", end)):
+        if bound is not None:
+            if bound.anchor.kind != "at":
+                return None  # Batch instantiates its previous-run anchor before endpoint binding.
+            context[key] = bound.anchor.at + bound.offset
+    return context

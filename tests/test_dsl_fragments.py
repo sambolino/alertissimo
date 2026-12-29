@@ -74,11 +74,11 @@ with lightcurve via lasair
 
     assert compilation.workflow is not base
     assert compilation.workflow.steps[: len(base.steps)] == base.steps
-    assert [step.op for step in base.steps] == ["cone_search", "get_lightcurve"]
+    assert [step.op for step in base.steps] == ["population", "get_lightcurve"]
     assert [step.op for step in compilation.workflow.steps] == [
-        "cone_search",
+        "population",
         "get_lightcurve",
-        "filter",
+        "prune",
         "get_lightcurve",
     ]
 
@@ -96,10 +96,8 @@ def test_scoped_with_predicate_becomes_post_materialization_filter_in_fragment()
     )
 
     assert compilation.workflow.steps[: len(base.steps)] == base.steps
-    assert [step.op for step in compilation.workflow.steps[-2:]] == [
-        "get_classification",
-        "filter",
-    ]
+    assert compilation.workflow.steps[-1].op == "get_classification"
+    assert compilation.workflow.steps[-1].where is not None
 
 
 def test_fragment_validation_uses_ir_candidate_context_but_reports_only_new_work():

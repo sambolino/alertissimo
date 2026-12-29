@@ -11,7 +11,9 @@ from alertissimo.dsl import (
     parse_surface_script,
     validate_surface_capabilities,
 )
-from alertissimo.orchestration.ir import ConfirmStep, SemanticSearchStep
+from alertissimo.orchestration.ir import ConfirmStep
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.planner import plan_workflow
 from alertissimo.orchestration.runtime import CandidateInputRef, MaterialInputRef
 from alertissimo.orchestration.validation import validate_step_capabilities
@@ -46,14 +48,14 @@ def test_adjacent_where_attaches_its_canonical_predicate_to_confirm():
     )
     workflow = lower_surface(surface).workflow
 
-    assert [step.op for step in workflow.steps] == ["semantic_search", "get_classification", "confirm"]
+    assert [step.op for step in workflow.steps] == ["population", "get_classification", "confirm"]
     search = workflow.steps[0]
-    assert isinstance(search, SemanticSearchStep)
+    assert is_semantic_search(search)
     confirm = next(step for step in workflow.steps if isinstance(step, ConfirmStep))
-    assert search.predicate is None
-    assert confirm.predicate is not None
+    assert search.condition is None
+    assert confirm.where is not None
     assert confirm.required_agreement == 2
-    assert {(source.origin, source.broker) for source in confirm.sources} == {
+    assert {(source.origin, source.broker) for source in confirm.voices} == {
         ("ztf", "fink"),
         ("ztf", "lasair"),
     }
@@ -71,15 +73,16 @@ def test_initial_constraints_do_not_turn_proposition_confirmation_into_existence
     )
     workflow = lower_surface(surface).workflow
 
-    assert [step.op for step in workflow.steps] == [
-        "cone_search" if constraint.startswith("inside") else "semantic_search", "get_classification", "confirm",
+    expected = ["population", "latest", "get_classification", "confirm"] if constraint == "latest 1" else [
+        "population", "get_classification", "confirm",
     ]
+    assert [step.op for step in workflow.steps] == expected
     search = workflow.steps[0]
     confirm = next(step for step in workflow.steps if isinstance(step, ConfirmStep))
-    assert search.predicate is None
-    assert confirm.predicate is not None
+    assert search.condition is None
+    assert confirm.where is not None
     if constraint == "latest 1":
-        assert search.selection.latest == 1
+        assert workflow.steps[1].count == 1
 
 
 def test_predicate_confirm_requires_broker_endpoint_that_can_materialize_predicate():
@@ -160,21 +163,21 @@ def test_confirm_becomes_candidate_and_material_owner_for_downstream_steps():
     )
     run = plan_workflow(workflow, graph)
 
-    confirm = run.steps[1]
-    assert isinstance(workflow.steps[1], ConfirmStep)
+    confirm = run.steps[2]
+    assert isinstance(workflow.steps[2], ConfirmStep)
     assert len(confirm.endpoint_plans) == 4
     assert confirm.candidate_input_from is None
-    assert confirm.material_input_from == MaterialInputRef(step_index=0)
+    assert confirm.material_input_from == MaterialInputRef(step_index=1)
     assert all(
-        plan.candidate_input_from == CandidateInputRef(step_index=0)
+        plan.candidate_input_from == CandidateInputRef(step_index=1)
         for plan in confirm.endpoint_plans
     )
 
-    downstream = run.steps[2]
+    downstream = run.steps[3]
     assert downstream.endpoint_plans[0].candidate_input_from == CandidateInputRef(
-        step_index=1
+        step_index=2
     )
-    assert downstream.material_input_from == MaterialInputRef(step_index=1)
+    assert downstream.material_input_from == MaterialInputRef(step_index=2)
 
 
 def test_singular_confirm_endpoint_uses_generic_runtime_fanout():
@@ -223,8 +226,8 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
     )
     assert result.is_runnable, result.lowering_error
     step = result.compilation.workflow.steps[-1]
-    assert result.compilation.workflow.dsl_version == 45
-    assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+    assert result.compilation.workflow.dsl_version == 46
+    assert [(source.origin, source.broker, source.producer) for source in step.voices] == [
         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
     ]
     assert len(result.plan.steps[-1].endpoint_plans) == 3
@@ -257,14 +260,14 @@ def test_superphot_explicit_voice_is_plannable_but_no_implicit_classifier_defaul
         continue_from=None,
     )
     assert result.is_runnable, result.lowering_error
-    sources = result.compilation.workflow.steps[-1].sources
+    sources = result.compilation.workflow.steps[-1].voices
     assert [(source.broker, source.producer) for source in sources] == [
         ("alerce", None), ("antares", "superphot_plus"),
     ]
     plain = validate_dsl('object ZTF20aaaaaaa from ztf via fink\nconfirm by 1 via alerce',
                          continue_from=None)
     assert plain.is_runnable, plain.lowering_error
-    assert all(source.producer is None for source in plain.compilation.workflow.steps[-1].sources)
+    assert all(source.producer is None for source in plain.compilation.workflow.steps[-1].voices)
 
 
 def test_survey_name_is_never_reinterpreted_as_classifier_or_prioritized_over_candidate_origin():

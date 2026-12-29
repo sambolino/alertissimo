@@ -6,7 +6,7 @@ from alertissimo.data_layer.execution import EndpointRegistry
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.dsl import SurfaceLoweringError, compile_surface, parse_surface_script
 from alertissimo.orchestration.binding import bind_workflow_run
-from alertissimo.orchestration.ir import GetLightcurveStep, Source, TargetSelector, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveLightcurveStep, Source, TargetSelector, WorkflowIR
 from alertissimo.orchestration.planner import plan_workflow
 from alertissimo.orchestration.runtime import CandidateInputRef
 
@@ -22,7 +22,7 @@ def test_with_lightcurve_stays_one_semantic_step_but_plans_fink_sources_and_fp()
     compilation = compile_surface(parse_surface_script(DSL), graph=graph)
 
     assert [step.op for step in compilation.workflow.steps] == [
-        "cone_search",
+        "population",
         "get_lightcurve",
     ]
     assert sum(
@@ -49,7 +49,7 @@ def test_explicit_target_binds_same_objects_to_primary_and_forced_supplement():
     graph = build_capability_graph()
     workflow = WorkflowIR(
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=["A", "B"], kind="object"),
                 sources=[Source(broker="fink", origin="lsst")],
             )

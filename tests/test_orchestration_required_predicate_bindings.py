@@ -16,9 +16,15 @@ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
 from alertissimo.dsl import SurfaceLoweringError
 from alertissimo.orchestration.binding import MissingBoundParameterError, bind_endpoint
 from alertissimo.orchestration.ir import (
-    BooleanPredicate, ComparisonPredicate, NotPredicate, PredicateLiteral,
-    SemanticReference, SemanticSearchStep, Source,
+    BooleanPredicate,
+    ComparisonPredicate,
+    NotPredicate,
+    PredicateLiteral,
+    SemanticReference,
+    Source,
 )
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import EndpointPlan
 from alertissimo.orchestration.validation import validate_step_capabilities

@@ -17,8 +17,9 @@ from alertissimo.data_layer.runtime.recipes import ConstantValueSource, RecipePa
 from alertissimo.data_layer.semantic_model import SemanticPathModel
 from alertissimo.dsl import lower_surface, parse_surface_script
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+from stored_ir_fixtures import v45_snapshot
 from alertissimo.orchestration.ir import (
-    FilterStep, GetLightcurveStep, GetMeasurementStep, LookupStep, SemanticReference, Source, TargetSelector, WorkflowIR,
+    PruneStep, RetrieveLightcurveStep, RetrieveMeasurementStep, RetrievePopulationStep, SemanticReference, Source, TargetSelector, WorkflowIR,
 )
 from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
 from alertissimo.orchestration.planner import plan_workflow
@@ -146,7 +147,7 @@ def test_references_strengthen_existing_retrieval_without_adding_a_step(graph, t
     executor = Executor()
     result = validate_dsl(executor.lookup + tail, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
-    assert [step.op for step in result.compilation.workflow.steps] == ["lookup", "get_lightcurve", "filter"]
+    assert [step.op for step in result.compilation.workflow.steps] == ["population", "get_lightcurve"]
     assert all(plan.required for plan in plan_workflow(result.compilation.workflow, graph).steps[1].endpoint_plans)
 
 
@@ -158,7 +159,7 @@ def test_selection_and_retrieval_are_distinct(graph, empty, selection):
             else "with lightcurve where forced_photometry_points exists")
     result = execute_dsl(executor.lookup + tail, graph=graph, executor=executor, continue_from=None)
     assert len(result.portfolios) == (0 if empty else 1)
-    assert [step.op for step in result.workflow.steps] == ["lookup", "get_lightcurve", "filter"]
+    assert [step.op for step in result.workflow.steps] == ["population", "get_lightcurve"]
 
 
 @pytest.mark.parametrize("tail", [
@@ -184,7 +185,7 @@ def test_qualified_component_exists_uses_an_existing_retrieval(graph, clause, em
               + " lightcurve@ztf:alerce.forced_photometry_points exists")
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and validation.is_runnable, validation.lowering_error
-    assert [step.op for step in validation.compilation.workflow.steps] == ["lookup", "get_lightcurve", "filter"]
+    assert [step.op for step in validation.compilation.workflow.steps] == ["population", "get_lightcurve"]
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert len(result.portfolios) == (0 if empty else 1)
     assert [endpoint for endpoint, _ in executor.calls] == ["query_object", "query_lightcurve", "query_forced_photometry"]
@@ -220,7 +221,7 @@ def test_projected_out_component_is_not_guaranteed_by_its_mapping(graph):
                             replace(e, supports_projection=True, projection_param="columns", params=e.params + ("columns",))
                             if (e.broker, e.origin, e.endpoint) == ("alerce", "ztf", "query_forced_photometry") else e
                             for e in graph.endpoint_capabilities))
-    step = GetLightcurveStep(target=TargetSelector(ids=["A"], kind="object"),
+    step = RetrieveLightcurveStep(target=TargetSelector(ids=["A"], kind="object"),
                             sources=[Source(broker="alerce", origin="ztf")],
                             required_components=(SemanticReference(semantic_type="lightcurve",
                                 field_path="forced_photometry_points.forced_photometry"),))
@@ -242,18 +243,18 @@ def test_plain_plans_and_legacy_wire_format_remain_unchanged(graph):
     assert [p.endpoint for p in plan_workflow(plain, graph).steps[-1].endpoint_plans] == ["query_lightcurve"]
     assert not plain.steps[-1].required_components
     assert "required_components" not in plain.steps[-1].model_dump()
-    legacy = WorkflowIR.model_validate({**plain.model_dump(), "dsl_version": 2})
+    legacy = WorkflowIR.model_validate(v45_snapshot(plain, 2))
     assert WorkflowIR.model_validate_json(legacy.model_dump_json()) == legacy
     target = TargetSelector(ids=[executor.object_id], kind="object")
     sources = [Source(broker="alerce", origin="ztf")]
-    direct = WorkflowIR(steps=[GetLightcurveStep(target=target, sources=sources)])
+    direct = WorkflowIR(steps=[RetrieveLightcurveStep(target=target, sources=sources)])
     assert [(p.endpoint, p.required) for p in plan_workflow(direct, graph).steps[0].endpoint_plans] == [
         ("query_lightcurve", True), ("query_forced_photometry", False),
     ]
 
 
 def test_general_component_rule_keeps_other_product_calls_optional(graph):
-    step = GetLightcurveStep(target=TargetSelector(ids=["A"], kind="object"), sources=[Source(broker="alerce", origin="ztf")],
+    step = RetrieveLightcurveStep(target=TargetSelector(ids=["A"], kind="object"), sources=[Source(broker="alerce", origin="ztf")],
                             required_components=(SemanticReference(semantic_type="lightcurve", field_path="points"),))
     plans = plan_workflow(WorkflowIR(steps=[step]), graph).steps[0].endpoint_plans
     assert [(p.endpoint, p.required) for p in plans] == [("query_lightcurve", True), ("query_forced_photometry", False)]
@@ -263,8 +264,8 @@ def test_qualified_reference_does_not_promote_another_origin(graph):
     sources = [Source(broker="alerce", origin=origin) for origin in ("ztf", "lsst")]
     predicate = lower_expression_predicate("count(lightcurve@ztf:alerce.forced_photometry_points) >= 1",
                                           SemanticPathModel.from_ontology().record_types)
-    workflow = WorkflowIR(steps=[LookupStep(target=TargetSelector(ids=["A"], kind="object"), sources=sources),
-                                 GetLightcurveStep(sources=sources), FilterStep(predicate=predicate)])
+    workflow = WorkflowIR(steps=[RetrievePopulationStep(target=TargetSelector(ids=["A"], kind="object"), sources=sources),
+                                 RetrieveLightcurveStep(sources=sources), PruneStep(where=predicate)])
     strengthened = require_referenced_components(workflow, graph)
     validation = validate_step_capabilities(strengthened.steps[1], graph)
     for source in validation.source_results:
@@ -330,17 +331,17 @@ def test_sibling_arrays_are_distinct_but_two_actual_forced_products_stay_ambiguo
 
 def test_component_ir_reuses_frozen_references_and_requires_version_three():
     component = SemanticReference(semantic_type="lightcurve", field_path="forced_photometry_points")
-    step = GetLightcurveStep(required_components=(component,))
+    step = RetrieveLightcurveStep(required_components=(component,))
     assert WorkflowIR.model_validate_json(WorkflowIR(steps=[step]).model_dump_json()).steps[0] == step
     for version in (1, 2):
         with pytest.raises(ValidationError, match="required components require dsl_version 3"):
-            WorkflowIR(steps=[step], dsl_version=version)
+            WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=[step]), version))
     with pytest.raises(ValidationError):
         component.field_path = "points"
     with pytest.raises(ValidationError, match="duplicate-free"):
-        GetLightcurveStep(required_components=(component, component))
+        RetrieveLightcurveStep(required_components=(component, component))
     with pytest.raises(ValidationError, match="unknown component"):
-        GetMeasurementStep(required_components=(component,))
+        RetrieveMeasurementStep(required_components=(component,))
 
 
 @pytest.mark.parametrize('empty', [False, True])

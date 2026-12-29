@@ -5,6 +5,7 @@ from datetime import timedelta
 import shutil
 
 import pytest
+from pydantic import ValidationError
 import yaml
 
 from alertissimo.data_layer.execution import EndpointRegistry
@@ -12,15 +13,21 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint_calls
 from alertissimo.orchestration.ir import (
-    ConeSearchStep, GetForcedPhotometryStep, GetLightcurveStep,
-    Source, TargetSelector, TimeContext, WorkflowIR,
+    RetrieveForcedPhotometryStep,
+    RetrieveLightcurveStep,
+    Source,
+    TargetSelector,
+    WorkflowIR,
 )
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.planner import PlanningDeferredError, UnsupportedStepError, plan_step, plan_workflow
 from alertissimo.orchestration.runtime import CandidateInputRef, EndpointPlanRef, WorkflowRun
 
 
 def retrieval(broker="fink", origin="lsst", ids=("1", "2"), **kwargs):
-    return GetLightcurveStep(
+    return RetrieveLightcurveStep(
         sources=[Source(broker=broker, origin=origin)],
         target=TargetSelector(ids=list(ids), kind="object") if ids else None,
         **kwargs,
@@ -66,9 +73,16 @@ def test_plural_target_binding_keeps_provider_encoding_and_supplement_policy(bro
 @pytest.mark.parametrize("kwargs", [
     {"bands": ["g"]}, {"time_context": TimeContext(window=timedelta(days=1))},
 ])
-@pytest.mark.parametrize("step_type", [GetLightcurveStep, GetForcedPhotometryStep])
+@pytest.mark.parametrize("step_type", [RetrieveLightcurveStep, RetrieveForcedPhotometryStep])
 def test_untranslated_requested_constraints_defer_instead_of_falling_back(step_type, kwargs):
-    step = step_type(sources=[Source(broker="fink", origin="lsst")], **kwargs)
+    sources = [Source(broker="fink", origin="lsst")]
+    if "time_context" in kwargs:
+        raw = {"dsl_version": 45, "steps": [{"op": step_type.model_fields["op"].default,
+                                               "sources": sources, **kwargs}]}
+        with pytest.raises(ValidationError, match=r"cannot migrate .*\.time_context"):
+            WorkflowIR.model_validate(raw)
+        return
+    step = step_type(sources=sources, **kwargs)
     with pytest.raises(PlanningDeferredError, match="no declared translation"):
         plan_step(step, build_capability_graph())
 
@@ -77,7 +91,7 @@ def test_targetless_recipe_plans_retain_candidate_owner_and_json_binding():
     source = Source(broker="fink", origin="lsst")
     workflow = WorkflowIR(steps=[
         ConeSearchStep(semantic_type="summary", ra=120, dec=-6, radius=30, sources=[source]),
-        GetLightcurveStep(sources=[source]),
+        RetrieveLightcurveStep(sources=[source]),
     ])
     run = plan_workflow(workflow, build_capability_graph())
     restored = WorkflowRun.model_validate_json(run.model_dump_json())
@@ -104,8 +118,8 @@ def test_recipe_selection_and_forced_reuse_do_not_need_operation_tags(tmp_path):
     target = TargetSelector(ids=["1"], kind="object")
     sources = [Source(broker="fink", origin="lsst")]
     workflow = WorkflowIR(steps=[
-        GetForcedPhotometryStep(target=target, sources=sources),
-        GetLightcurveStep(target=target, sources=sources),
+        RetrieveForcedPhotometryStep(target=target, sources=sources),
+        RetrieveLightcurveStep(target=target, sources=sources),
     ])
     graph = build_capability_graph(root)
     run = plan_workflow(workflow, graph)
@@ -149,8 +163,8 @@ def test_forced_reuse_requires_the_same_physical_request_constants(tmp_path):
     target = TargetSelector(ids=["1"], kind="object")
     sources = [Source(broker="fink", origin="lsst")]
     workflow = WorkflowIR(steps=[
-        GetForcedPhotometryStep(target=target, sources=sources),
-        GetLightcurveStep(target=target, sources=sources),
+        RetrieveForcedPhotometryStep(target=target, sources=sources),
+        RetrieveLightcurveStep(target=target, sources=sources),
     ])
     run = plan_workflow(workflow, build_capability_graph(root))
     assert run.steps[1].endpoint_plans[1].execution_reuse_from is None

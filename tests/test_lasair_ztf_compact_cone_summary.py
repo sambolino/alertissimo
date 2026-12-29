@@ -90,7 +90,7 @@ def test_planner_keeps_one_ir_step_with_two_physical_plans():
     workflow, run = _planned()
 
     assert len(workflow.steps) == 1
-    assert workflow.steps[0].op == "cone_search"
+    assert workflow.steps[0].op == "population"
     plans = run.steps[0].endpoint_plans
     assert [plan.endpoint for plan in plans] == ["cone", "query"]
     assert [plan.required for plan in plans] == [True, False]

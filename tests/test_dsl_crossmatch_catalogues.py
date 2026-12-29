@@ -14,7 +14,8 @@ from alertissimo.data_layer.execution import transports
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
-from alertissimo.orchestration.ir import WorkflowIR, ExistsPredicate, FilterStep, GetCrossmatchStep, SemanticReference, Source
+from stored_ir_fixtures import v45_snapshot
+from alertissimo.orchestration.ir import WorkflowIR, ExistsPredicate, PruneStep, RetrieveCrossmatchStep, SemanticReference, Source
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -371,8 +372,8 @@ def test_renamed_qualifiers_in_old_workflows_require_recompilation(producer, bro
     predicate = ExistsPredicate(reference=SemanticReference(
         semantic_type="crossmatch", producer=producer, channel=broker, field_path="identity.object_id"
     ))
-    workflow = WorkflowIR(steps=[FilterStep(predicate=predicate)])
-    raw = workflow.model_dump(mode="json"); raw["dsl_version"] = 13
+    workflow = WorkflowIR(steps=[PruneStep(where=predicate)])
+    raw = v45_snapshot(workflow, 13)
     with pytest.raises(ValidationError, match="recompile from its DSL text"):
         WorkflowIR.model_validate(raw)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
@@ -380,8 +381,8 @@ def test_renamed_qualifiers_in_old_workflows_require_recompilation(producer, bro
 
 def test_unchanged_catalogue_names_keep_loading_old_workflows():
     for producer, broker, origin in [("gaia_dr1", "fink", "ztf"), ("milliquas", "antares", "lsst")]:
-        step = GetCrossmatchStep(catalog=producer, sources=[Source(broker=broker, origin=origin)])
-        assert WorkflowIR.model_validate({"steps": [step.model_dump()], "dsl_version": 13}).dsl_version == 13
+        step = RetrieveCrossmatchStep(catalog=producer, sources=[Source(broker=broker, origin=origin)])
+        assert WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=[step]), 13)).dsl_version == 46
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
@@ -480,7 +481,7 @@ def test_initial_catalogue_where_uses_position_receipts_as_evidence(graph, missi
 
 def test_v14_workflow_is_refused_by_v13_runtime(monkeypatch):
     import alertissimo.orchestration.ir.models as models
-    raw = WorkflowIR(steps=[], dsl_version=14).model_dump(mode="json")
+    raw = {"steps": [], "dsl_version": 14}
     assert raw["dsl_version"] == 14
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 13)
     with pytest.raises(ValidationError, match="newer than supported version 13"):
@@ -579,7 +580,7 @@ def test_positional_and_id_enrichments_keep_each_brokers_records(graph, broker_l
     else:
         base = validate_dsl('objects from ztf via alerce\ninside (10, 20, 5arcsec)',
                             graph=graph, continue_from=None).compilation.workflow
-        workflow = WorkflowIR(steps=[*base.steps, GetCrossmatchStep(sources=[
+        workflow = WorkflowIR(steps=[*base.steps, RetrieveCrossmatchStep(sources=[
             Source(broker="alerce", origin="ztf"), Source(broker="fink", origin="ztf")])])
     staged = execute_staged_workflow_run(plan_workflow(workflow, graph), EndpointRegistry(), executor, graph=graph)
     normalized = finalize_local_semantics(normalize_workflow_execution(staged.execution))
@@ -775,15 +776,15 @@ def test_catshtm_registry_transport_clears_client_defaults_before_the_physical_c
 
 
 def test_old_unqualified_selector_checks_enrichment_brokers_not_only_discovery():
-    from alertissimo.orchestration.ir import LookupStep, TargetSelector
-    lookup = LookupStep(target=TargetSelector(ids=["ZTF20aaaaaaa"], kind="object"),
+    from alertissimo.orchestration.ir import RetrievePopulationStep, TargetSelector
+    lookup = RetrievePopulationStep(target=TargetSelector(ids=["ZTF20aaaaaaa"], kind="object"),
                         sources=[Source(broker="fink", origin="ztf")])
     predicate = ExistsPredicate(reference=SemanticReference(
         semantic_type="crossmatch", producer="panstarrs", field_path="identity.object_id"
     ))
-    workflow = WorkflowIR(steps=[lookup, GetCrossmatchStep(sources=[Source(broker="lasair", origin="ztf")]),
-                                 FilterStep(predicate=predicate)])
-    raw = workflow.model_dump(mode="json"); raw["dsl_version"] = 13
+    workflow = WorkflowIR(steps=[lookup, RetrieveCrossmatchStep(sources=[Source(broker="lasair", origin="ztf")]),
+                                 PruneStep(where=predicate)])
+    raw = v45_snapshot(workflow, 13)
     with pytest.raises(ValidationError, match="recompile from its DSL text"):
         WorkflowIR.model_validate(raw)
     raw["steps"].pop(1)  # Fink/ZTF is now covered by the version-34 rename.
@@ -850,7 +851,7 @@ def test_mangrove_retired_paths_fail_with_their_current_spelling(old, leaf):
     predicate = ExistsPredicate(reference=SemanticReference(
         semantic_type="crossmatch", producer="mangrove", channel="fink", field_path=old,
     ))
-    raw = {"dsl_version": 33, "steps": [FilterStep(predicate=predicate).model_dump()]}
+    raw = v45_snapshot(WorkflowIR(steps=[PruneStep(where=predicate)]), 33)
     with pytest.raises(ValidationError, match="version 34.*recompile"):
         WorkflowIR.model_validate(raw)
 
@@ -864,9 +865,8 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
     execution = validate_dsl(base + f"\nwith crossmatch from {new} via alerce",
                              graph=graph, continue_from=None)
     assert execution.is_runnable
-    raw = execution.compilation.workflow.model_dump(mode="json")
-    assert raw["dsl_version"] == 45
-    raw["dsl_version"] = 35
+    assert execution.compilation.workflow.dsl_version == 46
+    raw = v45_snapshot(execution.compilation.workflow, 35)
     raw["steps"][-1]["catalog"] = old
     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):
         WorkflowIR.model_validate(raw)

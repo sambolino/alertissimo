@@ -26,7 +26,7 @@ def test_live_matrix_rows_compile_to_expected_cross_broker_roles(scenario):
     dsl, workflow, run = compile_and_plan(scenario)
 
     assert dsl == build_dsl(scenario)
-    assert workflow.steps[0].selection is None
+    assert workflow.steps[0].recency is None
     assert_plan_contract(scenario, workflow, run)
     assert len(run.steps) == 3
 
@@ -57,7 +57,7 @@ def test_live_matrix_latest_requires_a_verified_discovery_contract(scenario):
     graph = build_capability_graph()
     if scenario.discovery_broker in {"alerce", "lasair", "antares"}:
         workflow = compile_surface_to_ir(surface, graph=graph)
-        assert workflow.steps[0].selection.latest == 1
+        assert workflow.steps[0].recency.count == 1
         run = plan_workflow(workflow, graph)
         if scenario.discovery_broker == "antares":
             # The plain cone matrix has one discovery call. Latest additionally

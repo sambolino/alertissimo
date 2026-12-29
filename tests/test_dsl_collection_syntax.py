@@ -1,6 +1,7 @@
 """Collection syntax, scope and admission remain separate contracts."""
 
 import pytest
+from stored_ir_fixtures import v45_snapshot
 from pydantic import TypeAdapter, ValidationError
 
 from alertissimo.api import validate_dsl
@@ -72,14 +73,14 @@ def test_count_best_taxon_rejects_unsupported_comparisons(paths, condition, mess
 def test_extended_counts_upgrade_only_the_new_continuation(requirement, condition):
     source = "object 170587117485817955 from lsst via lasair\n" + requirement
     initial = validate_dsl(source, continue_from=None).compilation.workflow
-    old = WorkflowIR.model_validate({**initial.model_dump(), "dsl_version": 37})
+    old = WorkflowIR.model_validate(v45_snapshot(initial, 37))
     compiled = compile_surface_fragment(parse_surface_fragment("filter " + condition), old).workflow
-    assert compiled.dsl_version == 44
+    assert compiled.dsl_version == 46
     assert compiled.steps[:-1] == old.steps
-    assert old.dsl_version == 37
+    assert old.dsl_version == 46
     assert WorkflowIR.model_validate_json(compiled.model_dump_json()) == compiled
     with pytest.raises(ValidationError, match="value quantification requires dsl_version 44"):
-        WorkflowIR.model_validate({**compiled.model_dump(), "dsl_version": 37})
+        WorkflowIR.model_validate(v45_snapshot(compiled, 37))
 
 
 @pytest.mark.parametrize("source", [
@@ -340,7 +341,7 @@ def test_nested_representation_remains_loadable_without_adding_a_model_admission
     raw = {'dsl_version': version, 'steps': [{'op': 'filter', 'predicate': nested}]}
     workflow = WorkflowIR.model_validate(raw)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert workflow.dsl_version == version
+    assert workflow.dsl_version == 46
 
 
 @pytest.mark.parametrize("clause", [
@@ -354,7 +355,7 @@ def test_implicit_quantification_schedules_lightcurve_material(clause):
         source += "with lightcurve via fink\n"
     result = validate_dsl(source + clause, continue_from=None)
     assert result.is_runnable, result.lowering_error
-    condition = result.compilation.workflow.steps[-1].predicate
+    condition = result.compilation.workflow.steps[-1].condition
     assert condition.left.combine and condition.left.reference.channel == "fink"
     assert condition.left.condition.left.field_path == "photometry.g.psf.mag"
 
@@ -366,7 +367,7 @@ def test_channel_only_qualification_with_two_crossmatch_brokers_and_order():
               "order by summary@*:fink.position.ra")
     outcome = validate_dsl(source, continue_from=None)
     assert outcome.is_runnable, outcome.lowering_error
-    assert outcome.compilation.workflow.steps[-1].predicate.left.qualified_record_type == "crossmatch@*:fink"
+    assert outcome.compilation.workflow.steps[-1].condition.left.qualified_record_type == "crossmatch@*:fink"
     assert outcome.compilation.view.order_by[0].reference.qualified_record_type == "summary@*:fink"
 
 
@@ -390,7 +391,7 @@ def test_legacy_filter_spelling_and_extremum_load_without_rewriting():
         },
     }}]}
     saved = WorkflowIR.model_validate(data)
-    predicate = saved.model_dump(mode="json")["steps"][0]["predicate"]
+    predicate = saved.model_dump(mode="json")["steps"][0]["where"]
     assert predicate["parameter"] == "filter"
     assert predicate["operand"]["left"]["reference"]["field_path"] == "points.photometry.{filter}.psf.mag"
     assert "combine" not in predicate["operand"]["left"]

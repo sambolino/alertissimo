@@ -177,11 +177,13 @@ def test_version_11_result_refused_by_version_10_runtime_and_legacy_workflow_unc
     result = execute_dsl(SOURCE + f"order by {COUNT}", executor=Executor(), continue_from=None)
     raw = result.to_dict()
     assert raw["workflow"]["dsl_version"] == models.CURRENT_DSL_VERSION
-    raw["workflow"]["dsl_version"] = 11  # The version-11 view remains a readable saved result.
-    legacy = WorkflowIR.model_validate({**raw["workflow"], "dsl_version": 10})
-    assert legacy.dsl_version == 10
+    from stored_ir_fixtures import v45_snapshot
+
+    raw["workflow"] = v45_snapshot(result.workflow, 11)
+    legacy = WorkflowIR.model_validate(v45_snapshot(result.workflow, 10))
+    assert legacy.dsl_version == 46
     extended = compile_surface_fragment(parse_surface_fragment(f"order by {COUNT}"), legacy)
-    assert extended.workflow.steps == legacy.steps and extended.workflow.dsl_version == 11
+    assert extended.workflow.steps == legacy.steps and extended.workflow.dsl_version == 46
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 10)
     with pytest.raises(ValidationError, match="newer than supported version 10"):
         WorkflowIR.model_validate(raw["workflow"])

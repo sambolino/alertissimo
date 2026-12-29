@@ -6,7 +6,7 @@ from pydantic import TypeAdapter, ValidationError
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.semantic_model import SemanticPathModel
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
-from alertissimo.orchestration.ir import FilterStep, Source, WorkflowIR
+from alertissimo.orchestration.ir import PruneStep, Source, WorkflowIR
 from alertissimo.orchestration.ir.predicates import (
     AggregateOperand, BooleanPredicate, ComparisonPredicate, ElementReference, ExistsPredicate,
     NotPredicate, Predicate, PredicateLiteral, QuantifierPredicate, SemanticReference,
@@ -58,7 +58,7 @@ def test_element_reference_outside_count_is_rejected_at_workflow_boundary():
     predicate = ComparisonPredicate(operator=">", left=ElementReference(field_path="time.mjd"),
                                     right=PredicateLiteral(value=60000))
     with pytest.raises(ValidationError, match="only valid inside a count"):
-        WorkflowIR(steps=[FilterStep(predicate=predicate)])
+        WorkflowIR(steps=[PruneStep(where=predicate)])
 
 
 def test_unbound_element_parameter_is_rejected_even_in_canonical_json():
@@ -82,13 +82,16 @@ def test_unbound_element_parameter_is_rejected_even_in_canonical_json():
 ])
 def test_all_collection_predicates_round_trip_and_are_version_two_only(source, paths):
     predicate = lower_expression_predicate(source, paths.record_types, origins=("ztf",))
-    workflow = WorkflowIR(steps=[FilterStep(predicate=predicate, sources=[Source(origin="ztf")])])
+    from alertissimo.orchestration.ir import RetrievePopulationStep
+    from stored_ir_fixtures import v45_snapshot
+
+    workflow = WorkflowIR(steps=[RetrievePopulationStep(sources=[Source(origin="ztf")]),
+                                 PruneStep(where=predicate)])
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
     adapter = TypeAdapter(Predicate)
     assert adapter.validate_json(adapter.dump_json(predicate)) == predicate
     assert predicate.model_config["frozen"]
-    raw = workflow.model_dump(mode="json")
-    raw["dsl_version"] = 1
+    raw = v45_snapshot(workflow, 1)
     with pytest.raises(ValidationError, match="require dsl_version 2"):
         WorkflowIR.model_validate(raw)
     del raw["dsl_version"]
@@ -145,7 +148,7 @@ def test_material_walker_understands_array_roots_and_element_leaves(graph, paths
                                          paths.record_types)
     outputs = graph.fields_for_endpoint("fink", "ztf", "objects")
     assert predicate_material_gaps(predicate, outputs, broker="fink") == ()
-    result = validate_step_capabilities(FilterStep(predicate=predicate), graph)
+    result = validate_step_capabilities(PruneStep(where=predicate), graph)
     assert result.status == "not_applicable"  # Local execution; workflow admission checks preceding material.
 
 
@@ -167,7 +170,7 @@ def test_element_dependency_binds_to_the_innermost_aggregate():
     predicate = ComparisonPredicate(operator=">", left=outer, right=PredicateLiteral(value=0))
     assert [ref.field_path for ref in iter_semantic_references(predicate)] == [
         "points", "forced_photometry_points", "forced_photometry_points.time.mjd"]
-    WorkflowIR(steps=[FilterStep(predicate=predicate)])
+    WorkflowIR(steps=[PruneStep(where=predicate)])
 
 
 def test_mixed_scalar_and_collection_pushdown_retains_the_collection(graph):
@@ -183,6 +186,6 @@ def test_mixed_scalar_and_collection_pushdown_retains_the_collection(graph):
 
 def test_workflow_planning_requires_material_for_a_standalone_collection_filter(graph):
     from alertissimo.orchestration.planner import PlanningDeferredError, plan_workflow
-    workflow = WorkflowIR(steps=[FilterStep(predicate=comparison())])
+    workflow = WorkflowIR(steps=[PruneStep(where=comparison())])
     with pytest.raises(PlanningDeferredError, match="item 4a"):
         plan_workflow(workflow, graph)

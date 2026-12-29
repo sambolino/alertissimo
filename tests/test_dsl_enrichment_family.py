@@ -82,7 +82,7 @@ def test_family_continuation_preserves_ir_and_deduplicates_existing_gets(graph):
     assert extended.steps[:len(base.steps)] == base.steps
     assert [step.op for step in extended.steps].count("get_lightcurve") == 1
     assert {step.op for step in extended.steps} == {
-        "lookup", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
+        "population", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
     }
 
 

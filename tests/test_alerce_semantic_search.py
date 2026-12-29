@@ -22,7 +22,10 @@ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.dsl import SurfaceLoweringError
 from alertissimo.orchestration.binding import ParameterBindingError, UnsupportedParameterBindingError, bind_endpoint
-from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference, SemanticSearchStep, Source, TimeContext
+from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference, Source
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import EndpointPlan, EndpointPlanRef, PredicateRealization, WorkflowExecutionError
@@ -150,9 +153,9 @@ def test_recorded_ztf_time_range_prunes_before_global_latest_selection(graph, mo
     assert plan.predicate_realization.pushdown == predicate(value=61000)
     # Native selection identifies objects, not a particular summary assertion.
     # Keep both bounds for one-record rechecking before global latest.
-    assert plan.predicate_realization.residual is None
-    stage = result.workflow.steps[result.workflow.steps[0].selection.after_step]
-    assert [item.operator for item in stage.predicate.operands] == [">=", "<="]
+    assert plan.predicate_realization.residual == result.workflow.steps[0].condition
+    assert {item.operator for item in result.workflow.steps[0].condition.operands} == {">=", "<="}
+    assert result.workflow.steps[1].op == "latest"
 
 
 def test_rubin_reported_mjd_residuals_preserve_two_classifier_rows_for_one_object(graph, monkeypatch):
@@ -261,7 +264,7 @@ def test_malformed_numeric_literal_fails_at_binding_before_any_transport(graph, 
     # Keep the required semantic evidence so this fixture reaches the binder's
     # numeric encoder, rather than failing the runtime model's content guard.
     malformed = plan.model_copy(update={"predicate_realization": PredicateRealization(
-        pushdown=step.predicate, params={"lastmjd": value},
+        pushdown=step.condition, params={"lastmjd": value},
     )})
     with pytest.raises(ParameterBindingError, match="finite numeric literal"):
         bind_endpoint(step, malformed, EndpointRegistry())

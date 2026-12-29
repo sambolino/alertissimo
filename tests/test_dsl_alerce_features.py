@@ -9,6 +9,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+
+from stored_ir_fixtures import v45_snapshot
 import yaml
 from pydantic import ValidationError
 
@@ -78,7 +80,7 @@ def test_feature_retrieval_uses_exact_version_and_replays_original_receipts(
     qualified_lookup = execute_dsl(source + "where summary.identity.object_id exists",
                                    executor=executor, continue_from=None)
     assert executor.calls == [(origin, "query_object", {"oid": oid})]
-    assert [step.op for step in qualified_lookup.workflow.steps] == ["lookup", "filter"]
+    assert [step.op for step in qualified_lookup.workflow.steps] == ["population"]
 
     executor.calls.clear()
     result = execute_dsl(
@@ -86,7 +88,7 @@ def test_feature_retrieval_uses_exact_version_and_replays_original_receipts(
         "with summary.color.g-r.feature via alerce",
         executor=executor, continue_from=None,
     )
-    assert result.workflow.dsl_version == 45
+    assert result.workflow.dsl_version == 46
     assert executor.calls == [
         (origin, "query_object", {"oid": oid}),
         (origin, "query_features", {"oid": oid, **({"version": "27.9.0"} if origin == "lsst" else {})}),
@@ -186,7 +188,7 @@ def test_summary_recipe_scope_and_spelling_hints():
                                   continue_from=None)
         warning, = validation.semantic.warnings
         assert f"did you mean {hint!r}?" in warning.message
-        assert validation.compilation.workflow.steps[-1].predicate.left.field_path == path
+        assert validation.compilation.workflow.steps[-1].condition.left.field_path == path
     syntax = validate_dsl(source + "filter summary.feature.Power_rate_1/2 > 0", continue_from=None)
     assert "feature name 'Power_rate_1/2' has native punctuation; did you mean 'Power_rate_1_2'?" in syntax.parse_error.message
     assert syntax.parse_error.line == 2
@@ -200,9 +202,8 @@ def test_summary_recipe_scope_and_spelling_hints():
     where = validate_dsl(source + "with summary.feature\nwhere summary.feature.Coordinate_x > 0",
                          continue_from=None)
     assert [p.endpoint for p in where.plan.steps[1].endpoint_plans] == ["query_features"]
-    assert [step.op for step in where.compilation.workflow.steps] == ["lookup", "get_summary", "filter"]
-    raw = where.compilation.workflow.model_dump()
-    raw["dsl_version"] = 36
+    assert [step.op for step in where.compilation.workflow.steps] == ["population", "get_summary"]
+    raw = v45_snapshot(where.compilation.workflow, 36)
     with pytest.raises(ValidationError, match="requires version 37; recompile"):
         WorkflowIR.model_validate(raw)
 
@@ -218,24 +219,24 @@ def test_where_fetches_features_for_the_declared_version(origin, oid, band, valu
         f"object {oid} from {origin} via alerce\nwhere summary@{origin}:alerce.feature.Timespan > 900",
         executor=executor, continue_from=None,
     )
-    assert [step.op for step in result.workflow.steps] == ["lookup", "get_summary", "filter"]
-    assert result.workflow.steps[1].evidence_for == 2
+    assert [step.op for step in result.workflow.steps] == ["population", "get_summary"]
+    assert result.workflow.steps[1].evidence_for == 1
     assert [endpoint for _, endpoint, _ in executor.calls] == ["query_object", "query_features"]
     expected = 1 if value == 999 else 0
     assert len(result.portfolios) == expected
     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == expected
 
 
-def test_v36_continuation_upgrades_only_when_it_adds_a_summary_get():
+def test_v36_workflow_migrates_before_adding_a_summary_get():
     lookup = validate_dsl(f"object {ZTFOID} from ztf via alerce", continue_from=None)
-    previous = WorkflowIR.model_validate({**lookup.compilation.workflow.model_dump(), "dsl_version": 36})
+    previous = WorkflowIR.model_validate(v45_snapshot(lookup.compilation.workflow, 36))
     filtered = compile_surface_fragment(parse_surface_fragment("filter summary.detection_count > 0"), previous)
-    assert filtered.workflow.dsl_version == 36
+    assert filtered.workflow.dsl_version == 46
     with_features = compile_surface_fragment(parse_surface_fragment("with summary.feature via alerce"), previous)
-    assert with_features.workflow.dsl_version == 37
+    assert with_features.workflow.dsl_version == 46
     assert with_features.workflow.steps[:-1] == previous.steps
     assert with_features.workflow.steps[-1].op == "get_summary"
-    assert previous.dsl_version == 36
+    assert previous.dsl_version == 46
 
 
 def test_rubin_feature_route_sends_the_real_rest_query_parameters(monkeypatch):

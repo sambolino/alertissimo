@@ -12,7 +12,7 @@ from alertissimo.dsl import (
     SurfaceCapabilityStatus, SurfaceLoweringError, compile_surface_to_ir,
     lower_surface, parse_surface_script, validate_surface_capabilities,
 )
-from alertissimo.orchestration.ir import GetCrossmatchStep, Source
+from alertissimo.orchestration.ir import RetrieveCrossmatchStep, Source
 from alertissimo.orchestration.validation import validate_step_capabilities
 
 
@@ -177,7 +177,7 @@ def test_explicit_catalog_requirement_cannot_inherit_another_endpoints_mapping(g
     surface = parse_surface_script(source)
     report = validate_surface_capabilities(surface, graph=graph)
     check, = (check for check in report.checks if check.subject == "requirement" and check.producer == "gaia_dr3")
-    result = validate_step_capabilities(GetCrossmatchStep(
+    result = validate_step_capabilities(RetrieveCrossmatchStep(
         catalog="gaia_dr3", sources=[Source(broker="fink", origin="ztf")],
     ), graph)
     assert check.status.value == result.status == "unsupported"

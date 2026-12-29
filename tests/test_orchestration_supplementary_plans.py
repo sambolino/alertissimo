@@ -16,7 +16,7 @@ from alertissimo.data_layer.runtime.capability_graph import build_capability_gra
 from alertissimo.dsl import compile_surface, parse_surface_script
 from alertissimo.orchestration.binding import bind_workflow_run
 from alertissimo.orchestration.ir import (
-    GetLightcurveStep,
+    RetrieveLightcurveStep,
     Source,
     TargetSelector,
     WorkflowIR,
@@ -101,19 +101,18 @@ def test_staged_lightcurve_survives_failed_forced_photometry_supplement():
     run = plan_workflow(workflow, graph)
 
     assert [step.op for step in workflow.steps] == [
-        "semantic_search",
+        "population",
         "get_classification",
-        "filter",
         "get_lightcurve",
     ]
-    lightcurve = run.steps[3]
+    lightcurve = run.steps[2]
     assert [plan.endpoint for plan in lightcurve.endpoint_plans] == ["sources", "fp"]
     assert [plan.required for plan in lightcurve.endpoint_plans] == [True, False]
 
     executor = SupplementFixtureExecutor(fail_endpoint="fp")
     staged = execute_staged_workflow_run(run, EndpointRegistry(), executor)
 
-    completed = staged.run.steps[3]
+    completed = staged.run.steps[2]
     assert completed.state is StepRunState.SUCCEEDED
     assert completed.error is None
     assert completed.execution_plan_indexes == (0,)
@@ -124,10 +123,10 @@ def test_staged_lightcurve_survives_failed_forced_photometry_supplement():
 
     assert [
         execution.execution_provenance.endpoint
-        for execution in staged.execution.steps[3].executions
+        for execution in staged.execution.steps[2].executions
     ] == ["sources"]
-    assert len(staged.normalized.steps[3].executions) == 1
-    assert staged.normalized.steps[3].executions[0].execution_id == completed.execution_ids[0]
+    assert len(staged.normalized.steps[2].executions) == 1
+    assert staged.normalized.steps[2].executions[0].execution_id == completed.execution_ids[0]
 
     assert [endpoint for _, _, endpoint, _ in executor.calls] == [
         "query_objects",
@@ -141,7 +140,7 @@ def test_required_primary_lightcurve_failure_remains_fail_fast():
     graph = build_capability_graph()
     workflow = WorkflowIR(
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[OBJECT_ID], kind="object"),
                 sources=[Source(broker="fink", origin="lsst")],
             )
@@ -167,7 +166,7 @@ def test_static_lightcurve_normalizes_primary_when_supplement_fails():
     graph = build_capability_graph()
     workflow = WorkflowIR(
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[OBJECT_ID], kind="object"),
                 sources=[Source(broker="fink", origin="lsst")],
             )

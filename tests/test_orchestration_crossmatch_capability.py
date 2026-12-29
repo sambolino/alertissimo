@@ -8,7 +8,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     SemanticRecordCapability,
     build_capability_graph,
 )
-from alertissimo.orchestration.ir import GetCrossmatchStep, Source, TargetSelector
+from alertissimo.orchestration.ir import RetrieveCrossmatchStep, Source, TargetSelector
 from alertissimo.orchestration.planner import (
     EndpointPlan,
     PlanningDeferredError,
@@ -24,7 +24,7 @@ def _target(value: str) -> TargetSelector:
 
 def test_fink_ztf_catalog_qualified_target_selects_object_lookup():
     graph = build_capability_graph()
-    step = GetCrossmatchStep(
+    step = RetrieveCrossmatchStep(
         target=_target("ZTF18abbuksn"),
         catalog="panstarrs_dr1",
         sources=[Source(broker="fink", origin="ztf")],
@@ -44,7 +44,7 @@ def test_fink_ztf_catalog_qualified_target_selects_object_lookup():
 
 def test_fink_lsst_catalog_qualified_target_selects_sources_lookup():
     graph = build_capability_graph()
-    step = GetCrossmatchStep(
+    step = RetrieveCrossmatchStep(
         target=_target("170587117485817955"),
         catalog="gaia_dr3",
         sources=[Source(broker="fink", origin="lsst")],
@@ -73,7 +73,7 @@ def test_antares_catalog_crossmatch_uses_survey_object_binding(
     origin, object_id, endpoint
 ):
     graph = build_capability_graph()
-    step = GetCrossmatchStep(
+    step = RetrieveCrossmatchStep(
         target=_target(object_id),
         catalog="gaia_dr3",
         sources=[Source(broker="antares", origin=origin)],
@@ -99,7 +99,7 @@ def test_antares_catalog_crossmatch_uses_survey_object_binding(
 
 def test_declared_lasair_catalog_value_map_is_finite_proof():
     graph = build_capability_graph()
-    step = GetCrossmatchStep(
+    step = RetrieveCrossmatchStep(
         target=_target("ZTF18abbuksn"),
         catalog="gaia_dr3",
         sources=[Source(broker="lasair", origin="ztf")],
@@ -113,7 +113,7 @@ def test_declared_lasair_catalog_value_map_is_finite_proof():
 
 def test_unregistered_catalog_is_unsupported_even_when_endpoint_has_crossmatches():
     graph = build_capability_graph()
-    step = GetCrossmatchStep(
+    step = RetrieveCrossmatchStep(
         target=_target("ZTF18abbuksn"),
         catalog="erosita",
         sources=[Source(broker="fink", origin="ztf")],
@@ -130,7 +130,7 @@ def test_unregistered_catalog_is_unsupported_even_when_endpoint_has_crossmatches
 
 def test_generic_conesearch_radius_is_not_crossmatch_radius_proof():
     graph = build_capability_graph()
-    step = GetCrossmatchStep(
+    step = RetrieveCrossmatchStep(
         target=_target("ZTF18abbuksn"),
         catalog="simbad",
         radius=2.0,
@@ -162,7 +162,7 @@ def test_explicit_crossmatch_target_requires_declared_target_binding():
         "test", "ztf", "crossmatch@gaia:test", ("context",), ()
     )
     graph = CapabilityGraph((endpoint,), (), (), (), (record,))
-    step = GetCrossmatchStep(
+    step = RetrieveCrossmatchStep(
         target=_target("A"),
         catalog="gaia",
         sources=[Source(broker="test", origin="ztf")],
@@ -194,7 +194,7 @@ def test_dedicated_crossmatch_radius_capability_is_accepted_when_semantically_ma
         "test", "ztf", "crossmatch@gaia:test", (endpoint.endpoint,), ()
     )
     graph = CapabilityGraph((endpoint,), (), (), (), (record,))
-    step = GetCrossmatchStep(
+    step = RetrieveCrossmatchStep(
         target=_target("A"),
         catalog="gaia",
         radius=1.5,

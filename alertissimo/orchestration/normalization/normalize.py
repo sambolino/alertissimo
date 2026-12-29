@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_search, is_lookup, retrieval_sources
+
 from dataclasses import replace
 from hashlib import sha256
 from math import isfinite
@@ -17,16 +19,16 @@ from alertissimo.data_layer.runtime.record_builder import (
 from alertissimo.data_layer.runtime.classification_headline import (
     classification_derived_reference, is_headline_record, materialize_headlines, materialize_native_classifications,
 )
-from alertissimo.orchestration.ir.legacy import (
+from alertissimo.orchestration.ir.steps import (
     ConfirmStep,
     DeriveStep,
-    FilterStep,
-    GetClassificationStep,
-    GetStep,
-    LookupStep,
+    PruneStep,
+    RecencyStep,
+    RetrieveClassificationStep,
+    EnrichStep,
+    RetrievePopulationStep,
     MatchStep,
-    LightcurveStep,
-    SearchStep,
+    DeriveLightcurveStep,
     Step,
 )
 from alertissimo.orchestration.ir.predicates import (
@@ -50,6 +52,7 @@ from .models import (
     StepPortfolioResult,
     WorkflowPortfolioResult,
     consolidate_portfolios,
+    portfolio_record_types,
     summary_object_identity,
 )
 from .predicate import prune_portfolios
@@ -71,13 +74,12 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
     Raw normalization and prior Step snapshots remain immutable; a missing model
     yields no classification records for that source, rather than another model.
     """
-    if isinstance(step, FilterStep):
+    if isinstance(step, PruneStep):
         return view  # Filtering retains the stored interpretation of its input.
-    if not isinstance(step, GetClassificationStep) or step.classifier is None:
-        return StepPortfolioResult(
-            step_index=view.step_index, executions=view.executions,
-            materialized_portfolios=tuple(materialize_headlines(
-                p, include_missing=isinstance(step, GetClassificationStep),
+    if not isinstance(step, RetrieveClassificationStep) or step.classifier is None:
+        return replace(
+            view, materialized_portfolios=tuple(materialize_headlines(
+                p, include_missing=isinstance(step, RetrieveClassificationStep),
             ) for p in view.portfolios),
         )
     requested = _semantic_identifier(step.classifier)
@@ -90,9 +92,9 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
             # A method-specific view does not claim to contain the material
             # needed to choose the default across methods.
             if is_headline_record(record):
-                if not step.sources or any(
+                if not retrieval_sources(step) or any(
                     source.broker in (None, record.get("best.broker"))
-                    and source.origin in (None, record.get("best.survey")) for source in step.sources
+                    and source.origin in (None, record.get("best.survey")) for source in retrieval_sources(step)
                 ):
                     removed.add(record.internal_record_id)
                 continue
@@ -100,10 +102,10 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
             if noun != "classification" or record.internal_source is None:
                 continue
             execution = executions.get(record.internal_source.internal_execution_id)
-            if execution is None or step.sources and not any(
+            if execution is None or retrieval_sources(step) and not any(
                 (source.broker is None or source.broker == execution.broker)
                 and (source.origin is None or source.origin == execution.origin)
-                for source in step.sources
+                for source in retrieval_sources(step)
             ):
                 continue
             producer = qualifiers.partition(":")[0]
@@ -131,11 +133,9 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
             edges=tuple(edges),
         ))
     if not changed:
-        return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
-                                   materialized_portfolios=tuple(materialize_native_classifications(p) for p in view.portfolios))
-    return StepPortfolioResult(
-        step_index=view.step_index, executions=view.executions,
-        materialized_portfolios=tuple(materialize_native_classifications(p) for p in selected),
+        selected = view.portfolios
+    return replace(
+        view, materialized_portfolios=tuple(materialize_native_classifications(p) for p in selected),
     )
 
 
@@ -204,7 +204,7 @@ def _candidate_position_owners(step_run, executions, source):
 def _initial_evidence_availability(step, step_run, executions, source, registry, *, run=None, earlier=(), results=(),
                                    allow_all_unknown=False, graph=None):
     """Recover failed identity coverage from existing required-call receipts."""
-    if not isinstance(step, GetStep) or step.evidence_for is None:
+    if not isinstance(step, EnrichStep) or step.evidence_for is None:
         return frozenset(), ()
     candidates = {identity for portfolio in source.portfolios
                   for identity in (summary_object_identity(portfolio),) if identity is not None}
@@ -419,6 +419,74 @@ def _execution_plan_indexes(
     raise WorkflowNormalizationAlignmentError(
         f"step_index {step_run.step_index} has sparse execution results without "
         "execution-plan index metadata"
+    )
+
+
+def split_native_filter_results(step_run, result):
+    """Keep a folded native filter's receipts separate from retrieved material."""
+    native = {index: [] for index, plan in enumerate(step_run.endpoint_plans) if plan.native_filter_text is not None}
+    if not native:
+        return step_run, result, native
+    primary = []
+    for index, execution in zip(_execution_plan_indexes(step_run, result), result.executions):
+        if index in native:
+            native[index].append(execution)
+        else:
+            primary.append((index, execution))
+    runs = step_run.model_copy(update={"execution_plan_indexes": tuple(index for index, _ in primary)})
+    return runs, StepExecutionResult(result.step_index, tuple(execution for _, execution in primary)), native
+
+
+def apply_folded_native_filters(step_run, native, view, cache, *, validate_semantic_model, diagnostics):
+    if not native:
+        return view
+    matches = {}
+    for index, receipts in native.items():
+        identities = set()
+        for execution in receipts:
+            execution_id = execution.internal_execution_id.value
+            if execution_id not in cache:
+                cache[execution_id] = normalize_execution(
+                    execution, validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
+                )
+            identities.update(summary_object_identity(portfolio) for portfolio in cache[execution_id])
+        matches.setdefault(step_run.endpoint_plans[index].origin, []).append(identities)
+    retained = []
+    for portfolio in view.portfolios:
+        identity = summary_object_identity(portfolio)
+        if identity is not None and identity[0] in matches and all(identity in group for group in matches[identity[0]]):
+            retained.append(portfolio)
+    return _filtered_retrieval_view(view, tuple(retained))
+
+
+def _filtered_retrieval_view(view, portfolios, *, executions=None):
+    # Table exports can still resolve a column from material removed by a
+    # folded condition, including when a continuation exports an empty result.
+    record_types = view.record_types_before_filter
+    if len(portfolios) < len(view.portfolios):
+        record_types |= portfolio_record_types(view.portfolios)
+    return replace(
+        view, materialized_portfolios=portfolios, record_types_before_filter=record_types,
+        executions=view.executions if executions is None else executions,
+    )
+
+
+def filter_material_view(step, view, run, results, *, graph, registry, cache, diagnostics):
+    """Evaluate a folded or native-adjacent local condition on the delivered view."""
+    predicate = step.condition
+    if predicate is None:
+        return view
+    boundary = view.step_index + int(isinstance(step, EnrichStep))
+    evidence = _component_empty_evidence(run, results, view.portfolios, boundary, graph, registry)
+    evidence.update(_detection_collection_evidence(run, results, view.portfolios,
+                                                   boundary, graph, registry, cache))
+    material = prune_portfolios(
+        view.portfolios, predicate, diagnostics=diagnostics, graph=graph,
+        collection_evidence=evidence, record_execution_ids=_record_execution_ids(cache),
+        summary_evidence=summary_completion_execution_ids(run.workflow, results, boundary),
+    )
+    return _filtered_retrieval_view(
+        view, material, executions=filter_execution_groups(view, predicate, material),
     )
 
 
@@ -660,11 +728,11 @@ def _component_empty_evidence(run, results, portfolios, before_step, graph, regi
     evidence = {}
     start = 0
     for index, step in enumerate(run.workflow.steps[:before_step]):
-        if isinstance(step, (SearchStep, LookupStep)) or isinstance(step, GetStep) and step.target is not None:
+        if isinstance(step, RetrievePopulationStep) or isinstance(step, EnrichStep) and step.target is not None:
             start = index
     for index in range(start, min(before_step, len(results))):
         step = run.workflow.steps[index]
-        if not isinstance(step, GetStep) or not step.required_components:
+        if not isinstance(step, EnrichStep) or not step.required_components:
             continue
         step_run = run.steps[index]
         if step_run.state is not StepRunState.SUCCEEDED:
@@ -959,13 +1027,13 @@ def _detection_collection_evidence(run, results, portfolios, before_step, graph,
 
 
 def _filter_candidate_view(
-    step: FilterStep,
+    step: PruneStep,
     step_run: StepRun,
     normalized_steps: list[StepPortfolioResult],
     *, diagnostics: list[str] | None = None,
     collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(),
 ) -> StepPortfolioResult:
-    """Apply one local FilterStep to an earlier normalized semantic view.
+    """Apply one local PruneStep to an earlier normalized semantic view.
 
     ``executions`` retains the historical execution grouping behavior for backward
     compatibility. ``materialized_portfolios`` is authoritative when the source is
@@ -986,18 +1054,14 @@ def _filter_candidate_view(
             f"candidate Step {reference.step_index}"
         ) from error
 
-    if step.predicate is None:
-        if step.criteria:
-            raise WorkflowNormalizationAlignmentError(
-                "legacy FilterStep criteria have no defined local predicate evaluator"
-            )
+    if step.condition is None:
         executions = source.executions
         materialized = source.portfolios
     else:
-        materialized = prune_portfolios(source.portfolios, step.predicate, diagnostics=diagnostics,
+        materialized = prune_portfolios(source.portfolios, step.condition, diagnostics=diagnostics,
                                        collection_evidence=collection_evidence, graph=graph,
                                        record_execution_ids=record_execution_ids, summary_evidence=summary_evidence)
-        executions = filter_execution_groups(source, step.predicate, materialized)
+        executions = filter_execution_groups(source, step.condition, materialized)
     return StepPortfolioResult(
         step_index=step_run.step_index,
         executions=executions,
@@ -1111,7 +1175,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
                 )
             continue
 
-        if isinstance(step, MatchStep) and not step.sources:
+        if isinstance(step, MatchStep) and not retrieval_sources(step):
             if step_run.state is not StepRunState.PLANNED:
                 raise WorkflowNormalizationAlignmentError(
                     f"match step_index {step_run.step_index} is {step_run.state.value}; "
@@ -1138,7 +1202,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
                 )
             continue
 
-        if isinstance(step, FilterStep) and step.provider_selection is None:
+        if isinstance(step, PruneStep) and step.native_query is None:
             if step_run.state is not StepRunState.SUCCEEDED:
                 raise WorkflowNormalizationAlignmentError(
                     f"filter step_index {step_run.step_index} is {step_run.state.value}; "
@@ -1163,7 +1227,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
                 )
             continue
 
-        if step_run.candidate_input_from is not None and not (isinstance(step, MatchStep) and step.sources):
+        if step_run.candidate_input_from is not None and not (isinstance(step, MatchStep) and retrieval_sources(step)):
             raise WorkflowNormalizationAlignmentError(
                 f"provider step_index {step_run.step_index} must not carry a StepRun "
                 "candidate input; candidate IDs belong on EndpointPlans"
@@ -1230,7 +1294,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
             for index in sorted(missing_plan_indexes)
             if step_run.endpoint_plans[index].required
             and index not in step_run.vacuous_plan_indexes
-            and not (allow_partial_evidence and isinstance(step, GetStep) and step.evidence_for is not None)
+            and not (allow_partial_evidence and isinstance(step, EnrichStep) and step.evidence_for is not None)
             and not (step.op == "get_summary" and step.evidence_for is not None and any(
                 warning.startswith(
                     f"evidence_unavailable: {step_run.endpoint_plans[index].origin}/"
@@ -1322,8 +1386,8 @@ def normalize_workflow_execution(
     # Graph-backed evidence helpers also need the registry for raw payload and
     # identity declarations, including scalar headline replay without components.
     if graph is not None or any(plan.time_selection is not None or plan.latest_selection is not None
-                               for step_run in result.run.steps for plan in step_run.endpoint_plans) or any((isinstance(step, GetStep) and step.required_components)
-                               or contains_collection_predicate(getattr(step, "predicate", None))
+                               for step_run in result.run.steps for plan in step_run.endpoint_plans) or any((isinstance(step, EnrichStep) and step.required_components)
+                               or contains_collection_predicate(step.condition)
                                for step in result.run.workflow.steps):
         registry = registry or EndpointRegistry()
         if graph is None:
@@ -1341,7 +1405,13 @@ def normalize_workflow_execution(
             normalized_steps.append(preserved_steps[step_run.step_index])
             continue
         step = result.run.step_at(step_run.step_index)
-        if isinstance(step, MatchStep) and step.sources:
+        if isinstance(step, RecencyStep) or step_run.step_index in result.run.workflow.counterpart_populations():
+            source = normalized_steps[step_run.material_input_from.step_index]
+            normalized_steps.append(StepPortfolioResult(
+                step_index=step_run.step_index, executions=(), materialized_portfolios=source.portfolios,
+            ))
+            continue
+        if isinstance(step, MatchStep) and retrieval_sources(step):
             from alertissimo.orchestration.matching import match_step_portfolios
             own = normalize_step_execution(step_result, validate_semantic_model=validate_semantic_model)
             source = normalized_steps[step_run.candidate_input_from.step_index]
@@ -1349,7 +1419,7 @@ def normalize_workflow_execution(
                 step, source, step_index=step_run.step_index, counterparts=own,
             ))
             continue
-        if isinstance(step, LightcurveStep):
+        if isinstance(step, DeriveLightcurveStep):
             from alertissimo.orchestration.derivation import derive_step_portfolios
             source = normalized_steps[step_run.material_input_from.step_index]
             normalized_steps.append(derive_step_portfolios(step, source, step_index=step_run.step_index))
@@ -1362,7 +1432,7 @@ def normalize_workflow_execution(
                 )
             )
             continue
-        if isinstance(step, FilterStep) and step.provider_selection is None:
+        if isinstance(step, PruneStep) and step.native_query is None:
             diagnostics: list[str] = []
             source = normalized_steps[step_run.candidate_input_from.step_index]
             evidence = _component_empty_evidence(result.run, result.steps, source.portfolios,
@@ -1376,7 +1446,7 @@ def normalize_workflow_execution(
                                           summary_evidence=summary_completion_execution_ids(
                                               result.run.workflow, result.steps, step_run.step_index),
                                           record_execution_ids=(_record_execution_ids(normalized_by_execution_id)
-                                              if contains_collection_predicate(step.predicate) else None))
+                                              if contains_collection_predicate(step.condition) else None))
             if diagnostics:
                 updated_steps[step_run.step_index] = step_run.model_copy(update={
                     "warnings": step_run.warnings + tuple(
@@ -1390,34 +1460,38 @@ def normalize_workflow_execution(
             )
             continue
         diagnostics = []
+        primary_run, primary_result, native = split_native_filter_results(step_run, step_result)
         own = _normalize_planned_step(
-            step_result,
-            step_run,
+            primary_result,
+            primary_run,
             result.run,
             normalized_by_execution_id,
             graph=graph,
             validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
         )
-        if isinstance(step, FilterStep) and step.provider_selection is not None:
+        if isinstance(step, PruneStep) and step.native_query is not None:
             source = normalized_steps[step_run.material_input_from.step_index]
+            selected = filter_material_view(step, native_filter_view(source, own), result.run, result.steps,
+                                            graph=graph, registry=registry, cache=normalized_by_execution_id,
+                                            diagnostics=diagnostics)
+            if diagnostics:
+                updated_steps[step_run.step_index] = step_run.model_copy(update={
+                    "warnings": step_run.warnings + tuple(
+                        message for message in diagnostics if message not in step_run.warnings),
+                })
             normalized_steps.append(apply_deferred_search_selection(
-                result.run.workflow, native_filter_view(source, own),
+                result.run.workflow, selected,
                 {item.step_index: item for item in normalized_steps}, result.run.steps,
             ))
             continue
-        if diagnostics:
-            updated_steps[step_run.step_index] = step_run.model_copy(update={
-                "warnings": step_run.warnings + tuple(
-                    message for message in diagnostics if message not in step_run.warnings),
-            })
-        if isinstance(step, SearchStep):
+        if is_search(step):
             own = apply_walk_cutoff(step_run, own)
         selected = apply_cone_separation(step, apply_time_selection(step, step_run, own))
         view = apply_classification_selection(step, _materialize_enrichment_view(
-            step_run, apply_search_selection(step, selected, step_run), normalized_steps,
+            step_run, selected, normalized_steps,
             physical_executions=active_step_execution(step_run, step_result)[1].executions,
         ))
-        if isinstance(step, GetStep) and step.evidence_for is not None:
+        if isinstance(step, EnrichStep) and step.evidence_for is not None:
             source = normalized_steps[step_run.material_input_from.step_index]
             active_run, active_result = active_step_execution(step_run, step_result)
             unavailable, messages = _initial_evidence_availability(step, active_run, active_result.executions, source,
@@ -1430,6 +1504,29 @@ def normalize_workflow_execution(
                     "warnings": current.warnings + tuple(message for message in messages if message not in current.warnings),
                 })
             view = _prune_unavailable_evidence(view, unavailable)
+        if isinstance(step, EnrichStep) or is_lookup(step) or is_search(step) and step.native_query is not None:
+            view = filter_material_view(step, view, result.run, result.steps, graph=graph, registry=registry,
+                                        cache=normalized_by_execution_id, diagnostics=diagnostics)
+        view = apply_folded_native_filters(
+            step_run, native, view, normalized_by_execution_id,
+            validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
+        )
+        if is_search(step) and step.condition is not None:
+            # Discovery conditions can also run as per-execution residuals,
+            # before the semantic view is assembled.
+            residual_inputs = (
+                portfolio for group in own.executions
+                if len(group.portfolios) < len(normalized_by_execution_id[group.execution_id])
+                for portfolio in normalized_by_execution_id[group.execution_id]
+            )
+            view = replace(view, record_types_before_filter=(
+                view.record_types_before_filter | portfolio_record_types(residual_inputs)
+            ))
+        view = apply_search_selection(step, view, step_run)
+        if isinstance(step, EnrichStep):
+            view = apply_deferred_search_selection(
+                result.run.workflow, view, dict(enumerate(normalized_steps)), result.run.steps,
+            )
         if isinstance(step, ConfirmStep) and step_run.material_input_from is not None:
             # Resolve quorum before subsequent Filters consume replayed material,
             # just as staged execution does. Incompatible saved IR is refused on load.
@@ -1444,6 +1541,12 @@ def normalize_workflow_execution(
             view = apply_deferred_search_selection(
                 result.run.workflow, view, {index: earlier for index, earlier in enumerate(normalized_steps)}, result.run.steps,
             )
+        if diagnostics:
+            current = updated_steps[step_run.step_index]
+            updated_steps[step_run.step_index] = current.model_copy(update={
+                "warnings": current.warnings + tuple(
+                    message for message in diagnostics if message not in current.warnings),
+            })
         normalized_steps.append(view)
 
     return WorkflowPortfolioResult(

@@ -19,7 +19,7 @@ from alertissimo.dsl import (
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
 from alertissimo.data_layer.semantic_model import SemanticPathModel
 from alertissimo.orchestration.ir import (
-    ConfirmStep, FilterStep, GetLightcurveStep, LookupStep, SemanticReference, Source, TargetSelector, WorkflowIR,
+    ConfirmStep, PruneStep, RetrieveLightcurveStep, RetrievePopulationStep, SemanticReference, Source, TargetSelector, WorkflowIR,
 )
 from alertissimo.orchestration.ir.models import CURRENT_DSL_VERSION
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
@@ -108,8 +108,9 @@ def test_later_collection_filters_validate_and_plan_after_required_material(grap
     assert result.is_valid and result.is_runnable, result.lowering_error
     assert result.compilation.workflow.dsl_version == CURRENT_DSL_VERSION
     plan = plan_workflow(result.compilation.workflow, graph)
-    assert plan.steps[-1].endpoint_plans == ()
-    assert plan.steps[-1].candidate_input_from.step_index == len(plan.steps) - 2
+    assert plan.steps[-1].endpoint_plans
+    assert plan.steps[-1].material_input_from.step_index == len(plan.steps) - 2
+    assert result.compilation.workflow.steps[-1].where is not None
 
 
 @pytest.mark.parametrize('material', [GET, 'with classification via fink\n'])
@@ -120,7 +121,7 @@ def test_fink_contests_do_not_supply_assessment_output_probabilities(graph, mate
     if material == GET:
         assert 'add `with classification` before this condition' in str(result.semantic.errors)
     else:
-        assert 'classification.assessment.{output}.probability' in str(result.lowering_error)
+        assert 'assessment.{output}.probability' in str(result.lowering_error)
     executor = Executor()
     with pytest.raises(SurfaceLoweringError):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -198,8 +199,8 @@ def test_initial_collection_latest_schedules_explicit_material_before_ranking(gr
                           graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     steps = result.compilation.workflow.steps
-    assert steps[0].selection.after_step == len(steps) - 1
-    assert steps[-1].op == 'filter'
+    assert steps[-1].op == "latest"
+    assert steps[-2].where is not None
     assert len([step for step in steps if step.op == 'get_lightcurve']) == 1
     assert all(step.evidence_for is None for step in steps if step.op == 'get_lightcurve')
 
@@ -208,7 +209,7 @@ def test_initial_discovery_uses_explicit_history_before_its_initial_filter(graph
     source = 'objects from ztf via alerce\ninside (10, 20, 30arcsec)\n' + GET + 'filter ' + COUNT
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
-    assert [step.op for step in result.compilation.workflow.steps] == ['cone_search', 'get_lightcurve', 'filter']
+    assert [step.op for step in result.compilation.workflow.steps] == ['population', 'get_lightcurve']
     assert result.compilation.workflow.steps[1].evidence_for is None
 
 
@@ -233,7 +234,7 @@ def test_bare_confirm_after_a_collection_filter_does_not_inherit_its_condition(g
                          graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == [IDS[0]]
     assert isinstance(result.workflow.steps[-1], ConfirmStep)
-    assert result.workflow.steps[-1].predicate is None
+    assert result.workflow.steps[-1].where is None
 
 
 def test_required_retrieval_failure_remains_a_workflow_failure(graph):
@@ -245,30 +246,32 @@ def test_required_retrieval_failure_remains_a_workflow_failure(graph):
 
 def test_canonical_ir_cannot_bypass_material_or_confirmation_guards(graph, paths):
     predicate = condition(COUNT, paths)
-    lookup = LookupStep(target=TargetSelector(kind='object', ids=[IDS[0]]),
+    lookup = RetrievePopulationStep(target=TargetSelector(kind='object', ids=[IDS[0]]),
                         sources=[Source(origin='ztf', broker='alerce')])
-    filtered = FilterStep(predicate=predicate)
+    filtered = PruneStep(where=predicate)
     no_material = WorkflowIR(steps=[lookup, filtered])
     assert validate_step_capabilities(filtered, graph).status == 'not_applicable'
     assert validate_workflow_capabilities(no_material, graph)[-1].status == 'deferred'
     with pytest.raises(PlanningDeferredError, match='item 4a'):
         plan_workflow(no_material, graph)
-    material = GetLightcurveStep(sources=[Source(origin='ztf', broker='fink')])
+    material = RetrieveLightcurveStep(sources=[Source(origin='ztf', broker='fink')])
     assert collection_workflow_issues(WorkflowIR(steps=[lookup, material, filtered]), graph) == ()
     plan_workflow(WorkflowIR(steps=[lookup, material, filtered]), graph)
-    confirmed = ConfirmStep(predicate=predicate, sources=[Source(origin='ztf', broker='fink')])
+    confirmed = ConfirmStep(where=predicate, voices=[Source(origin='ztf', broker='fink')])
     assert validate_step_capabilities(confirmed, graph).status == 'deferred'
     with pytest.raises(PlanningDeferredError, match='collection predicates in confirm'):
         plan_workflow(WorkflowIR(steps=[lookup, material, confirmed]), graph)
 
 
-def test_version_one_continuations_refuse_collections_without_implicit_upgrade(graph):
+def test_version_one_workflow_migrates_before_continuation(graph):
+    from stored_ir_fixtures import v45_snapshot
+
     base = lower_surface(parse_surface_script(LOOKUP + GET), graph=graph).workflow
-    legacy = WorkflowIR.model_validate({**base.model_dump(), 'dsl_version': 1})
+    restored = WorkflowIR.model_validate(v45_snapshot(base, 1))
     fragment = parse_surface_fragment('filter ' + COUNT)
-    with pytest.raises(SurfaceLoweringError, match='dsl_version 2'):
-        compile_surface_fragment(fragment, legacy, graph=graph)
-    assert legacy.dsl_version == 1
+    extended = compile_surface_fragment(fragment, restored, graph=graph).workflow
+    assert extended.steps[:len(base.steps)] == base.steps
+    assert extended.dsl_version == CURRENT_DSL_VERSION
 
 
 def test_required_output_proof_excludes_optional_calls_and_nonprojected_fields(graph, paths):
@@ -332,17 +335,17 @@ def test_continuation_can_combine_products_from_the_inherited_prefix(graph):
     report = validate_surface_fragment_semantics(fragment, base)
     assert report.is_valid
     result = compile_surface_fragment(fragment, base, graph=graph)
-    assert result.workflow.steps[-1].predicate.left.combine
+    assert result.workflow.steps[-1].condition.left.combine
     assert result.workflow.steps[:-1] == base.steps
 
 
 def test_lookup_condition_uses_its_explicit_retrieval(graph):
     result = validate_dsl(LOOKUP + GET + 'where ' + COUNT, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
-    assert [step.op for step in result.compilation.workflow.steps] == ['lookup', 'get_lightcurve', 'filter']
+    assert [step.op for step in result.compilation.workflow.steps] == ['population', 'get_lightcurve']
     assert result.compilation.workflow.steps[1].sources == [Source(origin='ztf', broker='fink')]
     from alertissimo.orchestration.ir.predicates import iter_semantic_references
-    references = tuple(iter_semantic_references(result.compilation.workflow.steps[-1].predicate))
+    references = tuple(iter_semantic_references(result.compilation.workflow.steps[-1].condition))
     assert {(ref.producer, ref.channel) for ref in references} == {('ztf', 'fink')}
 
 
@@ -408,9 +411,10 @@ def test_initial_collection_latest_checks_evidence_before_ranking(graph, ordered
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and validation.is_runnable, validation.lowering_error
     steps = validation.compilation.workflow.steps
-    retrieval, = (step for step in steps if isinstance(step, GetLightcurveStep))
+    retrieval, = (step for step in steps if isinstance(step, RetrieveLightcurveStep))
     assert retrieval.evidence_for is None
-    assert steps[0].selection.after_step == len(steps) - 1
+    assert steps[-1].op == "latest"
+    assert steps[-2] == retrieval
 
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -463,7 +467,8 @@ def test_discovery_residual_ambiguity_reaches_existing_warnings_in_each_phase(pa
     from alertissimo.data_layer.representations import (
         InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord,
     )
-    from alertissimo.orchestration.ir import ConeSearchStep
+    from stored_ir_fixtures import stored_cone as ConeSearchStep
+    from alertissimo.orchestration.ir.steps import is_cone
     from alertissimo.orchestration.normalization import normalize_workflow_execution
     from alertissimo.orchestration.pipeline import (
         _candidate_view_from_step, _candidate_view_from_plan_executions,
@@ -524,7 +529,7 @@ def test_multi_origin_collection_condition_retains_its_producer():
 
     source = 'objects from ztf, lsst via fink\ninside (10, 20, 30arcsec)\n' + GET + 'filter ' + COUNT
     workflow = lower_surface(parse_surface_script(source)).workflow
-    references = tuple(iter_semantic_references(workflow.steps[-1].predicate))
+    references = tuple(iter_semantic_references(workflow.steps[-1].condition))
     assert {(reference.producer, reference.channel) for reference in references} == {('ztf', 'fink')}
 
 
@@ -543,7 +548,7 @@ def test_collection_where_capabilities_match_the_requests_in_canonical_lowering(
     assert attached.is_runnable and standalone.is_runnable
     workflow = attached.compilation.workflow
     assert workflow == standalone.compilation.workflow
-    assert [step.op for step in workflow.steps] == ['lookup', 'get_lightcurve', 'filter']
+    assert [step.op for step in workflow.steps] == ['population', 'get_lightcurve']
     retrieval = workflow.steps[1]
     assert retrieval.evidence_for is None
     assert retrieval.required_components == (

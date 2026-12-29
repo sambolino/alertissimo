@@ -1,6 +1,7 @@
 """Structured predicate bindings with an isolated, non-activated provider fixture."""
 
 from copy import deepcopy
+import json
 import shutil
 
 import pytest
@@ -12,9 +13,15 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint
 from alertissimo.orchestration.ir import (
-    BooleanPredicate, ComparisonPredicate, NotPredicate, PredicateLiteral,
-    SemanticReference, SemanticSearchStep, Source,
+    BooleanPredicate,
+    ComparisonPredicate,
+    NotPredicate,
+    PredicateLiteral,
+    SemanticReference,
+    Source,
 )
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step, realize_predicate
 
@@ -63,7 +70,7 @@ def test_numeric_conditions_compile_plan_and_bind_as_one_query_key(provider, ope
     step = search(comparison(operator=operator))
     plan, = plan_step(step, graph)
     assert plan.predicate_realization.params == {"query": {"query": clause}}
-    assert plan.predicate_realization.residual == step.predicate
+    assert plan.predicate_realization.residual == step.condition
     assert bind_endpoint(step, plan, EndpointRegistry(root)).params == {"query": {"query": clause}}
     recipe, = graph.query_recipes(broker="antares", origin="ztf", op="semantic_search")
     assert all(item.elasticsearch_field in {"ra", "dec"} for item in recipe.calls[0].predicate_bindings)
@@ -95,11 +102,19 @@ def test_nested_conjunction_keeps_distinct_fields_and_fixed_qualifiers(provider)
         left, BooleanPredicate(operator="and", operands=(middle, right)),
     ))
     plan, = plan_step(search(predicate), graph)
-    assert plan.predicate_realization.params == {"query": {"query": {"bool": {"filter": [
-        {"range": {"ra": {"gte": 120}}},
-        {"bool": {"filter": [{"range": {"dec": {"lte": -5}}}, {"range": {"ra": {"lt": 130}}}]}},
-    ]}}}}
-    assert plan.predicate_realization.residual == predicate
+    query = plan.predicate_realization.params["query"]["query"]
+
+    def conjuncts(clause):
+        if "bool" in clause:
+            return [item for child in clause["bool"]["filter"] for item in conjuncts(child)]
+        return [json.dumps(clause, sort_keys=True)]
+
+    assert sorted(conjuncts(query)) == [
+        '{"range": {"dec": {"lte": -5}}}',
+        '{"range": {"ra": {"gte": 120}}}',
+        '{"range": {"ra": {"lt": 130}}}',
+    ]
+    assert plan.predicate_realization.residual == search(predicate).condition
 
 
 @pytest.mark.parametrize("predicate", [

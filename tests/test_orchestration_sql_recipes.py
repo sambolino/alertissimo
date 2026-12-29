@@ -5,13 +5,16 @@ import shutil
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from alertissimo.data_layer.execution import EndpointRegistry
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint
-from alertissimo.orchestration.ir import Source, SqlQueryStep
-from alertissimo.orchestration.planner import PlanningAmbiguityError, PlanningDeferredError, plan_step
+from alertissimo.orchestration.ir import Source
+from stored_ir_fixtures import stored_sql as SqlQueryStep
+from alertissimo.orchestration.ir.steps import is_sql_search
+from alertissimo.orchestration.planner import PlanningAmbiguityError, PlanningDeferredError, UnsupportedStepError, plan_step
 from alertissimo.orchestration.validation import validate_step_capabilities
 
 
@@ -47,13 +50,13 @@ def direct_query_provider(tmp_path):
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
-def test_lasair_split_sql_contract_defers_before_planning(origin):
+def test_lasair_split_sql_contract_refuses_whole_statements(origin):
     graph = build_capability_graph()
     assert graph.query_endpoints(broker="lasair", origin=origin, operation_type="sql_query")
     result = validate_step_capabilities(sql(origin), graph)
-    assert result.status == "deferred"
+    assert result.status == "unsupported"
     assert result.candidates == ()
-    with pytest.raises(PlanningDeferredError, match="whole-query binding"):
+    with pytest.raises(UnsupportedStepError, match="take only conditions"):
         plan_step(sql(origin), graph)
 
 
@@ -65,7 +68,7 @@ def test_declared_whole_query_binds_to_the_authored_physical_parameter(tmp_path)
     assert result.source_results[0].recipes[0].op == "sql_query"
     plan, = plan_step(step, graph)
     assert plan.parameter_sources == {"statement": ("query",)}
-    assert bind_endpoint(step, plan, EndpointRegistry(root)).params == {"statement": step.query}
+    assert bind_endpoint(step, plan, EndpointRegistry(root)).params == {"statement": step.native_query.text}
 
 
 def test_query_source_requires_the_physical_query_role(tmp_path):
@@ -84,10 +87,9 @@ def test_constant_query_cannot_replace_the_requested_ir_query(tmp_path):
         plan_step(sql(), build_capability_graph(root))
 
 
-def test_criteria_cannot_be_silently_dropped_from_a_sql_recipe(tmp_path):
-    root, _ = direct_query_provider(tmp_path)
-    with pytest.raises(PlanningDeferredError, match="inputs have no declared translation"):
-        plan_step(sql(criteria={"limit": 1}), build_capability_graph(root))
+def test_criteria_cannot_be_silently_dropped_from_a_sql_recipe():
+    with pytest.raises(ValidationError, match=r"cannot migrate SqlQueryStep\.criteria"):
+        sql(criteria={"limit": 1})
 
 
 def test_competing_sql_recipes_remain_ambiguous(tmp_path):

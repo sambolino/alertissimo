@@ -16,7 +16,9 @@ from alertissimo.data_layer.representations import (
     SemanticEdge,
 )
 from alertissimo.data_layer.semantic_model import validate_portfolio_against_semantic_model
-from alertissimo.orchestration.ir.legacy import ConeSearchStep, MatchStep
+from alertissimo.orchestration.ir.operations import Cone, Subject
+from alertissimo.orchestration.ir.predicates import SpatialRelation
+from alertissimo.orchestration.ir.steps import MatchStep, cone_population, retrieval_sources
 from alertissimo.orchestration.normalization.models import (
     ExecutionPortfolioResult,
     StepPortfolioResult,
@@ -189,7 +191,7 @@ def _append_edge(portfolio: Portfolio, edge: SemanticEdge) -> Portfolio:
     return updated
 
 
-def _predicate_position_threshold(predicate: Any) -> float | None:
+def position_match_radius(predicate: Any) -> float | None:
     """Read the semantic ``position inside <angle>`` Match predicate."""
 
     if not isinstance(predicate, str):
@@ -203,83 +205,24 @@ def _predicate_position_threshold(predicate: Any) -> float | None:
     return threshold if threshold > 0.0 else None
 
 
-def _position_match_contract(
-    step: MatchStep,
-) -> tuple[tuple[str, ...], float]:
-    if step.target is not None:
-        raise UnsupportedMatchError("target-scoped MatchStep is not implemented yet")
-    if step.params.get("max_time_delta") is not None:
-        raise UnsupportedMatchError(
-            "temporal MatchStep execution is deferred until object-level time anchors are defined"
-        )
-    predicate_threshold = _predicate_position_threshold(step.params.get("predicate"))
-    if step.method not in (None, "position"):
-        raise UnsupportedMatchError(
-            "the first executable MatchStep method is exactly 'position'"
-        )
-    if step.method is None and predicate_threshold is None:
-        raise UnsupportedMatchError(
-            "the first executable MatchStep requires 'position inside <angle>'"
-        )
-
-    raw_origins = step.params.get("candidate_origins")
-    if not isinstance(raw_origins, (list, tuple)) or not raw_origins:
-        raise UnsupportedMatchError(
-            "positional MatchStep requires at least one explicit candidate origin"
-        )
-    origins = tuple(str(origin) for origin in raw_origins)
-    if any(not origin.strip() for origin in origins) or len(set(origins)) != len(origins):
-        raise UnsupportedMatchError("candidate_origins must be non-empty and unique")
-
-    threshold_value = step.params.get("max_angular_separation_arcsec")
-    if threshold_value is None:
-        threshold_value = predicate_threshold
-    elif predicate_threshold is not None:
-        try:
-            explicit = float(threshold_value)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise UnsupportedMatchError(
-                "max_angular_separation_arcsec must be positive"
-            ) from exc
-        if not isfinite(explicit) or explicit <= 0.0:
-            raise UnsupportedMatchError(
-                "max_angular_separation_arcsec must be positive"
-            )
-        if abs(explicit - predicate_threshold) > 1e-12:
-            raise UnsupportedMatchError(
-                "positional MatchStep has conflicting explicit and predicate thresholds"
-            )
-        threshold_value = explicit
-
-    if isinstance(threshold_value, bool):
-        raise UnsupportedMatchError("max_angular_separation_arcsec must be positive")
-    try:
-        threshold = float(threshold_value)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise UnsupportedMatchError(
-            "positional MatchStep requires max_angular_separation_arcsec or "
-            "a 'position inside <angle>' predicate"
-        ) from exc
-    if not isfinite(threshold) or threshold <= 0.0:
-        raise UnsupportedMatchError("max_angular_separation_arcsec must be positive")
-    counterpart = step.params.get("counterpart_origin")
-    if step.sources or counterpart is not None:
-        if (counterpart not in {"ztf", "lsst"} or not set(origins) <= {"ztf", "lsst"}
-            or counterpart in origins or len(step.sources) != 1
-            or step.sources[0].origin != counterpart or step.sources[0].broker is None):
-            raise UnsupportedMatchError("external counterpart matching requires opposite ZTF/LSST surveys and one explicit broker")
-    return origins, threshold
+def _position_match_contract(step: MatchStep) -> tuple[tuple[str, ...], float]:
+    relation = step.where
+    if not isinstance(relation, SpatialRelation) or not isinstance(relation.region, Cone) or not isinstance(relation.region.center, Subject):
+        raise UnsupportedMatchError("positional Match requires a cone centered on another binding")
+    origins = step._candidate_origins
+    if not origins:
+        raise UnsupportedMatchError("positional Match requires at least one explicit candidate origin")
+    sources = retrieval_sources(step)
+    if sources and (len(sources) != 1 or sources[0].origin not in {"ztf", "lsst"}
+                    or sources[0].origin in origins or sources[0].broker is None or not set(origins) <= {"ztf", "lsst"}):
+        raise UnsupportedMatchError("external counterpart matching requires opposite ZTF/LSST surveys and one explicit broker")
+    radius = relation.region.radius
+    return origins, radius.value * _ANGLE_TO_ARCSEC[radius.unit]
 
 
 def _counterpart_cone(step, *, ra=0.0, dec=0.0):
-    """Bind existing cone recipes to Match geometry; never add a workflow Step.
-
-    The zero centre is used only for offline route selection. Each actual call
-    binds the candidate's proven summary position through the same recipe.
-    """
     _, radius = _position_match_contract(step)
-    return ConeSearchStep(sources=step.sources, ra=ra, dec=dec, radius=radius,
-                          semantic_type="summary")
+    return cone_population(sources=retrieval_sources(step), ra=ra, dec=dec, radius=radius)
 
 
 def match_step_portfolios(
@@ -307,17 +250,17 @@ def match_step_portfolios(
     candidate_ids = {group.identity for group in _groups(source) if group.identity[0] in allowed_origins}
     counterpart_ids = set()
     own_executions = ()
-    if step.sources:
+    if retrieval_sources(step):
         if counterparts is None:
             raise UnsupportedMatchError("external-counterpart MatchStep requires acquired counterpart evidence")
         from alertissimo.orchestration.normalization.models import consolidate_portfolios
         own_executions = counterparts.executions
         counterpart_ids = {group.identity for group in _groups(counterparts)
-                           if group.identity[0] == step.params["counterpart_origin"]}
+                           if group.identity[0] == retrieval_sources(step)[0].origin}
         combined = consolidate_portfolios((*source.portfolios, *counterparts.portfolios))
         source = StepPortfolioResult(step_index=source.step_index, executions=(),
                                      materialized_portfolios=combined)
-        allowed_origins |= {step.params["counterpart_origin"]}
+        allowed_origins |= {retrieval_sources(step)[0].origin}
     groups = tuple(
         group
         for group in _groups(source)
@@ -337,7 +280,7 @@ def match_step_portfolios(
 
     matched_portfolio_ids: set[InternalPortfolioId] = set()
     for left, right in combinations(groups, 2):
-        if step.sources and not (
+        if retrieval_sources(step) and not (
             left.identity in candidate_ids and right.identity in counterpart_ids
             or right.identity in candidate_ids and left.identity in counterpart_ids
         ):

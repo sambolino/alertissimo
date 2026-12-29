@@ -13,7 +13,7 @@ from alertissimo.data_layer.execution.policy import ExecutionPolicy
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.dsl import SurfaceLoweringError
-from alertissimo.orchestration.ir import GetClassificationStep, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveClassificationStep, WorkflowIR
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -97,7 +97,7 @@ def test_explicit_classification_replay_keeps_whole_selection(graph, population,
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
     assert [step.op for step in workflow.steps] == [
-        "cone_search" if population == CONE else "lookup", "get_classification", "filter",
+        "population", "get_classification",
     ]
     assert workflow.steps[1].evidence_for is None
     assert workflow.steps[1].classifier is None  # Retain the recipe's alternatives.
@@ -156,7 +156,7 @@ def test_explicit_classification_wins_once_and_stays_strict(graph, requirement):
     source = CONE + requirement + "\nwhere " + RAW
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    gets = [step for step in validation.compilation.workflow.steps if isinstance(step, GetClassificationStep)]
+    gets = [step for step in validation.compilation.workflow.steps if isinstance(step, RetrieveClassificationStep)]
     assert len(gets) == 1 and gets[0].evidence_for is None
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -187,7 +187,7 @@ def test_existing_native_class_material_needs_no_new_classification_calls(graph)
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == set(IDS[:2])
     assert len(executor.calls) == 1 and executor.calls[0][0] == "query_objects"
-    assert all(step.evidence_for is None for step in result.workflow.steps if isinstance(step, GetClassificationStep))
+    assert all(step.evidence_for is None for step in result.workflow.steps if isinstance(step, RetrieveClassificationStep))
 
 
 def test_incidental_classification_from_measurement_needs_its_own_with(graph):
@@ -230,14 +230,14 @@ def test_composite_classification_calls_share_the_existing_hard_budget(graph):
 def test_reviewed_headline_taxon_discovery_uses_native_narrowing_before_shared_evidence(graph):
     result = validate_dsl("objects from ztf via alerce\nwith classification where " + TAXON, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable
-    assert [step.op for step in result.compilation.workflow.steps] == ["semantic_search", "get_classification", "filter"]
+    assert [step.op for step in result.compilation.workflow.steps] == ["population", "get_classification"]
 
 
 def test_attached_confirmation_stays_on_its_existing_strict_path(graph):
     source = LOOKUP + 'with classification\nconfirm by 1 via alerce where ' + TAXON
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    assert [step.op for step in validation.compilation.workflow.steps] == ["lookup", "get_classification", "confirm"]
+    assert [step.op for step in validation.compilation.workflow.steps] == ["population", "get_classification", "confirm"]
     assert validation.compilation.workflow.steps[1].evidence_for is None
 
 
@@ -276,16 +276,16 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
-    assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
-    assert workflow.dsl_version == 45 and workflow.steps[1].evidence_for is None
-    assert workflow.steps[0].selection.after_step == 3
-    assert workflow.steps[2].predicate is not None and workflow.steps[3].predicate is not None
+    assert [step.op for step in workflow.steps] == ["population", "get_classification", "confirm", "latest"]
+    assert workflow.dsl_version == 46 and workflow.steps[1].evidence_for is None
+    assert workflow.steps[0].recency.after == 2
+    assert workflow.steps[1].condition is not None and workflow.steps[2].condition is not None
     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
     assert len(checks) == 1 and checks[0].broker == "fink" and checks[0].clause_index is not None
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
     executor = ConfirmingExecutor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert identities(result.result.steps[2].portfolios) == set(IDS[:2])
+    assert identities(result.result.steps[1].portfolios) == set(IDS[:2])
     assert identities(result.portfolios) == {IDS[1]}
     assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == list(IDS[:2])
     replayed = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
@@ -311,8 +311,8 @@ def test_attached_evidence_serves_one_initial_filter_before_multiple_confirmatio
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
-    assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm", "confirm"]
-    assert workflow.steps[1].evidence_for is None and workflow.steps[0].selection.after_step == 4
+    assert [step.op for step in workflow.steps] == ["population", "get_classification", "confirm", "confirm", "latest"]
+    assert workflow.steps[1].evidence_for is None and workflow.steps[0].recency.after == 3
     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
     assert len(checks) == 2 and len({check.clause_index for check in checks}) == 2
     executor = ConfirmingExecutor()
@@ -325,7 +325,7 @@ def test_explicit_initial_classification_is_strict_without_a_duplicate_before_co
     source = CONE + "with classification\nwhere " + TAXON + "\nconfirm by 1 via fink\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    gets = [step for step in validation.compilation.workflow.steps if isinstance(step, GetClassificationStep)]
+    gets = [step for step in validation.compilation.workflow.steps if isinstance(step, RetrieveClassificationStep)]
     assert len(gets) == 1 and gets[0].evidence_for is None
     executor = ConfirmingExecutor(fail=[("query_probabilities", IDS[0], None)])
     with pytest.raises(WorkflowExecutionError, match="controlled classification evidence outage"):
@@ -359,7 +359,7 @@ def test_existing_lookup_confirmation_retains_its_voter_only_proposition(graph):
     source = LOOKUP + "with classification via fink\nconfirm by 1 via fink where " + TAXON
     executor = ConfirmingExecutor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert [step.op for step in result.workflow.steps] == ["lookup", "get_classification", "confirm"]
+    assert [step.op for step in result.workflow.steps] == ["population", "get_classification", "confirm"]
     assert identities(result.portfolios) == set(IDS[1:])
     assert all(set(params["objectId"].split(",")) <= set(IDS)
                for endpoint, params in executor.calls if endpoint == "objects")

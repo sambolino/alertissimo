@@ -75,9 +75,9 @@ def test_public_execute_dsl_retains_one_active_workflow_for_ui_continuation():
     assert second.source == CONTINUATION
     assert isinstance(second.surface, SurfaceFragment)
     assert [step.op for step in second.workflow.steps] == [
-        "cone_search",
+        "population",
         "get_lightcurve",
-        "filter",
+        "prune",
         "get_lightcurve",
     ]
     assert len(executor.calls) == 4
@@ -103,7 +103,7 @@ def test_complete_program_replaces_the_active_workflow():
 
     assert replacement.source == FIRST_PASS
     assert [step.op for step in replacement.workflow.steps] == [
-        "cone_search",
+        "population",
         "get_lightcurve",
     ]
     assert len(second_executor.calls) == 3
@@ -126,7 +126,7 @@ def test_object_lookup_starts_workflow_and_continuation_reuses_its_execution():
         f"object {target} from ztf via antares\n",
         executor=executor,
     )
-    assert [step.op for step in first.workflow.steps] == ["lookup"]
+    assert [step.op for step in first.workflow.steps] == ["population"]
     assert len(executor.calls) == 1
 
     validation = api.validate_dsl("with lightcurve via antares\n")
@@ -136,7 +136,7 @@ def test_object_lookup_starts_workflow_and_continuation_reuses_its_execution():
     second = api.execute_dsl("with lightcurve via antares\n", executor=executor)
 
     assert [step.op for step in second.workflow.steps] == [
-        "lookup",
+        "population",
         "get_lightcurve",
     ]
     assert len(executor.calls) == 1

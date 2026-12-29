@@ -91,7 +91,7 @@ def test_general_proposition_survives_layout_and_material_and_counts_distinct_br
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     confirm = result.workflow.steps[-1]
-    assert confirm.predicate == lower_expression_predicate(CONDITION, frozenset({"classification"}))
+    assert confirm.condition == lower_expression_predicate(CONDITION, frozenset({"classification"}))
     assert identities(result.portfolios) == [IDS[0]]
     # B's two matching Fink rows are one vote; C has only Lasair's vote. D's
     # incoming ALeRCE class cannot fill either missing occurrence-local class.
@@ -106,7 +106,7 @@ def test_view_ordering_preserves_confirmation_intent_and_execution(graph):
     source = (LOOKUP + "with classification via fink\norder by summary.detection_count desc\n"
               + f"confirm by 2 via fink, lasair where {CONDITION}\n")
     intent = lower_surface(parse_surface_script(source), graph=graph)
-    assert intent.workflow.steps[-1].predicate == lower_expression_predicate(CONDITION, frozenset({"classification"}))
+    assert intent.workflow.steps[-1].condition == lower_expression_predicate(CONDITION, frozenset({"classification"}))
     assert intent.view.order_by[0].expression == "summary@ztf:alerce.detection_count"
     assert intent.view.order_by[0].direction == "desc"
     validated = validate_dsl(source, graph=graph, continue_from=None)
@@ -163,14 +163,14 @@ def test_scoped_proposition_has_same_qualifiers_in_fresh_and_continuation_execut
     continued = execute_dsl(tail, graph=graph, executor=executor, continue_from=first)
     assert identities(fresh.portfolios) == identities(continued.portfolios) == [IDS[0]]
     expected = lower_expression_predicate(QUALIFIED, frozenset({"classification"}))
-    assert fresh.workflow.steps[-1].predicate == continued.workflow.steps[-1].predicate == expected
+    assert fresh.workflow.steps[-1].condition == continued.workflow.steps[-1].condition == expected
     assert scientific_records(fresh.portfolios) == scientific_records(continued.portfolios)
     assert first.to_dict() == snapshot
     assert continued.workflow.steps[:len(first.workflow.steps)] == first.workflow.steps
     # A later bare Confirm starts a new scope; no predicate is inherited from
     # the previous API call's surface or reconstructed from its executed IR.
     later = execute_dsl("confirm by 1 via fink\n", graph=graph, executor=executor, continue_from=continued)
-    assert later.workflow.steps[-1].predicate is None
+    assert later.workflow.steps[-1].condition is None
     assert later.workflow.steps[:len(continued.workflow.steps)] == continued.workflow.steps
 
 
@@ -179,7 +179,7 @@ def test_equivalent_qualified_general_and_scoped_conditions_bind_same_propositio
     scoped = LOOKUP + SCOPED + f"with lightcurve via fink\nconfirm by 1 via fink where {QUALIFIED}\n"
     results = [execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
                for source in (general, scoped)]
-    assert results[0].workflow.steps[-1].predicate == results[1].workflow.steps[-1].predicate
+    assert results[0].workflow.steps[-1].condition == results[1].workflow.steps[-1].condition
     assert identities(results[0].portfolios) == identities(results[1].portfolios) == [IDS[0]]
 
 
@@ -187,8 +187,11 @@ def test_earlier_conditions_do_not_supply_a_bare_confirmation_proposition(graph)
     source = LOOKUP + SCOPED + 'with classification via fink where best.class = "other"\nconfirm by 1 via fink\n'
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    assert validation.compilation.workflow.steps[-1].predicate is None
-    assert [step.op for step in validation.compilation.workflow.steps].count("filter") == 2
+    assert validation.compilation.workflow.steps[-1].condition is None
+    assert [step.op for step in validation.compilation.workflow.steps] == ["population", "get_classification", "confirm"]
+    evidence = validation.compilation.workflow.steps[-2]
+    assert evidence.condition.operator == "and"
+    assert len(evidence.condition.operands) == 3
 
 
 def test_identical_explicit_conditions_do_not_create_an_ambiguous_question(graph):
@@ -225,7 +228,7 @@ def test_explicit_selection_match_and_prior_confirmation_end_attachment_scope(bo
         LOOKUP + SCOPED + boundary + "confirm by 1 via fink\n",
     )).workflow
     assert isinstance(workflow.steps[-1], ConfirmStep)
-    assert workflow.steps[-1].predicate is None
+    assert workflow.steps[-1].condition is None
 
 
 def test_qualified_scoped_channel_is_not_erased_to_borrow_another_brokers_vote(graph):
@@ -242,14 +245,14 @@ def test_scoped_broker_list_retains_its_canonical_or_instead_of_inventing_a_quor
         'with classification via fink, lasair where best.class = "SN"\nconfirm by 1 via fink, lasair\n')
     workflow = lower_surface(parse_surface_script(source)).workflow
     scoped_filter, confirm = workflow.steps[-2:]
-    assert confirm.predicate is None
-    assert scoped_filter.predicate.operator == "or"
-    assert {p.left.channel for p in scoped_filter.predicate.operands} == {"fink", "lasair"}
+    assert confirm.condition is None
+    assert scoped_filter.condition.operator == "or"
+    assert {p.left.channel for p in scoped_filter.condition.operands} == {"fink", "lasair"}
     assert validate_dsl(source, graph=graph, continue_from=None).is_runnable
 
 
 def test_bare_confirmation_remains_existence_even_after_plain_material(graph):
     source = LOOKUP + "with lightcurve via fink\nconfirm by 2 via fink, lasair\n"
     result = execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
-    assert result.workflow.steps[-1].predicate is None
+    assert result.workflow.steps[-1].condition is None
     assert identities(result.portfolios) == list(IDS)

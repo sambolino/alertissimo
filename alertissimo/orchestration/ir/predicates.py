@@ -716,3 +716,77 @@ __all__ = [
     "iter_semantic_references",
     "predicate_requires_reference",
 ]
+
+
+def conjuncts(predicate: Predicate | None) -> tuple[Predicate, ...]:
+    """Return the conjuncts of a condition without distributing disjunctions."""
+    if predicate is None:
+        return ()
+    if isinstance(predicate, BooleanPredicate) and predicate.operator == "and":
+        return tuple(child for operand in predicate.operands for child in conjuncts(operand))
+    return (predicate,)
+
+
+def canonical_predicate(node):
+    """Normalize Boolean order and nesting without changing evidence scopes."""
+    import json
+
+    if isinstance(node, BooleanPredicate):
+        operands = []
+        for operand in node.operands:
+            child = canonical_predicate(operand)
+            operands.extend(child.operands if isinstance(child, BooleanPredicate) and child.operator == node.operator
+                            else (child,))
+        ordered = {}
+        for operand in operands:
+            key = json.dumps(operand.model_dump(mode="json", context={"canonical_predicate": True}), sort_keys=True)
+            ordered.setdefault(key, operand)
+        if len(ordered) == 1:
+            return next(iter(ordered.values()))
+        return node.model_copy(update={"operands": tuple(ordered[key] for key in sorted(ordered))})
+    if isinstance(node, (NotPredicate, QuantifierPredicate)):
+        return node.model_copy(update={"operand": canonical_predicate(node.operand)})
+    if isinstance(node, ComparisonPredicate):
+        return node.model_copy(update={"left": canonical_predicate(node.left), "right": canonical_predicate(node.right)})
+    if isinstance(node, AggregateOperand) and node.condition is not None:
+        return node.model_copy(update={"condition": canonical_predicate(node.condition)})
+    if isinstance(node, Expression):
+        return node.model_copy(update={"operands": tuple(canonical_predicate(child) for child in node.operands)})
+    return node
+
+
+def measurement_interval(relation: TemporalRelation) -> Predicate:
+    """Make an existential selection of otherwise unbound measurements explicit."""
+    if relation.subject.grain == "measurement" and relation.subject.element is None:
+        return QuantifierPredicate(quantifier="any", subject=relation.subject, operand=relation)
+    return relation
+
+
+def temporal_relation(node: Predicate) -> TemporalRelation | None:
+    if isinstance(node, TemporalRelation):
+        return node
+    if isinstance(node, QuantifierPredicate) and node.subject is not None and isinstance(node.operand, TemporalRelation):
+        return node.operand
+    return None
+
+
+def qualify_unscoped_references(node, noun: str, channel: str):
+    """Qualify one family when its material is proven to come from one channel."""
+    if isinstance(node, SemanticReference):
+        return (node.model_copy(update={"channel": channel})
+                if node.semantic_type == noun and node.channel is None else node)
+    if isinstance(node, (BooleanPredicate, Expression)):
+        return node.model_copy(update={"operands": tuple(
+            qualify_unscoped_references(child, noun, channel) for child in node.operands
+        )})
+    if isinstance(node, (NotPredicate, QuantifierPredicate)):
+        return node.model_copy(update={"operand": qualify_unscoped_references(node.operand, noun, channel)})
+    if isinstance(node, ComparisonPredicate):
+        return node.model_copy(update={field: qualify_unscoped_references(getattr(node, field), noun, channel)
+                                       for field in ("left", "right")})
+    if isinstance(node, (AggregateOperand, ExistsPredicate)):
+        updates = {"reference": qualify_unscoped_references(node.reference, noun, channel)}
+        if isinstance(node, AggregateOperand) and node.condition is not None:
+            updates["condition"] = qualify_unscoped_references(node.condition, noun, channel)
+        return node.model_copy(update=updates)
+    return node

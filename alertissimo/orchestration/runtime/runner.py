@@ -8,6 +8,8 @@ supplementary plans may fail without failing an otherwise satisfied semantic Ste
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import filters_retrieved_population, is_sql_search, retrieval_sources
+
 from dataclasses import dataclass, replace
 
 from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor, EndpointPaginationError, ExecutionPolicyLimitError
@@ -17,12 +19,12 @@ from alertissimo.orchestration.binding.models import (
     BoundEndpointCall,
     StepBindingResult,
 )
-from alertissimo.orchestration.ir.legacy import (
+from alertissimo.orchestration.ir.steps import (
     ConfirmStep,
     DeriveStep,
-    GetStep,
+    EnrichStep,
     MatchStep,
-    SearchStep,
+    RetrievePopulationStep,
 )
 
 from .models import EndpointPlan, StepRun, StepRunState, WorkflowRun
@@ -88,8 +90,8 @@ def execute_bound_call(
 
 def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
     """Shared accounting hook for Gets, confirmation and discovery follow-ups."""
-    return (isinstance(step, (ConfirmStep, GetStep)) or getattr(step, "op", None) == "filter" and bool(step.provider_selection)
-            or isinstance(step, MatchStep) and bool(step.sources)
+    return (plan.native_filter_text is not None or isinstance(step, (ConfirmStep, EnrichStep)) or getattr(step, "op", None) == "prune" and bool(step.native_query)
+            or isinstance(step, MatchStep) and bool(retrieval_sources(step))
             or plan.candidate_input_from_plan is not None)
 
 
@@ -106,7 +108,7 @@ def _native_receipt(step, call, result):
     provenance = result.execution_provenance
     return replace(result, execution_provenance=replace(
         provenance, params={**dict(call.params), **dict(provenance.params),
-                            "native_text": step.provider_selection.text},
+                            "native_text": plan.native_filter_text or step.native_query_for(plan.broker, plan.origin).text},
     ))
 
 
@@ -114,13 +116,14 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
                            validate_semantic_model=True):
     """One acquisition path for strict confirmation/Gets and automatic evidence."""
     automatic = call.endpoint_plan.required and (
-        isinstance(step, GetStep) and step.evidence_for is not None or bool(call.endpoint_plan.discovery_evidence_from)
-        or isinstance(step, MatchStep) and bool(step.sources)
+        isinstance(step, EnrichStep) and step.evidence_for is not None or bool(call.endpoint_plan.discovery_evidence_from)
+        or isinstance(step, MatchStep) and bool(retrieval_sources(step))
     )
     try:
         result = execute_bound_call(call, executor, **({"evidence_budget": budget} if budget is not None else {}))
-        if (getattr(step, "provider_selection", None) is not None
-            and step.provider_selection.kind == "native"):
+        if (call.endpoint_plan.native_filter_text is not None
+            or step.native_query is not None and step.native_query.form == "query"
+            and not filters_retrieved_population(step) and not is_sql_search(step)):
             result = _native_receipt(step, call, result)
         if automatic:
             # Bound parameters are actual invocation evidence even when a fake or

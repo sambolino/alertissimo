@@ -8,6 +8,8 @@ orchestration resolver.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_search, endpoint_time_context
+
 from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
 
 from enum import Enum
@@ -22,12 +24,12 @@ from alertissimo.data_layer.runtime.capability_graph import (
     SemanticRecordCapability,
     build_capability_graph,
 )
-from alertissimo.orchestration.ir.legacy import (
+from alertissimo.orchestration.ir.steps import (
     ConfirmStep,
-    GetClassificationStep,
-    GetMeasurementStep,
-    GetStep,
-    GetSummaryStep,
+    RetrieveClassificationStep,
+    RetrieveMeasurementStep,
+    EnrichStep,
+    RetrieveSummaryStep,
 )
 from alertissimo.orchestration.ir.predicates import Predicate
 from alertissimo.orchestration.ir.operations import Source
@@ -263,17 +265,14 @@ def _candidate_checks(
     """Validate the same candidate operation that compilation will emit."""
     # Import lazily: lowering calls this validator before building the workflow.
     # These helpers only construct IR; they never resolve or execute providers.
-    from .lowering import SurfaceLoweringError, _candidate_sources, _lower_surface_intent, _lower_delivery
-    from alertissimo.orchestration.ir.legacy import SearchStep, TimeContext
+    from .lowering import SurfaceLoweringError, _candidate_sources, _lower_surface_intent, _monitor_admission_steps
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep
 
     try:
         step = _lower_surface_intent(surface, record_types=record_types, graph=graph, semantic_paths=semantic_paths).workflow.steps[0]
-        if (isinstance(step, SearchStep) and step.provider_selection is None and step.time_context is None
+        if (is_search(step) and step.native_query is None and endpoint_time_context(step) is None
             and any(isinstance(clause, MonitorClause) and clause.mode == "batch" for clause in surface.clauses)):
-            monitor = _lower_delivery(surface)[0]
-            # Check whether the route can accept a relative window. The runner
-            # will anchor each batch to its actual previous run.
-            step = step.model_copy(update={"time_context": TimeContext(window=monitor.interval, relative_to="now")})
+            step, = _monitor_admission_steps(surface, (step,))
     except SurfaceLoweringError as error:
         return tuple(
             SurfaceCapabilityCheck(
@@ -343,16 +342,16 @@ def _initial_material_gaps(
     constructing their Cartesian product. Predicate evaluation stays whole.
     """
     from .lowering import _first_filter_index, _lower_surface_intent
-    from alertissimo.orchestration.ir.legacy import FilterStep, GetClassificationStep
+    from alertissimo.orchestration.ir.steps import PruneStep, RetrieveClassificationStep
 
     initial = surface.model_copy(update={"clauses": surface.clauses[:_first_filter_index(surface)]})
     workflow = _lower_surface_intent(initial, record_types=record_types, graph=graph,
                                     semantic_paths=semantic_paths).workflow
     missing = None
     for index, step in enumerate(workflow.steps):
-        if isinstance(step, FilterStep):
+        if isinstance(step, PruneStep):
             break  # Later refinements/retrievals cannot supply initial material.
-        if index != 0 and not isinstance(step, GetClassificationStep):
+        if index != 0 and not isinstance(step, RetrieveClassificationStep):
             continue
         validation = validate_step_capabilities(step, graph)
         variants = [outputs for source in validation.source_results
@@ -562,10 +561,10 @@ def _requirement_checks(
     except SurfaceLoweringError:
         canonical = None
     incidental_material = (
-        isinstance(canonical, (GetMeasurementStep, GetSummaryStep))
+        isinstance(canonical, (RetrieveMeasurementStep, RetrieveSummaryStep))
         and isinstance(surface.clauses[clause_index], WhereClause)
     )
-    if isinstance(canonical, GetStep) and not incidental_material:
+    if isinstance(canonical, EnrichStep) and not incidental_material:
         return _retrieval_requirement_checks(
             surface, clause, clause_index=clause_index, noun=noun,
             graph=graph, record_types=record_types,
@@ -719,13 +718,16 @@ def _match_checks(
 
     # Reuse the executor's offline contract, not the existence of a provider.
     # Temporal intent remains deferred; external geometry uses declared cone recipes.
-    from .lowering import SurfaceLoweringError, _lower_match
+    from .lowering import SurfaceLoweringError, _append_match, _candidate_sources
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep, retrieval_sources
     from alertissimo.orchestration.planner import PlanningError
     from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
     try:
-        match = _lower_match(surface, clause, clause_index=clause_index)
+        steps = [RetrievePopulationStep(sources=_candidate_sources(surface))]
+        _append_match(steps, surface, clause, clause_index=clause_index)
+        match = WorkflowIR(steps=steps).steps[-1]
         _position_match_contract(match)
-        if match.sources:
+        if retrieval_sources(match):
             from alertissimo.orchestration.planner.planner import _counterpart_plans
             _counterpart_plans(match, graph)
     except (SurfaceLoweringError, UnsupportedMatchError, PlanningError) as error:
@@ -796,8 +798,8 @@ def _validate_surface_capabilities(
                 status=SurfaceCapabilityStatus.DEFERRED, reason=f"step_index {index}: {reason}",
             ) for index, reason in component_issues))
         for index, step in enumerate(component_ir.steps):
-            if isinstance(step, GetStep) and step.required_components:
-                if isinstance(step, GetClassificationStep) and classification_material_capabilities(
+            if isinstance(step, EnrichStep) and step.required_components:
+                if isinstance(step, RetrieveClassificationStep) and classification_material_capabilities(
                     step, tuple(component_ir.steps[:index]), capability_graph,
                 ):
                     continue

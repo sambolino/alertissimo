@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import filters_retrieved_population, is_lookup, is_search, retrieval_sources
+
 from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
 from alertissimo.orchestration.derivation import derive_step_portfolios
-from alertissimo.orchestration.ir.legacy import (
+from alertissimo.orchestration.ir.steps import (
     ConfirmStep,
     DeriveStep,
     ExportStep,
-    FilterStep,
+    PruneStep,
+    EnrichStep,
+    RecencyStep,
     MatchStep,
-    LightcurveStep,
+    DeriveLightcurveStep,
     NotifyStep,
 )
 from alertissimo.orchestration.matching import match_step_portfolios
@@ -204,7 +208,7 @@ def finalize_local_semantics(
             )
             continue
 
-        if isinstance(step, LightcurveStep) and steps[step_index].materialized_portfolios is not None:
+        if isinstance(step, DeriveLightcurveStep) and steps[step_index].materialized_portfolios is not None:
             run = _mark_succeeded(run, step_index)
             continue
 
@@ -217,16 +221,24 @@ def finalize_local_semantics(
             )
             continue
 
-        if isinstance(step, MatchStep) and step.sources and steps[step_index].materialized_portfolios is not None:
+        if isinstance(step, MatchStep) and retrieval_sources(step) and steps[step_index].materialized_portfolios is not None:
             continue  # Receipt-aware normalization resolves this before downstream Filters.
 
-        if isinstance(step, FilterStep) and step.provider_selection is not None:
+        if isinstance(step, PruneStep) and step.native_query is not None:
+            if step.condition is not None:
+                continue  # Normalization has already applied both conditions to the same view.
             source = steps[step_run.material_input_from.step_index]
             own = StepPortfolioResult(step_index=step_index, executions=steps[step_index].executions)
             steps[step_index] = apply_deferred_search_selection(
                 run.workflow, native_filter_view(source, own),
                 {index: view for index, view in enumerate(steps[:step_index])}, run.steps,
             )
+            continue
+
+        if (isinstance(step, RecencyStep) or step_index in run.workflow.counterpart_populations()
+            or filters_retrieved_population(step)
+            or (is_lookup(step) or isinstance(step, EnrichStep) or is_search(step) and step.native_query is not None)
+            and step.condition is not None):
             continue
 
         if not isinstance(step, (DeriveStep, MatchStep)):
@@ -238,7 +250,7 @@ def finalize_local_semantics(
             steps[step_index] = apply_classification_selection(step, steps[step_index])
             continue
 
-        expected = StepRunState.SUCCEEDED if isinstance(step, MatchStep) and step.sources else StepRunState.PLANNED
+        expected = StepRunState.SUCCEEDED if isinstance(step, MatchStep) and retrieval_sources(step) else StepRunState.PLANNED
         if step_run.state is not expected:
             raise LocalSemanticExecutionError(
                 f"local semantic step_index {step_index} must be planned before execution"
@@ -269,7 +281,7 @@ def finalize_local_semantics(
                 step,
                 source,
                 step_index=step_index,
-                counterparts=steps[step_index] if step.sources else None,
+                counterparts=steps[step_index] if retrieval_sources(step) else None,
             )
 
         run = _mark_succeeded(run, step_index)

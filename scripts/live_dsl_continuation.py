@@ -195,7 +195,7 @@ with lightcurve via lasair
         raise RuntimeError("active middle-layer state leaked DSL artifacts")
 
     if [step.op for step in first.workflow.steps] != [
-        "cone_search",
+        "population",
         "get_lightcurve",
     ]:
         raise RuntimeError(
@@ -238,9 +238,9 @@ with lightcurve via lasair
         raise RuntimeError("continuation did not replace the active staged workflow")
 
     expected_ops = [
-        "cone_search",
+        "population",
         "get_lightcurve",
-        "filter",
+        "prune",
         "get_lightcurve",
     ]
     if [step.op for step in second.workflow.steps] != expected_ops:

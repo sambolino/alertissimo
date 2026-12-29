@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 
 import pytest
+
+from stored_ir_fixtures import v45_snapshot
 from pydantic import ValidationError
 
 from alertissimo.api import DSLExecutionResult, execute_dsl, validate_dsl
@@ -86,8 +88,12 @@ def test_latest_and_confirm_follow_authored_order(graph, clauses, boundary, expe
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
-    assert workflow.dsl_version == 45
-    assert workflow.steps[0].selection.after_step == boundary
+    assert workflow.dsl_version == 46
+    recency, = (i for i, step in enumerate(workflow.steps) if step.op == "latest")
+    if clauses.endswith("latest 1\n"):
+        assert workflow.steps[recency - 1].op == "confirm"
+    else:
+        assert workflow.steps[recency + 1].op == "confirm"
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -116,7 +122,7 @@ def test_latest_waits_for_all_initial_confirmations(graph):
     executor = Executor()
     source = CONE + WHERE + "confirm by 1 via antares\n" + CONFIRM + "latest 1\n"
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert result.workflow.steps[0].selection.after_step == 2
+    assert result.workflow.steps[-1].op == "latest"
     assert ids(result.result.steps[1].portfolios) == [A, B]
     assert ids(result.portfolios) == [B]
     assert [params["objectId"] for broker, _, params in executor.calls if broker == "fink"] == [A, B]
@@ -128,7 +134,7 @@ def test_confirmation_after_an_explicit_filter_does_not_refill_initial_latest(gr
     executor = Executor()
     source = CONE + "latest 1\nfilter exists summary.identity.object_id\n" + CONFIRM
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert result.workflow.steps[0].selection.after_step is None
+    assert result.workflow.steps[1].op == "latest"
     assert result.portfolios == () and executor.calls[-1][2]["objectId"] == A
 
 
@@ -139,10 +145,9 @@ def test_confirmation_after_an_explicit_filter_does_not_refill_initial_latest(gr
 def test_version_4_workflows_without_combined_confirm_latest_keep_execution_and_continuation(graph, clauses, expected):
     source = CONE + clauses
     validation = validate_dsl(source, graph=graph, continue_from=None)
-    raw = validation.compilation.workflow.model_dump(mode="json")
-    raw["dsl_version"] = 4
+    raw = v45_snapshot(validation.compilation.workflow, 4)
     legacy = WorkflowIR.model_validate_json(json.dumps(raw))
-    assert legacy.dsl_version == 4
+    assert legacy.dsl_version == 46
     executor = Executor()
     staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
     finalized = finalize_local_semantics(staged.normalized)
@@ -155,7 +160,7 @@ def test_version_4_workflows_without_combined_confirm_latest_keep_execution_and_
     saved, calls = parent.to_dict(), deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id\n", graph=graph,
                         executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 4 and ids(child.portfolios) == expected
+    assert child.workflow.dsl_version == 46 and ids(child.portfolios) == expected
     assert child.workflow.steps[:len(legacy.steps)] == legacy.steps
     assert executor.calls == calls and parent.to_dict() == saved
 
@@ -164,7 +169,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
     from alertissimo.orchestration.ir import models
     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
                             continue_from=None).compilation.workflow
-    assert workflow.dsl_version == 45
+    assert workflow.dsl_version == 46
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
     with pytest.raises(ValidationError, match="newer than supported"):
         WorkflowIR.model_validate_json(workflow.model_dump_json())

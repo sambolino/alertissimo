@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_search, endpoint_time_context
+
 import math
 from collections.abc import Mapping
+from dataclasses import replace
 
-from alertissimo.orchestration.ir.legacy import LookupStep, SearchStep, Step
+from alertissimo.orchestration.ir.steps import RetrievePopulationStep, RetrievePopulationStep, Step
 from alertissimo.orchestration.ir.models import WorkflowIR
 from alertissimo.orchestration.runtime.models import StepRun
 
@@ -14,7 +17,6 @@ from .models import StepPortfolioResult, summary_object_identity
 
 def active_step_execution(step_run, result=None):
     """Exclude discarded receipts from semantic inputs or metadata-only checks."""
-    from dataclasses import replace
     receipt = step_run.latest_walk
     if receipt is None or not receipt.discarded_execution_ids:
         return step_run, result
@@ -221,18 +223,18 @@ def apply_search_selection(
     A deferred boundary supplies the owner's ``recency_view`` separately so
     enrichment changes retained material without changing the ranking evidence.
     """
-    if not isinstance(step, (SearchStep, LookupStep)) or step.selection is None:
+    if not isinstance(step, RetrievePopulationStep) or step.recency is None:
         return view
-    if step.selection.after_step is not None:
+    if step.recency.after is not None:
         if step_run is None:
             raise SearchSelectionError("deferred latest requires its discovery StepRun")
-        if view.step_index != step.selection.after_step:
+        if view.step_index != step.recency.after:
             if view.step_index != step_run.step_index:
                 raise SearchSelectionError("deferred latest must run at discovery or its initial Filter/Confirm")
             return view
         if recency_view is None or recency_view.step_index != step_run.step_index:
             raise SearchSelectionError("deferred latest requires its original discovery recency view")
-    if isinstance(step, SearchStep) and step.semantic_type != "summary":
+    if is_search(step) and step.semantic_type != "summary":
         raise SearchSelectionError("latest currently requires summary candidates")
     ranking_view = recency_view if recency_view is not None else view
     histories = _latest_history_scopes(step_run, ranking_view) if step_run is not None else ()
@@ -282,11 +284,7 @@ def apply_search_selection(
         # every record; choose the most recent known detection for this object.
         ranked.append((-max(values), identity, portfolio))
     ranked.sort(key=lambda item: (item[0], item[1]))
-    return StepPortfolioResult(
-        step_index=view.step_index,
-        executions=view.executions,
-        materialized_portfolios=tuple(item[2] for item in ranked[:step.selection.latest]),
-    )
+    return replace(view, materialized_portfolios=tuple(item[2] for item in ranked[:step.recency.count]))
 
 
 def apply_deferred_search_selection(
@@ -295,9 +293,9 @@ def apply_deferred_search_selection(
 ) -> StepPortfolioResult:
     """Rank an initial Filter/Confirm using its discovery owner's frozen recency."""
     for owner, step in enumerate(workflow.steps[:view.step_index]):
-        if not isinstance(step, (SearchStep, LookupStep)) or step.selection is None:
+        if not isinstance(step, RetrievePopulationStep) or step.recency is None:
             continue
-        if step.selection.after_step != view.step_index:
+        if step.recency.after != view.step_index:
             continue
         if owner not in earlier_views:
             raise SearchSelectionError("deferred latest discovery view is unavailable")
@@ -472,13 +470,13 @@ def apply_time_selection(step: Step, step_run: StepRun, view: StepPortfolioResul
     proofs = tuple((index, plan) for index, plan in enumerate(step_run.endpoint_plans) if plan.time_selection is not None)
     if not proofs:
         return view  # Existing native contracts keep their established behavior.
-    context = getattr(step, "time_context", None)
-    if not isinstance(step, SearchStep) or context is None:
+    context = endpoint_time_context(step)
+    if not is_search(step) or context is None:
         raise TimeSelectionError("time selection evidence requires a candidate time_context")
     try:
-        resolved = resolve_time_context(context.model_dump(), step_run.time_reference)
+        resolved = resolve_time_context(context, step_run.time_reference)
         # Only the bound encoding is requested here; the declared mode is explicit.
-        start, end = time_bound(time_context=resolved, bound="range", encoding="mjd", mode=context.mode)
+        start, end = time_bound(time_context=resolved, bound="range", encoding="mjd", mode=context["mode"])
     except (ValueError, TypeError, OverflowError) as error:
         raise TimeSelectionError(f"cannot resolve pinned candidate time interval: {error}") from error
     indexes = step_run.execution_plan_indexes
@@ -497,7 +495,7 @@ def apply_time_selection(step: Step, step_run: StepRun, view: StepPortfolioResul
     # individually to explicit proofs. Their whole-context bindings establish
     # that these are discovery calls, not supplementary histories.
     legacy_candidates = set()
-    if context.mode == "detection":
+    if context["mode"] == "detection":
         for index, plan in enumerate(step_run.endpoint_plans):
             if plan.time_selection is not None or not plan.required or plan.candidate_input_from_plan is not None:
                 continue
@@ -510,7 +508,7 @@ def apply_time_selection(step: Step, step_run: StepRun, view: StepPortfolioResul
     scoped = []
     for owner_index, plan in proofs:
         proof = plan.time_selection
-        if proof.mode != context.mode or proof.time_scale not in {"utc", "tai"}:
+        if proof.mode != context["mode"] or proof.time_scale not in {"utc", "tai"}:
             raise TimeSelectionError("time selection proof conflicts with canonical intent")
         if proof.reduction is not None and (
             (proof.mode, proof.reduction) not in (("first", "min"), ("last", "max"))
@@ -544,10 +542,10 @@ def apply_time_selection(step: Step, step_run: StepRun, view: StepPortfolioResul
         for plan, proof, candidates, evidence_ids in scoped:
             if identity not in candidates:
                 continue
-            noun = "measurement" if context.mode == "detection" or proof.reduction else "summary"
-            field = "time.mjd" if noun == "measurement" else f"time.{context.mode}_mjd"
+            noun = "measurement" if context["mode"] == "detection" or proof.reduction else "summary"
+            field = "time.mjd" if noun == "measurement" else f"time.{context['mode']}_mjd"
             values, invalid = _temporal_values(portfolio, plan, proof, evidence_ids, noun, field)
-            if context.mode == "detection":
+            if context["mode"] == "detection":
                 if any(start <= value <= end for value in values):
                     outcomes.append(True)
                 else:

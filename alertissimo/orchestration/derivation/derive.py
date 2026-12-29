@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_cone, endpoint_time_context, retrieval_sources
+
 from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
 
 from collections.abc import Mapping, Sequence
@@ -19,12 +21,12 @@ from alertissimo.data_layer.representations import (
     SemanticRecord,
 )
 from alertissimo.data_layer.semantic_model import validate_portfolio_against_semantic_model
-from alertissimo.orchestration.ir.legacy import (
-    ColorColorStep,
-    ColorMagnitudeStep,
-    ConeSearchStep,
+from alertissimo.orchestration.ir.steps import (
+    DeriveColorColorStep,
+    DeriveColorMagnitudeStep,
+    RetrievePopulationStep,
     DeriveStep,
-    LightcurveStep,
+    DeriveLightcurveStep,
 )
 from alertissimo.orchestration.normalization.models import (
     StepPortfolioResult,
@@ -154,7 +156,7 @@ def _replace_derived_record(
 
 
 def _derive_color_magnitude(
-    step: ColorMagnitudeStep, portfolio: Portfolio, step_index: int
+    step: DeriveColorMagnitudeStep, portfolio: Portfolio, step_index: int
 ) -> Portfolio:
     color_path = f"color.{step.color}.diff"
     colors = _timed_values(portfolio, color_path, f"color.{step.color}.error")
@@ -182,7 +184,7 @@ def _derive_color_magnitude(
 
 
 def _derive_color_color(
-    step: ColorColorStep, portfolio: Portfolio, step_index: int
+    step: DeriveColorColorStep, portfolio: Portfolio, step_index: int
 ) -> Portfolio:
     x_path = f"color.{step.color_x}.diff"
     y_path = f"color.{step.color_y}.diff"
@@ -345,7 +347,7 @@ def _photometry_complete_array(source, name):
 
 
 def _derive_photometry(portfolio, step):
-    if step.time_context is not None or step.bands is not None or step.sources:
+    if endpoint_time_context(step) is not None or step.bands is not None or retrieval_sources(step):
         raise UnsupportedDerivationError(f"{LIGHTCURVE_DERIVATION_METHOD} derives each existing broker product without extra source/band/time selection")
     records, edges = list(portfolio.records), list(portfolio.edges)
     for source in portfolio.records:
@@ -424,9 +426,9 @@ def _cone_separation_portfolio(portfolio, centre):
 
 def apply_cone_separation(step, view):
     """Add the cone's derived material before downstream predicates and ranking."""
-    if not isinstance(step, ConeSearchStep):
+    if not is_cone(step):
         return view
-    centre = step.ra, step.dec
+    centre = step.cone.center.ra, step.cone.center.dec
     return StepPortfolioResult(
         step_index=view.step_index, executions=view.executions,
         materialized_portfolios=tuple(_cone_separation_portfolio(portfolio, centre) for portfolio in view.portfolios),
@@ -443,11 +445,11 @@ def derive_portfolio(
             "target-scoped derivation is deferred until Portfolio-to-target "
             "association is modeled explicitly"
         )
-    if isinstance(step, ColorMagnitudeStep):
+    if isinstance(step, DeriveColorMagnitudeStep):
         return _derive_color_magnitude(step, portfolio, step_index)
-    if isinstance(step, ColorColorStep):
+    if isinstance(step, DeriveColorColorStep):
         return _derive_color_color(step, portfolio, step_index)
-    if isinstance(step, LightcurveStep):
+    if isinstance(step, DeriveLightcurveStep):
         return _derive_photometry(portfolio, step)
     raise UnsupportedDerivationError(
         f"no derivation executor registered for {type(step).__name__}"

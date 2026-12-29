@@ -13,6 +13,7 @@ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult, 
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.dsl import parse_surface_script
+from stored_ir_fixtures import v45_snapshot
 from alertissimo.orchestration.ir import WorkflowIR
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.pipeline import execute_staged_workflow_run
@@ -115,7 +116,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
     assert walk.cutoff.object_id == expected[-1]
     assert walk.cutoff.mjd == executor.recency[expected[-1]]
-    assert result.workflow.dsl_version == 45
+    assert result.workflow.dsl_version == 46
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
     def forbidden(*args, **kwargs):
@@ -227,15 +228,14 @@ def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):
     executor = Executor(size=30)
     validation = validate_dsl(COUNT_DSL, graph=graph, continue_from=None)
     with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
-        WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 9})
+        WorkflowIR.model_validate(v45_snapshot(validation.compilation.workflow, 9))
     # Keep the version-9 replay contract under test with an equivalent explicit
     # g-domain quantifier: its placeholder path was never case-folded.
     legacy_source = COUNT_DSL.replace(
         'count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3',
         'for any {band} in [g]: (count(measurement@ztf:alerce where photometry.{band}.psf.mag < 19) >= 3)')
     validation = validate_dsl(legacy_source, graph=graph, continue_from=None)
-    saved = validation.compilation.workflow.model_dump()
-    saved["dsl_version"] = 9
+    saved = v45_snapshot(validation.compilation.workflow, 9)
     emitted = saved["steps"][-1]["predicate"]
     binder = next(term for term in emitted.get("operands", [emitted]) if term["kind"] == "quantifier")
     binder["parameter"] = "filter"
@@ -243,14 +243,14 @@ def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):
     del aggregate["combine"]
     aggregate["condition"]["left"]["field_path"] = "photometry.{filter}.psf.mag"
     legacy = WorkflowIR.model_validate(saved)
-    staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
+    staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph, _disable_walk=True)
     parent = DSLExecutionResult(source=legacy_source, surface=parse_surface_script(legacy_source),
         compilation=validation.compilation.model_copy(update={"workflow": legacy}), staged=staged, result=staged.normalized)
     assert "latest_walk" not in parent.run.model_dump_json()
     assert WorkflowRun.model_validate_json(parent.run.model_dump_json()) == parent.run
     calls = deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 9 and executor.calls == calls
+    assert child.workflow.dsl_version == 46 and executor.calls == calls
     current = execute_dsl(COUNT_DSL, graph=graph, executor=Executor(size=30), continue_from=None)
     from alertissimo.orchestration.ir import models
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 9)
@@ -261,9 +261,15 @@ def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):
 @pytest.mark.parametrize("exhausted,expected_calls", [(False, 1), (True, 0)])
 def test_walked_misses_only_settle_absence_after_exhaustion(graph, exhausted, expected_calls):
     from alertissimo.orchestration.ir import (
-        ConfirmStep, FilterStep, GetClassificationStep, SearchSelection, SemanticSearchStep,
-        Source, ComparisonPredicate, SemanticReference, PredicateLiteral,
+        ConfirmStep,
+        PruneStep,
+        RetrieveClassificationStep,
+        Source,
+        ComparisonPredicate,
+        SemanticReference,
+        PredicateLiteral,
     )
+    from alertissimo.orchestration.ir import RecencyStep, RetrievePopulationStep
     from alertissimo.orchestration.runtime.models import (
         PredicateRealization, EndpointPlanRef, CandidateInputRef, MaterialInputRef,
     )
@@ -278,9 +284,10 @@ def test_walked_misses_only_settle_absence_after_exhaustion(graph, exhausted, ex
         semantic_type="classification", field_path="best.taxon"), right=PredicateLiteral(value=resolve_taxon("supernova")))
     sources = [Source(broker=broker, origin="ztf") for broker in ("alerce", "fink")]
     workflow = WorkflowIR(steps=[
-        SemanticSearchStep(sources=sources, semantic_type="summary", selection=SearchSelection(latest=1, after_step=3)),
-        GetClassificationStep(sources=[sources[1]], evidence_for=2), FilterStep(predicate=question),
-        ConfirmStep(sources=[sources[1]], predicate=question, required_agreement=1),
+        RetrievePopulationStep(sources=sources),
+        RetrieveClassificationStep(sources=[sources[1]], evidence_for=2), PruneStep(where=question),
+        ConfirmStep(voices=[sources[1]], where=question, required_agreement=1),
+        RecencyStep(count=1),
     ])
     roots = tuple(EndpointPlan(broker=broker, origin="ztf", endpoint=endpoint,
                               predicate_realization=PredicateRealization(pushdown=question))
@@ -296,7 +303,8 @@ def test_walked_misses_only_settle_absence_after_exhaustion(graph, exhausted, ex
              StepRun(step_index=1, endpoint_plans=(consumer,), material_input_from=MaterialInputRef(step_index=0)),
              StepRun(step_index=2, candidate_input_from=CandidateInputRef(step_index=1)),
              StepRun(step_index=3, endpoint_plans=(consumer.model_copy(update={"candidate_input_from": CandidateInputRef(step_index=2)}),),
-                     material_input_from=MaterialInputRef(step_index=2)))
+                     material_input_from=MaterialInputRef(step_index=2)),
+             StepRun(step_index=4, material_input_from=MaterialInputRef(step_index=3)))
     raw = (ExecutionResult({"items": [{"oid": identity, "meanra": 10., "meandec": 20., "ndet": 3,
                                       "lastmjd": 60005., "class": "SNIa", "classifier": "lc_classifier"}]},
                            InternalExecutionProvenance(InternalExecutionId("ordered-objects"), "alerce", "ztf", "query_objects", {})),

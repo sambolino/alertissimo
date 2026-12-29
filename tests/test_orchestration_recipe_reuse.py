@@ -12,7 +12,10 @@ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph, canonical_semantic_noun
-from alertissimo.orchestration.ir import GetClassificationStep, SemanticSearchStep, Source, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveClassificationStep, Source, WorkflowIR
+from alertissimo.orchestration.ir import ExistsPredicate, SemanticReference
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.ir.predicates import ComparisonPredicate, PredicateLiteral, SemanticReference
 from alertissimo.orchestration.pipeline import execute_staged_workflow_run
 from alertissimo.orchestration.planner import plan_workflow
@@ -35,8 +38,10 @@ def discovery_workflow(tmp_path, *, required, preceding_source=False):
         shutil.copytree(PROVIDERS_ROOT / "alerce" / "ztf", root / "alerce" / "ztf")
         sources.insert(0, Source(broker="alerce", origin="ztf"))
     workflow = WorkflowIR(steps=[
-        SemanticSearchStep(semantic_type="summary", sources=sources),
-        GetClassificationStep(sources=[Source(broker="alerce", origin="lsst")]),
+        SemanticSearchStep(semantic_type="summary", sources=sources, predicate=ExistsPredicate(
+            reference=SemanticReference(semantic_type="summary", field_path="identity.object_id"),
+        )),
+        RetrieveClassificationStep(sources=[Source(broker="alerce", origin="lsst")]),
     ])
     return workflow, build_capability_graph(root)
 
@@ -128,7 +133,7 @@ def test_owned_reuse_uses_compiled_call_outputs_instead_of_legacy_families(class
                 operator="=", right=PredicateLiteral(value="SN"),
             ),
         ),
-        GetClassificationStep(classifier="lc_classifier", sources=sources),
+        RetrieveClassificationStep(classifier="lc_classifier", sources=sources),
     ])
     run = plan_workflow(workflow, graph)
     consumer, = run.steps[1].endpoint_plans

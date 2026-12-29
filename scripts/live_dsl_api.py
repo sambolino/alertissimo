@@ -49,19 +49,19 @@ def assert_static_contract(validation) -> None:
     if not validation.is_runnable or validation.compilation is None:
         raise RuntimeError(f"public validate_dsl did not produce runnable compilation: {validation!r}")
     operations = [step.op for step in validation.compilation.workflow.steps]
-    if operations != ["cone_search", "get_lightcurve"]:
+    if operations != ["population", "latest", "get_lightcurve"]:
         raise RuntimeError(f"unexpected public validation workflow operations: {operations!r}")
 
 
 def assert_live_contract(execution, *, expected_object_id: str) -> str:
-    if [step.op for step in execution.workflow.steps] != ["cone_search", "get_lightcurve"]:
+    if [step.op for step in execution.workflow.steps] != ["population", "latest", "get_lightcurve"]:
         raise RuntimeError(
             f"unexpected execution workflow operations: "
             f"{[step.op for step in execution.workflow.steps]!r}"
         )
-    if len(execution.result.steps) != 2:
+    if len(execution.result.steps) != 3:
         raise RuntimeError(
-            f"expected two occurrence-aligned semantic outputs, got {len(execution.result.steps)}"
+            f"expected three occurrence-aligned semantic outputs, got {len(execution.result.steps)}"
         )
     if any(step.state is not StepRunState.SUCCEEDED for step in execution.run.steps):
         raise RuntimeError(

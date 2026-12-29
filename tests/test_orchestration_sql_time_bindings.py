@@ -20,9 +20,17 @@ from alertissimo.data_layer.transforms.sql import conjoin_ordered_conditions, ti
 from alertissimo.data_layer.transforms.temporal import time_bound
 from alertissimo.orchestration.binding import ParameterBindingError, UnsupportedParameterBindingError, bind_endpoint
 from alertissimo.orchestration.ir import (
-    BooleanPredicate, ComparisonPredicate, ConeSearchStep, PredicateLiteral, SemanticReference,
-    SemanticSearchStep, Source, TimeContext,
+    BooleanPredicate,
+    ComparisonPredicate,
+    PredicateLiteral,
+    SemanticReference,
+    Source,
 )
+from alertissimo.orchestration.ir.steps import endpoint_time_context
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_cone, is_semantic_search
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import EndpointPlan
 
@@ -171,10 +179,10 @@ def test_whole_window_and_numeric_predicate_form_one_ordered_condition(tmp_path,
     plans = plan_step(step, graph)
     plan = EndpointPlan.model_validate_json(plans[0].model_dump_json())
     assert plan.parameter_sources["conditions"] == ("time_context",)
-    assert step.time_context.start_time is None and step.time_context.window == timedelta(days=10)
+    assert "start_time" not in endpoint_time_context(step) and endpoint_time_context(step)["window"] == timedelta(days=10)
     assert (plan.predicate_realization is not None) == with_predicate
     if with_predicate:
-        assert plan.predicate_realization.residual == step.predicate
+        assert plan.predicate_realization.residual == step.condition
     call = bind_endpoint(step, plan, EndpointRegistry(root), reference_time=NOW)
     sql = call.params["conditions"]
     assert sql.count(" ORDER BY ") == 1 and sql.endswith("ORDER BY objects.objectId")
@@ -218,7 +226,7 @@ def test_validation_and_planning_do_not_sample_a_clock(tmp_path, monkeypatch):
     monkeypatch.setattr("alertissimo.orchestration.binding.binder.datetime", NoClock)
     result = validate_dsl("objects from ztf via lasair\nlast within 10d\n", graph=build_capability_graph(root), continue_from=None)
     assert result.is_runnable, result.lowering_error
-    assert result.compilation.workflow.steps[0].time_context.window == timedelta(days=10)
+    assert endpoint_time_context(result.compilation.workflow.steps[0])["window"] == timedelta(days=10)
 
 
 @pytest.mark.parametrize("operator,value", [("!=", 5), (">=", "5"), (">=", "0; DROP TABLE objects")])

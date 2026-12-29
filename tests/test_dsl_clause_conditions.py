@@ -50,7 +50,7 @@ class Replay:
 def test_lookup_latest_has_an_ordered_boundary(suffix, expected, topups):
     executor = Replay()
     result = execute_dsl(LOOKUP + "alerce\n" + suffix, executor=executor, continue_from=None)
-    assert result.workflow.dsl_version == 45
+    assert result.workflow.dsl_version == 46
     assert tuple(summary_object_identity(p)[1] for p in result.portfolios) == expected
     assert tuple(params["oid"] for _, endpoint, params in executor.calls if endpoint == "query_magstats") == topups
 
@@ -76,8 +76,8 @@ def test_confirm_uses_its_where_and_bare_confirm_has_no_proposition():
     attached = validate_dsl(base + 'confirm by 2\nwhere classification.best.taxon = "supernova"',
                             continue_from=None)
     assert bare.is_runnable and attached.is_runnable
-    assert bare.compilation.workflow.steps[-1].predicate is None
-    assert attached.compilation.workflow.steps[-1].predicate is not None
+    assert bare.compilation.workflow.steps[-1].where is None
+    assert attached.compilation.workflow.steps[-1].where is not None
 
 
 @pytest.mark.parametrize("suffix", [
@@ -114,7 +114,9 @@ def test_native_filter_preserves_source_text_and_bounds_the_lasair_call():
     _, endpoint, params = executor.calls[-1]
     assert endpoint == "query"
     assert params["conditions"] == f'({text}) AND (objects.objectId IN ("{IDS[0]}","{IDS[1]}"))'
-    receipt = result.staged.execution.steps[-1].executions[0].execution_provenance
+    assert len(result.workflow.steps) == 1
+    assert result.workflow.steps[0].native_query.text == text
+    receipt = result.staged.execution.steps[-1].executions[-1].execution_provenance
     assert receipt.params["native_text"] == text
     replay = normalize_workflow_execution(result.staged.execution)
     assert [summary_object_identity(p)[1] for p in replay.steps[-1].portfolios] == [IDS[0]]
@@ -130,9 +132,115 @@ def test_native_search_on_first_line_uses_its_named_channel():
 def test_bare_dates_close_the_window_at_the_end_of_the_final_utc_day():
     result = validate_dsl("objects from ztf via alerce\nwithin 2026-12-01, 2026-12-10", continue_from=None)
     assert result.is_runnable
-    context = result.compilation.workflow.steps[0].time_context
-    assert context.start_time == datetime(2026, 12, 1, tzinfo=timezone.utc)
-    assert context.end_time == datetime(2026, 12, 10, 23, 59, 59, 999999, tzinfo=timezone.utc)
+    context = result.compilation.workflow.steps[0].interval
+    assert context.start.anchor.at == datetime(2026, 12, 1, tzinfo=timezone.utc)
+    assert context.end.anchor.at == datetime(2026, 12, 10, 23, 59, 59, 999999, tzinfo=timezone.utc)
     refused = validate_dsl('objects from ztf via alerce\nwithin ["2026-12-01", "2026-12-10"]',
                            continue_from=None)
     assert "without brackets" in str(refused.parse_error)
+
+
+@pytest.mark.parametrize("left,right", [
+    ("where summary.position.ra > 9", "filter summary.position.ra > 9"),
+    ("with lightcurve where any points.photometry.g.psf.mag < 19mag",
+     "with lightcurve\nfilter any lightcurve.points.photometry.g.psf.mag < 19mag"),
+    (f"latest 1 where {MAG}", f"filter {MAG}\nlatest 1"),
+    (f"where {MAG} and summary.position.ra > 9", f"where summary.position.ra > 9 and {MAG}"),
+])
+def test_v46_equivalent_clauses_compile_to_the_same_workflow(left, right):
+    def workflow(suffix):
+        validated = validate_dsl(LOOKUP + "alerce\n" + suffix, continue_from=None)
+        assert validated.is_runnable, validated
+        return validated.compilation.workflow
+
+    assert workflow(left).model_dump_json() == workflow(right).model_dump_json()
+
+
+def test_native_where_and_filter_keep_the_unowned_conjunct_at_the_same_boundary():
+    base = LOOKUP + "alerce, lasair\nwith lightcurve via alerce"
+    native = 'native via lasair "objects.ncand > 3"'
+    dissolved = validate_dsl(base + "\nfilter " + native, continue_from=None)
+    attached = validate_dsl(base + " where " + native, continue_from=None)
+    assert attached.is_runnable and dissolved.is_runnable
+    assert attached.compilation.workflow.model_dump_json() == dissolved.compilation.workflow.model_dump_json()
+    _, enrichment, prune = attached.compilation.workflow.steps
+    assert [source.broker for source in enrichment.sources] == ["alerce"]
+    assert enrichment.where is None
+    assert prune.where.source.broker == "lasair"
+    assert prune.where.text == "objects.ncand > 3"
+
+
+def test_adjacent_prunes_fold_only_the_owned_conjunct():
+    source = LOOKUP + ("alerce, lasair\nwith lightcurve via alerce\n"
+                       "filter summary.position.ra > 9\n"
+                       'filter native via lasair "objects.ncand > 3"')
+    result = validate_dsl(source, continue_from=None)
+    assert result.is_runnable, result.lowering_error
+    _, enrichment, prune = result.compilation.workflow.steps
+    assert enrichment.where.left.field_path == "position.ra"
+    assert prune.where.source.broker == "lasair"
+    assert prune.where.text == "objects.ncand > 3"
+
+
+def test_same_broker_native_condition_folds_into_enrichment():
+    base = LOOKUP + "lasair\nwith lightcurve via lasair"
+    native = 'native via lasair "objects.ncand > 3"'
+    attached = validate_dsl(base + " where " + native, continue_from=None)
+    separate = validate_dsl(base + "\nfilter " + native, continue_from=None)
+    assert attached.is_runnable and separate.is_runnable
+    assert attached.compilation.workflow.model_dump_json() == separate.compilation.workflow.model_dump_json()
+    _, enrichment = attached.compilation.workflow.steps
+    assert enrichment.where.source.broker == "lasair"
+    assert attached.plan.steps[-1].endpoint_plans[-1].native_filter_text == "objects.ncand > 3"
+
+
+@pytest.mark.parametrize("enrichment_broker", ["alerce", "lasair"])
+def test_retrieval_native_where_replays_the_query_over_working_objects(enrichment_broker):
+    class NativeReplay(Replay):
+        def execute(self, *, broker, origin, endpoint, params):
+            if endpoint in {"query_lightcurve", "lightcurves"}:
+                self.calls.append((broker, endpoint, dict(params)))
+                payload = {"detections": [], "non_detections": []} if broker == "alerce" else []
+                return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
+                    InternalExecutionId(f"p10b:{next(self.sequence)}"), broker, origin, endpoint, params=params,
+                ))
+            return super().execute(broker=broker, origin=origin, endpoint=endpoint, params=params)
+
+    text = "objects.ncand > 3"
+    source = LOOKUP + f'alerce, lasair\nwith lightcurve via {enrichment_broker} where native via lasair "{text}"'
+    executor = NativeReplay()
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    assert tuple(summary_object_identity(portfolio)[1] for portfolio in result.portfolios) == IDS[:1]
+    assert result.staged.execution.steps[-1].executions[-1].execution_provenance.params["native_text"] == text
+    assert executor.calls[-1][1] == "query"
+    assert executor.calls[-1][2]["conditions"] == f'({text}) AND (objects.objectId IN ("{IDS[0]}","{IDS[1]}"))'
+    from alertissimo.orchestration.local_semantics import finalize_local_semantics
+
+    replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution))
+    assert tuple(summary_object_identity(item)[1] for item in replay.steps[-1].portfolios) == IDS[:1]
+    assert [(record.semantic_type, record.fields) for record in replay.steps[-1].portfolios[0].records] == [
+        (record.semantic_type, record.fields) for record in result.portfolios[0].records
+    ]
+
+
+def test_canonicalisation_retains_an_unowned_disjunction_as_one_conjunct():
+    from alertissimo.dsl.lowering import _canonical_steps
+    from alertissimo.orchestration.ir import (
+        BooleanPredicate, ExistsPredicate, NativeQuery, PruneStep,
+        RetrieveLightcurveStep, SemanticReference, Source,
+    )
+
+    alerce = Source(broker="alerce", origin="ztf")
+    lasair = Source(broker="lasair", origin="ztf")
+    plain = ExistsPredicate(reference=SemanticReference(semantic_type="summary", field_path="position.ra"))
+    other = ExistsPredicate(reference=SemanticReference(semantic_type="summary", field_path="position.dec"))
+    native = NativeQuery(form="query", text="objects.ncand > 3", source=lasair)
+    disjunction = BooleanPredicate(operator="or", operands=(other, native))
+    retrieval, prune = _canonical_steps([
+        RetrieveLightcurveStep(sources=[alerce]),
+        PruneStep(where=plain),
+        PruneStep(where=disjunction),
+    ])
+    assert retrieval.where == plain
+    assert prune.where.operator == "or"
+    assert all(operand in prune.where.operands for operand in disjunction.operands)

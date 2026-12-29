@@ -12,7 +12,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
 from alertissimo.orchestration.binding import bind_endpoint_calls
-from alertissimo.orchestration.ir import GetCutoutStep, GetDataProductStep, Source, TargetSelector
+from alertissimo.orchestration.ir import RetrieveCutoutStep, RetrieveDataProductStep, Source, TargetSelector
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -59,7 +59,7 @@ def executor(transport):
     return RegistryEndpointExecutor(transports={"rest": transport})
 
 
-@pytest.mark.parametrize("step_type", [GetCutoutStep, GetDataProductStep])
+@pytest.mark.parametrize("step_type", [RetrieveCutoutStep, RetrieveDataProductStep])
 def test_json_mode_preserves_object_fanout_and_has_no_dynamic_format_selection(graph, step_type):
     step = step_type(target=TargetSelector(ids=list(IDS), kind="object"),
                      sources=[Source(broker="fink", origin="ztf")])
@@ -103,7 +103,7 @@ def test_enrichment_family_executes_concrete_steps_and_replays_without_new_calls
     first = execute_dsl(SOURCE + "with enrichment\n", graph=graph,
                         executor=endpoint_executor, continue_from=None)
     assert {step.op for step in first.workflow.steps} == {
-        "lookup", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
+        "population", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
     }
     assert {summary_object_identity(p)[1] for p in first.portfolios} == set(IDS)
     for portfolio in first.portfolios:
@@ -155,8 +155,8 @@ def test_missing_archive_binary_or_malformed_stamps_fail_the_required_call(graph
 
 
 @pytest.mark.parametrize("step", [
-    GetCutoutStep(format="FITS"), GetCutoutStep(format="PNG"), GetCutoutStep(size=5),
-    GetDataProductStep(product_type="spectrum"),
+    RetrieveCutoutStep(format="FITS"), RetrieveCutoutStep(format="PNG"), RetrieveCutoutStep(size=5),
+    RetrieveDataProductStep(product_type="spectrum"),
 ])
 def test_array_activation_does_not_ignore_unsupported_product_selectors(graph, step):
     step = step.model_copy(update={"sources": [Source(broker="fink", origin="ztf")],

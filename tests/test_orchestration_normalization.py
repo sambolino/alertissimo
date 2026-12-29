@@ -14,7 +14,7 @@ from alertissimo.data_layer.representations import (
     InternalExecutionId,
     InternalExecutionProvenance,
 )
-from alertissimo.orchestration.ir import LookupStep, WorkflowIR
+from alertissimo.orchestration.ir import RetrievePopulationStep, WorkflowIR
 from alertissimo.orchestration.normalization import (
     WorkflowNormalizationAlignmentError,
     normalize_execution,
@@ -73,7 +73,7 @@ def _workflow_result(
 ) -> WorkflowExecutionResult:
     workflow = WorkflowIR(
         steps=tuple(
-            LookupStep(
+            RetrievePopulationStep(
                 target=TargetSelector(ids=[f"target-{index}"], kind="object")
             )
             for index in range(len(executions_by_step))
@@ -271,7 +271,7 @@ def test_one_multi_id_execution_normalizes_to_two_object_portfolios():
     """Combine untouched rows from two authoritative objects endpoint captures."""
     from alertissimo.data_layer.execution import EndpointRegistry
     from alertissimo.orchestration.binding import bind_workflow_run
-    from alertissimo.orchestration.ir import GetLightcurveStep, Source
+    from alertissimo.orchestration.ir import RetrieveLightcurveStep, Source
     from alertissimo.orchestration.planner import plan_workflow
     from alertissimo.orchestration.runtime import execute_workflow_run
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
@@ -305,7 +305,7 @@ def test_one_multi_id_execution_normalizes_to_two_object_portfolios():
                 ),
             )
 
-    workflow = WorkflowIR(steps=[GetLightcurveStep(
+    workflow = WorkflowIR(steps=[RetrieveLightcurveStep(
         target=TargetSelector(ids=list(expected_ids), kind="object"),
         sources=[Source(broker="fink", origin="ztf")],
     )])
@@ -375,13 +375,13 @@ def test_synthetic_lasair_sherlock_receipts_keep_two_objects_separate(
     """Synthetic contract: no provider capture or entity resolution is involved."""
     from alertissimo.data_layer.execution import EndpointRegistry
     from alertissimo.orchestration.binding import bind_endpoint_calls
-    from alertissimo.orchestration.ir import GetCrossmatchStep
+    from alertissimo.orchestration.ir import RetrieveCrossmatchStep
 
     ids = ("A", "B") if origin == "ztf" else ("123", "456")
     classes = dict(zip(ids, ("SN", "AGN"), strict=True))
     plan = EndpointPlan(broker="lasair", origin=origin, endpoint=endpoint)
     calls = bind_endpoint_calls(
-        GetCrossmatchStep(target=TargetSelector(ids=list(ids), kind="object")), plan, EndpointRegistry()
+        RetrieveCrossmatchStep(target=TargetSelector(ids=list(ids), kind="object")), plan, EndpointRegistry()
     )
     groups = (ids,) if origin == "ztf" else tuple((object_id,) for object_id in ids)
     assert [call.params for call in calls] == [{physical_name: ",".join(group)} for group in groups]

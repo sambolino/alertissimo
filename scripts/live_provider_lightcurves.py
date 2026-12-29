@@ -24,7 +24,7 @@ from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointE
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding import bind_workflow_run
 from alertissimo.orchestration.ir import (
-    GetLightcurveStep,
+    RetrieveLightcurveStep,
     Source,
     TargetSelector,
     WorkflowIR,
@@ -92,7 +92,7 @@ def run(case: Case) -> None:
     workflow = WorkflowIR(
         name=f"live {case.name} provider lightcurve",
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[case.target], kind="object"),
                 sources=[Source(broker=case.broker, origin=case.origin)],
             )

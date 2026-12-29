@@ -17,6 +17,9 @@ from pathlib import Path
 import shutil
 
 import pytest
+
+from alertissimo.orchestration.ir.steps import endpoint_time_context, with_condition
+from alertissimo.orchestration.ir import RecencyStep, WorkflowIR
 import yaml
 
 from alertissimo.api import execute_dsl, validate_dsl
@@ -26,7 +29,7 @@ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
 from alertissimo.data_layer.runtime import classification_headline
 from alertissimo.dsl import SurfaceLoweringError
 from alertissimo.orchestration.binding import bind_endpoint
-from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SearchSelection, SemanticReference, TimeContext
+from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step, realize_predicate
@@ -97,12 +100,12 @@ def test_exact_required_query_validates_and_binds_without_sampling_a_clock(graph
         validation = validate_dsl(program(), graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     step = validation.compilation.workflow.steps[0]
-    assert step.time_context.window == timedelta(days=7)
+    assert endpoint_time_context(step)["window"] == timedelta(days=7)
     plan, = plan_step(step, graph)
     plan = EndpointPlan.model_validate_json(plan.model_dump_json())
     assert plan.endpoint == "latests"
     assert plan.predicate_realization.params == {"class": "SN candidate"}
-    assert plan.predicate_realization.residual == step.predicate
+    assert plan.predicate_realization.residual == step.condition
     bound = bind_endpoint(step, plan, EndpointRegistry(), reference_time=NOW)
     assert bound.params == {
         "class": "SN candidate", "startdate": "2021-11-17T21:00:00.000000Z",
@@ -279,23 +282,22 @@ def test_missing_or_ineligible_class_is_rejected_before_transport(graph, conditi
 def test_absolute_windows_and_no_window_keep_physical_contract_defaults(graph):
     validation = validate_dsl(program(), graph=graph, continue_from=None)
     step = validation.compilation.workflow.steps[0]
-    absolute = step.model_copy(update={"time_context": TimeContext(
-        start_time="2021-11-18T02:00:00+02:00", end_time="2021-11-25T02:00:00+02:00")})
+    absolute = validate_dsl(program().replace('within 7d',
+        'within "2021-11-18T02:00:00+02:00", "2021-11-25T02:00:00+02:00"'),
+        graph=graph, continue_from=None).compilation.workflow.steps[0]
     call = bind_endpoint(absolute, plan_step(absolute, graph)[0], EndpointRegistry())
     assert call.params["startdate"] == "2021-11-17T21:00:00.000000Z"
     assert call.params["stopdate"] == "2021-11-25T03:00:00.000000Z"
-    unbounded = step.model_copy(update={"time_context": None})
+    unbounded = step.model_copy(update={"where": step.condition})
     call = bind_endpoint(unbounded, plan_step(unbounded, graph)[0], EndpointRegistry())
     assert call.params == {"class": "SN candidate"}
     physical = RegistryEndpointExecutor._validated_params(call.endpoint_spec, call.params)
     assert physical["startdate"] == "2019-11-01 00:00:00" and "stopdate" not in physical
     with pytest.raises(PlanningDeferredError, match="latest requires"):
-        plan_step(step.model_copy(update={"selection": SearchSelection(latest=1)}), graph)
-    with pytest.raises(PlanningDeferredError, match="criteria"):
-        plan_step(step.model_copy(update={"criteria": {"trend": "rising"}}), graph)
-    wrong_literal = step.predicate.model_copy(update={"right": PredicateLiteral(value=1)})
+        plan_step(WorkflowIR(steps=[step, RecencyStep(count=1)]).steps[0], graph)
+    wrong_literal = step.condition.model_copy(update={"right": PredicateLiteral(value=1)})
     with pytest.raises(PlanningDeferredError, match="admitted literal values"):
-        plan_step(step.model_copy(update={"predicate": wrong_literal}), graph)
+        plan_step(with_condition(step, wrong_literal), graph)
 
 
 def test_fink_continuation_replays_the_original_window_and_fresh_search_resolves_again(graph):
@@ -412,13 +414,13 @@ def test_additional_ordinary_class_labels_bind_their_exact_native_value_and_keep
     step = validation.compilation.workflow.steps[0]
     plan, = plan_step(step, graph)
     assert plan.predicate_realization.params == {"class": label}
-    assert plan.predicate_realization.residual == step.predicate
+    assert plan.predicate_realization.residual == step.condition
     restored = EndpointPlan.model_validate_json(plan.model_dump_json())
     call = bind_endpoint(step, restored, EndpointRegistry(), reference_time=NOW)
     assert call.params == {"class": label, "startdate": "2021-11-17T21:00:00.000000Z",
                            "stopdate": "2021-11-25T03:00:00.000000Z"}
     with pytest.raises(PlanningDeferredError, match="latest requires"):
-        plan_step(step.model_copy(update={"selection": SearchSelection(latest=1)}), graph)
+        plan_step(WorkflowIR(steps=[step, RecencyStep(count=1)]).steps[0], graph)
 
 
 @pytest.mark.parametrize("label", ADDITIONAL_NATIVE_LABELS)

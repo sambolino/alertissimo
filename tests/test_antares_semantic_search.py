@@ -20,9 +20,14 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint
 from alertissimo.orchestration.ir import (
-    BooleanPredicate, ComparisonPredicate, PredicateLiteral,
-    SemanticReference, SemanticSearchStep, Source,
+    BooleanPredicate,
+    ComparisonPredicate,
+    PredicateLiteral,
+    SemanticReference,
+    Source,
 )
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -91,14 +96,17 @@ def test_scoped_coordinates_plan_bind_and_recheck_index_identity(graph):
     validation = validate_dsl(source(), graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     step, = validation.compilation.workflow.steps
-    assert step.op == "semantic_search"
+    assert step.op == "population"
     plan, = plan_step(step, graph)
     assert plan.endpoint == "search" and plan.execution_reuse_from is None
     bound = bind_endpoint(step, plan, EndpointRegistry())
-    assert bound.params == {"query": {"query": {"bool": {"filter": [
-        {"bool": {"filter": [{"exists": {"field": "properties.ztf_object_id"}}, {"range": {"ra": {"gte": 50}}}]}},
-        {"bool": {"filter": [{"exists": {"field": "properties.ztf_object_id"}}, {"range": {"ra": {"lte": 52}}}]}},
-    ]}}}}
+    filters = bound.params["query"]["query"]["bool"]["filter"]
+    ranges = {}
+    for scoped in filters:
+        identity, coordinate = scoped["bool"]["filter"]
+        assert identity == {"exists": {"field": "properties.ztf_object_id"}}
+        ranges.update(coordinate["range"]["ra"])
+    assert len(filters) == 2 and ranges == {"gte": 50, "lte": 52}
     assert plan.predicate_realization.residual is not None
     lsst = graph.query_recipes(broker="antares", origin="lsst", op="semantic_search")
     assert lsst and all(item.time_selection.time_scale == "tai" for item in lsst if item.time_selection)

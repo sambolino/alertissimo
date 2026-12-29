@@ -11,11 +11,11 @@ from typing import Literal
 from lark import Lark, Transformer, UnexpectedInput, v_args
 from lark.exceptions import VisitError
 
-from alertissimo.orchestration.ir.legacy import ProviderSelection
 
 from .expression import ExpressionParseError, parse_expression, parse_initial_where
 
 from .surface import (
+    ProviderSelection,
     AngularRadius,
     CandidateSet,
     ConfirmClause,
@@ -118,6 +118,7 @@ def _split_direction(
 def _with_predicates(
     requirement: RequirementClause,
     predicates: tuple[str, ...],
+    provider_selection: ProviderSelection | None = None,
 ) -> RequirementClause:
     """Rebuild a requirement so Pydantic validates attached predicates.
 
@@ -130,6 +131,7 @@ def _with_predicates(
         {
             **requirement.model_dump(),
             "predicates": predicates,
+            "provider_selection": provider_selection,
         }
     )
 
@@ -209,13 +211,15 @@ class _SurfaceTransformer(Transformer):
             condition, selection, line = item
             owner = clauses[-1] if clauses else None
             if isinstance(owner, (LatestClause, ConfirmClause, RequirementClause)):
-                if selection is not None:
-                    raise DSLParseError("native and topic are only allowed in a search or filter", line=line)
                 if isinstance(owner, RequirementClause):
-                    if owner.predicates:
+                    if owner.predicates or owner.provider_selection is not None:
                         raise DSLParseError("a with clause takes at most one where", line=line)
-                    clauses[-1] = _with_predicates(owner, (condition,))
+                    if selection is not None and selection.kind == "topic":
+                        raise DSLParseError("topic is only allowed in a search", line=line)
+                    clauses[-1] = _with_predicates(owner, (condition,) if condition is not None else (), selection)
                 else:
+                    if selection is not None:
+                        raise DSLParseError("native and topic are only allowed in a search, filter or retrieval where", line=line)
                     if owner.condition is not None:
                         raise DSLParseError(f"a {owner.kind} clause takes at most one where", line=line)
                     clauses[-1] = owner.model_copy(update={"condition": condition})
@@ -382,12 +386,19 @@ class _SurfaceTransformer(Transformer):
     def scoped_where(self, items):
         return str(items[0]).strip()
 
+    def retrieval_where(self, items):
+        return items[0]
+
     def with_clause(self, items):
         self.requirement_scope = None
         requirement = items[0]
         if len(items) == 1:
             return requirement
-        return _with_predicates(requirement, (items[1],))
+        condition, selection = items[1]
+        selection = self._provider_selection(selection)
+        if selection is not None and selection.kind == "topic":
+            raise DSLParseError("topic is only allowed in a search")
+        return _with_predicates(requirement, (condition,) if condition is not None else (), selection)
 
     def match_from(self, items):
         return "from", str(items[0]).lower()

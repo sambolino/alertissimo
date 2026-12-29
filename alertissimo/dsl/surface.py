@@ -12,7 +12,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
-from alertissimo.orchestration.ir.legacy import ProviderSelection
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
 from .expression import ExpressionParseError, parse_expression
@@ -22,6 +21,26 @@ class SurfaceModel(BaseModel):
     """Strict immutable value object in the user-facing DSL surface."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class ProviderSelection(SurfaceModel):
+    kind: Literal["native", "topic"]
+    text: str = Field(min_length=1)
+    broker: str | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_selection(self, handler):
+        data = handler(self)
+        if self.broker is None:
+            data.pop("broker", None)
+        return data
+
+    @field_validator("text")
+    @classmethod
+    def require_text(cls, text):
+        if not text.strip():
+            raise ValueError("provider selection requires non-empty text")
+        return text
 
 
 class DSLParseError(ValueError):
@@ -230,6 +249,14 @@ class RequirementClause(SurfaceModel):
     brokers: tuple[str, ...] = ()
     method: str | None = None
     predicates: tuple[str, ...] = ()
+    provider_selection: ProviderSelection | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_requirement(self, handler):
+        data = handler(self)
+        if self.provider_selection is None:
+            data.pop("provider_selection", None)
+        return data
 
     @field_validator("brokers")
     @classmethod

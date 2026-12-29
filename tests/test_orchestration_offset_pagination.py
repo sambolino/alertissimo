@@ -14,7 +14,9 @@ from alertissimo.data_layer.representations import InternalExecutionId
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
 from alertissimo.orchestration.binding import bind_endpoint_calls
-from alertissimo.orchestration.ir import ConeSearchStep, Source
+from alertissimo.orchestration.ir import Source
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.planner import plan_step
 

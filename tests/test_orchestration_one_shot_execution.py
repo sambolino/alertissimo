@@ -8,7 +8,10 @@ from alertissimo.data_layer.representations import (
     InternalExecutionId,
     InternalExecutionProvenance,
 )
-from alertissimo.orchestration.ir import ConeSearchStep, FilterStep, Source, WorkflowIR
+from alertissimo.orchestration.ir import Source, WorkflowIR
+from stored_ir_fixtures import identity_prune
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.pipeline import execute_staged_workflow_run
 from alertissimo.orchestration.runtime import (
@@ -79,7 +82,7 @@ def test_staged_candidate_read_reuses_base_antares_normalization():
                 radius=1.0,
                 sources=[Source(broker="antares", origin="ztf")],
             ),
-            FilterStep(),
+            identity_prune(),
         ]
     )
     run = WorkflowRun(

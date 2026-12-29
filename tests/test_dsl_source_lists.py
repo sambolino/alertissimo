@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
     expected = {(origin, broker) for origin in origins.split(", ")
                 for broker in brokers.split(", ")}
     workflow = validated.compilation.workflow
-    assert workflow.dsl_version == 45
+    assert workflow.dsl_version == 46
     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -161,7 +161,7 @@ def test_default_confirm_is_the_explicit_broker_list_without_producers(graph, or
     explicit = validate_dsl(source + "confirm by 2 via fink, alerce", graph=graph, continue_from=None)
     assert implicit.is_runnable and explicit.is_runnable, (implicit, explicit)
     assert implicit.compilation.workflow == explicit.compilation.workflow
-    voices = implicit.compilation.workflow.steps[-1].sources
+    voices = implicit.compilation.workflow.steps[-1].voices
     assert [(s.origin, s.broker, s.producer) for s in voices] == [
         (origin, broker, None) for origin in origins.split(", ")
         for broker in ("fink", "alerce")]
@@ -176,7 +176,7 @@ def test_default_confirm_is_the_explicit_broker_list_without_producers(graph, or
     explicit_ir = lower_surface(parse_surface_script(question + "confirm by 2 via fink, alerce" + condition)).workflow
     assert implicit_ir == explicit_ir
     assert all(ref.producer is None and ref.channel is None
-               for ref in iter_semantic_references(implicit_ir.steps[-1].predicate))
+               for ref in iter_semantic_references(implicit_ir.steps[-1].condition))
 
 
 @pytest.mark.parametrize("source", [
@@ -239,9 +239,9 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
     saved = WorkflowIR.model_validate_json(first.workflow.model_dump_json())
     extended = compile_surface_fragment(parse_surface_fragment("confirm by 2"), saved, graph=graph).workflow
     assert extended.steps[:len(saved.steps)] == saved.steps
-    assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+    assert [(s.broker, s.producer) for s in extended.steps[-1].voices] == [
         ("fink", None), ("alerce", None)]
-    assert extended.dsl_version == 45
+    assert extended.dsl_version == 46
     # Neither record supplies the other's value to a conjunctive scalar witness.
     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
                            graph=graph, executor=executor, continue_from=first)
@@ -250,16 +250,18 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
 
 
 @pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7])
-def test_compatible_older_explicit_pairs_keep_their_version_and_explicit_confirm(graph, version):
+def test_compatible_older_explicit_pairs_migrate_and_keep_their_voices(graph, version):
+    from stored_ir_fixtures import v45_snapshot
+
     first = validate_dsl(f"object {SHARED} from ztf via fink, alerce",
                          graph=graph, continue_from=None).compilation.workflow
-    old = WorkflowIR.model_validate({**first.model_dump(), "dsl_version": version})
+    old = WorkflowIR.model_validate(v45_snapshot(first, version))
     assert WorkflowIR.model_validate_json(old.model_dump_json()) == old
     explicit = compile_surface_fragment(parse_surface_fragment("confirm by 2 via fink, alerce"),
                                         old, graph=graph).workflow
-    assert explicit.dsl_version == version and explicit.steps[:1] == old.steps
-    with pytest.raises(SurfaceLoweringError, match="dsl_version 8; recompile"):
-        compile_surface_fragment(parse_surface_fragment("confirm by 2"), old, graph=graph)
+    assert explicit.dsl_version == 46 and explicit.steps[:1] == old.steps
+    implicit = compile_surface_fragment(parse_surface_fragment("confirm by 2"), old, graph=graph).workflow
+    assert implicit == explicit
 
 
 def test_version_eight_runtime_refuses_version_nine_on_every_loading_path(graph, monkeypatch):
@@ -422,7 +424,7 @@ def test_initial_collection_across_two_pairs_uses_qualified_products(graph):
     assert validation.is_runnable, validation
     result = execute_dsl(source, graph=graph, executor=EvidenceExecutor(), continue_from=None)
     assert identities(result.portfolios) == {("ztf", oid) for oid in (SHARED, FINK_ONLY, ALERCE_ONLY)}
-    assert result.workflow.steps[-1].op == "filter"
+    assert result.workflow.steps[-1].where is not None
     assert {source.broker for step in result.workflow.steps
             if step.op == "get_lightcurve" for source in step.sources} == {"fink", "alerce"}
 
@@ -480,7 +482,7 @@ def test_empty_headline_taxon_is_plannable_with_an_unknown_warning(graph, origin
 
 def test_continuation_preserves_headline_warning_without_reloading_policy(graph, monkeypatch):
     from alertissimo.data_layer.runtime import classification_headline as policy
-    from alertissimo.orchestration.ir import FilterStep
+    from alertissimo.orchestration.ir import PruneStep
     from alertissimo.orchestration.planner import plan_workflow
 
     validation = validate_dsl(f'object {SHARED} from ztf via antares\n'
@@ -488,8 +490,8 @@ def test_continuation_preserves_headline_warning_without_reloading_policy(graph,
                               graph=graph, continue_from=None)
     assert validation.is_runnable, validation
     workflow = validation.compilation.workflow
-    condition = workflow.steps[-1].predicate
-    continued = workflow.model_copy(update={"steps": [*workflow.steps, FilterStep(predicate=condition)]})
+    condition = workflow.steps[-1].condition
+    continued = workflow.model_copy(update={"steps": [*workflow.steps, PruneStep(where=condition)]})
     snapshot = validation.plan.model_dump_json()
 
     def forbidden(*args, **kwargs):
@@ -502,7 +504,7 @@ def test_continuation_preserves_headline_warning_without_reloading_policy(graph,
 
 
 def test_continuation_warns_for_new_classification_acquisition(graph):
-    from alertissimo.orchestration.ir import FilterStep, GetClassificationStep, Source
+    from alertissimo.orchestration.ir import PruneStep, RetrieveClassificationStep, Source
     from alertissimo.orchestration.planner import plan_workflow
 
     prior = validate_dsl(f"object {SHARED} from ztf via fink", graph=graph, continue_from=None)
@@ -512,8 +514,8 @@ def test_continuation_warns_for_new_classification_acquisition(graph):
     assert prior.is_runnable and question.is_runnable
     continued = prior.compilation.workflow.model_copy(update={"steps": [
         *prior.compilation.workflow.steps,
-        GetClassificationStep(sources=[Source(broker="antares", origin="ztf")]),
-        FilterStep(predicate=question.compilation.workflow.steps[-1].predicate),
+        RetrieveClassificationStep(sources=[Source(broker="antares", origin="ztf")]),
+        PruneStep(where=question.compilation.workflow.steps[-1].condition),
     ]})
     plan = plan_workflow(continued, graph, previous_run=prior.plan)
     assert not prior.plan.plan_warnings
@@ -522,7 +524,7 @@ def test_continuation_warns_for_new_classification_acquisition(graph):
 
 def test_independently_supported_native_narrowing_survives_multi_pair_round_trip(graph):
     from alertissimo.orchestration.planner import plan_workflow, PlanningError
-    from alertissimo.orchestration.ir import FilterStep
+    from alertissimo.orchestration.ir import PruneStep
 
     condition = ('classification@lc_classifier:alerce.best.class = "SNIa" '
                  'and classification@fink:fink.best.class = "SN candidate"')
@@ -536,8 +538,8 @@ def test_independently_supported_native_narrowing_survives_multi_pair_round_trip
     # An unrelated later Filter must never waive the stored Search condition.
     unrelated = lower_surface(parse_surface_script(
         f"object {SHARED} from ztf via fink\nfilter summary.detection_count >= 1"
-    )).workflow.steps[-1].predicate
-    steps = [FilterStep(predicate=unrelated) if isinstance(step, FilterStep) else step for step in saved.steps]
+    )).workflow.steps[-1].condition
+    steps = [PruneStep(where=unrelated) if isinstance(step, PruneStep) else step for step in saved.steps]
     with pytest.raises(PlanningError):
         plan_workflow(WorkflowIR(steps=steps), graph)
 
@@ -559,7 +561,8 @@ def test_explicit_taxon_retrieval_is_proved_for_each_origin_and_broker(graph):
 def legacy_classification_program(graph, brokers, condition, *, confirm=False, cone=CONE, version=44):
     """Build a saved pre-v45 workflow to exercise its receipt contract."""
     from alertissimo.dsl.lowering import _initial_evidence_candidate
-    from alertissimo.orchestration.ir import ConfirmStep, FilterStep, GetClassificationStep
+    from alertissimo.orchestration.ir import ConfirmStep, PruneStep, RetrieveClassificationStep
+    from stored_ir_fixtures import v45_snapshot
 
     source = (f"objects from ztf via {brokers}\n" + cone
               + f"with classification via {brokers}\nfilter {condition}")
@@ -568,16 +571,20 @@ def legacy_classification_program(graph, brokers, condition, *, confirm=False, c
     surface = parse_surface_script(source)
     compiled = lower_surface(surface, graph=graph)
     steps = list(compiled.workflow.steps)
-    index = next(i for i, step in enumerate(steps) if isinstance(step, FilterStep))
-    predicate = steps[index].predicate
+    owner = next(i for i, step in enumerate(steps) if isinstance(step, RetrieveClassificationStep)
+                 and step.where is not None)
+    predicate = steps[owner].condition
+    steps[owner] = steps[owner].model_copy(update={"where": None})
+    index = owner + 1
+    steps.insert(index, PruneStep(where=predicate))
     steps[0] = _initial_evidence_candidate(steps[0], predicate, graph)
     for i, step in enumerate(steps[1:index], 1):
-        if isinstance(step, GetClassificationStep):
+        if isinstance(step, RetrieveClassificationStep):
             steps[i] = step.model_copy(update={"evidence_for": index})
     if confirm:
         assert isinstance(steps[-1], ConfirmStep)
-        steps[-1] = steps[-1].model_copy(update={"predicate": predicate})
-    workflow = WorkflowIR(steps=steps, dsl_version=version)
+        steps[-1] = steps[-1].model_copy(update={"where": predicate})
+    workflow = WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=steps), version))
     return source, surface, compiled.model_copy(update={"workflow": workflow})
 
 
@@ -621,7 +628,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
     if case == "budget":
         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
     result = execute_saved_workflow(*program, effective, executor)
-    assert result.workflow.dsl_version == 44
+    assert result.workflow.dsl_version == 46
     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
     assert refs
     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
@@ -651,7 +658,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
         portfolio = next(p for p in before_confirm.portfolios if summary_object_identity(p) == ("ztf", SHARED))
         condition = ComparisonPredicate(operator="=", left=SemanticReference(
             semantic_type="classification", producer="headline", channel="fink", field_path="best.taxon"),
-            right=result.workflow.steps[confirm_index].predicate.right)
+            right=result.workflow.steps[confirm_index].condition.right)
         assert evaluate_portfolio_predicate_truth(portfolio, condition) is None
     saved, calls = result.to_dict(), deepcopy(executor.calls)
     def forbidden(*args, **kwargs):
@@ -666,19 +673,25 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
 
 
-def test_version_eight_run_loads_and_continues_without_new_plan_fields(graph):
+def test_version_eight_run_loads_and_continues_without_new_plan_fields(graph, monkeypatch):
+    from alertissimo.orchestration.planner import planner
+    from stored_ir_fixtures import v45_snapshot
+
     program = legacy_classification_program(graph, "fink, alerce", 'classification.best.taxon = "supernova"',
                                             confirm=True, version=8)
-    old = program[2].workflow
     executor = EvidenceExecutor()
-    parent = execute_saved_workflow(*program, graph, executor)
+    with monkeypatch.context() as historical:
+        historical.setattr(planner, "_mark_discovery_evidence", lambda workflow, steps, *a, **kw: steps)
+        parent = execute_saved_workflow(*program, graph, executor)
     plan = parent.run
     assert all(not item.discovery_evidence_from for step in plan.steps for item in step.endpoint_plans)
     assert "discovery_evidence_from" not in plan.model_dump_json()
-    assert WorkflowRun.model_validate_json(plan.model_dump_json()) == plan
+    raw = plan.model_dump(mode="json")
+    raw["workflow"] = v45_snapshot(parent.workflow, 8)
+    assert WorkflowRun.model_validate(raw) == plan
     snapshot, calls = parent.to_dict(), deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 8
+    assert child.workflow.dsl_version == 46
     assert identities(child.portfolios) == identities(parent.portfolios) == {("ztf", SHARED)}
     assert executor.calls == calls and parent.to_dict() == snapshot
 
@@ -762,7 +775,8 @@ def test_exact_absence_needs_exhaustion_and_native_time_proof(graph):
     from datetime import timedelta
     from alertissimo.data_layer.execution import EndpointRegistry
     from alertissimo.orchestration.confirmation.confirm import discovery_evidence
-    from alertissimo.orchestration.ir import TimeContext
+    from alertissimo.orchestration.ir import Bound, Instant, Subject, TemporalRelation
+    from alertissimo.orchestration.ir.predicates import and_predicates, measurement_interval
     from alertissimo.orchestration.runtime import StepRunState
     effective = _exact_alerce_classes(graph)
     program = legacy_classification_program(effective, "fink, alerce", 'classification.best.taxon = "supernova"')
@@ -782,8 +796,13 @@ def test_exact_absence_needs_exhaustion_and_native_time_proof(graph):
                 item.model_copy(update={"request_params": {**item.request_params, "page": 1}})
                 for item in steps[0].endpoint_plans)})
         else:
+            now = Instant(kind="now")
+            interval = measurement_interval(TemporalRelation(
+                subject=Subject(grain="measurement"), start=Bound(anchor=now, offset=-timedelta(days=7)),
+                end=Bound(anchor=now),
+            ))
             workflow = workflow.model_copy(update={"steps": [
-                workflow.steps[0].model_copy(update={"time_context": TimeContext(window=timedelta(days=7))}),
+                workflow.steps[0].model_copy(update={"where": and_predicates((workflow.steps[0].where, interval))}),
                 *workflow.steps[1:]]})
         changed = result.run.model_copy(update={"steps": tuple(steps), "workflow": workflow})
         settled, _ = discovery_evidence(changed, index, plan, views, result.staged.execution.steps, registry)

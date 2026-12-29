@@ -4,8 +4,8 @@ from alertissimo.data_layer.execution import EndpointRegistry
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding import bind_workflow_run
 from alertissimo.orchestration.ir import (
-    GetForcedPhotometryStep,
-    GetLightcurveStep,
+    RetrieveForcedPhotometryStep,
+    RetrieveLightcurveStep,
     Source,
     TargetSelector,
     WorkflowIR,
@@ -21,11 +21,11 @@ OBJECT_ID = "ZTF18abbuksn"
 def _workflow(forced_target: str = OBJECT_ID) -> WorkflowIR:
     return WorkflowIR(
         steps=[
-            GetForcedPhotometryStep(
+            RetrieveForcedPhotometryStep(
                 target=TargetSelector(ids=[forced_target], kind="object"),
                 sources=[Source(broker="alerce", origin="ztf")],
             ),
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[OBJECT_ID], kind="object"),
                 sources=[Source(broker="alerce", origin="ztf")],
             ),
