@@ -103,7 +103,7 @@ def _object_ids(step_output) -> tuple[str, ...]:
 def test_plural_lookup_owns_candidates_fans_out_filters_and_binds_survivors():
     source = f"""objects {OBJECT_A}, {OBJECT_B} from ztf via antares
 filter summary@ztf:antares.position.ra >= 40
-with lightcurve via lasair
+fetch lightcurve via lasair
 """
     graph = build_capability_graph()
     workflow = compile_surface_to_ir(

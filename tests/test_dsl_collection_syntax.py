@@ -65,9 +65,9 @@ def test_count_best_taxon_rejects_unsupported_comparisons(paths, condition, mess
 
 
 @pytest.mark.parametrize("requirement,condition", [
-    ("with crossmatch from desi via lasair",
+    ("fetch crossmatch from desi via lasair",
      'count(crossmatch@desi:lasair where classification.assessment.catalogue.class = "galaxy") >= 1'),
-    ("with classification via lasair",
+    ("fetch classification via lasair",
      'count(classification@tns:lasair where best.taxon = "snii") >= 1'),
 ])
 def test_extended_counts_upgrade_only_the_new_continuation(requirement, condition):
@@ -75,9 +75,9 @@ def test_extended_counts_upgrade_only_the_new_continuation(requirement, conditio
     initial = validate_dsl(source, continue_from=None).compilation.workflow
     old = WorkflowIR.model_validate(v45_snapshot(initial, 37))
     compiled = compile_surface_fragment(parse_surface_fragment("filter " + condition), old).workflow
-    assert compiled.dsl_version == 46
+    assert compiled.dsl_version == 47
     assert compiled.steps[:-1] == old.steps
-    assert old.dsl_version == 46
+    assert old.dsl_version == 47
     assert WorkflowIR.model_validate_json(compiled.model_dump_json()) == compiled
     with pytest.raises(ValidationError, match="value quantification requires dsl_version 44"):
         WorkflowIR.model_validate(v45_snapshot(compiled, 37))
@@ -105,7 +105,7 @@ def test_conditions_plan_the_product_they_test(source):
 
 def test_multiline_quantifier_comments_and_json_round_trip(paths):
     source = """objects from ztf via fink
-    with lightcurve via fink
+    fetch lightcurve via fink
     filter for every {band} in [g, r]: (
         # The repetition domain is declared, never inferred from this payload.
         count(lightcurve@ztf:fink.points
@@ -204,7 +204,7 @@ def test_ontology_scope_and_domains_reject_invalid_programs(source):
 
 
 def test_combined_counts_admit_unqualified_and_qualified_paths():
-    source = "object ZTF20acpwljl from ztf via alerce\nwith lightcurve via fink\nwith lightcurve via lasair\nfilter count(lightcurve.points) >= 5"
+    source = "object ZTF20acpwljl from ztf via alerce\nfetch lightcurve via fink\nfetch lightcurve via lasair\nfilter count(lightcurve.points) >= 5"
     result = validate_dsl(source, continue_from=None)
     assert result.is_runnable, result.lowering_error
     qualified = source.replace("count(lightcurve.points)", "count(lightcurve@ztf:fink.points)")
@@ -217,11 +217,11 @@ def test_distinct_nested_parameters_are_allowed_without_shadowing():
     source = ("for any {band}: (for any {output}: ("
               "any lightcurve.points.photometry.{band}.psf.mag < 19 and "
               "classification.assessment.{output}.probability >= 0.8))")
-    assert validate_dsl(PREFIX + "with lightcurve\nwith classification\nfilter " + source, continue_from=None).is_valid
+    assert validate_dsl(PREFIX + "fetch lightcurve\nfetch classification\nfilter " + source, continue_from=None).is_valid
 
 
 def test_lsst_explicit_filter_members_use_lsst_domain():
-    source = "objects from lsst via alerce\nwith lightcurve\nfilter for any {band} in [u, y]: (any lightcurve.points.photometry.{band}.psf.mag < 19)"
+    source = "objects from lsst via alerce\nfetch lightcurve\nfilter for any {band} in [u, y]: (any lightcurve.points.photometry.{band}.psf.mag < 19)"
     result = validate_dsl(source, continue_from=None)
     assert result.is_valid
     assert not result.is_runnable
@@ -231,11 +231,11 @@ def test_lsst_explicit_filter_members_use_lsst_domain():
     "filter count(measurement@ztf:alerce where photometry.y.psf.mag < 30) >= 1",
     "filter any lightcurve.points.photometry.y.psf.mag < 30",
     "filter exists measurement@ztf:alerce.forced_photometry.y.psf.flux",
-    "with summary.photometry.y.psf.mag.mean via alerce",
+    "fetch summary.photometry.y.psf.mag.mean via alerce",
     "order by summary.photometry.y.psf.mag.mean",
 ])
 def test_fixed_band_rejection_lists_ztf_domain(clause):
-    source = "object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\n" + clause
+    source = "object ZTF23aaklqou from ztf via alerce\nfetch lightcurve via alerce\n" + clause
     result = validate_dsl(source, continue_from=None)
     assert not result.is_valid
     assert result.plan is None
@@ -246,7 +246,7 @@ def test_fixed_band_rejection_lists_ztf_domain(clause):
 
 def test_fixed_band_on_mixed_surveys_respects_the_producer_qualifier():
     source = ("objects from ztf, lsst via alerce\ninside (120, -6, 5arcsec)\n"
-              "with measurement via alerce\nfilter exists measurement.photometry.y.psf.mag")
+              "fetch measurement via alerce\nfilter exists measurement.photometry.y.psf.mag")
     assert validate_dsl(source, continue_from=None).is_runnable
     qualified = source.replace("measurement.", "measurement@ztf:alerce.")
     result = validate_dsl(qualified, continue_from=None)
@@ -255,7 +255,7 @@ def test_fixed_band_on_mixed_surveys_respects_the_producer_qualifier():
 
 
 def test_fixed_catalogue_band_uses_the_producers_case_sensitive_domain():
-    source = ("object ZTF23aaklqou from ztf via alerce\nwith crossmatch from gaia_dr2 via alerce\n"
+    source = ("object ZTF23aaklqou from ztf via alerce\nfetch crossmatch from gaia_dr2 via alerce\n"
               "filter count(crossmatch@gaia_dr2:alerce where photometry.G.mag < 20) >= 1")
     result = validate_dsl(source, continue_from=None)
     assert result.is_runnable, result.lowering_error
@@ -265,7 +265,7 @@ def test_fixed_catalogue_band_uses_the_producers_case_sensitive_domain():
 
 
 def test_comments_between_function_tokens_inside_an_open_body():
-    source = PREFIX + """with lightcurve\nfilter for any {band}: (
+    source = PREFIX + """fetch lightcurve\nfilter for any {band}: (
         count # comment before the argument parenthesis
         (lightcurve.points where photometry.{band}.psf.mag < 19) >= 1
     )"""
@@ -299,7 +299,7 @@ def test_post_beta_nested_aggregates_are_rejected_at_dsl_admission(condition, pl
     from alertissimo.dsl import (
         SurfaceLoweringError, compile_surface, compile_surface_fragment, parse_surface_fragment,
     )
-    base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
+    base = 'objects ZTF18abbuksn from ztf via alerce\nfetch lightcurve via alerce\n'
     expression = f'count(lightcurve@ztf:alerce.points where {condition}) >= 1'
     message = ('nested aggregates are not part of the beta DSL' if 'count(' in condition
                else 'value quantifiers require an absolute collection outside an element scope')
@@ -309,7 +309,7 @@ def test_post_beta_nested_aggregates_are_rejected_at_dsl_admission(condition, pl
         with pytest.raises(SurfaceLoweringError, match=message):
             compile_surface_fragment(fragment, previous)
         return
-    source = (base.split('with lightcurve')[0] + 'with lightcurve via alerce where ' + expression
+    source = (base.split('fetch lightcurve')[0] + 'fetch lightcurve via alerce where ' + expression
               if placement == 'scoped' else base + placement + ' ' + expression)
     result = validate_dsl(source, continue_from=None)
     assert result.parse_error is None  # Keep the expression representation, not beta admission.
@@ -320,7 +320,7 @@ def test_post_beta_nested_aggregates_are_rejected_at_dsl_admission(condition, pl
 
 
 def test_post_beta_nested_aggregate_rule_keeps_sibling_aggregates_and_quantifiers_runnable():
-    base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
+    base = 'objects ZTF18abbuksn from ztf via alerce\nfetch lightcurve via alerce\n'
     text = ('filter for every {band} in [g, r]: ('
             'count(lightcurve@ztf:alerce.points where photometry.{band}.upper_limit = false) >= 1 '
             'and any lightcurve@ztf:alerce.points.photometry.{band}.psf.mag < 19)')
@@ -343,18 +343,18 @@ def test_nested_representation_remains_loadable_without_adding_a_model_admission
     raw = {'dsl_version': version, 'steps': [{'op': 'filter', 'predicate': nested}]}
     workflow = WorkflowIR.model_validate(raw)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert workflow.dsl_version == 46
+    assert workflow.dsl_version == 47
 
 
 @pytest.mark.parametrize("clause", [
     "filter lightcurve@*:fink.points.photometry.g.psf.mag < 30",
     "where lightcurve@*:fink.points.photometry.g.psf.mag < 30",
-    "with lightcurve via fink where points.photometry.g.psf.mag < 30",
+    "fetch lightcurve via fink where points.photometry.g.psf.mag < 30",
 ])
 def test_implicit_quantification_schedules_lightcurve_material(clause):
     source = "object ZTF23aaklqou from ztf via fink\n"
     if not clause.startswith("with"):
-        source += "with lightcurve via fink\n"
+        source += "fetch lightcurve via fink\n"
     result = validate_dsl(source + clause, continue_from=None)
     assert result.is_runnable, result.lowering_error
     condition = result.compilation.workflow.steps[-1].condition
@@ -364,7 +364,7 @@ def test_implicit_quantification_schedules_lightcurve_material(clause):
 
 def test_channel_only_qualification_with_two_crossmatch_brokers_and_order():
     source = ("object ZTF23aaklqou from ztf via fink, lasair\n"
-              "with crossmatch via fink, lasair\n"
+              "fetch crossmatch via fink, lasair\n"
               "filter crossmatch@*:fink.separation.total < 4.5arcsec\n"
               "order by summary@*:fink.position.ra")
     outcome = validate_dsl(source, continue_from=None)
@@ -404,7 +404,7 @@ def test_legacy_filter_spelling_and_extremum_load_without_rewriting():
 def test_search_conditions_complete_material_before_later_retrieval_and_latest(prefix):
     source = ("objects from ztf via alerce\n"
               f"where {prefix}lightcurve@ztf:alerce.points.photometry.g.psf.mag < 20\n"
-              "with lightcurve via alerce\nlatest 2")
+              "fetch lightcurve via alerce\nlatest 2")
     result = validate_dsl(source, continue_from=None)
     assert result.is_runnable, result.lowering_error
     evidence = result.compilation.workflow.steps[1]

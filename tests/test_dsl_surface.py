@@ -29,7 +29,7 @@ def test_objects_require_fixed_candidate_origins_and_optional_default_broker():
 def test_requirement_from_accepts_native_producer_slugs(producer):
     result = parse_surface_script(
         "objects from ztf via fink\n"
-        f"with crossmatch from {producer} via fink\n"
+        f"fetch crossmatch from {producer} via fink\n"
     )
     assert result.clauses[0].source == producer.lower()
     assert result.clauses[0].via == "fink"
@@ -41,16 +41,16 @@ def test_requirement_from_accepts_native_producer_slugs(producer):
     ("objects from 3ztf via fink", 1, "3ztf"),
     ("object ZTF20abc from 3ztf via fink", 1, "3ztf"),
     ("objects from ztf, 3lsst via fink", 1, "3lsst"),
-    ("objects from ztf\nwith crossmatch from 123", 2, "123"),
-    ("objects from ztf\nwith crossmatch from 123_4", 2, "123_4"),
-    ("objects from ztf\nwith crossmatch from 123-4", 2, "123-4"),
-    ("objects from ztf\nwith crossmatch from _3hsp", 2, "_3hsp"),
-    ("objects from ztf\nwith crossmatch from 3hsp via 3fink", 2, "3fink"),
-    ("objects from ztf\nwith classification via fink, 3fink", 2, "3fink"),
+    ("objects from ztf\nfetch crossmatch from 123", 2, "123"),
+    ("objects from ztf\nfetch crossmatch from 123_4", 2, "123_4"),
+    ("objects from ztf\nfetch crossmatch from 123-4", 2, "123-4"),
+    ("objects from ztf\nfetch crossmatch from _3hsp", 2, "_3hsp"),
+    ("objects from ztf\nfetch crossmatch from 3hsp via 3fink", 2, "3fink"),
+    ("objects from ztf\nfetch classification via fink, 3fink", 2, "3fink"),
     ("objects from ztf\nconfirm by 2 via fink, 3fink", 2, "3fink"),
     # MATCH FROM names a counterpart origin, not a catalogue/producer.
     ("objects from ztf\nmatch from 3hsp on position inside 1arcsec", 2, "3hsp"),
-    ("objects from ztf\nwith classification using 3method", 2, "3method"),
+    ("objects from ztf\nderive classification using 3method", 2, "3method"),
 ])
 def test_native_producer_admission_does_not_widen_other_name_slots(source, line, invalid):
     with pytest.raises(DSLParseError) as error:
@@ -96,7 +96,7 @@ def test_lookup_population_rejects_search_only_constraints(clause):
         parse_surface_script(f"object ZTF20abc from ztf via fink\n{clause}\n")
 
 
-@pytest.mark.parametrize("requirement", ["", "with classification via fink\n"])
+@pytest.mark.parametrize("requirement", ["", "fetch classification via fink\n"])
 def test_lookup_or_requirement_owns_where_by_position(requirement):
     result = parse_surface_script(
         "object ZTF20abc from ztf via fink\n" + requirement
@@ -113,9 +113,9 @@ def test_lookup_or_requirement_owns_where_by_position(requirement):
 
 
 def test_lookup_general_where_still_cannot_follow_an_explicit_filter():
-    with pytest.raises(DSLParseError, match="where belongs to a search, latest, confirm, or with clause"):
+    with pytest.raises(DSLParseError, match="where belongs to a search, latest, confirm, or fetch clause"):
         parse_surface_script(
-            "object ZTF20abc from ztf via fink\nwith classification via fink\n"
+            "object ZTF20abc from ztf via fink\nfetch classification via fink\n"
             'filter summary.detection_count >= 1\nwhere classification.best.class = "SN"\n'
         )
 
@@ -138,8 +138,8 @@ def test_first_pass_preserves_selection_enrichment_and_view_clauses():
             within 7d
             latest 100
             where classification = "SN Ia"
-            with lightcurve
-            with crossmatch from gaia via fink
+            fetch lightcurve
+            fetch crossmatch from gaia via fink
             order by summary.photometry.r.psf.flux.mean asc
             ranked by chance coincidence
         """
@@ -168,7 +168,7 @@ def test_first_pass_preserves_selection_enrichment_and_view_clauses():
 
 def test_requirement_can_select_explicit_method_without_changing_candidate_scope():
     result = parse_surface_script(
-        "objects from lsst\nwith classification using alertissimo:clasMeV2\n"
+        "objects from lsst\nderive classification using alertissimo:clasMeV2\n"
     )
 
     requirement = result.clauses[0]
@@ -182,8 +182,8 @@ def test_last_clause_does_not_require_a_trailing_newline():
     result = parse_surface_script(
         "objects from ztf via lasair\n"
         "inside (124.87996115142856, -6.0205001, 5arcsec)\n"
-        "with lightcurve via fink\n"
-        "with lightcurve via lasair"
+        "fetch lightcurve via fink\n"
+        "fetch lightcurve via lasair"
     )
 
     assert len(result.clauses) == 3
@@ -194,7 +194,7 @@ def test_last_clause_does_not_require_a_trailing_newline():
 def test_with_scoped_predicate_is_inline_and_uses_explicit_boolean_logic():
     result = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
 
@@ -208,10 +208,10 @@ def test_with_scoped_predicate_is_inline_and_uses_explicit_boolean_logic():
 
 
 def test_old_colon_scoped_with_syntax_is_rejected():
-    with pytest.raises(DSLParseError, match="with predicates attach with"):
+    with pytest.raises(DSLParseError, match="fetch predicates attach with"):
         parse_surface_script(
             """objects from lsst via alerce
-with classification from lc_classifier:
+fetch classification from lc_classifier:
     best.class = "SN" AND best.probability >= 0.8
 """
         )
@@ -222,7 +222,7 @@ def test_newline_where_after_with_is_the_same_scoped_predicate(indent):
     condition = 'best.class = "LPV" AND best.probability >= 0.8'
     result = parse_surface_script(
         "objects from lsst via alerce\n"
-        "with classification from lc_classifier\n"
+        "fetch classification from lc_classifier\n"
         f"{indent}where {condition}\n"
     )
 
@@ -239,7 +239,7 @@ def test_filter_then_with_remains_top_level_when_indentation_is_cosmetic():
         objects from lsst via fink
             within 7d
         filter decline_rate > 0.3
-            with crossmatch from erosita via antares
+            fetch crossmatch from erosita via antares
         """
     )
 
@@ -261,7 +261,7 @@ def test_only_one_general_where_is_allowed():
 
 def test_general_where_is_not_allowed_after_filter():
     with pytest.raises(
-        DSLParseError, match="where belongs to a search, latest, confirm, or with clause"
+        DSLParseError, match="where belongs to a search, latest, confirm, or fetch clause"
     ):
         parse_surface_script(
             "objects from lsst\nfilter decline_rate > 0.3\nwhere x = 1\n"
@@ -270,7 +270,7 @@ def test_general_where_is_not_allowed_after_filter():
 
 def test_where_after_with_belongs_to_with():
     surface = parse_surface_script(
-        "objects from lsst\nwith lightcurve\nwhere summary.time.last_mjd > 60000\n"
+        "objects from lsst\nfetch lightcurve\nwhere summary.time.last_mjd > 60000\n"
     )
     requirement, = surface.clauses
     assert isinstance(requirement, RequirementClause)

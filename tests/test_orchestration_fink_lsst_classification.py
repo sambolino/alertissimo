@@ -90,7 +90,7 @@ def endpoint(portfolio, record):
 @pytest.mark.parametrize("classifier", [None, "fink"])
 def test_public_retrieval_preserves_both_evidence_levels_and_source_rows(graph, classifier):
     suffix = "" if classifier is None else f" from {classifier}"
-    source = LOOKUP + f"with classification{suffix} via fink\n"
+    source = LOOKUP + f"fetch classification{suffix} via fink\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     check, = (check for check in validation.capabilities.checks if check.subject == "requirement")
@@ -128,7 +128,7 @@ def test_continuation_preserves_prefix_and_does_not_repeat_object_or_source_requ
     executor = Executor()
     first = execute_dsl(LOOKUP, graph=graph, executor=executor, continue_from=None)
     snapshot = first.to_dict()
-    second = execute_dsl("with classification via fink\n", graph=graph, executor=executor, continue_from=first)
+    second = execute_dsl("fetch classification via fink\n", graph=graph, executor=executor, continue_from=first)
     third = execute_dsl("filter exists classification@cats:fink.assessment.SN_like.probability\n",
                         graph=graph, executor=executor, continue_from=second)
     assert executor.calls == ["objects", "sources"]
@@ -142,13 +142,13 @@ def test_continuation_preserves_prefix_and_does_not_repeat_object_or_source_requ
 def test_required_source_call_failure_is_not_silently_partial_success(graph):
     executor = Executor(fail_sources=True)
     with pytest.raises(WorkflowExecutionError, match="source evidence request failed"):
-        execute_dsl(LOOKUP + "with classification via fink\n", graph=graph, executor=executor, continue_from=None)
+        execute_dsl(LOOKUP + "fetch classification via fink\n", graph=graph, executor=executor, continue_from=None)
     assert executor.calls == ["objects", "sources"]
 
 
 def test_empty_source_response_is_not_an_invented_assessment(graph):
     executor = Executor(empty_sources=True)
-    result = execute_dsl(LOOKUP + "with classification via fink\n",
+    result = execute_dsl(LOOKUP + "fetch classification via fink\n",
                          graph=graph, executor=executor, continue_from=None)
     portfolio, = result.portfolios
     assert any(r.get("best.class") is not None for r in portfolio.records if r.semantic_type == "classification@fink")
@@ -160,7 +160,7 @@ def test_empty_source_response_is_not_an_invented_assessment(graph):
 def test_unknown_names_are_not_invented_producers(graph, classifier):
     executor = Executor()
     with pytest.raises(SurfaceLoweringError):
-        execute_dsl(LOOKUP + f"with classification from {classifier} via fink\n",
+        execute_dsl(LOOKUP + f"fetch classification from {classifier} via fink\n",
                     graph=graph, executor=executor, continue_from=None)
     assert executor.calls == []
 

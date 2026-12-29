@@ -35,12 +35,12 @@ DSL_PIPELINE_DEC = -48.481492749718534
 DSL_PIPELINE_RADIUS_ARCSEC = 1.0
 DSL_PIPELINE_SOURCE = f"""objects from lsst via alerce
     inside ({DSL_PIPELINE_RA}, {DSL_PIPELINE_DEC}, {DSL_PIPELINE_RADIUS_ARCSEC}arcsec)
-    with classification from {DSL_PIPELINE_CLASSIFIER} where best.class = \"SN\" and best.probability >= 0.5
+    fetch classification from {DSL_PIPELINE_CLASSIFIER} where best.class = \"SN\" and best.probability >= 0.5
 """
 DSL_MULTI_PROVIDER_SOURCE = """objects from ztf via lasair
     inside (124.87996115142856, -6.0205001, 5arcsec)
-    with lightcurve via fink
-    with lightcurve via lasair
+    fetch lightcurve via fink
+    fetch lightcurve via lasair
 """
 DSL_SCENARIOS = frozenset({"dsl-pipeline", "dsl-multi-provider"})
 

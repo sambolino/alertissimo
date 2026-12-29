@@ -456,22 +456,22 @@ def execute_staged_workflow_run(
             updated_run = _updated_run(updated_run, original_step_run.model_copy(update={"state": StepRunState.SUCCEEDED}))
             continue
 
-        if isinstance(step, DeriveLightcurveStep):
-            from alertissimo.orchestration.derivation import derive_step_portfolios
+        if isinstance(step, DeriveStep):
+            from alertissimo.orchestration.derivation.derive import derivation_broker_order, derive_step_portfolios
             reference = original_step_run.material_input_from
             if reference is None or reference.step_index not in candidate_views_by_step:
-                raise CandidateFlowError(f"{LIGHTCURVE_DERIVATION_METHOD} requires earlier broker lightcurve material")
+                raise CandidateFlowError("derive requires earlier lightcurve material")
             view = (_prior_steps[step_index] if step_index < len(_prior_steps) else derive_step_portfolios(
-                step, candidate_views_by_step[reference.step_index], step_index=step_index))
+                step, candidate_views_by_step[reference.step_index], step_index=step_index, reference_time=step_reference,
+                broker_order=derivation_broker_order(run.workflow, step_index)))
+            view = apply_deferred_search_selection(run.workflow, view, candidate_views_by_step, updated_run.steps)
             candidate_views_by_step[step_index] = view
             candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
             step_results.append(StepExecutionResult(step_index=step_index, executions=()))
-            continue
-
-        if isinstance(step, DeriveStep):
-            bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
-            step_results.append(StepExecutionResult(step_index=step_index, executions=()))
+            updated_run = _updated_run(updated_run, original_step_run.model_copy(
+                update={"time_reference": step_reference},
+            ))
             continue
 
         if isinstance(step, MatchStep) and retrieval_sources(step):
@@ -1155,7 +1155,7 @@ def _walk_eligible(run, graph):
     if search.native_query is not None or search.recency is None or search.semantic_type != "summary":
         return False
     boundary = search.recency.after or 0
-    if any(not isinstance(step, (EnrichStep, PruneStep, ConfirmStep)) for step in run.workflow.steps[1:boundary + 1]):
+    if any(not isinstance(step, (EnrichStep, PruneStep, ConfirmStep, DeriveStep)) for step in run.workflow.steps[1:boundary + 1]):
         return False
     plans = run.steps[0].endpoint_plans
     return bool(plans) and all(

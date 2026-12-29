@@ -299,21 +299,21 @@ a declared order; it grants no new route admission or completeness claim.</p>
 <p>Fink's supernovae that ALeRCE confirms:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via fink
 inside (124.879961, -6.020500, 300arcsec)
-with classification via alerce
+fetch classification via alerce
 confirm by 1 via alerce where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <p>Objects both call supernovae:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via fink, alerce
 inside (124.879961, -6.020500, 300arcsec)
-with classification via fink, alerce
+fetch classification via fink, alerce
 confirm by 2 where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <p>An explicit classifier voice alongside a broker's headline voice:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via fink
 inside (124.879961, -6.020500, 300arcsec)
-with classification via alerce
+fetch classification via alerce
 confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
@@ -669,7 +669,7 @@ measurement records are never pooled into one count.</p>
 <p>For example, this requests the existing broker history before selecting objects
 with a witnessed detection in g:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF23aamxeqf from ztf via lasair
-with measurement
+fetch measurement
 filter count(measurement@ztf:lasair where photometry.g.upper_limit = false) &gt;= 1
 </code></pre></div>
 </div>

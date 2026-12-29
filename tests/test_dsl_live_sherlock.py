@@ -72,7 +72,7 @@ def test_validation_records_the_native_scenarios_actual_last_mode(isolated, monk
     source = (tmp_path / SCENARIO / "00.dsl").read_text()
     summary = json.loads((tmp_path / SCENARIO / "summary.json").read_text())
     assert "last within 1h" in source and "inside (" not in source
-    assert 'with classification from sherlock where best.class = "AGN"' in source
+    assert 'fetch classification from sherlock where best.class = "AGN"' in source
     assert summary["resolved_bounds"]["mode"] == "last"
 
 

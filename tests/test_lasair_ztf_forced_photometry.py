@@ -145,7 +145,7 @@ class Executor:
 def program(ids=(OBJECT_ID,)):
     # An identity-only lookup avoids asking for the same series twice.
     return ("objects " + ", ".join(ids) + " from ztf via alerce\n"
-            "with lightcurve.forced_photometry_points via lasair\n")
+            "fetch lightcurve.forced_photometry_points via lasair\n")
 
 
 def test_component_and_reference_use_the_existing_single_lightcurve_call(graph):
@@ -226,7 +226,7 @@ def test_zero_and_negative_flux_remain_values_but_null_and_sentinel_do_not(flux)
 
 def test_two_actual_series_occurrences_remain_ambiguous_instead_of_pooling(graph):
     source = (f"object {OBJECT_ID} from ztf via lasair\n"
-              "with lightcurve.forced_photometry_points\n"
+              "fetch lightcurve.forced_photometry_points\n"
               f"filter count({COLLECTION}) >= 1")
     result = execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
     assert result.portfolios == ()

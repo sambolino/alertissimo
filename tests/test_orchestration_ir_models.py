@@ -89,7 +89,7 @@ def test_heterogeneous_workflow_round_trip_preserves_concrete_types():
 
 def test_discriminated_union_reconstructs_from_plain_dictionaries():
     workflow = WorkflowIR.model_validate({
-        "dsl_version": 46,
+        "dsl_version": 47,
         "steps": [
             {"op": "population", "sources": [{"broker": "fink", "origin": "ztf"}]},
             {"op": "lightcurve", "method": "photometry_v1", "bands": ["g"]},
@@ -273,7 +273,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
     source = Source(broker="alerce", origin="ztf", producer=producer)
     workflow = WorkflowIR(steps=[ConfirmStep(voices=[source])])
     raw = workflow.model_dump(mode="json")
-    assert workflow.dsl_version == 46
+    assert workflow.dsl_version == 47
     assert ("producer" in raw["steps"][0]["voices"][0]) is (producer is not None)
     assert WorkflowIR.model_validate(raw) == workflow
     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow

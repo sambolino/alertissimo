@@ -26,7 +26,7 @@ OBJECTS={
     "ZTF20shareda": {"lc_classifier":"SNIa","stamp_classifier":"SN","last":59002},
     "ZTF20ranktwo": {"lc_classifier":"AGN","stamp_classifier":"AGN","last":59004},
 }
-DSL='objects from ztf via alerce\nwith classification where classification.best.taxon = "supernova"'
+DSL='objects from ztf via alerce\nfetch classification where classification.best.taxon = "supernova"'
 
 
 class Executor:
@@ -107,7 +107,7 @@ def test_public_taxon_discovery_finds_stamp_fallback_rejects_contradiction_and_d
     ("fink","ztf","historical alerts"),("alerce","lsst","headline classifier versions"),
 ])
 def test_unaudited_routes_rejected_with_their_audit_reason(graph,broker,origin,reason):
-    result=validate_dsl(f'objects from {origin} via {broker}\nwith classification where classification.best.taxon = "supernova"',graph=graph,continue_from=None)
+    result=validate_dsl(f'objects from {origin} via {broker}\nfetch classification where classification.best.taxon = "supernova"',graph=graph,continue_from=None)
     assert result.is_valid and not result.is_runnable
     assert reason in str(result.lowering_error)
 
@@ -141,7 +141,7 @@ def test_latest_is_global_after_verification_not_per_label_stream(graph):
 
 
 def test_raw_class_search_keeps_one_request_and_explicitly_pins_best_rank(graph):
-    validation=validate_dsl('objects from ztf via alerce\nwith classification from lc_classifier where classification@lc_classifier:alerce.best.class = "SNIa"',graph=graph,continue_from=None)
+    validation=validate_dsl('objects from ztf via alerce\nfetch classification from lc_classifier where classification@lc_classifier:alerce.best.class = "SNIa"',graph=graph,continue_from=None)
     assert validation.is_runnable,validation
     assert len(validation.plan.steps[0].endpoint_plans)==1
     assert validation.plan.steps[0].endpoint_plans[0].predicate_realization.params=={
@@ -161,7 +161,7 @@ def test_whole_probability_condition_is_verified_locally_without_native_threshol
     '"supernova" = classification.best.taxon',
 ])
 def test_qualified_headline_and_reversed_equality_keep_same_population(graph,condition):
-    result=execute_dsl('objects from ztf via alerce\nwith classification where '+condition,graph=graph,executor=Executor(),continue_from=None)
+    result=execute_dsl('objects from ztf via alerce\nfetch classification where '+condition,graph=graph,executor=Executor(),continue_from=None)
     assert {summary_object_identity(p) for p in result.portfolios}=={("ztf","ZTF20stampaa"),("ztf","ZTF20shareda")}
 
 
@@ -210,7 +210,7 @@ def test_confirmation_and_latest_consume_the_verified_union(graph):
 
 
 def test_an_explicit_narrowed_classification_view_cannot_remove_fallback_material(graph):
-    validation=validate_dsl(DSL+'\nwith classification from lc_classifier',graph=graph,continue_from=None)
+    validation=validate_dsl(DSL+'\nfetch classification from lc_classifier',graph=graph,continue_from=None)
     assert validation.is_runnable
     assert [step.classifier for step in validation.compilation.workflow.steps if step.op == "get_classification"] == [
         None, "lc_classifier",
@@ -219,7 +219,7 @@ def test_an_explicit_narrowed_classification_view_cannot_remove_fallback_materia
 
 BHRF = "lc_classifier_bhrf_forced_phot"
 NATIVE_BHRF = "lc_classifier_BHRF_forced_phot"
-NATIVE_DSL = ("objects from ztf via alerce\nwith classification where "
+NATIVE_DSL = ("objects from ztf via alerce\nfetch classification where "
               f'classification@{BHRF}:alerce.best.taxon = "tde"')
 NATIVE_OBJECTS = {
     "ZTF20nativetde": ("TDE", 59004.),
@@ -279,14 +279,14 @@ class NativeExecutor(Executor):
     f'"tde" = classification@{BHRF}:alerce.best.taxon',
 ])
 def test_named_taxon_discovers_the_same_population_as_complete_local_evidence(graph, condition):
-    source = "objects from ztf via alerce\nwith classification where " + condition
+    source = "objects from ztf via alerce\nfetch classification where " + condition
     validated = validate_dsl(source, graph=graph, continue_from=None)
     assert validated.is_runnable, validated
     executor = NativeExecutor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert {summary_object_identity(p) for p in result.portfolios} == {("ztf", "ZTF20nativetde")}
     bounded = ("objects " + ", ".join(NATIVE_OBJECTS) + " from ztf via alerce\n"
-               "with classification\nfilter " + condition)
+               "fetch classification\nfilter " + condition)
     local = execute_dsl(bounded, graph=graph, executor=NativeExecutor(), continue_from=None)
     assert {summary_object_identity(p) for p in result.portfolios} == {summary_object_identity(p) for p in local.portfolios}
     searches = [p for e, p in executor.calls if e == "query_objects" and "class_name" in p]
@@ -361,7 +361,7 @@ def test_native_audit_retains_captured_rank_one_and_case_sensitive_contract():
 ])
 def test_explicit_voice_discovery_does_not_apply_headline_precedence(graph, producer, expected):
     source = ('objects from ztf via alerce\n'
-              f'with classification from {producer} where classification@{producer}:alerce.best.taxon = "supernova"')
+              f'fetch classification from {producer} where classification@{producer}:alerce.best.taxon = "supernova"')
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert {summary_object_identity(p)[1] for p in result.portfolios} == expected
@@ -403,7 +403,7 @@ def test_remaining_pair_native_search_audits_do_not_borrow_alerce_ztf_contract(
     graph, broker, origin, producer, reason,
 ):
     source = (f"objects from {origin} via {broker}\n"
-              f'with classification from {producer} where classification@{producer}:{broker}.best.taxon = "supernova"')
+              f'fetch classification from {producer} where classification@{producer}:{broker}.best.taxon = "supernova"')
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and not result.is_runnable, result
     assert reason in str(result.lowering_error)
@@ -420,7 +420,7 @@ def test_remaining_pair_audits_preserve_bounded_native_questions(graph, broker, 
     oid = "ZTF20auditxx" if origin == "ztf" else "170587117485817955"
     result = validate_dsl(
         f"object {oid} from {origin} via {broker}\n"
-        f'with classification from {producer} where classification@{producer}:{broker}.best.taxon = "supernova"',
+        f'fetch classification from {producer} where classification@{producer}:{broker}.best.taxon = "supernova"',
         graph=graph, continue_from=None,
     )
     assert result.is_runnable, result
@@ -438,7 +438,7 @@ def test_reviewed_tns_rows_do_not_establish_a_rank_one_model_discovery_contract(
     assert any(row["label"] == "SN Ia" and row["status"] == "candidate" for row in method["vocabulary"])
     result = validate_dsl(
         f"objects from {origin} via {broker}\n"
-        f'with classification from tns where classification@tns:{broker}.best.taxon = "snia"',
+        f'fetch classification from tns where classification@tns:{broker}.best.taxon = "snia"',
         graph=graph, continue_from=None,
     )
     assert result.is_valid and not result.is_runnable, result

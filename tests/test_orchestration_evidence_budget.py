@@ -28,8 +28,8 @@ def graph():
 
 
 LOOKUP = "objects ZTF20aaaaaaa, ZTF20bbbbbbb from ztf via alerce\n"
-FINK = "with lightcurve via fink\n"
-LASAIR = "with lightcurve via lasair\n"
+FINK = "fetch lightcurve via fink\n"
+LASAIR = "fetch lightcurve via lasair\n"
 
 
 class Executor:
@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
     assert "expected_calls" not in result.plan.model_dump()
     assert "plan_warnings" not in result.plan.model_dump()
     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
-    assert result.compilation.workflow.dsl_version == 46
+    assert result.compilation.workflow.dsl_version == 47
 
 
 def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
@@ -103,7 +103,7 @@ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
 
 def test_unknown_population_is_not_invented_and_discovery_alone_has_no_warning(graph):
     cone = "objects from ztf via alerce\ninside (10, 20, 30arcsec)\n"
-    result = validate_dsl(cone + "with lightcurve via antares", graph=graph,
+    result = validate_dsl(cone + "fetch lightcurve via antares", graph=graph,
                           policy=policy(), continue_from=None)
     assert result.is_runnable, result.lowering_error
     assert result.plan.expected_calls["ztf/antares"]["evidence_calls_worst_case"] is None

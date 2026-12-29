@@ -510,12 +510,12 @@ def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch()
     # and below 3000 nJy, while the associated visit flux exceeds 5500 nJy.
     program = (
         "object 170587117485817955 from lsst via fink\n"
-        "with measurement via fink\n"
+        "fetch measurement via fink\n"
         "filter count(measurement@lsst:fink where forced_photometry.r.psf.flux > 0 and "
         "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
     )
     result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
-    assert result.workflow.dsl_version == 46
+    assert result.workflow.dsl_version == 47
     assert len(result.portfolios) == 1
 
 

@@ -24,7 +24,7 @@ from alertissimo.orchestration.normalization import evaluate_portfolio_predicate
 
 A, B = "ZTF21abfmbix", "ZTF20acpwljl"
 LOOKUP = f"objects {A}, {B} from ztf via alerce, fink\n"
-MULTI = "with classification via alerce, fink\n"
+MULTI = "fetch classification via alerce, fink\n"
 
 
 @lru_cache(maxsize=1)
@@ -42,23 +42,23 @@ def graph():
 
 
 def test_list_preserves_one_authored_clause_and_single_broker_compatibility():
-    surface = parse_surface_script(LOOKUP + "with classification via ALeRCE, Fink\n")
+    surface = parse_surface_script(LOOKUP + "fetch classification via ALeRCE, Fink\n")
     assert len(surface.clauses) == 1
     assert surface.clauses[0].brokers == ("alerce", "fink")
     assert surface.clauses[0].via is None
     assert SurfaceScript.model_validate_json(surface.model_dump_json()) == surface
-    single = parse_surface_script(LOOKUP + "with classification via fink\n").clauses[0]
+    single = parse_surface_script(LOOKUP + "fetch classification via fink\n").clauses[0]
     assert single.via == "fink" and single.brokers == ()
     assert single.broker_requirements() == (single,)
 
 
 @pytest.mark.parametrize("source", [
-    LOOKUP + "with classification via fink, FINK\n",
-    LOOKUP + "with classification via alerce,\n",
-    LOOKUP + "with classification via ,fink\n",
-    LOOKUP + "with classification via,fink\n",
-    LOOKUP + "with classification via\n",
-    LOOKUP.replace("alerce, fink", "alerce") + "with lightcurve via alerce, fink\n",
+    LOOKUP + "fetch classification via fink, FINK\n",
+    LOOKUP + "fetch classification via alerce,\n",
+    LOOKUP + "fetch classification via ,fink\n",
+    LOOKUP + "fetch classification via,fink\n",
+    LOOKUP + "fetch classification via\n",
+    LOOKUP.replace("alerce, fink", "alerce") + "fetch lightcurve via alerce, fink\n",
 ])
 def test_invalid_or_out_of_scope_lists_fail_at_parsing(source):
     with pytest.raises(DSLParseError):
@@ -66,7 +66,7 @@ def test_invalid_or_out_of_scope_lists_fail_at_parsing(source):
 
 
 @pytest.mark.parametrize("clause", [
-    "with classification via ,fink\n", "with classification via\n",
+    "fetch classification via ,fink\n", "fetch classification via\n",
 ])
 def test_malformed_broker_qualifiers_also_fail_in_continuation(clause):
     with pytest.raises(DSLParseError):
@@ -75,19 +75,19 @@ def test_malformed_broker_qualifiers_also_fail_in_continuation(clause):
 
 def test_list_and_explicit_requirements_emit_identical_existing_ir():
     listed = lower(LOOKUP + MULTI)
-    explicit = lower(LOOKUP + "with classification via alerce\nwith classification via fink\n")
+    explicit = lower(LOOKUP + "fetch classification via alerce\nfetch classification via fink\n")
     assert listed == explicit
     assert [step.op for step in listed.steps] == ["population", "get_classification", "get_classification"]
     assert [step.sources[0].broker for step in listed.steps[1:]] == ["alerce", "fink"]
     assert WorkflowIR.model_validate_json(listed.model_dump_json()) == listed
-    assert lower(LOOKUP + MULTI + "with classification via fink\n" + MULTI) == listed
+    assert lower(LOOKUP + MULTI + "fetch classification via fink\n" + MULTI) == listed
 
 
 @pytest.mark.parametrize("product", ["crossmatch", "lightcurve", "measurement", "summary"])
 def test_retrieval_list_uses_existing_broker_bound_gets(product):
-    fragment = f"with {product} via alerce, fink\n"
+    fragment = f"fetch {product} via alerce, fink\n"
     listed = lower(LOOKUP + fragment)
-    explicit = lower(LOOKUP + f"with {product} via alerce\nwith {product} via fink\n")
+    explicit = lower(LOOKUP + f"fetch {product} via alerce\nfetch {product} via fink\n")
     assert listed == explicit
     assert [(step.op, step.sources[0].broker) for step in listed.steps[1:]] == [
         (f"get_{product}", "alerce"), (f"get_{product}", "fink"),
@@ -96,17 +96,17 @@ def test_retrieval_list_uses_existing_broker_bound_gets(product):
 
 def test_new_retrieval_list_upgrades_a_v37_continuation_and_keeps_the_prefix(graph):
     old = WorkflowIR.model_validate(v45_snapshot(lower(LOOKUP), 37))
-    fragment = parse_surface_fragment("with crossmatch via alerce, fink")
+    fragment = parse_surface_fragment("fetch crossmatch via alerce, fink")
     result = compile_surface_fragment(fragment, old, graph=graph).workflow
-    assert result.dsl_version == 46
+    assert result.dsl_version == 47
     assert result.steps[:len(old.steps)] == old.steps
-    assert old.dsl_version == 46
+    assert old.dsl_version == 47
     with pytest.raises(ValueError, match="must name candidate brokers"):
-        compile_surface_fragment(parse_surface_fragment("with crossmatch via alerce, lasair"), old, graph=graph)
+        compile_surface_fragment(parse_surface_fragment("fetch crossmatch via alerce, lasair"), old, graph=graph)
 
 
 def test_capability_reports_keep_original_clause_index_and_each_broker(graph):
-    surface = parse_surface_script(LOOKUP + MULTI + "with classification via fink\n")
+    surface = parse_surface_script(LOOKUP + MULTI + "fetch classification via fink\n")
     report = validate_surface_capabilities(surface, graph=graph, semantic_paths=semantic_paths())
     checks = [check for check in report.checks if check.subject == "requirement"]
     assert report.is_supported
@@ -118,7 +118,7 @@ def test_capability_reports_keep_original_clause_index_and_each_broker(graph):
 
 def test_scoped_condition_requires_one_brokers_whole_predicate():
     workflow = lower(LOOKUP +
-        'with classification via alerce, fink where best.class = "SN" and best.probability >= 0.8\n')
+        'fetch classification via alerce, fink where best.class = "SN" and best.probability >= 0.8\n')
     condition = workflow.steps[-1].condition
     assert condition.operator == "or"
     assert [{ref.channel for ref in iter_semantic_references(part)} for part in condition.operands] == [
@@ -182,7 +182,7 @@ def identities(result):
 @pytest.mark.parametrize("empty_fink", [False, True])
 def test_public_retrieval_retains_candidates_and_attributable_assertions(graph, brokers, empty_fink):
     executor = Executor(empty_fink=empty_fink)
-    source = LOOKUP + f"with classification via {brokers}\n"
+    source = LOOKUP + f"fetch classification via {brokers}\n"
     assert validate_dsl(source, graph=graph, continue_from=None).is_runnable
     assert executor.calls == []
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -201,7 +201,7 @@ def test_scoped_selection_and_continuation_reuse_the_same_material(graph):
     fresh = execute_dsl(LOOKUP + MULTI.rstrip() + " where " + scoped + "\n",
                         graph=graph, executor=Executor(), continue_from=None)
     executor = Executor()
-    first = execute_dsl(LOOKUP + "with classification via alerce\n",
+    first = execute_dsl(LOOKUP + "fetch classification via alerce\n",
                         graph=graph, executor=executor, continue_from=None)
     snapshot, before_calls = first.to_dict(), len(executor.calls)
     clause = MULTI.rstrip() + " where " + scoped + "\n"
@@ -219,7 +219,7 @@ def test_scoped_selection_and_continuation_reuse_the_same_material(graph):
 
 
 def test_unavailable_list_member_is_not_silently_dropped(graph):
-    source = LOOKUP + "with classification from lc_classifier via alerce, fink\n"
+    source = LOOKUP + "fetch classification from lc_classifier via alerce, fink\n"
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     executor = Executor()
     with pytest.raises(SurfaceLoweringError) as caught:
@@ -230,7 +230,7 @@ def test_unavailable_list_member_is_not_silently_dropped(graph):
 
 def test_bounded_discovery_schedules_each_brokers_material_before_the_condition(graph):
     source = ('objects from ztf via alerce, fink\ninside (120, -6, 5arcsec)\n'
-              'with classification via alerce, fink where best.class = "SN candidate"\n')
+              'fetch classification via alerce, fink where best.class = "SN candidate"\n')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow

@@ -161,7 +161,7 @@ class Executor:
 
 def test_public_confirm_uses_composed_alerce_recipe_and_broker_local_headlines(graph, monkeypatch):
     source = ('objects ZTF20aaaaaaa from ztf via alerce\n'
-              'with classification via alerce\n'
+              'fetch classification via alerce\n'
               'confirm by 2 via alerce, fink, lasair where classification.best.taxon = "supernova"\n')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
@@ -197,21 +197,21 @@ def test_public_confirm_uses_composed_alerce_recipe_and_broker_local_headlines(g
 
 
 def test_unaudited_negative_taxon_discovery_is_not_silently_broadened(graph):
-    result = validate_dsl('objects from ztf via alerce\nwith classification where classification.best.taxon != "supernova"',
+    result = validate_dsl('objects from ztf via alerce\nfetch classification where classification.best.taxon != "supernova"',
                           graph=graph, continue_from=None)
     assert not result.is_runnable
 
 
 def test_cone_normalized_selection_precedes_latest(graph):
     result = validate_dsl('objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
-                          'with classification where classification.best.taxon = "supernova"\nlatest 1',
+                          'fetch classification where classification.best.taxon = "supernova"\nlatest 1',
                           graph=graph, continue_from=None)
     assert result.is_runnable, result.lowering_error
     # Validate the actual lowered operations without fetching any provider data.
     from alertissimo.dsl import lower_surface, parse_surface_script
     workflow = lower_surface(parse_surface_script(
         'objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
-        'with classification where classification.best.taxon = "supernova"\nlatest 1'), graph=graph).workflow
+        'fetch classification where classification.best.taxon = "supernova"\nlatest 1'), graph=graph).workflow
     assert [step.op for step in workflow.steps] == ["population", "get_classification", "latest"]
     population, evidence, latest = workflow.steps
     assert population.condition is not None and latest.count == 1
@@ -238,7 +238,7 @@ def test_bounded_discovery_filters_taxon_before_global_latest(graph):
             return result
     executor = ConeExecutor()
     result = execute_dsl('objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
-                         'with classification where classification.best.taxon = "supernova"\nlatest 1',
+                         'fetch classification where classification.best.taxon = "supernova"\nlatest 1',
                          graph=graph, executor=executor, continue_from=None)
     assert [summary_object_identity(p) for p in result.portfolios] == [("ztf", "ZTF20aaaaaaa")]
     assert {params["oid"] for _, endpoint, params in executor.calls if endpoint == "query_probabilities"} == {
@@ -271,7 +271,7 @@ def test_saved_workflow_codes_survive_alias_dictionary_changes(monkeypatch):
     from alertissimo.orchestration.ir import WorkflowIR
     from alertissimo.dsl import lower_surface, parse_surface_script
     workflow = lower_surface(parse_surface_script(
-        'objects ZTF20aaaaaaa from ztf via alerce\nwith classification where classification.best.taxon = "supernova"'
+        'objects ZTF20aaaaaaa from ztf via alerce\nfetch classification where classification.best.taxon = "supernova"'
     )).workflow
     saved = workflow.model_dump(mode="json")
     from copy import deepcopy
@@ -315,7 +315,7 @@ def test_public_confirm_counts_explicit_producer_and_headline_separately_with_on
 ):
     executor = ProducerVoiceExecutor(headline_label=headline_label)
     source = ('object ZTF20aaaaaaa from ztf via fink\n'
-              'with classification via alerce\n'
+              'fetch classification via alerce\n'
               f'confirm by {quorum} via alerce, {BHRF_VOICE}:alerce where classification.best.taxon = "supernova"')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
@@ -444,7 +444,7 @@ def test_completed_producer_confirmation_stays_pinned_in_continuation(graph, mon
     executor = ProducerVoiceExecutor()
     result = execute_dsl(
         'object ZTF20aaaaaaa from ztf via fink\n'
-        'with classification via alerce\n'
+        'fetch classification via alerce\n'
         f'confirm by 2 via alerce, {BHRF_VOICE}:alerce where classification.best.taxon = "supernova"',
         graph=graph, executor=executor, continue_from=None,
     )

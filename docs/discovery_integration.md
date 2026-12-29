@@ -22,7 +22,7 @@ version, class, probability and rank instead of selecting an implicit winner.
 
 ```text
 objects ZTF21abfmbix from ztf via alerce
-with classification via alerce
+fetch classification via alerce
 ```
 
 **Unsupported ALeRCE classifier argument:** a named classifier is selected locally
@@ -32,7 +32,7 @@ all retained; no match leaves the candidate's other material available.
 
 ```text
 objects ZTF21abfmbix from ztf via alerce
-with classification from lc_classifier via alerce
+fetch classification from lc_classifier via alerce
 ```
 
 **Fink class/time discovery:** the reported seven-day request now has a declared
@@ -41,8 +41,8 @@ class-index recipe, exact local time/class rechecking, and a saturation guard.
 ```text
 objects from ztf via fink
 within 7d
-with classification via fink where best.class = "SN candidate"
-with lightcurve via fink
+fetch classification via fink where best.class = "SN candidate"
+fetch lightcurve via fink
 ```
 
 The public entry points are `validate_dsl(source, continue_from=None)` and
@@ -96,7 +96,7 @@ discovery, then request Fink evidence explicitly:
 ```text
 objects from lsst via alerce, lasair, fink
 inside (34.40, -4.40, 600arcsec)
-with classification via fink
+fetch classification via fink
 ```
 
 The complete brokers supply objects Fink's cone misses; Fink's evidence for the

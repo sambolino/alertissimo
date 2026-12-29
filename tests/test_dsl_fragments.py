@@ -17,7 +17,7 @@ from alertissimo.dsl import (
 
 BASE_SOURCE = """objects from ztf via lasair
 inside (124.87996115142856, -6.0205001, 5arcsec)
-with lightcurve via fink
+fetch lightcurve via fink
 """
 
 
@@ -31,7 +31,7 @@ def _base_workflow():
 def test_fragment_parser_produces_clause_only_surface_without_candidates():
     fragment = parse_surface_fragment(
         """filter any lightcurve@ztf:fink.points.quality.real_bogus >= 0.8
-with lightcurve via lasair
+fetch lightcurve via lasair
 """
     )
 
@@ -62,7 +62,7 @@ def test_fragment_compilation_extends_ir_exactly_without_reconstructing_dsl():
     base = _base_workflow()
     fragment = parse_surface_fragment(
         """filter any lightcurve@ztf:fink.points.quality.real_bogus >= 0.8
-with lightcurve via lasair
+fetch lightcurve via lasair
 """
     )
 
@@ -86,7 +86,7 @@ with lightcurve via lasair
 def test_scoped_with_predicate_becomes_post_materialization_filter_in_fragment():
     base = _base_workflow()
     fragment = parse_surface_fragment(
-        "with classification via alerce where best.probability >= 0.5"
+        "fetch classification via alerce where best.probability >= 0.5"
     )
 
     compilation = compile_surface_fragment(
@@ -102,7 +102,7 @@ def test_scoped_with_predicate_becomes_post_materialization_filter_in_fragment()
 
 def test_fragment_validation_uses_ir_candidate_context_but_reports_only_new_work():
     base = _base_workflow()
-    fragment = parse_surface_fragment("with lightcurve via lasair")
+    fragment = parse_surface_fragment("fetch lightcurve via lasair")
 
     semantic = validate_surface_fragment_semantics(fragment, base)
     capabilities = validate_surface_fragment_capabilities(

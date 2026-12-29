@@ -32,7 +32,7 @@ def test_formal_grammar_is_hand_authored_requirement_centric_and_indentless():
     assert '"objects"i "from"i' in grammar
     assert "object_lookup_statement" in grammar
     assert "alerts_lookup_statement" in grammar
-    assert "requirement: PRODUCT from_clause? requirement_via? using_clause?" in grammar
+    assert "requirement: PRODUCT from_clause? requirement_via?" in grammar
     assert 'requirement_via: "via"i broker_list' in grammar
     assert 'broker_list: NAME ("," NAME)*' in grammar
     assert 'via_clause: "via"i NAME' in grammar
@@ -50,14 +50,14 @@ def test_formal_grammar_is_hand_authored_requirement_centric_and_indentless():
 def test_production_parser_enforces_formal_qualifier_order():
     with pytest.raises(DSLParseError):
         parse_surface_script(
-            "objects from lsst\nwith crossmatch via fink from gaia\n"
+            "objects from lsst\nfetch crossmatch via fink from gaia\n"
         )
 
 
 def test_static_validation_accepts_ontology_product_but_defers_capability():
     surface = parse_surface_script(
         "objects from lsst via fink\n"
-        "with crossmatch from erosita via antares\n"
+        "fetch crossmatch from erosita via antares\n"
         "match from icecube on position inside 2deg\n"
     )
 
@@ -75,7 +75,7 @@ def test_scoped_classification_paths_are_validated_relative_to_requirement(produ
     from alertissimo.data_layer.semantic_model import SemanticPathModel
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
 
@@ -94,7 +94,7 @@ def test_invalid_scoped_path_fails_ontology_validation(production_ontology, fiel
     from alertissimo.data_layer.semantic_model import SemanticPathModel
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        f'with classification from lc_classifier where {field} = "SN"\n'
+        f'fetch classification from lc_classifier where {field} = "SN"\n'
     )
 
     paths = SemanticPathModel.from_ontology() if production_ontology else _FakeSemanticPaths()
@@ -123,7 +123,7 @@ def test_fully_qualified_general_where_exposes_implicit_semantic_dependency():
 def test_static_validation_accepts_fully_qualified_general_where():
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where classification@lc_classifier.best.class = "SN" and '
+        'fetch classification from lc_classifier where classification@lc_classifier.best.class = "SN" and '
         "classification@lc_classifier.best.probability >= 0.8\n"
     )
 
@@ -134,7 +134,7 @@ def test_static_validation_accepts_fully_qualified_general_where():
 
 def test_static_validation_resolves_hyphenated_record_noun_in_phrase():
     surface = parse_surface_script(
-        "objects from lsst\nwith color-magnitude g-r vs r\n"
+        "objects from lsst\nderive color-magnitude g-r vs r\n"
     )
 
     report = validate_surface_semantics(surface, semantic_paths=_FakeSemanticPaths())
@@ -143,7 +143,7 @@ def test_static_validation_resolves_hyphenated_record_noun_in_phrase():
 
 
 def test_static_validation_rejects_unknown_requirement_product():
-    surface = parse_surface_script("objects from lsst\nwith bananas\n")
+    surface = parse_surface_script("objects from lsst\nfetch bananas\n")
 
     report = validate_surface_semantics(surface, semantic_paths=_FakeSemanticPaths())
 
@@ -160,7 +160,7 @@ def test_static_validation_rejects_invalid_explicit_order_path():
 
 def test_static_validation_resolves_spaced_compound_record_noun():
     surface = parse_surface_script(
-        "objects from lsst\nwith color magnitude g-r vs r\n"
+        "objects from lsst\nderive color-magnitude g-r vs r\n"
     )
 
     report = validate_surface_semantics(surface, semantic_paths=_FakeSemanticPaths())
@@ -170,7 +170,7 @@ def test_static_validation_resolves_spaced_compound_record_noun():
 
 def test_inline_comment_is_not_part_of_requirement_product():
     surface = parse_surface_script(
-        "objects from lsst\nwith crossmatch from gaia # catalog enrichment\n"
+        "objects from lsst\nfetch crossmatch from gaia # catalog enrichment\n"
     )
 
     assert surface.clauses[0].product == "crossmatch"

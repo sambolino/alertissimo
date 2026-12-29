@@ -22,7 +22,7 @@ from alertissimo.orchestration.runtime import (
 DSL = """objects from ztf via alerce
 inside (10, 20, 5arcsec)
 match on position inside 1arcsec
-with lightcurve via fink
+fetch lightcurve via fink
 """
 
 

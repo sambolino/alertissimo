@@ -191,7 +191,7 @@ def test_reuse_and_continuation_preserve_survivors_and_do_not_repeat_history(gra
     first = execute_dsl(program(cone=cone), graph=graph, registry=registry, executor=executor,
                         continue_from=None, reference_time=NOW)
     old_calls = len(transport.calls)
-    second = execute_dsl("with lightcurve via lasair\n", graph=graph, registry=registry, executor=executor,
+    second = execute_dsl("fetch lightcurve via lasair\n", graph=graph, registry=registry, executor=executor,
                          continue_from=first, reference_time=NOW + timedelta(days=1))
     assert len(transport.calls) == old_calls
     assert identities(second.portfolios) == {IDS[0], IDS[2], IDS[3]}
@@ -200,7 +200,7 @@ def test_reuse_and_continuation_preserve_survivors_and_do_not_repeat_history(gra
     # An existing requirement is deduplicated. A new requirement can reuse
     # discovery history, and its materialized view is restricted to survivors.
     parent = second if repeat_requirement else first
-    third = execute_dsl("filter summary.time.last_mjd <= 59015\nwith lightcurve via lasair\n",
+    third = execute_dsl("filter summary.time.last_mjd <= 59015\nfetch lightcurve via lasair\n",
                         graph=graph, registry=registry, executor=executor, continue_from=parent,
                         reference_time=NOW + timedelta(days=2))
     if repeat_requirement:
@@ -227,7 +227,7 @@ def test_batch_boundaries_preserve_full_execution_groups_on_reuse(graph, monkeyp
     rows = [{**ROWS[0], "objectId": oid} for oid in ids]
     transport, registry, executor = replay(monkeypatch, rows=rows,
                                            histories={oid: [59000, 59012, 59030] for oid in ids}, page_size=100)
-    result = execute_dsl(program(tail="with lightcurve via lasair\n"), graph=graph, registry=registry,
+    result = execute_dsl(program(tail="fetch lightcurve via lasair\n"), graph=graph, registry=registry,
                          executor=executor, continue_from=None, reference_time=NOW)
     history_calls = [p for name, p in transport.calls if name == "lightcurves"]
     assert [len(p["objectIds"].split(",")) for p in history_calls] == [50, 1]
@@ -411,7 +411,7 @@ def test_latest_continuation_replays_discovery_and_fetches_only_selected_ids(gra
                         continue_from=None, reference_time=NOW)
     assert identities(first.portfolios) == {IDS[0], IDS[2]}
     before = deepcopy(transport.calls)
-    second = execute_dsl("filter summary.time.last_mjd <= 59030\nwith lightcurve via lasair\n",
+    second = execute_dsl("filter summary.time.last_mjd <= 59030\nfetch lightcurve via lasair\n",
                          graph=graph, registry=registry, executor=executor, continue_from=first,
                          reference_time=NOW + timedelta(days=1))
     assert transport.calls[:len(before)] == before
@@ -446,7 +446,7 @@ def test_cone_latest_requires_complete_summaries_before_global_ranking(graph, mo
     assert proof.discovery_identity == "object" and proof.evidence_identity == "objectId"
     assert identities(normalize_workflow_execution(first.staged.execution).steps[0].portfolios) == {expected}
     before = deepcopy(transport.calls)
-    second = execute_dsl("with lightcurve via lasair\n", graph=graph, registry=registry, executor=executor,
+    second = execute_dsl("fetch lightcurve via lasair\n", graph=graph, registry=registry, executor=executor,
                          continue_from=first, reference_time=NOW + timedelta(days=1))
     assert transport.calls[:len(before)] == before
     assert transport.calls[len(before):] == [("lightcurves", {"objectIds": expected})]

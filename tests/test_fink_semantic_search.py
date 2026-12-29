@@ -51,7 +51,7 @@ def graph():
 
 
 def program(label="SN candidate", reference="classification.best.class"):
-    return f'objects from ztf via fink\nwithin 7d\nwith classification where {reference} = "{label}"\n'
+    return f'objects from ztf via fink\nwithin 7d\nfetch classification where {reference} = "{label}"\n'
 
 
 def recorded(name):
@@ -202,7 +202,7 @@ def test_exact_sn_query_retrieves_all_measurements_after_candidate_selection(gra
     discovery = [row for row in rows if stop_jd - 7 <= row["i:jd"] < stop_jd and row["v:classification"] == "SN candidate"]
     assert 0 < len(discovery) < len(rows)
     transport = ReplayTransport(discovery, objects=rows)
-    source = program() + "with lightcurve via fink\nwith classification via fink\n"
+    source = program() + "fetch lightcurve via fink\nfetch classification via fink\n"
     result = execute_dsl(source, graph=graph, executor=executor(transport), continue_from=None, reference_time=SN_NOW)
     assert identities(result.portfolios) == {("ztf", "ZTF21abfmbix")}
     assert transport.calls[0][1]["startdate"] == "2021-06-24T21:00:00.000000Z"
@@ -224,8 +224,8 @@ def test_residual_selection_feeds_only_survivor_ids_to_downstream_retrieval(grap
     transport = ReplayTransport(rows)
     source = program("Early SN Ia candidate")
     condition = "measurement@ztf:fink.position.ra > 30"
-    measurement = f"with measurement\nfilter {condition}\n" if filter_step else f"with measurement where {condition}\n"
-    result = execute_dsl(source + measurement + "with lightcurve via fink\n", graph=graph,
+    measurement = f"fetch measurement\nfilter {condition}\n" if filter_step else f"fetch measurement where {condition}\n"
+    result = execute_dsl(source + measurement + "fetch lightcurve via fink\n", graph=graph,
                          executor=executor(transport), continue_from=None, reference_time=NOW)
     expected = {row["i:objectId"] for row in rows if row["i:ra"] > 30}
     assert identities(result.portfolios) == {("ztf", oid) for oid in expected}
@@ -246,7 +246,7 @@ def test_empty_or_unproven_populations_do_not_trigger_downstream_calls(graph, ki
     else:
         rows = rows * 10  # synthetic saturation counts alerts, not unique objects
     transport = ReplayTransport(rows)
-    source = program("Early SN Ia candidate") + "with lightcurve via fink\n"
+    source = program("Early SN Ia candidate") + "fetch lightcurve via fink\n"
     if kind == "saturated":
         with pytest.raises(WorkflowExecutionError, match=r"incomplete result.*n=100"):
             execute_dsl(source, graph=graph, executor=executor(transport), continue_from=None, reference_time=NOW)
@@ -271,7 +271,7 @@ def test_empty_or_unproven_populations_do_not_trigger_downstream_calls(graph, ki
 def test_missing_or_ineligible_class_is_rejected_before_transport(graph, condition):
     source = "objects from ztf via fink\nwithin 7d\n"
     if condition:
-        source += f"with classification where {condition}\n"
+        source += f"fetch classification where {condition}\n"
     transport = ReplayTransport([])
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     with pytest.raises(SurfaceLoweringError):
@@ -307,7 +307,7 @@ def test_fink_continuation_replays_the_original_window_and_fresh_search_resolves
                         continue_from=None, reference_time=NOW)
     before = list(transport.calls)
     later = NOW + timedelta(days=1)
-    second = execute_dsl("with lightcurve via fink", graph=graph, executor=endpoint_executor,
+    second = execute_dsl("fetch lightcurve via fink", graph=graph, executor=endpoint_executor,
                          continue_from=first, reference_time=later)
     assert second.staged.bindings[0].reference_time == NOW
     assert transport.calls[:len(before)] == before
@@ -433,9 +433,9 @@ def test_native_selection_and_complete_local_recheck_agree_with_duplicate_object
         # The second replay deliberately returns the entire controlled
         # population. Local evaluation must select the same scientific objects.
         transport = ReplayTransport(discovery, objects=history)
-        source = (f'objects from ztf via fink\nwithin 7d\nwith classification via fink where best.class = "{label}"\n'
+        source = (f'objects from ztf via fink\nwithin 7d\nfetch classification via fink where best.class = "{label}"\n'
                   if scoped else program(label))
-        result = execute_dsl(source + "with lightcurve via fink\nwith classification via fink\n",
+        result = execute_dsl(source + "fetch lightcurve via fink\nfetch classification via fink\n",
                              graph=graph, executor=executor(transport), continue_from=None, reference_time=NOW)
         assert identities(result.portfolios) == {("ztf", "ZTF21aaaaaaa")}
         assert identities(result.result.steps[0].portfolios) == identities(result.portfolios)
@@ -470,7 +470,7 @@ def test_additional_label_does_not_bypass_missing_evidence_or_alert_cap(graph, l
         rows = [{**row, "v:classification": "Unknown"}] * 100
     transport = ReplayTransport(rows)
     kwargs = dict(graph=graph, executor=executor(transport), continue_from=None, reference_time=NOW)
-    source = program(label) + "with lightcurve via fink\n"
+    source = program(label) + "fetch lightcurve via fink\n"
     if kind == "saturated":
         with pytest.raises(WorkflowExecutionError, match=r"incomplete result.*n=100"):
             execute_dsl(source, **kwargs)
@@ -487,7 +487,7 @@ def test_additional_native_class_continuation_keeps_population_clock_and_executi
     first = execute_dsl(program(label), graph=graph, executor=endpoint_executor,
                         continue_from=None, reference_time=NOW)
     before, snapshot = deepcopy(transport.calls), first.to_dict()
-    second = execute_dsl("with lightcurve via fink\n", graph=graph, executor=endpoint_executor,
+    second = execute_dsl("fetch lightcurve via fink\n", graph=graph, executor=endpoint_executor,
                          continue_from=first, reference_time=NOW + timedelta(days=20))
     assert identities(second.portfolios) == identities(first.portfolios) == {("ztf", "ZTF21aaaaaaa")}
     assert first.to_dict() == snapshot

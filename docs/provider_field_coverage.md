@@ -757,7 +757,7 @@ Version 22 preserves literal band spelling: `photometry.W1.psf.mag` and
 when deliberately selecting several bands:
 
 ```text
-with crossmatch from allwise via antares
+fetch crossmatch from allwise via antares
 filter for every {band} in [W1, W2]: (
     crossmatch@allwise:antares.photometry.{band}.psf.mag exists
 )
@@ -1608,7 +1608,7 @@ An existing catalogue-scoped example:
 
 ```text
 object ZTF20aafqubg from ztf via antares
-with crossmatch from gaia_dr3 via antares
+fetch crossmatch from gaia_dr3 via antares
 filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability >= 0.99
 ```
 

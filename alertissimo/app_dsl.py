@@ -12,7 +12,7 @@ from alertissimo.orchestration.planner import PlanningError, plan_workflow
 
 _EXAMPLE = """objects from ztf via lasair
 inside (124.87996115142856, -6.0205001, 5arcsec)
-with lightcurve via fink
+fetch lightcurve via fink
 """
 
 

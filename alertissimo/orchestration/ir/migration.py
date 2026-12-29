@@ -192,14 +192,29 @@ def _migrate_steps(workflow: legacy.StoredWorkflow) -> tuple[list[dict], dict[in
     return migrated, indices
 
 
+def refuse_old_derivations(value):
+    """Refuse stored record selectors and operations whose products changed in v47."""
+    if isinstance(value, dict):
+        if value.get("op") in ("lightcurve", "color_magnitude", "color_color") or (
+            value.get("semantic_type") in ("lightcurve", "color_magnitude", "color_color")
+            and value.get("producer") == "alertissimo"
+        ):
+            raise ValueError("derived products changed in version 47; recompile from its DSL text")
+        for item in value.values():
+            refuse_old_derivations(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            refuse_old_derivations(item)
+
+
 def migrate_workflow(value: dict) -> dict:
     """Validate historical intent before translating it into current steps."""
-    from .models import IR_OPERATIONS_VERSION
+    from .models import CURRENT_DSL_VERSION
 
     stored = legacy.StoredWorkflow.model_validate(value)
     steps, _ = _migrate_steps(stored)
     return {
-        "dsl_version": IR_OPERATIONS_VERSION,
+        "dsl_version": CURRENT_DSL_VERSION,
         "name": stored.name,
         "description": stored.description,
         "steps": steps,
@@ -208,9 +223,10 @@ def migrate_workflow(value: dict) -> dict:
 
 def migrate_run(value: dict) -> dict:
     """Translate occurrence references in a stored runtime receipt."""
-    from .models import IR_OPERATIONS_VERSION
+    from .models import CURRENT_DSL_VERSION
 
     raw_workflow = value["workflow"]
+    refuse_old_derivations(raw_workflow)
     stored = legacy.StoredWorkflow.model_validate(raw_workflow)
     steps, indices = _migrate_steps(stored)
     raw_runs = value.get("steps")
@@ -271,7 +287,7 @@ def migrate_run(value: dict) -> dict:
     return {
         **value,
         "workflow": {
-            "dsl_version": IR_OPERATIONS_VERSION, "name": stored.name, "description": stored.description,
+            "dsl_version": CURRENT_DSL_VERSION, "name": stored.name, "description": stored.description,
             "steps": steps,
         },
         "steps": [migrated_runs[index] for index in range(len(steps))],

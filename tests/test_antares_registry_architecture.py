@@ -316,7 +316,7 @@ def test_gaia_fixture_query_executes_replays_and_continues_without_extra_calls(o
             return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
                 InternalExecutionId('gaia:public'), broker, origin, endpoint, params=params))
 
-    source = (f'objects {oid} from {origin} via antares\nwith crossmatch from gaia_dr3 via antares\n'
+    source = (f'objects {oid} from {origin} via antares\nfetch crossmatch from gaia_dr3 via antares\n'
               'filter for every {band} in [G, BP, RP]: (crossmatch@gaia_dr3:antares.photometry.{band}.mag < 30)')
     validation = validate_dsl(source, continue_from=None)
     assert validation.is_runnable, validation
@@ -511,7 +511,7 @@ def test_allwise_public_query_uses_catalogue_bands_and_receipt_only_replay(origi
             return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
                 InternalExecutionId('allwise:public'), broker, origin, endpoint, params=params))
 
-    source = (f'objects {oid} from {origin} via antares\nwith crossmatch from allwise via antares\n'
+    source = (f'objects {oid} from {origin} via antares\nfetch crossmatch from allwise via antares\n'
               'filter for every {band} in [W1, W2]: (crossmatch@allwise:antares.photometry.{band}.psf.mag exists)')
     assert validate_dsl(source, continue_from=None).is_runnable
     executor = Executor()
@@ -776,7 +776,7 @@ def test_gsc_public_query_preserves_candidate_identity_and_uses_receipts_for_rep
             return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
                 InternalExecutionId('gsc:public'), broker, origin, endpoint, params=params))
 
-    source = (f'objects {oid} from {origin} via antares\nwith crossmatch from gsc via antares\n'
+    source = (f'objects {oid} from {origin} via antares\nfetch crossmatch from gsc via antares\n'
               'filter for every {band} in [Fpg, Jpg]: (crossmatch@gsc:antares.photometry.{band}.mag < 30)')
     validation = validate_dsl(source, continue_from=None)
     assert validation.is_runnable, validation
@@ -834,7 +834,7 @@ def test_literal_gaia_and_allwise_bands_execute_and_replay_with_exact_fixture_va
     g = gaia_rows(origin)[0]['phot_g_mean_mag']
     w1 = catalogue_rows(origin, 'allwise')[0]['w1mpro']
     source = (f'objects {executor.oid} from {origin} via antares\n'
-              'with crossmatch from gaia_dr3 via antares\nwith crossmatch from allwise via antares\n'
+              'fetch crossmatch from gaia_dr3 via antares\nfetch crossmatch from allwise via antares\n'
               f'filter crossmatch@gaia_dr3:antares.Photometry.G.Mag = {g} AND '
               f'crossmatch@allwise:antares.photometry.W1.psf.mag = {w1}')
     validation = validate_dsl(source, continue_from=None)
@@ -957,7 +957,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
             return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
                 InternalExecutionId('milliquas:captured'), broker, origin, endpoint, params=params))
 
-    source = f'objects {oid} from lsst via antares\nwith crossmatch from milliquas via antares\nfilter ' + condition
+    source = f'objects {oid} from lsst via antares\nfetch crossmatch from milliquas via antares\nfilter ' + condition
     assert validate_dsl(source, continue_from=None).is_runnable
     result = execute_dsl(source, executor=Executor(), continue_from=None)
     portfolio, = result.portfolios
@@ -970,7 +970,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 46 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 47 and payload == snapshot and len(calls) == 1
 
 
 NED_FIELDS = {
@@ -1142,7 +1142,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
             return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
                 InternalExecutionId('ned:captured'), broker, origin, endpoint, params=params))
 
-    source = f'objects {oid} from lsst via antares\nwith crossmatch from ned via antares\nfilter ' + condition
+    source = f'objects {oid} from lsst via antares\nfetch crossmatch from ned via antares\nfilter ' + condition
     assert validate_dsl(source, continue_from=None).is_runnable
     result = execute_dsl(source, executor=Executor(), continue_from=None)
     portfolio, = result.portfolios
@@ -1155,7 +1155,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 46 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 47 and payload == snapshot and len(calls) == 1
 
 
 @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
@@ -1257,7 +1257,7 @@ def test_december_catalogue_rows_execute_and_replay(december_catalogues, oid, ca
                    "xmm_dr8": "xmm3_dr8"}.get(catalogue, catalogue)
     native = [row for row in capture["response"]["data"] if row["meta"]["catalog_name"] == native_name]
     semantic_type = f"crossmatch@{catalogue}:antares"
-    source = f"objects {oid} from {origin} via antares\nwith crossmatch from {catalogue} via antares"
+    source = f"objects {oid} from {origin} via antares\nfetch crossmatch from {catalogue} via antares"
     executed = execute_dsl(source, executor=Executor(), continue_from=None)
     replayed = normalize_workflow_execution(executed.staged.execution)
 

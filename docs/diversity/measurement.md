@@ -52,7 +52,7 @@ Rubin's forced photometry on the difference image can be negative:
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
-with measurement
+fetch measurement
 filter count(measurement@lsst:lasair where forced_photometry.z.psf.flux < 0) >= 1
 ```
 
@@ -64,7 +64,7 @@ On ZTF, an upper limit records how faint a source could have been and still been
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with measurement
+fetch measurement
 filter count(measurement@ztf:lasair where photometry.r.upper_limit = true and photometry.r.limit.mag > 20.5) >= 1
 ```
 
@@ -226,7 +226,7 @@ On ZTF, Fink and ANTARES pass on most of the alert packet; ALeRCE and Lasair pas
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-with measurement
+fetch measurement
 filter count(measurement@ztf:fink where quality.real_bogus < 0.5) >= 1
 ```
 
@@ -307,14 +307,14 @@ The same happens on Rubin. For AT 2026ekf, seen by both surveys:
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via alerce, fink, lasair
-with lightcurve via alerce, fink, lasair
+fetch lightcurve via alerce, fink, lasair
 ```
 
 Four portfolios, one per Rubin object, each with three brokers' measurements in their own channels.
 
 ```dsl
 objects ZTF23aaklqou from ztf via alerce, fink, lasair
-with lightcurve via alerce, fink, lasair
+fetch lightcurve via alerce, fink, lasair
 ```
 
 One portfolio for SN 2023ixf, with each broker's measurements in its own channel. Records are never merged, so an observation reported by three brokers appears three times, each with its source.

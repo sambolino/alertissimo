@@ -100,7 +100,7 @@ def ids(portfolios):
 
 
 COUNT_DSL = ('objects from ztf via alerce\n'
-             'with classification from lc_classifier\nwith measurement\n'
+             'fetch classification from lc_classifier\nfetch measurement\n'
              'filter classification@lc_classifier:alerce.best.class = "SNIa" and '
              'count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3\nlatest 20')
 
@@ -117,7 +117,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
     assert walk.cutoff.object_id == expected[-1]
     assert walk.cutoff.mjd == executor.recency[expected[-1]]
-    assert result.workflow.dsl_version == 46
+    assert result.workflow.dsl_version == 47
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
     def forbidden(*args, **kwargs):
@@ -145,7 +145,7 @@ def test_ties_are_stable_across_pages_and_walk_stops_early(graph, broker):
 
 def test_taxon_label_streams_share_one_global_walk_and_confirmation(graph):
     executor = Executor(size=100, page_size=4)
-    source = ('objects from ztf via alerce\nwith classification where classification.best.taxon = "supernova"\n'
+    source = ('objects from ztf via alerce\nfetch classification where classification.best.taxon = "supernova"\n'
               'confirm by 1 via fink\nlatest 3')
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert ids(result.portfolios) == list(reversed(executor.ids))[:3]
@@ -194,7 +194,7 @@ CLASS_QUESTION = 'classification.best.taxon = "supernova"'
 def test_windowed_headline_condition_has_one_canonical_representation(graph):
     base = "objects from ztf via alerce\nwithin 7d\n"
     programs = (base + f"where {CLASS_QUESTION}", base + f"filter {CLASS_QUESTION}",
-                base + 'with classification where best.taxon = "supernova"')
+                base + 'fetch classification where best.taxon = "supernova"')
     compiled = [validate_dsl(program, graph=graph, continue_from=None) for program in programs]
     assert all(result.is_runnable for result in compiled)
     workloads = [result.compilation.workflow for result in compiled]
@@ -242,7 +242,7 @@ def test_out_of_order_fallback_retains_discarded_calls_only_as_audit(graph, monk
     executor = Executor(size=40, broken=True, page_size=7)
     source = COUNT_DSL.replace("latest 20", "latest 10")
     if temporal:
-        source = source.replace("with classification", 'last within "2023-01-01T00:00:00Z", "2024-01-01T00:00:00Z"\nwith classification', 1)
+        source = source.replace("fetch classification", 'last within "2023-01-01T00:00:00Z", "2024-01-01T00:00:00Z"\nfetch classification', 1)
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     expected = [identity for identity in reversed(executor.ids) if executor.ids.index(identity) % 3][:10]
     assert ids(result.portfolios) == expected
@@ -344,7 +344,7 @@ def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):
     assert WorkflowRun.model_validate_json(parent.run.model_dump_json()) == parent.run
     calls = deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 46 and executor.calls == calls
+    assert child.workflow.dsl_version == 47 and executor.calls == calls
     current = execute_dsl(COUNT_DSL, graph=graph, executor=Executor(size=30), continue_from=None)
     from alertissimo.orchestration.ir import models
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 9)

@@ -1,6 +1,6 @@
 # Language reference
 
-An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 46. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
+An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 47. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
 
 Every program on this page is checked against the current code when the documentation is built.
 
@@ -11,7 +11,7 @@ The first line selects candidates. Each further clause goes on its own line:
 ```dsl
 objects from ztf via alerce
 inside (210.910674, 54.31165, 10arcsec)
-with lightcurve via fink
+fetch lightcurve via fink
 filter count(lightcurve@ztf:fink.points where photometry.g.psf.mag < 19) >= 5
 ```
 
@@ -19,7 +19,7 @@ Keywords are case-insensitive and are written in lowercase. Indentation has no m
 
 Alertissimo builds the initial population from the first line and its search constraints, then applies each selection and retrieval in the order written. `order by` orders the final result, and the delivery clauses (`monitor`, `export`, `notify`) act on it.
 
-A program can also continue an earlier result. Such a *fragment* has no first line and may contain only `filter`, `with`, `confirm`, `match`, `order by`, `monitor`, `export` and `notify`; it works on the objects the previous program returned:
+A program can also continue an earlier result. Such a *fragment* has no first line and may contain only `filter`, `fetch`, `derive`, `confirm`, `match`, `order by`, `monitor`, `export` and `notify`; it works on the objects the previous program returned:
 
 ```text
 filter measurement@ztf:fink.quality.real_bogus >= 0.8
@@ -62,13 +62,13 @@ Each broker and survey admits only the temporal forms it can prove; where it can
 
 ## 4. Conditions: `where` and `filter`
 
-**`where`** attaches to the search, `latest`, `confirm` or `with` on the same line or the next line. A condition may read summary fields and products requested by the current or an earlier `with`. Alertissimo completes missing summary fields when a summary route can provide them.
+**`where`** attaches to the search, `latest`, `confirm` or `fetch` on the same line or the next line. Alertissimo fetches missing broker material needed by a condition when a route can supply it. A condition on an Alertissimo-derived product requires its preceding `derive` clause.
 
 **`filter`** selects from the objects at that point in the program. `latest 10 where P` selects the ten newest objects satisfying P. `latest 10` followed by `filter P` can leave fewer.
 
 ```dsl
 objects from ztf via alerce
-with classification
+fetch classification
 latest 10 where classification@headline:alerce.best.taxon = "supernova"
 ```
 
@@ -84,7 +84,7 @@ objects ZTF23aaklqou from ztf via alerce
 filter summary@ztf:alerce.photometry.g.psf.mag < 19
 ```
 
-Records that Alertissimo derives count as delivered when the program produces them: the distance from the cone centre in a program with `inside`, and light-curve products derived with `using`.
+Records that Alertissimo derives count as delivered when the program produces them: the distance from the cone centre in a program with `inside`, and light-curve products computed by `derive`.
 
 **Units.** A number in a comparison may carry a unit, written directly after it without a space: `2arcsec`, `30d`, `19mag`. Alertissimo converts the number with Astropy to the unit the ontology declares for the field and compares in that unit; the comparison operator stays as written. A number without a unit is read in the field's declared unit. The accepted units are:
 
@@ -103,7 +103,7 @@ Records that Alertissimo derives count as delivered when the program produces th
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha from ztf via alerce
-with crossmatch via alerce
+fetch crossmatch via alerce
 filter crossmatch.separation.total < 2arcsec and summary.time.timespan_days > 30d
 ```
 
@@ -111,7 +111,7 @@ A magnitude compared with a flux-density field is read as an AB magnitude. Rubin
 
 ```dsl
 object 170587117485817955 from lsst via fink
-with lightcurve via fink
+fetch lightcurve via fink
 filter any lightcurve@lsst:fink.points.photometry.g.psf.flux > 19mag
 ```
 
@@ -120,7 +120,7 @@ A unit that cannot be converted to the field's unit is refused: a magnitude agai
 <!-- dsl-check: expect-error "are not convertible" -->
 ```dsl
 objects ZTF23aaklqou from ztf via alerce
-with crossmatch via alerce
+fetch crossmatch via alerce
 filter crossmatch.separation.total < 19mag
 ```
 
@@ -137,7 +137,7 @@ When the values are known to be absent, as for the g-band detections of an objec
 
 ```dsl
 objects ZTF23aaklqou from ztf via alerce
-with lightcurve via alerce
+fetch lightcurve via alerce
 filter any lightcurve@ztf:alerce.points: (photometry.g.psf.mag < 16mag and quality.real_bogus > 0.9)
 ```
 
@@ -149,7 +149,7 @@ An unqualified path combines records from every producer and broker in scope. Wi
 
 ```dsl
 objects ZTF23aaklqou from ztf via fink
-with lightcurve via fink
+fetch lightcurve via fink
 filter for every {band} in [g, r]: (any lightcurve@ztf:fink.points.photometry.{band}.psf.mag < 16mag)
 ```
 
@@ -159,7 +159,7 @@ An element takes part in a condition on a field only when the branch holding tha
 
 ```dsl
 objects ZTF23aaklqou from ztf via alerce
-with lightcurve via alerce
+fetch lightcurve via alerce
 filter every lightcurve@ztf:alerce.points.photometry.g.psf.mag < 19mag and not any lightcurve@ztf:alerce.points: (photometry.g.upper_limit = true and photometry.g.limit.mag >= 19mag)
 ```
 
@@ -167,22 +167,34 @@ filter every lightcurve@ztf:alerce.points.photometry.g.psf.mag < 19mag and not a
 
 **Broker queries.** `where native "<text>"` passes a Lasair SQL condition or an ANTARES Elasticsearch query through unchanged, and `where topic "<name>"` reads a saved Lasair filter's stream. After a retrieval, `where native via <broker> "<text>"` tests the working set through that broker, just as a following `filter native` does. See [Monitoring, native queries and delivery](monitoring.md).
 
-## 5. Products: `with`
+## 5. Products and computation
 
 ```text
-with <product>[.<component>] [from <producer>] [via <broker>[, <broker>]] [using <method>] [where <condition>]
+fetch <product>[.<component>] [from <producer>] [via <broker>[, <broker>]] [where <condition>]
 ```
 
-The products are `summary`, `measurement`, `lightcurve`, `classification`, `crossmatch` and `data_product` (images). `from` names a classifier or catalogue (`with classification from snn via fink`, `with crossmatch from gaia_dr3 via antares`). A component after a dot requires that part of the product, for example `with lightcurve.forced_photometry_points via alerce`.
+`fetch` retrieves products such as `summary`, `measurement`, `lightcurve`, `classification`, `crossmatch` and `data_product`. Use `from` to name a producer and `via` to choose brokers. A component after a dot requires that part of the product, for example `fetch lightcurve.forced_photometry_points via alerce`. An inline `where` scopes unqualified paths to the requested product.
 
-A single `via <broker>` fetches the product from that broker, whichever broker found the object. A list, `via alerce, fink`, chooses among the brokers named on the first line.
-
-`using photometry_v1` derives a light curve in Alertissimo from the broker light curves available; the result is `lightcurve@alertissimo:<broker>`. An inline `where` tests the product's own fields:
+A single `via <broker>` fetches the product from that broker regardless of which broker found the object. A list such as `via alerce, fink` chooses among the brokers named on the first line.
 
 ```dsl
 objects ZTF23aaklqou from ztf via alerce
-with lightcurve via fink where count(points) >= 10
+fetch lightcurve via fink where count(points) >= 10
 ```
+
+`derive lightcurve` uses `photometry_v1` by default. It computes rates, colours and SNR on the composite curve. Use `derive lightcurve using composite` for the merged and unit-normalized points. Available broker light curves are reused, and `derive` retrieves the required light curves when they have not already been fetched. An explicit `fetch lightcurve via <broker>` selects a single broker's curve as input. Use `within` on the derivation to limit its input points to a closed interval.
+
+```dsl
+objects ZTF26aaonmha from ztf via alerce, fink
+derive lightcurve using composite within 7d
+filter any lightcurve@composite:alertissimo.points.photometry.g.psf.mag < 19mag
+```
+
+The composite treats detections with the same survey, band and epoch within one second as duplicates across brokers. The order of `via` chooses the primary values. Later brokers fill gaps. Each point gives its survey and primary broker in `provenance.origin` and `provenance.broker`. Flux in nJy and AB magnitude are related by m = 31.4 − 2.5 log₁₀(f / nJy). Magnitude error is 1.0857 times flux error divided by positive flux. Nonpositive flux has unknown magnitude. Converted fields are marked in point provenance.
+
+A Rubin forced point below 5σ supplies a derived upper limit with flux 5 times the reported flux error and the corresponding AB magnitude. The measured forced flux stays available on the point. A detection takes precedence over a coincident forced point. Broker records retain their original values.
+
+Derived records use `<product>@<method>:alertissimo`. Use `@*:alertissimo` to select local products by channel. The nearest-time colour forms are `derive color-magnitude <colour> vs <field>` and `derive color-color <colour> vs <colour>`, optionally followed by `within`. Local classifier syntax is `derive classification using <method>`; execution requires a registered classifier.
 
 ## 6. Agreement between brokers: `confirm` and `match`
 
@@ -190,7 +202,7 @@ with lightcurve via fink where count(points) >= 10
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr from ztf via alerce, fink, lasair
-with classification via alerce, fink, lasair
+fetch classification via alerce, fink, lasair
 confirm by 2 where classification.best.taxon = "supernova"
 ```
 
@@ -250,10 +262,12 @@ ranked by classification@headline:alerce.best.probability desc
 <!-- dsl-check: expect-error "min/max are retired" -->
 ```dsl
 objects ZTF23aaklqou from ztf via fink
-with lightcurve via fink
+fetch lightcurve via fink
 filter min(lightcurve@ztf:fink.points.photometry.g.psf.mag) < 16mag
 ```
 
 ## 10. Versions
 
-Every compiled program records the language version it was written for; the current version is 46. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning. Version 44 added the value quantifiers `any` and `every`, extended the implicit `any` from records to the elements of a record, allowed a count to combine products, added the channel-only qualifier `@*:<channel>`, removed `min` and `max`, and renamed the band parameter from `{filter}` to `{band}`. Programs that use `min`, `max` or `{filter}` are refused with a message giving the new form; Version 46 stores conditions on the steps that use them and represents `latest` as a step. Loading a saved workflow upgrades compatible intent to this representation.
+Every compiled program records the language version it was written for; the current version is 47. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning. Version 44 added the value quantifiers `any` and `every`, extended the implicit `any` from records to the elements of a record, allowed a count to combine products, added the channel-only qualifier `@*:<channel>`, removed `min` and `max`, and renamed the band parameter from `{filter}` to `{band}`. Programs that use `min`, `max` or `{filter}` are refused with a message giving the new form; Version 46 stores conditions on the steps that use them and represents `latest` as a step. Loading a saved workflow upgrades compatible intent to this representation.
+
+Version 47 replaces `with` with `fetch` for broker retrieval and `derive` for local computation. Saved workflows that use the previous derived-product names or operations require recompilation.

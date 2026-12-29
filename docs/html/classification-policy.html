@@ -176,7 +176,7 @@ interpretation from that classifier's vocabulary. Producer names are semantic
 slugs. Native interpretation references require both producer and broker; no survey
 segment or alternative nested-classifier spelling is introduced. The reference form is:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20aaaaaaa from ztf via alerce
-with classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
+fetch classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
 </code></pre></div>
 </div>
 <p>The <code>with classification</code> clause supplies material for its condition.
@@ -226,8 +226,8 @@ at 7, as described below.</p>
 <p>All four Fink/Lasair survey pairs inventory <code>tns</code> as <code>kind: reported</code>. The
 existing native-record interpretation and explicit voice mechanism apply:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20acpwljl from ztf via fink
-with classification via alerce
-with classification via lasair
+fetch classification via alerce
+fetch classification via lasair
 confirm by 2 via alerce, tns:lasair where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
@@ -764,15 +764,15 @@ serialized Portfolio never derives new scientific fields or reruns provider poli
 The presentation reads stored codes and looks up dictionary names solely for
 formatting, e.g. <code>2222 Ia</code> and <code>9220 Asteroid (Alertissimo ext.)</code>.</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects ZTF20aaaaaaa from ztf via alerce
-with classification via alerce
-with classification via fink
-with classification via lasair
+fetch classification via alerce
+fetch classification via fink
+fetch classification via lasair
 confirm by 2 via alerce, fink, lasair where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via alerce
 inside (10, 20, 5arcsec)
-with classification where classification.best.taxon = "snia"
+fetch classification where classification.best.taxon = "snia"
 latest 1
 </code></pre></div>
 </div>
@@ -791,7 +791,7 @@ assertion. Heterogeneous metrics are never compared to select a headline.</p>
 <p>A positive headline equality can supply native narrowing for an ALeRCE/ZTF
 search:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via alerce
-with classification where classification.best.taxon = "supernova"
+fetch classification where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <p>For each classifier in that pair's ordered <code>headline</code> list, the existing policy
@@ -909,7 +909,7 @@ comparison true. It never borrows the headline's labels or precedence. Full
 classification retrieval and the <strong>whole original local condition</strong> remain
 mandatory; an overlapping/unknown code comparison supplies no discovery label.</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via alerce
-with classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
+fetch classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
 latest 10
 </code></pre></div>
 </div>
@@ -1250,14 +1250,14 @@ and broker, such as <code>lc_classifier_bhrf_forced_phot:alerce</code>. The latt
 the metamodel's classifier producer and broker channel; it never selects or
 overrides the candidate survey. For example:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20aaaaaaa from ztf via fink
-with classification via alerce
+fetch classification via alerce
 confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <p>A conditional voice can be named explicitly as well:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20aaaaaaa from ztf via fink
-with classification via alerce
-with classification via antares
+fetch classification via alerce
+fetch classification via antares
 confirm by 2 via alerce, superphot_plus:antares where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>

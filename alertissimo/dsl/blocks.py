@@ -18,7 +18,7 @@ _ANGLE_UNITS = frozenset({"deg", "arcmin", "arcsec"})
 
 @dataclass(frozen=True)
 class BlockRequirement:
-    """One capability-selected ``with PRODUCT via BROKER`` block."""
+    """One capability-selected ``fetch PRODUCT via BROKER`` block."""
 
     product: str
     broker: str
@@ -72,7 +72,7 @@ def render_block_dsl(
     for requirement in requirements:
         product = _identifier(requirement.product, field="product")
         requirement_broker = _identifier(requirement.broker, field="requirement broker")
-        lines.append(f"with {product} via {requirement_broker}")
+        lines.append(f"fetch {product} via {requirement_broker}")
     return "\n".join(lines) + "\n"
 
 

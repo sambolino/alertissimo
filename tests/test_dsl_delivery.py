@@ -54,7 +54,7 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
         assert "where topic requires monitor batch or monitor live" in str(result.lowering_error)
     workflow = result.compilation.workflow
     discovery = workflow.steps[0]
-    assert workflow.dsl_version == 46
+    assert workflow.dsl_version == 47
     assert discovery.native_query.form == ("query" if kind == "native" else "topic")
     assert discovery.native_query.text == text
     assert (discovery.native_query.source.broker, discovery.native_query.source.origin) == (broker, origin)
@@ -176,7 +176,7 @@ def test_native_discovery_feeds_the_same_object_bindings_as_an_explicit_lookup(g
     })
     source = f"objects from ztf via lasair\nwhere native {json.dumps(text)}"
     prior = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    enriched = execute_dsl("with lightcurve via fink", graph=graph, executor=executor, continue_from=prior)
+    enriched = execute_dsl("fetch lightcurve via fink", graph=graph, executor=executor, continue_from=prior)
     receipt, = enriched.staged.execution.steps[0].executions
     assert receipt.execution_provenance.params["native_text"] == text
     assert [(broker, endpoint) for broker, _, endpoint, _ in executor.calls] == [
@@ -284,7 +284,7 @@ def test_native_candidate_requests_reject_unowned_request_parts(graph, broker, t
     ("where native 'x' or summary.position.ra > 5", "top-level and"),
     ("filter native 'x' or summary.position.ra > 5", "top-level and"),
     ('filter not (native "x")', "top-level and"),
-    ('with summary where topic "x"', "only allowed in a search"),
+    ('fetch summary where topic "x"', "only allowed in a search"),
 ])
 def test_provider_source_scope_is_formally_enforced(clauses, message):
     result = validate_dsl(f"objects from ztf via lasair\n{clauses}", continue_from=None)
@@ -321,7 +321,7 @@ def test_topic_delivery_targets_final_result_and_requires_monitor_runner(graph, 
         'notify email to me\n'
         f'export as watchlist-csv to {json.dumps(str(output))}\n'
         'monitor live\n'
-        'with lightcurve\n'
+        'fetch lightcurve\n'
         'filter summary.position.dec < -10'
     )
     result = validate_dsl(source, graph=graph, continue_from=None)

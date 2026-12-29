@@ -313,7 +313,7 @@ def test_block_builder_generates_parser_ready_dsl_without_clause_indentation():
         "objects from lsst, ztf via alerce\n"
         "inside (150.12452, 0.87758, 300arcsec)\n"
         "latest 10\n"
-        "with lightcurve via fink\n"
+        "fetch lightcurve via fink\n"
     )
     assert parse_surface_script(script)
     step = compile_dsl_cone_preview(script)

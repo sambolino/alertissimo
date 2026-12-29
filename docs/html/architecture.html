@@ -149,12 +149,12 @@ uncertainties when assessing an association. Use the field in <code>where</code>
 <code>filter</code>, or <code>order by</code>. For example, <code>order by
 summary@alertissimo:lasair.separation.total</code> selects Lasair's distance
 for display order.</p>
-<p>DSL version 45 attaches <code>where</code> to its search, <code>latest</code>, <code>confirm</code>, or <code>with</code>.
-An independent <code>filter</code> selects from the working set at its authored position.
-Conditions require an explicit product retrieval for non-summary evidence.
-Missing summary fields use existing target-bound summary recipes. Native
-filters use ID-bound provider queries. Date-only bounds cover UTC calendar
-days in a closed interval.</p>
+<p>DSL version 47 uses <code>fetch</code> for broker products and <code>derive</code> for local
+products. <code>where</code> attaches to a search, <code>latest</code>, <code>confirm</code>, or <code>fetch</code>.
+Conditions and derivations acquire missing broker material as target-bound
+evidence steps. Derived-field conditions require their derivation ahead of
+selection. Native filters use ID-bound provider queries and date-only bounds
+cover UTC calendar days in a closed interval.</p>
 <p>DSL version 44 adds value quantifiers and channel-only qualifiers
 (<code>crossmatch@*:fink</code>). Value quantifiers and implicit array comparisons
 lower to count predicates with element scope. Unqualified counts and value
@@ -268,7 +268,7 @@ recipient addresses and require no SMTP connection.</p>
     <span class="nb">print</span><span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">portfolios</span><span class="p">))</span>
 </code></pre></div>
 </div>
-<p>Beta ranking composes <code>with &lt;product&gt; using &lt;method&gt;</code> (registered local derivation
+<p>Beta ranking composes <code>derive &lt;product&gt; using &lt;method&gt;</code> (registered local derivation
 into a separate <code>@alertissimo</code> product) and ordinary <code>order by</code> on one produced
 attribute. <code>ranked by</code> remains in grammar/code as retained, unscoped future custom
 ranking intent, but validation rejects it as outside the beta DSL and NLP generation
@@ -500,20 +500,13 @@ steps also retain their own discarded attempt receipts. A bounded
 Compatible older runs load without a new refusal or implicit version upgrade;
 their completed prefix remains immutable. This is the completed item-4a contract;
 future route admission still needs its own ordering and completeness proof.</p>
-<p><code>with</code> requirements use Portfolio record nouns and admitted abstract families.
-Ontology components and enum values do not become standalone request nouns. The
-<code>measurement</code> record, explicit <code>lightcurve</code> series product, <code>data_product</code> artifact
-and transient display projection remain distinct. Existing <code>GetLightcurveStep</code>
-retrieval remains separate from opt-in local <code>LightcurveStep</code> derivation.
-Version 13 admits <code>with lightcurve using photometry_v1</code> using that existing
-operation. Its registered name is defined once as <code>LIGHTCURVE_DERIVATION_METHOD</code>
-in <code>orchestration/ir/models.py</code>; no method field, registry or new operation is
-introduced. It requires earlier broker lightcurve material, makes no physical
-calls, and produces separate <code>lightcurve@alertissimo:&lt;broker&gt;</code> records with
-<code>--derived_from--&gt;</code> edges carrying the method. Sources and historical views remain
-immutable. Staging and receipt replay derive before downstream Filters; continuation
-retains completed views. Completeness is inherited through those provenance edges
-using existing transient collection proofs, never fabricated persisted fields.</p>
+<p><code>fetch</code> requirements use Portfolio record nouns and admitted abstract families.
+Ontology components retain their parent product. <code>derive lightcurve</code> makes one
+product per object and method, qualified as <code>lightcurve@&lt;method&gt;:alertissimo</code>.
+The default <code>photometry_v1</code> computes features from the composite of scoped
+broker curves. A preceding explicit fetch selects input brokers; otherwise
+lowering adds targeted lightcurve evidence. <code>--derived_from--&gt;</code> edges retain
+input provenance and staged execution and replay evaluate the same pinned window.</p>
 <p>Array selectors now use mapping declarations, including the originating payload
 when known. Missing arrays remain candidates if declared; rate-only products do
 not compete for <code>points</code>. Declaration-dependent ambiguity belongs to orchestration
@@ -536,7 +529,7 @@ eligible lightcurve populations. ALeRCE/LSST retains forced-only measurement epo
 and own-epoch forced values on detections without merging them with the forced
 series product. LSST precovery arrives through alerts after discovery and depends
 on retrieval time; missing magnitude/flux is never an ordinary limit flag.</p>
-<p>An ontology-valid <code>with &lt;product&gt;.&lt;component&gt;</code> records qualified semantic references
+<p>An ontology-valid <code>fetch &lt;product&gt;.&lt;component&gt;</code> records qualified semantic references
 in the Get's <code>required_components</code>. The existing resolver promotes every producing
 call within that product's own recipe, without changing declarations or importing
 another operation's calls. References strengthen matching unexecuted Gets; completed

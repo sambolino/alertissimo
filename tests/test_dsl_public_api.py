@@ -9,7 +9,7 @@ VALID_DSL = """\
 objects from ztf via alerce
 inside (124.87996115142856, -6.0205001, 1arcsec)
 latest 1
-with lightcurve via fink
+fetch lightcurve via fink
 """
 
 
@@ -48,7 +48,7 @@ def test_validate_dsl_returns_syntax_failure_as_data():
 def test_validate_dsl_accepts_object_lookup_as_a_fresh_program():
     validation = api.validate_dsl(
         "object ZTF20aafqubg from ztf via antares\n"
-        "with lightcurve via antares\n"
+        "fetch lightcurve via antares\n"
     )
 
     assert validation.is_valid

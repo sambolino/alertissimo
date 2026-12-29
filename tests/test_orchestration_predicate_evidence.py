@@ -276,10 +276,10 @@ def test_fresh_and_continuation_select_the_same_assertion_without_losing_measure
     base = f"objects {','.join(WorkflowExecutor.ids)} from ztf via alerce\n"
     scoped = ('classification@snn:fink.contest.SNIa.nonIa.probability >= 0.8 and classification@snn:fink.contest.supernova.all.probability >= 0.8 '
               'and summary.detection_count >= 1')
-    fresh = execute_dsl(base + "with classification via fink where " + scoped + "\n",
+    fresh = execute_dsl(base + "fetch classification via fink where " + scoped + "\n",
                         graph=graph, executor=WorkflowExecutor(), continue_from=None)
     executor = WorkflowExecutor()
-    first = execute_dsl(base + "with classification via fink\n",
+    first = execute_dsl(base + "fetch classification via fink\n",
                         graph=graph, executor=executor, continue_from=None)
     old_calls, snapshot = list(executor.calls), first.to_dict()
     second = execute_dsl(

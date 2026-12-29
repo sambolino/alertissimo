@@ -242,12 +242,13 @@ class RequirementClause(SurfaceModel):
     provider can satisfy both in one call is a planner concern.
     """
 
-    kind: Literal["with"] = "with"
+    kind: Literal["fetch", "derive"] = "fetch"
     product: str
     source: str | None = None
     via: str | None = None
     brokers: tuple[str, ...] = ()
     method: str | None = None
+    window: WithinClause | None = None
     predicates: tuple[str, ...] = ()
     provider_selection: ProviderSelection | None = None
 
@@ -256,7 +257,16 @@ class RequirementClause(SurfaceModel):
         data = handler(self)
         if self.provider_selection is None:
             data.pop("provider_selection", None)
+        if self.window is None:
+            data.pop("window", None)
         return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def load_older_requirement(cls, value):
+        if isinstance(value, dict) and value.get("kind") == "with":
+            return {**value, "kind": "derive" if value.get("method") else "fetch"}
+        return value
 
     @field_validator("brokers")
     @classmethod
@@ -267,11 +277,11 @@ class RequirementClause(SurfaceModel):
     def validate_broker_list(self) -> "RequirementClause":
         if self.brokers:
             if self.via is not None:
-                raise ValueError("with must use either one via broker or a broker list")
+                raise ValueError("fetch must use either one via broker or a broker list")
             if len(self.brokers) < 2 or any(not broker.strip() for broker in self.brokers):
-                raise ValueError("with broker list requires at least two non-empty brokers")
+                raise ValueError("fetch broker list requires at least two non-empty brokers")
             if len({broker.lower() for broker in self.brokers}) != len(self.brokers):
-                raise ValueError("with brokers must be unique")
+                raise ValueError("fetch brokers must be unique")
         return self
 
     def broker_requirements(self) -> tuple["RequirementClause", ...]:
@@ -286,7 +296,7 @@ class RequirementClause(SurfaceModel):
     def require_product(cls, value: str) -> str:
         value = value.strip()
         if not value:
-            raise ValueError("with requires a semantic product")
+            raise ValueError("fetch requires a semantic product")
         return value
 
     @field_validator("predicates")
@@ -295,7 +305,7 @@ class RequirementClause(SurfaceModel):
         cls, value: tuple[str, ...]
     ) -> tuple[str, ...]:
         return tuple(
-            _predicate_text(item, context="with predicate") for item in value
+            _predicate_text(item, context="fetch predicate") for item in value
         )
 
 
@@ -355,7 +365,7 @@ class OrderByClause(SurfaceModel):
 
 RANKED_BY_BETA_MESSAGE = (
     "ranked by is not part of the beta DSL; derive with "
-    "`with <product> using <method>`, then sort with `order by <attribute path>`"
+    "`derive <product> using <method>`, then sort with `order by <attribute path>`"
 )
 
 
@@ -442,7 +452,7 @@ class SurfaceScript(SurfaceModel):
             if isinstance(clause, RequirementClause) and clause.brokers:
                 outside = set(clause.brokers).difference(self.candidates.effective_brokers)
                 if outside:
-                    raise ValueError(f"with broker list must name candidate brokers; outside the candidate set: {', '.join(sorted(outside))}")
+                    raise ValueError(f"fetch broker list must name candidate brokers; outside the candidate set: {', '.join(sorted(outside))}")
             if isinstance(clause, ConfirmClause) and not clause.brokers:
                 brokers = self.candidates.effective_brokers
                 if len(brokers) < 2:

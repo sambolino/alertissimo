@@ -1069,7 +1069,7 @@ unknown; they never acquire survey-band fallback or vacuous truth.</p>
 <p>Version 22 preserves literal band spelling: <code>photometry.W1.psf.mag</code> and
 <code>photometry.G.mag</code> address the native fields. Explicit restrictions remain useful
 when deliberately selecting several bands:</p>
-<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>with crossmatch from allwise via antares
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>fetch crossmatch from allwise via antares
 filter for every {band} in [W1, W2]: (
     crossmatch@allwise:antares.photometry.{band}.psf.mag exists
 )
@@ -2768,7 +2768,7 @@ or <a href="https://github.com/maayane/catsHTM">upstream repository</a>. The app
 <code>sdss_offset</code> qualifier is gated on that confirmation; no interpretation is guessed.</p>
 <p>An existing catalogue-scoped example:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20aafqubg from ztf via antares
-with crossmatch from gaia_dr3 via antares
+fetch crossmatch from gaia_dr3 via antares
 filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability &gt;= 0.99
 </code></pre></div>
 </div>

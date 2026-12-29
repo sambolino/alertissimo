@@ -22,10 +22,10 @@ LASAIR_SUMMARY_PARAMS = {
 }
 FIRST_PASS = f"""objects from ztf via lasair
 inside ({RA}, {DEC}, {RADIUS_ARCSEC}arcsec)
-with lightcurve via fink
+fetch lightcurve via fink
 """
 SECOND_PASS = """filter any lightcurve@ztf:fink.points.quality.real_bogus >= 0.8
-with lightcurve via lasair
+fetch lightcurve via lasair
 """
 
 
@@ -113,7 +113,7 @@ def test_explicit_continuation_uses_its_parent_after_another_investigation(monke
     executor = _executor()
     first = execute_dsl(FIRST_PASS, executor=executor, continue_from=None)
     other = execute_dsl(
-        FIRST_PASS.replace("with lightcurve via fink\n", ""),
+        FIRST_PASS.replace("fetch lightcurve via fink\n", ""),
         executor=executor, continue_from=None,
     )
     snapshots = (first.to_dict(), other.to_dict())

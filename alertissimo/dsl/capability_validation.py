@@ -537,10 +537,10 @@ def _requirement_checks(
             evidence=_endpoint_evidence(endpoints),
         ),)
 
-    if noun == "lightcurve" and clause.method == LIGHTCURVE_DERIVATION_METHOD:
+    if clause.kind == "derive" and noun in {"lightcurve", "color_magnitude", "color_color"}:
         return (SurfaceCapabilityCheck(subject="requirement", status=SurfaceCapabilityStatus.SUPPORTED,
-            reason=f"{LIGHTCURVE_DERIVATION_METHOD} derives from earlier broker lightcurve material without provider calls",
-            clause_index=clause_index, semantic_noun="lightcurve", producer="alertissimo"),)
+            reason="local derivation consumes its broker lightcurve evidence",
+            clause_index=clause_index, semantic_noun=noun, channel="alertissimo"),)
     if clause.method is not None:
         return tuple(
             SurfaceCapabilityCheck(

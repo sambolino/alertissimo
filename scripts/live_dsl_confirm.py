@@ -79,7 +79,7 @@ def build_dsl(*, ra: float, dec: float, radius_arcsec: float, quorum: int) -> st
         f"inside ({ra}, {dec}, {radius_arcsec}arcsec)\n"
         "latest 1\n"
         f"confirm by {quorum} via {brokers}\n"
-        "with lightcurve via fink\n"
+        "fetch lightcurve via fink\n"
     )
 
 

@@ -86,7 +86,7 @@
 <p><strong>Native queries</strong> pass a broker's own query text through unchanged. Lasair takes SQL conditions over its tables; ANTARES takes an Elasticsearch query. Alertissimo doesn't interpret the text. It chooses the returned columns (it needs each object's ID and position to look the object up afterwards), pages through the answer and applies the row limit. The receipt keeps the text exactly as written, and the citation names the route that answered.</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
 <span class="k">where</span><span class="w"> </span><span class="n">native</span><span class="w"> </span><span class="s2">"objects.nDiaSources &gt;= 3 and objects.lastDiaSourceMjdTai &gt; 61390"</span>
-<span class="k">with</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
 <span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
 </code></pre></div>
 </div>
@@ -103,8 +103,8 @@
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
 <span class="k">where</span><span class="w"> </span><span class="n">topic</span><span class="w"> </span><span class="s2">"lasair_1234_fast_risers"</span>
 <span class="n">monitor</span><span class="w"> </span><span class="n">live</span>
-<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
-<span class="k">with</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
 <span class="n">notify</span><span class="w"> </span><span class="n">email</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="n">me</span>
 </code></pre></div>
 </div>
@@ -117,7 +117,7 @@
 <li><code>monitor live</code> reads a topic as messages arrive and reports each matching object once. It requires <code>where topic</code>.</li>
 </ul>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
-<span class="k">with</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">anomaly_detection</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@anomaly_detection:fink</span>.<span class="n">assessment.anomaly.flag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">anomaly_detection</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@anomaly_detection:fink</span>.<span class="n">assessment.anomaly.flag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 <span class="n">monitor</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="m">1d</span>
 <span class="n">export</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">jsonl</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="s2">"fink-anomalies.jsonl"</span>
 </code></pre></div>

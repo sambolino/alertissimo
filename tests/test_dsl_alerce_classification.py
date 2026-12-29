@@ -78,7 +78,7 @@ def test_assessment_taxon_quantifier_can_match_a_lower_ranked_output(monkeypatch
          "probability": probability, "ranking": rank}
         for label, probability, rank in [("AGN", 0.7, 1), ("SNIa", 0.3, 2)]
     ])
-    source = 'object ZTF21abfmbix from ztf via alerce\nwith classification via alerce\n'
+    source = 'object ZTF21abfmbix from ztf via alerce\nfetch classification via alerce\n'
     first = execute_dsl(source, executor=RegistryEndpointExecutor(), continue_from=None)
     before, calls_before = first.to_dict(), list(calls)
     expression = ('filter for any {output}: (classification.assessment.{output}.taxon = "supernova" '
@@ -103,7 +103,7 @@ def test_public_lookup_classification_selects_locally_without_unsupported_keywor
     monkeypatch, origin, oid, classifier,
 ):
     calls, rows = recorded_client(monkeypatch, origin)
-    source = f"objects {oid} from {origin} via alerce\nwith classification"
+    source = f"objects {oid} from {origin} via alerce\nfetch classification"
     if classifier is not None:
         source += f" from {classifier}"
     source += " via alerce\n"
@@ -156,7 +156,7 @@ def test_explicit_continuation_replays_lookup_and_retains_selected_classifier(mo
     calls, _ = recorded_client(monkeypatch, "ztf")
     first = execute_dsl("objects ZTF21abfmbix from ztf via alerce", continue_from=None)
     before = first.to_dict()
-    fragment = "with classification from lc_classifier via alerce"
+    fragment = "fetch classification from lc_classifier via alerce"
     assert validate_dsl(fragment, continue_from=first).is_runnable
     second = execute_dsl(fragment, continue_from=first)
     assert [name for name, *_ in calls] == [
@@ -184,7 +184,7 @@ def test_public_validation_rejects_deterministic_planning_defects_before_transpo
             original, calls=(replace(original.calls[0], params=()), *original.calls[1:]),
         )
     graph = replace(graph, recipe_capabilities=tuple(recipes))
-    source = "objects ZTF21abfmbix from ztf via alerce\nwith classification via alerce"
+    source = "objects ZTF21abfmbix from ztf via alerce\nfetch classification via alerce"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid
     assert not validation.is_runnable
@@ -215,7 +215,7 @@ def test_selected_lc_summary_beats_conflicting_versions_without_deleting_alterna
     ]
     recorded_client(monkeypatch, "ztf", probability_rows=rows)
     result = execute_dsl(
-        "objects ZTF20aaelulu from ztf via alerce\nwith classification via alerce",
+        "objects ZTF20aaelulu from ztf via alerce\nfetch classification via alerce",
         continue_from=None,
     )
     portfolio, = result.portfolios
@@ -249,7 +249,7 @@ def test_empty_unknown_and_conflicting_lc_outputs_do_not_become_the_same_fallbac
 ):
     recorded_client(monkeypatch, "ztf", selected_overrides={"lc_classifier": lc_rows}, probability_rows=[])
     result = execute_dsl(
-        "objects ZTF20aaelulu from ztf via alerce\nwith classification via alerce",
+        "objects ZTF20aaelulu from ztf via alerce\nfetch classification via alerce",
         continue_from=None,
     )
     portfolio, = result.portfolios
@@ -266,6 +266,6 @@ def test_selected_summary_failure_is_not_successful_partial_evidence(monkeypatch
     recorded_client(monkeypatch, "ztf", fail_selected=method)
     with pytest.raises(WorkflowExecutionError, match="selected summary unavailable"):
         execute_dsl(
-            "objects ZTF20aaelulu from ztf via alerce\nwith classification via alerce",
+            "objects ZTF20aaelulu from ztf via alerce\nfetch classification via alerce",
             continue_from=None,
         )

@@ -247,7 +247,7 @@ def test_alerce_object_product_explicitly_requests_the_newest_detection(graph, m
             return None if archive_missing else [np.array([[9.0, np.nan]]), np.array([[2.0]]), np.array([[-3.0]])]
 
     monkeypatch.setitem(sys.modules, "alerce.core", SimpleNamespace(Alerce=Client))
-    program = f"object {oid} from {origin} via alerce\nwith data_product"
+    program = f"object {oid} from {origin} via alerce\nfetch data_product"
     if archive_missing:
         with pytest.raises(WorkflowExecutionError, match="source 304 has no complete archive stamp triplet"):
             execute_dsl(program, graph=graph, continue_from=None)
@@ -284,7 +284,7 @@ def test_fink_rubin_object_product_binds_latest_diasource_and_keeps_native_recei
         return TransportResult(payload)
 
     monkeypatch.setattr(RestTransport, "execute", execute)
-    source = f"object {oid} from lsst via fink\nwith data_product"
+    source = f"object {oid} from lsst via fink\nfetch data_product"
     if foreign:
         with pytest.raises(WorkflowExecutionError, match="cutout source history contains a different object"):
             execute_dsl(source, graph=graph, continue_from=None)
@@ -347,7 +347,7 @@ def test_lasair_verifies_only_the_latest_sources_links_and_keeps_role_failures(
 
     monkeypatch.setattr(RestTransport, "execute", api)
     monkeypatch.setattr(transports, "build_opener", lambda *_: SimpleNamespace(open=image))
-    program = f"object {oid} from {origin} via lasair\nwith data_product"
+    program = f"object {oid} from {origin} via lasair\nfetch data_product"
     if all_dead:
         with pytest.raises(WorkflowExecutionError, match="science=empty_response, template=HTTP 410"):
             execute_dsl(program, graph=graph, continue_from=None)
@@ -412,7 +412,7 @@ def test_antares_thumbnails_have_latest_local_alert_ownership(graph, monkeypatch
 
     monkeypatch.setattr(antares, "urlopen", thumbnails)
     monkeypatch.setattr(transports, "build_opener", lambda *_: SimpleNamespace(open=image))
-    result = execute_dsl(f"object {oid} from {origin} via antares\nwith data_product",
+    result = execute_dsl(f"object {oid} from {origin} via antares\nfetch data_product",
                          graph=graph, continue_from=None)
     records = _image_products(result.portfolios, origin, "antares")
     assert set(records) == set(roles)

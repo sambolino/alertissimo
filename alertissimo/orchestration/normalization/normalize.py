@@ -247,7 +247,12 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
             continue
         population = {identity for identity in candidates if identity[0] == origin}
         sample = [oid for _, oid in sorted(missing)[:10]]
-        stage = "Filter" if step.op == "get_summary" else "initial Filter"
+        if run is not None and run.workflow.steps[step.evidence_for].op in {
+            "lightcurve", "color_magnitude", "color_color", "classify",
+        }:
+            stage = "derive"
+        else:
+            stage = "Filter" if step.op == "get_summary" else "initial Filter"
         message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for {stage} "
                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
         if step.op == "get_summary" or step.evidence_for < step_run.step_index:
@@ -1427,12 +1432,18 @@ def normalize_workflow_execution(
                 step, source, step_index=step_run.step_index, counterparts=own,
             ))
             continue
-        if isinstance(step, DeriveLightcurveStep):
-            from alertissimo.orchestration.derivation import derive_step_portfolios
+        if isinstance(step, DeriveStep):
+            from alertissimo.orchestration.derivation.derive import derivation_broker_order, derive_step_portfolios
             source = normalized_steps[step_run.material_input_from.step_index]
-            normalized_steps.append(derive_step_portfolios(step, source, step_index=step_run.step_index))
+            derived = derive_step_portfolios(
+                step, source, step_index=step_run.step_index, reference_time=step_run.time_reference,
+                broker_order=derivation_broker_order(result.run.workflow, step_run.step_index),
+            )
+            normalized_steps.append(apply_deferred_search_selection(
+                result.run.workflow, derived, dict(enumerate(normalized_steps)), result.run.steps,
+            ))
             continue
-        if isinstance(step, (DeriveStep, MatchStep)):
+        if isinstance(step, MatchStep):
             normalized_steps.append(
                 normalize_step_execution(
                     step_result,

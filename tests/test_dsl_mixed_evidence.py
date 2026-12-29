@@ -41,9 +41,9 @@ def identities(portfolios):
 
 def program(condition, *, latest=None, requirement_first=True, inline=False, broker="alerce", time=""):
     selection = "" if latest is None else f"latest {latest}\n"
-    requirement = "with classification via fink\n"
+    requirement = "fetch classification via fink\n"
     if inline:
-        clauses = f"with classification via fink where {condition}\n"
+        clauses = f"fetch classification via fink where {condition}\n"
     else:
         clause = "where" if requirement_first else "filter"
         clauses = requirement + f"{clause} {condition}\n"
@@ -141,7 +141,7 @@ def test_initial_condition_matches_explicit_retrieval_and_continuation_filter(gr
     executor = Executor()
     base = execute_dsl(CONE, graph=graph, executor=executor, continue_from=None)
     snapshot = base.to_dict()
-    continued = execute_dsl(f"with classification via fink\nfilter {condition}\n",
+    continued = execute_dsl(f"fetch classification via fink\nfilter {condition}\n",
                             graph=graph, executor=executor, continue_from=base)
     assert identities(fresh.portfolios) == identities(continued.portfolios) == [IDS[1], IDS[2]]
     assert [name for _, name, _ in executor.calls] == ["query_objects", "objects"]
@@ -165,10 +165,10 @@ def test_whole_or_runs_before_latest_and_continuation_never_refills_it(graph):
     assert identities(first.portfolios) == [IDS[1]]
     assert first.workflow.steps[-1].op == "latest"
     snapshot = first.to_dict()
-    second = execute_dsl("with lightcurve via fink\n", graph=graph, executor=executor, continue_from=first)
+    second = execute_dsl("fetch lightcurve via fink\n", graph=graph, executor=executor, continue_from=first)
     assert executor.calls[-1][2] == {"objectId": IDS[1]}
     previous_calls = deepcopy(executor.calls)
-    third = execute_dsl(f"filter {SUMMARY} <= 2\nwith lightcurve via fink\n",
+    third = execute_dsl(f"filter {SUMMARY} <= 2\nfetch lightcurve via fink\n",
                         graph=graph, executor=executor, continue_from=second)
     assert third.portfolios == ()  # C was initially eligible; do not refill B.
     assert executor.calls == previous_calls
@@ -259,7 +259,7 @@ def test_unqualified_classification_channels_stay_deferred(graph):
 def test_explicit_classification_and_measurement_supply_mixed_evidence_before_latest(graph):
     condition = f'{IA_PROB} >= 0.8 and measurement@ztf:fink.quality.real_bogus >= 0.9'
     source = program(condition, latest=1, requirement_first=False).replace(
-        "filter ", "with measurement via fink\nfilter ", 1,
+        "filter ", "fetch measurement via fink\nfilter ", 1,
     )
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error

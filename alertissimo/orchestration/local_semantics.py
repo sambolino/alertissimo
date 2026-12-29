@@ -68,6 +68,7 @@ def _apply_derivation(
         step,
         source,
         step_index=step_index,
+        reference_time=step_run.time_reference,
     )
 
 
@@ -208,7 +209,7 @@ def finalize_local_semantics(
             )
             continue
 
-        if isinstance(step, DeriveLightcurveStep) and steps[step_index].materialized_portfolios is not None:
+        if isinstance(step, DeriveStep) and steps[step_index].materialized_portfolios is not None:
             run = _mark_succeeded(run, step_index)
             continue
 

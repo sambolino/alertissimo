@@ -69,7 +69,7 @@ def _portfolio(portfolio_id: str, records: list[tuple[str, str, dict]]) -> Portf
 def test_real_alerce_lsst_search_predicate_is_fully_pushable():
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
     compilation = lower_surface(surface, graph=build_capability_graph())
@@ -108,7 +108,7 @@ def test_real_alerce_lsst_search_predicate_is_fully_pushable():
 def test_general_qualified_where_reaches_same_alerce_physical_constraints():
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where classification@lc_classifier.best.class = "SN" and '
+        'fetch classification from lc_classifier where classification@lc_classifier.best.class = "SN" and '
         "classification@lc_classifier.best.probability >= 0.8\n"
     )
     compilation = lower_surface(surface, graph=build_capability_graph())
@@ -208,7 +208,7 @@ def test_endpoint_without_request_semantics_leaves_whole_predicate_residual():
 def test_alerce_unsupported_probability_direction_remains_residual():
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability < 0.8\n"
     )
     workflow = lower_surface(surface, graph=build_capability_graph()).workflow
@@ -343,7 +343,7 @@ def test_lowering_resolves_codes_without_changing_surface_words():
     from alertissimo.dsl.predicate_lowering import lower_expression_predicate, PredicateLoweringError
     import pytest
     text = 'classification.best.taxon = "  SuPeRnOvA  "'
-    surface = parse_surface_script('objects ZTF20aaaaaaa from ztf via alerce\nwith classification where ' + text)
+    surface = parse_surface_script('objects ZTF20aaaaaaa from ztf via alerce\nfetch classification where ' + text)
     before = surface.model_dump(mode="json")
     compiled = lower_surface(surface)
     assert surface.model_dump(mode="json") == before

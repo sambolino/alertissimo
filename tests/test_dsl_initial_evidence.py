@@ -105,7 +105,7 @@ def test_initial_missing_material_is_retrieved_then_the_whole_condition_selects(
 
 
 def test_native_class_narrows_but_count_stays_local(graph):
-    source = ('objects from ztf via alerce\nwith classification from lc_classifier\nwith measurement\n'
+    source = ('objects from ztf via alerce\nfetch classification from lc_classifier\nfetch measurement\n'
               'filter classification@lc_classifier:alerce.best.class = "SNII" and ' + COUNT)
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -174,7 +174,7 @@ def test_boolean_branches_are_verified_whole_and_outages_never_become_positive_n
     assert ids(negated) == [IDS[1]]
 
 
-@pytest.mark.parametrize("requirement", ["with measurement", "with measurement.photometry"])
+@pytest.mark.parametrize("requirement", ["fetch measurement", "fetch measurement.photometry"])
 def test_explicit_retrieval_wins_without_duplicate_calls_and_stays_strict(graph, requirement):
     source = f"object {IDS[0]} from ztf via alerce\n{requirement}\nwhere {MAG}"
     validation = validate_dsl(source, graph=graph, continue_from=None)
@@ -235,7 +235,7 @@ def test_evidence_index_cannot_skip_a_condition_and_only_gets_accept_it():
 def test_evidence_version_and_unset_serialization(monkeypatch):
     from alertissimo.orchestration.ir import models
     workflow = evidence_workflow()
-    assert workflow.dsl_version == 46
+    assert workflow.dsl_version == 47
     assert "evidence_for" not in RetrieveMeasurementStep().model_dump()
     raw = v45_snapshot(workflow, 3)
     with pytest.raises(ValidationError, match="initial evidence requires dsl_version 4"):

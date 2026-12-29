@@ -389,7 +389,7 @@ def test_retired_query_offset_cannot_be_compiled_as_a_fresh_filter_or_order():
     from alertissimo.api import validate_dsl
     for clause in ('filter crossmatch@ned:antares.separation.from_search_center < 1',
                    'order by crossmatch@ned:antares.separation.from_search_center'):
-        source = 'objects 701511966295265 from lsst via antares\nwith crossmatch from ned via antares\n' + clause
+        source = 'objects 701511966295265 from lsst via antares\nfetch crossmatch from ned via antares\n' + clause
         assert not validate_dsl(source, continue_from=None).is_valid
 
 

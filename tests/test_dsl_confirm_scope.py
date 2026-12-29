@@ -22,7 +22,7 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError
 IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
 LOOKUP = f"objects {', '.join(IDS)} from ztf via alerce\n"
 CONDITION = 'classification.best.class = "SN"'
-SCOPED = ('with classification via fink where classification@fink:fink.best.class = "SN" '
+SCOPED = ('fetch classification via fink where classification@fink:fink.best.class = "SN" '
           'and classification@snn:fink.contest.supernova.all.probability >= 0.8\n')
 QUALIFIED = ('classification@fink:fink.best.class = "SN" '
              'and classification@snn:fink.contest.supernova.all.probability >= 0.8')
@@ -81,11 +81,11 @@ class Executor:
 
 @pytest.mark.parametrize("gap", [
     "", "\n    \n",
-    "with lightcurve via fink\n", "with classification via fink\n",
-    "with classification via fink\nwith lightcurve via fink\n",
+    "fetch lightcurve via fink\n", "fetch classification via fink\n",
+    "fetch classification via fink\nfetch lightcurve via fink\n",
 ])
 def test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers(graph, gap):
-    source = LOOKUP + "with classification via fink\n" + gap + f"confirm by 2 via fink, lasair where {CONDITION}\n"
+    source = LOOKUP + "fetch classification via fink\n" + gap + f"confirm by 2 via fink, lasair where {CONDITION}\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     executor = Executor()
@@ -103,7 +103,7 @@ def test_general_proposition_survives_layout_and_material_and_counts_distinct_br
 
 
 def test_view_ordering_preserves_confirmation_intent_and_execution(graph):
-    source = (LOOKUP + "with classification via fink\norder by summary.detection_count desc\n"
+    source = (LOOKUP + "fetch classification via fink\norder by summary.detection_count desc\n"
               + f"confirm by 2 via fink, lasair where {CONDITION}\n")
     intent = lower_surface(parse_surface_script(source), graph=graph)
     assert intent.workflow.steps[-1].condition == lower_expression_predicate(CONDITION, frozenset({"classification"}))
@@ -119,7 +119,7 @@ def test_view_ordering_preserves_confirmation_intent_and_execution(graph):
 
 @pytest.mark.parametrize("quorum,expected", [(1, [IDS[1], IDS[2]]), (2, [])])
 def test_missing_class_stays_unknown_under_negation_in_attached_proposition(graph, quorum, expected):
-    source = LOOKUP + f'with classification via fink\nwith lightcurve via fink\nconfirm by {quorum} via fink, lasair where not ({CONDITION})\n'
+    source = LOOKUP + f'fetch classification via fink\nfetch lightcurve via fink\nconfirm by {quorum} via fink, lasair where not ({CONDITION})\n'
     result = execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
     assert identities(result.portfolios) == expected
 
@@ -155,7 +155,7 @@ def scientific_records(portfolios):
 
 
 def test_scoped_proposition_has_same_qualifiers_in_fresh_and_continuation_execution(graph):
-    tail = SCOPED + f"with lightcurve via fink\nconfirm by 1 via fink where {QUALIFIED}\n"
+    tail = SCOPED + f"fetch lightcurve via fink\nconfirm by 1 via fink where {QUALIFIED}\n"
     fresh = execute_dsl(LOOKUP + tail, graph=graph, executor=Executor(), continue_from=None)
     executor = Executor()
     first = execute_dsl(LOOKUP, graph=graph, executor=executor, continue_from=None)
@@ -175,8 +175,8 @@ def test_scoped_proposition_has_same_qualifiers_in_fresh_and_continuation_execut
 
 
 def test_equivalent_qualified_general_and_scoped_conditions_bind_same_proposition(graph):
-    general = LOOKUP + f"with classification via fink\nwith lightcurve via fink\nconfirm by 1 via fink where {QUALIFIED}\n"
-    scoped = LOOKUP + SCOPED + f"with lightcurve via fink\nconfirm by 1 via fink where {QUALIFIED}\n"
+    general = LOOKUP + f"fetch classification via fink\nfetch lightcurve via fink\nconfirm by 1 via fink where {QUALIFIED}\n"
+    scoped = LOOKUP + SCOPED + f"fetch lightcurve via fink\nconfirm by 1 via fink where {QUALIFIED}\n"
     results = [execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
                for source in (general, scoped)]
     assert results[0].workflow.steps[-1].condition == results[1].workflow.steps[-1].condition
@@ -184,7 +184,7 @@ def test_equivalent_qualified_general_and_scoped_conditions_bind_same_propositio
 
 
 def test_earlier_conditions_do_not_supply_a_bare_confirmation_proposition(graph):
-    source = LOOKUP + SCOPED + 'with classification via fink where best.class = "other"\nconfirm by 1 via fink\n'
+    source = LOOKUP + SCOPED + 'fetch classification via fink where best.class = "other"\nconfirm by 1 via fink\n'
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     assert validation.compilation.workflow.steps[-1].condition is None
@@ -214,7 +214,7 @@ def test_duplicate_confirm_where_fails_without_changing_or_reexecuting_continuat
 
 
 def test_required_confirmation_failure_does_not_turn_into_abstention(graph):
-    source = LOOKUP + f"with classification via fink\nwith lightcurve via fink\nconfirm by 1 via fink, lasair where {CONDITION}\n"
+    source = LOOKUP + f"fetch classification via fink\nfetch lightcurve via fink\nconfirm by 1 via fink, lasair where {CONDITION}\n"
     with pytest.raises(WorkflowExecutionError, match="lasair evidence unavailable"):
         execute_dsl(source, graph=graph, executor=Executor(fail="lasair"), continue_from=None)
 
@@ -232,7 +232,7 @@ def test_explicit_selection_match_and_prior_confirmation_end_attachment_scope(bo
 
 
 def test_qualified_scoped_channel_is_not_erased_to_borrow_another_brokers_vote(graph):
-    source = LOOKUP + 'with classification from sherlock via lasair\nconfirm by 1 via fink where classification@sherlock:lasair.best.class = "SN"\n'
+    source = LOOKUP + 'fetch classification from sherlock via lasair\nconfirm by 1 via fink where classification@sherlock:lasair.best.class = "SN"\n'
     executor = Executor()
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     with pytest.raises(SurfaceLoweringError):
@@ -242,7 +242,7 @@ def test_qualified_scoped_channel_is_not_erased_to_borrow_another_brokers_vote(g
 
 def test_scoped_broker_list_retains_its_canonical_or_instead_of_inventing_a_quorum(graph):
     source = LOOKUP.replace("via alerce", "via alerce, fink, lasair") + (
-        'with classification via fink, lasair where best.class = "SN"\nconfirm by 1 via fink, lasair\n')
+        'fetch classification via fink, lasair where best.class = "SN"\nconfirm by 1 via fink, lasair\n')
     workflow = lower_surface(parse_surface_script(source)).workflow
     scoped_filter, confirm = workflow.steps[-2:]
     assert confirm.condition is None
@@ -252,7 +252,7 @@ def test_scoped_broker_list_retains_its_canonical_or_instead_of_inventing_a_quor
 
 
 def test_bare_confirmation_remains_existence_even_after_plain_material(graph):
-    source = LOOKUP + "with lightcurve via fink\nconfirm by 2 via fink, lasair\n"
+    source = LOOKUP + "fetch lightcurve via fink\nconfirm by 2 via fink, lasair\n"
     result = execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
     assert result.workflow.steps[-1].condition is None
     assert identities(result.portfolios) == list(IDS)

@@ -2,7 +2,7 @@
 //
 // This file is the hand-authored formal syntax of the user-facing language.
 // It is intentionally not generated from orchestration Step classes.
-// WHERE/FILTER and WITH-scoped predicate slots are parsed by the independent
+// WHERE/FILTER and FETCH-scoped predicate slots are parsed by the independent
 // hand-authored expression grammar in expression.lark. ORDER, RANKED, and
 // MATCH ON remain separate semantic slots because they are not ordinary boolean
 // predicates in v0.1.
@@ -13,8 +13,8 @@
 // "match on position inside 1arcsec".
 //
 // Layout rule: indentation is cosmetic everywhere in the DSL. Predicate grouping
-// is always explicit in expression syntax. A WITH-scoped predicate is written
-// inline as "with <requirement> where <expression>"; multiple conditions must use
+// is always explicit in expression syntax. A FETCH-scoped predicate is written
+// inline as "fetch <requirement> where <expression>"; multiple conditions must use
 // explicit AND/OR rather than indentation or line breaks.
 
 start: script
@@ -29,7 +29,8 @@ candidate_line: candidate_statement where_clause?
 fragment: _NL* continuation_clause (_NL continuation_clause)* _NL*
 
 ?continuation_clause: filter_clause
-                    | with_clause
+                    | fetch_clause
+       | derive_clause
                     | confirm_clause
                     | match_clause
                     | order_clause
@@ -60,7 +61,8 @@ broker_list: NAME ("," NAME)*
 candidate_via: "via"i broker_list
 
 ?clause: simple_clause
-       | with_clause
+       | fetch_clause
+       | derive_clause
 
 ?simple_clause: search_constraint
               | latest_clause
@@ -91,9 +93,9 @@ confirm_clause: "confirm"i "by"i INT ("via"i voice_list)? scoped_where?
 voice_list: voice ("," voice)*
 voice: NAME (":" NAME)?
 
-// WITH predicates are inline and explicit. There is no indentation-based scope
+// FETCH predicates are inline and explicit. There is no indentation-based scope
 // and no implicit conjunction between physical lines.
-with_clause: "with"i requirement retrieval_where?
+fetch_clause: "fetch"i requirement retrieval_where?
 retrieval_where: "where"i initial_predicate_text
 scoped_where: "where"i predicate_text
 
@@ -104,7 +106,8 @@ initial_predicate_text: (PREDICATE_CHUNK | predicate_group)+
 predicate_group: "(" (PREDICATE_CHUNK | predicate_group | _NL)* ")"
 PREDICATE_CHUNK: /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^#()'"\r\n])+/
 
-requirement: PRODUCT from_clause? requirement_via? using_clause?
+requirement: PRODUCT from_clause? requirement_via?
+derive_clause: "derive"i PRODUCT using_clause? within_clause?
 // The surface model currently admits broker lists for classification only.
 // Candidate lists name all origin/broker pairs; match qualifiers stay singular.
 requirement_via: "via"i broker_list
@@ -130,7 +133,7 @@ duration: DURATION
 
 // End the product at a qualifier even when its argument is malformed or absent.
 // Otherwise "classification via ,fink" becomes an opaque product name.
-PRODUCT.2: /[^:#\n]+?(?=\s+(?i:from|via|using|where)(?=\s|,|#|$)|\s*(?:#|\n|$))/
+PRODUCT.2: /[^:#\n]+?(?=\s+(?i:from|via|using|where|within|first|last)(?=\s|,|#|$)|\s*(?:#|\n|$))/
 TEXT: /[^#\n]+/
 WINDOW_BOUND: /\d{4}-\d{2}-\d{2} \d{2}:\d{2}[^\s,\[\]#"]*|[^\s,\[\]#"]+/
 DURATION.1: /[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:s|min|h|d|w)/i

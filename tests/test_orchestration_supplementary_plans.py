@@ -42,8 +42,8 @@ ALERCE_SEARCH_FIXTURE = (
 OBJECT_ID = "170587117485817955"
 CLASSIFIER = "stamp_classifier_rubin_beta_20260421"
 DSL = f"""objects from lsst via alerce
-    with classification from {CLASSIFIER} where best.class = "SN" and best.probability >= 0.5
-    with lightcurve via fink
+    fetch classification from {CLASSIFIER} where best.class = "SN" and best.probability >= 0.5
+    fetch lightcurve via fink
 """
 
 

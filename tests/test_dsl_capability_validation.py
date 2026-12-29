@@ -142,7 +142,7 @@ def _validate(script: str):
 
 def test_requirement_inherits_default_broker_and_matches_qualified_record():
     report = _validate(
-        "objects from ztf via antares\nwith crossmatch from gaia_dr3\n"
+        "objects from ztf via antares\nfetch crossmatch from gaia_dr3\n"
     )
 
     requirement = next(
@@ -159,7 +159,7 @@ def test_requirement_inherits_default_broker_and_matches_qualified_record():
 
 def test_requirement_via_overrides_broker_but_never_candidate_origin():
     report = _validate(
-        "objects from ztf via fink\nwith crossmatch from gaia_dr3 via antares\n"
+        "objects from ztf via fink\nfetch crossmatch from gaia_dr3 via antares\n"
     )
 
     requirement = next(
@@ -173,7 +173,7 @@ def test_requirement_via_overrides_broker_but_never_candidate_origin():
 
 def test_missing_qualified_producer_is_unsupported():
     report = _validate(
-        "objects from ztf via antares\nwith crossmatch from erosita\n"
+        "objects from ztf via antares\nfetch crossmatch from erosita\n"
     )
 
     requirement = next(
@@ -185,7 +185,7 @@ def test_missing_qualified_producer_is_unsupported():
 
 def test_dynamic_crossmatch_producer_mapping_remains_deferred_not_wildcard():
     report = _validate(
-        "objects from ztf via lasair\nwith crossmatch from gaia_dr3\n"
+        "objects from ztf via lasair\nfetch crossmatch from gaia_dr3\n"
     )
 
     requirement = next(
@@ -200,7 +200,7 @@ def test_dynamic_classification_producer_is_supported_with_explicit_classifier_s
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
     report = validate_surface_capabilities(surface, graph=build_capability_graph())
@@ -224,14 +224,14 @@ def test_capability_validation_refuses_scoped_classifier_leaf_absent_from_all_ma
     with pytest.raises(SurfaceCapabilityValidationError, match="undeliverable_condition_path"):
         validate_surface_capabilities(parse_surface_script(
             "objects from lsst via alerce\n"
-            'with classification from lc_classifier where best.class = "SN" AND best.probability >= 0.8\n'
+            'fetch classification from lc_classifier where best.class = "SN" AND best.probability >= 0.8\n'
         ), graph=graph, semantic_paths=_FakeSemanticPaths())
 
 
 def test_fully_qualified_scoped_where_preserves_classification_capability():
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     source = ("objects from lsst via alerce\n"
-              'with classification from lc_classifier where classification@lc_classifier.best.class = "SN" and '
+              'fetch classification from lc_classifier where classification@lc_classifier.best.class = "SN" and '
               "classification@lc_classifier.best.probability >= 0.8\n")
     report = validate_surface_capabilities(parse_surface_script(source), graph=build_capability_graph())
 
@@ -244,7 +244,7 @@ def test_fully_qualified_scoped_where_preserves_classification_capability():
 
 
 def test_unowned_lightcurve_uses_the_shared_ir_compatibility_resolver():
-    report = _validate("objects from lsst via fink\nwith lightcurve\n")
+    report = _validate("objects from lsst via fink\nfetch lightcurve\n")
 
     requirement = next(
         check for check in report.checks if check.subject == "requirement"
@@ -266,7 +266,7 @@ def test_provider_object_histories_support_dsl_lightcurve_requirements(
 ):
     report = validate_surface_capabilities(
         parse_surface_script(
-            f"objects from {origin} via {broker}\nwith lightcurve via {broker}\n"
+            f"objects from {origin} via {broker}\nfetch lightcurve via {broker}\n"
         ),
         graph=build_capability_graph(),
         semantic_paths=_FakeSemanticPaths(),
@@ -281,7 +281,7 @@ def test_provider_object_histories_support_dsl_lightcurve_requirements(
 def test_explicit_algorithm_is_deferred_to_local_method_capabilities():
     report = _validate(
         "objects from ztf via antares\n"
-        "with classification using alertissimo:clasMeV2\n"
+        "derive classification using alertissimo:clasMeV2\n"
     )
 
     requirement = next(
@@ -334,7 +334,7 @@ def test_match_counterpart_checks_external_origin_without_mutating_candidates():
 def test_real_registry_exposes_exact_gaia_crossmatch_via_antares_ztf():
     graph = build_capability_graph()
     surface = parse_surface_script(
-        "objects from ztf via antares\nwith crossmatch from gaia_dr3\n"
+        "objects from ztf via antares\nfetch crossmatch from gaia_dr3\n"
     )
 
     report = validate_surface_capabilities(surface, graph=graph)
@@ -351,7 +351,7 @@ def test_real_registry_exposes_exact_gaia_crossmatch_via_antares_ztf():
 def test_real_registry_rejects_unregistered_erosita_crossmatch_via_antares():
     graph = build_capability_graph()
     surface = parse_surface_script(
-        "objects from ztf via antares\nwith crossmatch from erosita\n"
+        "objects from ztf via antares\nfetch crossmatch from erosita\n"
     )
 
     report = validate_surface_capabilities(surface, graph=graph)
@@ -366,7 +366,7 @@ def test_real_alerce_lsst_classifier_selector_supports_scoped_classification():
     graph = build_capability_graph()
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
 
@@ -410,7 +410,7 @@ def test_retained_ranked_by_is_outside_beta_and_explains_derive_then_order(direc
     clause, = surface.clauses
     assert isinstance(clause, RankedByClause)
     assert clause.criterion == "chance coincidence"
-    message = ("not part of the beta DSL; derive with `with <product> using <method>`, "
+    message = ("not part of the beta DSL; derive with `derive <product> using <method>`, "
                "then sort with `order by <attribute path>`")
     validation = validate_dsl(text, continue_from=None)
     assert not validation.is_runnable
@@ -441,7 +441,7 @@ def test_post_beta_boundary_never_reaches_provider_execution(tail, stage, reason
         def execute(self, *args, **kwargs):
             pytest.fail('a post-beta program must be rejected before provider calls')
 
-    base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
+    base = 'objects ZTF18abbuksn from ztf via alerce\nfetch lightcurve via alerce\n'
     assert validate_dsl(base, continue_from=None).is_runnable
     source = base + tail
     result = validate_dsl(source, continue_from=None)

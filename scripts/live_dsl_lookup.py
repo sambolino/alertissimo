@@ -23,7 +23,7 @@ from alertissimo.orchestration.ir import RetrievePopulationStep
 
 TARGET = "ZTF20aafqubg"
 FIRST_DSL = f"object {TARGET} from ztf via antares\n"
-SECOND_DSL = "with lightcurve via antares\n"
+SECOND_DSL = "fetch lightcurve via antares\n"
 
 
 class RecordingExecutor:

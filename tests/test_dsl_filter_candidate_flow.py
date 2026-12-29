@@ -25,9 +25,9 @@ DEC = -6.0205001
 def _dsl(threshold: float) -> str:
     return f"""objects from ztf via lasair
     inside ({RA}, {DEC}, 5arcsec)
-    with measurement via fink
+    fetch measurement via fink
     filter measurement@ztf:fink.quality.real_bogus >= {threshold}
-    with lightcurve via lasair
+    fetch lightcurve via lasair
 """
 
 

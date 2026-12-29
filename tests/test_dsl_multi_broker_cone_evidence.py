@@ -41,7 +41,7 @@ def identities(portfolios):
     return [summary_object_identity(portfolio)[1] for portfolio in portfolios]
 
 
-def program(requirements="with classification via alerce\nwith classification via fink\n", *, condition=CONDITION, latest=None, timed=False, spatial=True):
+def program(requirements="fetch classification via alerce\nfetch classification via fink\n", *, condition=CONDITION, latest=None, timed=False, spatial=True):
     selection = "" if latest is None else f"latest {latest}\n"
     window = "first within 10d\n" if timed else ""
     discovery = CONE if spatial else "objects from ztf via alerce\n"
@@ -111,8 +111,8 @@ class Executor:
 
 
 @pytest.mark.parametrize("requirements", [
-    "with classification via alerce\nwith classification via fink\n",
-    "with classification from lc_classifier via alerce\nwith classification from snn via fink\n",
+    "fetch classification via alerce\nfetch classification via fink\n",
+    "fetch classification from lc_classifier via alerce\nfetch classification from snn via fink\n",
 ])
 @pytest.mark.parametrize("temporal_only", [False, True])
 def test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation(graph, requirements, temporal_only):
@@ -163,7 +163,7 @@ def test_explicit_label_comparison_uses_both_qualified_assertions(graph, assessm
 
 @pytest.mark.parametrize("brokers", ["alerce, fink", "fink, alerce"])
 def test_scoped_broker_list_keeps_its_existing_whole_condition_or_semantics(graph, brokers):
-    source = MULTI_CONE + f'with classification via {brokers} where best.class = "SNIa" or best.class = "SN candidate"\n'
+    source = MULTI_CONE + f'fetch classification via {brokers} where best.class = "SNIa" or best.class = "SN candidate"\n'
     result = execute_dsl(source, graph=graph, executor=Executor(discovery_classification=True), continue_from=None)
     assert identities(result.portfolios) == list(IDS[:3])
     assert result.workflow.steps[-1].condition.operator == "or"
@@ -189,12 +189,12 @@ def test_latest_and_continuation_follow_all_material_without_refill(graph, timed
     assert identities(first.portfolios) == [IDS[0]]
     assert first.workflow.steps[-1].op == "latest"
     snapshot, before = first.to_dict(), deepcopy(executor.calls)
-    second = execute_dsl("with lightcurve via fink\n", graph=graph, executor=executor,
+    second = execute_dsl("fetch lightcurve via fink\n", graph=graph, executor=executor,
                          continue_from=first, reference_time=NOW + timedelta(days=20))
     assert executor.calls[:-1] == before
     assert executor.calls[-1][2] == {"objectId": IDS[0]}
     old_calls = deepcopy(executor.calls)
-    third = execute_dsl(f"filter {SUMMARY} <= 2\nwith lightcurve via fink\n", graph=graph, executor=executor,
+    third = execute_dsl(f"filter {SUMMARY} <= 2\nfetch lightcurve via fink\n", graph=graph, executor=executor,
                         continue_from=second, reference_time=NOW + timedelta(days=40))
     assert third.portfolios == ()  # B would match, but was outside the original latest 1.
     assert executor.calls == old_calls
@@ -214,8 +214,8 @@ def test_summary_condition_can_join_the_multi_broker_expression(graph, temporal_
 
 
 def test_early_condition_fetches_evidence_before_the_later_request(graph):
-    source = (program("with classification via alerce\n")
-              + f"filter {SUMMARY} >= 1\nwith classification via fink\n")
+    source = (program("fetch classification via alerce\n")
+              + f"filter {SUMMARY} >= 1\nfetch classification via fink\n")
     validated = validate_dsl(source, graph=graph, continue_from=None)
     assert validated.is_runnable, validated.lowering_error
     evidence = [step for step in validated.compilation.workflow.steps if getattr(step, "evidence_for", None) is not None]
@@ -223,7 +223,7 @@ def test_early_condition_fetches_evidence_before_the_later_request(graph):
 
 
 def test_unmapped_field_at_one_broker_cannot_borrow_another_brokers_probability(graph):
-    source = (MULTI_CONE + 'with classification via alerce, fink\n'
+    source = (MULTI_CONE + 'fetch classification via alerce, fink\n'
               'filter classification@*:fink.best.probability >= 0.8')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert not validation.is_runnable
@@ -236,8 +236,8 @@ def test_unmapped_field_at_one_broker_cannot_borrow_another_brokers_probability(
 
 @pytest.mark.parametrize("requirements", [
     "",  # Several implicit named Gets at ALeRCE would erase each other's models.
-    "with classification via fink\n",  # A generic request at Fink cannot fix that.
-    "with classification via alerce\nwith classification from lc_classifier via alerce\n",
+    "fetch classification via fink\n",  # A generic request at Fink cannot fix that.
+    "fetch classification via alerce\nfetch classification from lc_classifier via alerce\n",
 ])
 def test_conflicting_model_selection_within_one_broker_remains_guarded(graph, requirements):
     condition = f'{ALABEL} = "SNIa" and classification@stamp_classifier:alerce.best.class = "SN" and {FLABEL} = "SN candidate"'

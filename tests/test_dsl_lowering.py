@@ -24,6 +24,7 @@ from alertissimo.orchestration.ir import (
     PruneStep,
     RetrieveClassificationStep,
     RetrieveCrossmatchStep,
+    RetrieveLightcurveStep,
     RetrievePopulationStep,
     MatchStep,
     PredicateLiteral,
@@ -119,7 +120,7 @@ def test_explicit_identifier_population_lowers_to_typed_lookup_step():
     workflow = lower_surface_to_ir(
         parse_surface_script(
             "objects ZTF20abc, ZTF21def from ztf via lasair\n"
-            "with lightcurve via fink\n"
+            "fetch lightcurve via fink\n"
         ),
         semantic_paths=_FakeSemanticPaths(),
     )
@@ -309,7 +310,7 @@ def test_scoped_classification_preserves_retrieval_and_condition_stage(productio
     paths = SemanticPathModel.from_ontology() if production_ontology else _FakeSemanticPaths()
     compilation = lower_surface(parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     ), semantic_paths=paths)
 
@@ -350,7 +351,7 @@ def test_scoped_classification_preserves_retrieval_and_condition_stage(productio
 def test_inline_with_where_has_scoped_filter_semantics():
     compilation = _lower(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "LPV" AND '
+        'fetch classification from lc_classifier where best.class = "LPV" AND '
         "best.probability >= 0.8\n"
     )
 
@@ -373,7 +374,7 @@ def test_inline_with_where_has_scoped_filter_semantics():
 def test_fully_qualified_filter_uses_explicit_classification_requirement():
     compilation = _lower(
         "objects from lsst via alerce\n"
-        "with classification from lc_classifier\n"
+        "fetch classification from lc_classifier\n"
         'filter classification@lc_classifier.best.class = "SN" and '
         "classification@lc_classifier.best.probability >= 0.8\n"
     )
@@ -399,8 +400,8 @@ def test_fully_qualified_filter_uses_explicit_classification_requirement():
 def test_explicit_with_deduplicates_repeating_the_same_product():
     compilation = _lower(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN"\n'
-        "with classification from lc_classifier\n"
+        'fetch classification from lc_classifier where best.class = "SN"\n'
+        "fetch classification from lc_classifier\n"
     )
 
     assert sum(
@@ -413,7 +414,7 @@ def test_second_pass_scoped_with_enriches_then_filters_current_candidates():
     compilation = _lower(
         "objects from lsst via alerce\n"
         "filter summary.time.last_mjd > 60000\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
 
@@ -445,7 +446,7 @@ def test_second_pass_scoped_with_enriches_then_filters_current_candidates():
 def test_with_crossmatch_preserves_fixed_origin_and_local_broker_override():
     compilation = _lower(
         "objects from lsst via fink\n"
-        "with crossmatch from gaia_dr3 via antares\n"
+        "fetch crossmatch from gaia_dr3 via antares\n"
     )
 
     step = compilation.workflow.steps[1]
@@ -459,10 +460,12 @@ def test_with_crossmatch_preserves_fixed_origin_and_local_broker_override():
 def test_classification_using_method_lowers_to_local_classify():
     compilation = _lower(
         "objects from ztf via antares\n"
-        "with classification using alertissimo:clasMeV2\n"
+        "derive classification using alertissimo:clasMeV2\n"
     )
 
-    step = compilation.workflow.steps[1]
+    _, evidence, step = compilation.workflow.steps
+    assert isinstance(evidence, RetrieveLightcurveStep)
+    assert evidence.evidence_for == 2
     assert isinstance(step, ClassifyStep)
     assert step.method == "alertissimo:clasMeV2"
     assert "sources" not in type(step).model_fields
@@ -470,10 +473,10 @@ def test_classification_using_method_lowers_to_local_classify():
 
 def test_color_magnitude_requirement_lowers_to_local_derivation():
     compilation = _lower(
-        "objects from lsst\nwith color-magnitude g-r vs r\n"
+        "objects from lsst\nderive color-magnitude g-r vs r\n"
     )
 
-    step = compilation.workflow.steps[1]
+    step = compilation.workflow.steps[-1]
     assert isinstance(step, DeriveColorMagnitudeStep)
     assert step.color == "g-r"
     assert step.magnitude_field == "r"
@@ -511,7 +514,7 @@ def test_ranked_by_remains_preserved_but_outside_the_beta_dsl():
 
     assert exc.value.code == "ranking_semantics_deferred"
     assert "not part of the beta DSL" in str(exc.value)
-    assert "`with <product> using <method>`" in str(exc.value)
+    assert "`derive <product> using <method>`" in str(exc.value)
     assert "`order by <attribute path>`" in str(exc.value)
 
 
@@ -544,7 +547,7 @@ def test_compile_supports_alerce_dynamic_classifier_when_selector_is_registered(
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
 
@@ -563,7 +566,7 @@ def test_compile_runs_capabilities_before_lowering_exact_crossmatch_requirement(
     surface = parse_surface_script(
         "objects from ztf via antares\n"
         "inside (34, 33, 0.5deg)\n"
-        "with crossmatch from gaia_dr3\n"
+        "fetch crossmatch from gaia_dr3\n"
     )
 
     compilation = compile_surface(
@@ -581,7 +584,7 @@ def test_compile_refuses_dynamic_crossmatch_capability_that_is_only_deferred():
     surface = parse_surface_script(
         "objects from ztf via lasair\n"
         "inside (34, 33, 0.5deg)\n"
-        "with crossmatch from gaia_dr3\n"
+        "fetch crossmatch from gaia_dr3\n"
     )
 
     with pytest.raises(SurfaceLoweringError) as exc:

@@ -482,6 +482,9 @@ def _condition_delivery(surface, base_workflow, model, graph):
         RetrievePopulationStep,
         RetrieveLightcurveStep,
         DeriveLightcurveStep,
+        ClassifyStep,
+        DeriveColorColorStep,
+        DeriveColorMagnitudeStep,
     )
     from alertissimo.orchestration.ir.predicates import ExistsPredicate
     from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
@@ -523,25 +526,19 @@ def _condition_delivery(surface, base_workflow, model, graph):
                  for source in retrieval_sources(step)}
         if any(isinstance(clause, InsideClause) for clause in clauses):
             cones.update(candidates)
-        native = set()
-        lightcurves = set()
+        products = set()
         for step in prefix:
-            if isinstance(step, RetrieveLightcurveStep):
-                native.update((source.origin or origin, source.broker or broker)
-                              for source in retrieval_sources(step) for origin, broker in candidates)
-            elif isinstance(step, DeriveLightcurveStep) and step.method == LIGHTCURVE_DERIVATION_METHOD:
-                lightcurves.update(native)
+            if isinstance(step, DeriveLightcurveStep):
+                products.add(("lightcurve", step.method))
+            if isinstance(step, (DeriveColorMagnitudeStep, DeriveColorColorStep, ClassifyStep)):
+                noun = "classification" if isinstance(step, ClassifyStep) else step.op
+                products.add((noun, step.method))
         for clause in clauses:
-            if not isinstance(clause, RequirementClause):
-                continue
-            if resolve_record_type(clause.product, model.record_types) != "lightcurve":
-                continue
-            if clause.method == LIGHTCURVE_DERIVATION_METHOD:
-                lightcurves.update(native)
-            elif clause.method is None:
-                native.update((origin, req.via or broker) for req in clause.broker_requirements()
-                              for origin, broker in candidates)
-        return cones & registered, lightcurves & registered
+            if isinstance(clause, RequirementClause) and clause.kind == "derive":
+                noun = resolve_record_type(clause.product, model.record_types)
+                method = clause.method or (LIGHTCURVE_DERIVATION_METHOD if noun == "lightcurve" else "nearest_v1")
+                products.add((noun, method))
+        return cones & registered, products
 
     @lru_cache(maxsize=None)
     def delivers_catalog(origin, broker, endpoint, producer):
@@ -570,13 +567,21 @@ def _condition_delivery(surface, base_workflow, model, graph):
             stop = initial_end
         elif isinstance(clause, OrderByClause):
             stop = len(surface.clauses)
-        cones, lightcurves = derived_material(stop)
+        cones, _ = derived_material(stop)
+        _, lightcurves = derived_material(index + 1)
         if cone_separation_reference(reference) and cones & pairs:
             return None
-        if (reference.semantic_type == "lightcurve" and reference.producer in (None, "alertissimo")
-                and (not reference.field_path or reference.field_path in LIGHTCURVE_DERIVATION_ARRAYS)
-                and lightcurves & pairs):
+        if reference.channel in (None, "alertissimo") and any(
+            noun == reference.semantic_type and reference.producer in (None, method)
+            and (method != "composite" or reference.field_path.split(".")[0] in {"", "points", "forced_photometry_points"})
+            for noun, method in lightcurves
+        ):
             return None
+        if reference.channel == "alertissimo":
+            return SurfaceValidationIssue(
+                severity=ValidationSeverity.ERROR, code="condition_requires_derivation", clause_index=index,
+                message=f"add a derive {reference.semantic_type.replace('_', '-')} clause before this condition",
+            )
 
         def fields():
             for origin, broker in pairs:
@@ -731,7 +736,9 @@ def _validate_expression_paths(
     if delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
         from alertissimo.orchestration.ir.predicates import SemanticReference
         seen = set()
-        for ref in iter_references(resolved, include_collections=False):
+        scalar = tuple(iter_references(resolved, include_collections=False))
+        derived_collections = (ref for ref in iter_references(resolved) if ref.channel == "alertissimo")
+        for ref in (*scalar, *derived_collections):
             if ref.record_type is None:
                 continue
             reference = SemanticReference(semantic_type=ref.record_type, field_path=ref.field_path,
@@ -831,31 +838,19 @@ def validate_surface_semantics(
     issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
     delivery = _condition_delivery(surface, base_workflow, model, graph)
 
-    from alertissimo.orchestration.ir.steps import RetrieveLightcurveStep
-
-    native_material = set()
-    for step in base_workflow.steps if base_workflow else ():
-        if isinstance(step, RetrieveLightcurveStep):
-            native_material.update((source.origin or origin, source.broker) for source in retrieval_sources(step)
-                                   for origin in surface.candidates.origins if source.broker)
-
     for index, clause in enumerate(surface.clauses):
-        if isinstance(clause, RequirementClause) and resolve_record_type(clause.product, model.record_types) == "lightcurve":
-            if clause.method is not None:
-                message = None
-                if clause.method != LIGHTCURVE_DERIVATION_METHOD:
-                    message = f"unknown lightcurve method; registered methods: {LIGHTCURVE_DERIVATION_METHOD}"
-                elif clause.source is not None or clause.via is not None or clause.brokers:
-                    message = f"lightcurve using {LIGHTCURVE_DERIVATION_METHOD} cannot combine with from/via"
-                elif not native_material:
-                    message = f"{LIGHTCURVE_DERIVATION_METHOD} requires an earlier with lightcurve via <broker>; it never retrieves material"
-                if message:
-                    issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR,
-                        code="invalid_derivation", message=message, clause_index=index))
-            else:
-                for req in clause.broker_requirements():
-                    native_material.update((origin, broker) for origin in surface.candidates.origins
-                        for broker in ((req.via,) if req.via else surface.candidates.effective_brokers))
+        if isinstance(clause, RequirementClause) and clause.kind == "derive":
+            from .lowering import SurfaceLoweringError, _lower_derivation
+
+            noun = resolve_record_type(clause.product, model.record_types)
+            try:
+                if clause.predicates or clause.provider_selection:
+                    raise SurfaceLoweringError("use filter after derive", code="invalid_derivation")
+                _lower_derivation(clause, noun, index)
+            except SurfaceLoweringError as error:
+                issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR,
+                    code=error.code, message=str(error), clause_index=index))
+            continue
         if isinstance(clause, RequirementClause):
             noun = resolve_record_type(clause.product, model.record_types)
             if noun is None:
