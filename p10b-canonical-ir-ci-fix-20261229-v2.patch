@@ -1,0 +1,32 @@
+diff --git a/scripts/smoke/scenarios.py b/scripts/smoke/scenarios.py
+index 60571f0..4341f9c 100644
+--- a/scripts/smoke/scenarios.py
++++ b/scripts/smoke/scenarios.py
+@@ -129,11 +129,11 @@ def partial_failure_workflow(
+     target = targets[0]
+     return WorkflowIR(
+         name="expected fail-fast partial execution",
+-        dsl_version=44,
+         steps=[
+-            RetrieveLightcurveStep(
++            RetrieveForcedPhotometryStep(
+                 target=TargetSelector(ids=[target], kind="object"),
+-                sources=[Source(broker="fink", origin="ztf")],
++                # Use an independent route so the next step makes its own calls.
++                sources=[Source(broker="alerce", origin="ztf")],
+             ),
+             RetrieveLightcurveStep(
+                 target=TargetSelector(ids=[target], kind="object"),
+diff --git a/tests/test_tns_classification.py b/tests/test_tns_classification.py
+index b60d2c4..5c8cec3 100644
+--- a/tests/test_tns_classification.py
++++ b/tests/test_tns_classification.py
+@@ -162,7 +162,7 @@ def test_explicit_tns_voice_votes_but_default_lasair_never_borrows_it(graph, voi
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert len(result.portfolios) == expected
+-    assert [(s.broker, s.producer) for s in result.workflow.steps[-1].sources] == [
++    assert [(s.broker, s.producer) for s in result.workflow.steps[-1].voices] == [
+         ("fink", None), ("lasair", "tns" if expected else None)]
+ 
+ 
