@@ -90,7 +90,9 @@ def test_public_taxon_discovery_finds_stamp_fallback_rejects_contradiction_and_d
     assert all("probability" not in params for params in discovered)
     assert all(not isinstance(v,tuple) for _,params in executor.calls for v in params.values())
     retrieved=[p["oid"] for e,p in executor.calls if e=="query_probabilities"]
-    assert sorted(retrieved)==sorted(["ZTF20stampaa","ZTF20shareda","ZTF20opposea"])
+    # The shared object already has the preferred headline in a search row.
+    # The stamp-only rows still need LC evidence before membership is settled.
+    assert sorted(retrieved)==sorted(["ZTF20stampaa","ZTF20opposea"])
     for p in result.portfolios:
         native=[r for r in p.records if policy.is_headline_record(r)]
         assert len(native)==1 and policy.compare_taxa(native[0].get("best.taxon"),policy.resolve_taxon("supernova")) is True

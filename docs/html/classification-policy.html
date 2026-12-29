@@ -855,7 +855,7 @@ reason in the result's note and still answers confirmations (decision D15).</p>
 <tr>
 <td>ALeRCE/LSST</td>
 <td>Exact</td>
-<td>The search names <code>stamp_classifier_rubin_beta_20260421</code>. It sends no rank, so it may also return objects where SN is not the top class, and the check against each object's classifier answer drops them. In the capture of 29 December, with <code>ranking=1</code>, it returned 100 objects newest first, all version 2.0.2; the 30 rechecked had SN as their top class, and over the 9 exposures they span (8,209 objects listed) it returned all 67 objects whose headline is SN. Every candidate is still checked against its own classifier answer, because the object listing sometimes carries the <code>stamp_sn_offnuclear_rubin_beta</code> row instead of the headline's (<code>tests/test_lsst_class_discovery.py</code>)</td>
+<td>The search names <code>stamp_classifier_rubin_beta_20260421</code>. It sends no rank, so it may also return objects where SN is not the top class, and the check against each object's classifier answer drops them. In the capture of 29 December, with <code>ranking=1</code>, it returned 100 objects newest first, all version 2.0.2; the 30 rechecked had SN as their top class, and over the 9 exposures they span (8,209 objects listed) it returned all 67 objects whose headline is SN. Alertissimo reuses a listing row when it has the reviewed headline model and version at rank one. Otherwise it retrieves the candidate's classifier answer. The object listing sometimes carries the <code>stamp_sn_offnuclear_rubin_beta</code> row instead of the headline's (<code>tests/test_lsst_class_discovery.py</code>)</td>
 </tr>
 <tr>
 <td>Lasair/ZTF</td>
@@ -889,7 +889,7 @@ reason in the result's note and still answers confirmations (decision D15).</p>
 </tr>
 </tbody>
 </table>
-</div><p>One limit of the ALeRCE/LSST route is known and not yet handled. ALeRCE orders its object search by last detection time only, and one Rubin exposure gives thousands of objects the same time, so paging through one exposure repeats some objects and skips others (3,732 repeats in 12,000 rows in the capture). A search that needs only the first page, such as <code>latest 100</code>, is not affected; a longer walk can miss objects.</p>
+</div><p>ALeRCE orders its object search by last detection time only. One Rubin exposure can give thousands of objects the same time. Paging inside an exposure repeated 3,732 of 12,000 rows in the capture. When a walk crosses a page boundary inside an exposure, the receipt warns that objects may be missed.</p>
 <p>The <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json">recorded contract audit</a>
 retains the API's rank-1 description and a source excerpt. The class binding now
 declares <code>params: {ranking: {value: 1}}</code>, applied whenever that binding is realized,

@@ -15,7 +15,9 @@ from collections import defaultdict
 from dataclasses import replace
 
 from alertissimo.data_layer.representations import Portfolio
-from alertissimo.data_layer.runtime.classification_headline import materialize_headlines
+from alertissimo.data_layer.runtime.classification_headline import (
+    HeadlinePolicyError, derive_headline_fields, load_policy, materialize_headlines,
+)
 from alertissimo.orchestration.ir.steps import ConfirmStep
 from alertissimo.orchestration.ir.operations import Source
 from .capability import reviewed_classifier_voice, voice_predicate
@@ -97,7 +99,7 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
     complete earlier classification recipe may settle either truth or unknown.
     No invented execution or derived negative classification is stored.
     """
-    from alertissimo.orchestration.ir.steps import RetrieveClassificationStep, PruneStep
+    from alertissimo.orchestration.ir.steps import RetrieveClassificationStep
     from alertissimo.orchestration.runtime import StepRunState
     from alertissimo.data_layer.runtime.record_builder import _bound_target_ids
     refs = plan.discovery_evidence_from
@@ -106,7 +108,20 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
     population = {summary_object_identity(portfolio)
                   for portfolio in views[plan.candidate_input_from.step_index].portfolios}
     population = {identity for identity in population if identity is not None and identity[0] == plan.origin}
+    if not population:
+        return frozenset(), ()
+    step = run.workflow.steps[step_index]
+    condition = (run.workflow.steps[step.evidence_for].condition
+                 if isinstance(step, RetrieveClassificationStep) and step.evidence_for is not None
+                 else step.condition)
+    try:
+        policy = load_policy(plan.broker, plan.origin)
+        exact = (policy.get("discovery") or {}).get("status") == "exact"
+    except HeadlinePolicyError:
+        policy, exact = None, False
+
     seen, complete = set(), True
+    delivered = []
     for reference in refs:
         owner = run.steps[reference.step_index]
         root = owner.endpoint_plans[reference.plan_index]
@@ -121,18 +136,23 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
         complete &= (realization is not None and realization.pushdown is not None and realization.residual is None)
         complete &= not bool({"page", "offset", "limit", "count"} & set(root.request_params))
         search = run.workflow.steps[reference.step_index]
+        # A canonical population checks the whole headline after its own
+        # evidence steps. Older separate-prune plans keep their top-up rules.
+        reuse_delivered = (exact and search.condition == condition
+                           and run.workflow.population_evidence_end(reference.step_index) > reference.step_index)
         if endpoint_time_context(search) is not None:
             complete &= (root.time_selection is not None and root.time_selection.complete
                          and root.time_selection.method == "native"
                          and root.time_selection.mode == endpoint_time_context(search)["mode"])
         for execution in views[reference.step_index].executions:
-            if execution.execution_id in receipts:
-                seen.update(summary_object_identity(portfolio) for portfolio in execution.portfolios)
+            if execution.execution_id not in receipts:
+                continue
+            for portfolio in execution.portfolios:
+                identity = summary_object_identity(portfolio)
+                seen.add(identity)
+                if reuse_delivered and identity in population:
+                    delivered.append(portfolio)
     settled = population - seen if complete else set()
-    step = run.workflow.steps[step_index]
-    condition = (run.workflow.steps[step.evidence_for].condition
-                 if isinstance(step, RetrieveClassificationStep) and step.evidence_for is not None
-                 else step.condition)
     inherited = []
     for index, earlier in enumerate(run.workflow.steps[:step_index]):
         if not isinstance(earlier, RetrieveClassificationStep) or earlier.evidence_for is None:
@@ -156,6 +176,27 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
                          if summary_object_identity(portfolio) in covered
                          and all(provenance.broker == plan.broker and provenance.origin == plan.origin
                                  for provenance in portfolio.executions))
+    # On replay, keep an acquisition that the saved receipt actually made.
+    # In an unexecuted step the result does not yet exist.
+    covered_now = set()
+    if step_index < len(results):
+        owner = run.steps[step_index]
+        plan_index = owner.endpoint_plans.index(plan)
+        indexes = owner.execution_plan_indexes or tuple(range(len(results[step_index].executions)))
+        discarded = set(owner.latest_walk.discarded_execution_ids) if owner.latest_walk else set()
+        covered_now = {(plan.origin, str(oid)) for index, execution in zip(indexes, results[step_index].executions)
+                       if index == plan_index and execution.internal_execution_id.value not in discarded
+                       for oid in _bound_target_ids(execution, providers_root=registry.root)}
+    for portfolio in consolidate_portfolios(tuple(delivered)):
+        identity = summary_object_identity(portfolio)
+        if identity in settled or identity in covered_now:
+            continue
+        headline = derive_headline_fields(portfolio, broker=plan.broker, origin=plan.origin, policy=policy)
+        # A lower-precedence label doesn't rule out an undelivered preferred one.
+        if (headline["best.status"] == "available" and headline.get("best.taxon")
+                and headline.get("best.source_method") == policy["headline"][0]):
+            settled.add(identity)
+            inherited.append(portfolio)
     return frozenset(settled), tuple(inherited)
 
 

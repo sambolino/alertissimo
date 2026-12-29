@@ -11,12 +11,14 @@ from alertissimo.orchestration.ir.steps import is_search, is_lookup, endpoint_ti
 
 from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Protocol
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
-from alertissimo.data_layer.execution.executor import EndpointPaginationError, ExecutionPolicyLimitError
+from alertissimo.data_layer.execution.executor import (
+    EndpointPaginationError, ExecutionPolicyLimitError, RegistryEndpointExecutor,
+)
 from alertissimo.data_layer.execution.policy import load_execution_policy
 from alertissimo.orchestration.derivation.derive import apply_cone_separation
 from alertissimo.orchestration.runtime.runner import _is_evidence_plan, _execute_evidence_call
@@ -879,8 +881,17 @@ def execute_staged_workflow_run(
                     workflow_run=updated_run,
                     completed_steps=tuple(step_results),
                 ) from error
+            fallback_offset = None
             if _identity_order and step_index == 0:
-                bound = tuple(_ordered_root_call(call, graph, newest=False) for call in bound)
+                bound = [_ordered_root_call(call, graph, newest=False) for call in bound]
+                if len(bound) == 1:
+                    fallback_offset = RegistryEndpointExecutor._offset_parameters(bound[0].endpoint_spec)
+                if fallback_offset is not None:
+                    offset, limit = fallback_offset
+                    page_size = RegistryEndpointExecutor.automatic_page_size(
+                        bound[0].endpoint_spec, limit, policy.default_auto_page_size,
+                    )
+                    bound[0] = replace(bound[0], params={**bound[0].params, offset: 0, limit: page_size})
             plan_executions: list[ExecutionResult] = []
             if _topic_lookup_attempts and step_index == 0:
                 bound = _topic_lookup_calls(
@@ -923,6 +934,17 @@ def execute_staged_workflow_run(
                                 "reused execution is not available from its declared "
                                 f"owner {key}"
                             ) from error
+                    if fallback_offset is not None:
+                        page, = produced
+                        payload = page.payload
+                        if not isinstance(payload, list) or len(payload) > page_size:
+                            raise EndpointPaginationError("identity-order fallback requires a bounded array page")
+                        if payload and any(payload == previous.payload for previous in plan_executions):
+                            raise EndpointPaginationError("identity-order fallback returned a repeated page")
+                        if len(payload) == page_size:
+                            if len(bound) >= policy.max_auto_pages:
+                                raise ExecutionPolicyLimitError("identity-order fallback reached max_auto_pages; narrow your search")
+                            bound.append(replace(call, params={**call.params, offset: call.params[offset] + page_size}))
                 except _LatestWalkBudget:
                     raise
                 except Exception as error:
@@ -1168,7 +1190,6 @@ def _walk_eligible(run, graph):
 
 def _ordered_root_call(call, graph, *, newest):
     """Use the explicit claim and mapped columns, never ordering parameter names."""
-    from dataclasses import replace
     from alertissimo.data_layer.transforms.sql import newest_first_conditions
     from alertissimo.data_layer.runtime.capability_graph import canonical_semantic_path
     plan, spec = call.endpoint_plan, call.endpoint_spec
@@ -1214,9 +1235,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
     are retained in the existing occurrence-aligned execution objects for replay.
     No predicate/quorum evaluator or provider-specific routing lives in this loop.
     """
-    from dataclasses import replace
     import heapq
-    from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
     from alertissimo.orchestration.ir.steps import RetrievePopulationStep
     from alertissimo.orchestration.runtime.models import LatestWalkCutoff, LatestWalkReceipt
     from alertissimo.orchestration.normalization.normalize import _normalize_planned_step
@@ -1243,7 +1262,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                 params={**dict(params or {}), **dict(result.execution_provenance.params)}))
 
     counted = CountedExecutor()
-    root_calls, root_executions = [], []
+    root_calls, root_executions, walk_warnings = [], [], []
     exhausted = set()
     attempted = []
     last_examined = None
@@ -1261,6 +1280,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
             "time_reference": clock if endpoint_time_context(search) is not None else None,
             "execution_ids": tuple(item.internal_execution_id.value for _, item in results),
             "execution_plan_indexes": tuple(index for index, _ in results),
+            "warnings": (*run.steps[0].warnings, *walk_warnings),
         })
         result = StepExecutionResult(step_index=0, executions=tuple(item for _, item in results))
         binding = StepBindingResult(step_index=0, bound_calls=tuple(call for _, call in calls),
@@ -1293,6 +1313,10 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
         size_parameter = (page_contract or offset_contract)[1]
         if size_parameter is not None:
             size = RegistryEndpointExecutor.automatic_page_size(spec, size_parameter, size)
+        if offset_contract:
+            # When the page policy permits it, retain a pair of rows to
+            # detect inverted ordering even for a one-object request.
+            size = min(size, max(2, search.recency.count))
         previous = None
         seen = set()
         group = []
@@ -1325,8 +1349,13 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                 exhausted.add(index)
             positions = []
             prior_pages = set(seen)
-            for row in values:
+            for row_index, row in enumerate(values):
                 position = row_position(execution, row, plan)
+                if page_contract and row_index == 0 and previous is not None and position[0] == previous[0]:
+                    note = (f"{plan.broker}/{plan.origin}: newest-first paging crossed a page boundary "
+                            "inside one exposure; objects may be missed")
+                    if note not in walk_warnings:
+                        walk_warnings.append(note)
                 if (previous is not None and (position[0] < previous[0]
                     or offset_contract and position < previous)) or position[1:] in prior_pages:
                     raise _RecencyOrderViolation(plan)
@@ -1398,7 +1427,8 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                             if position not in called and position not in executed
                             and (plan.candidate_input_from is not None or plan.candidate_input_from_plan is not None))
             receipt = None
-            warnings = owner.warnings if fallback else tuple(dict.fromkeys(old_warnings))
+            warnings = (tuple(dict.fromkeys((*owner.warnings, *walk_warnings))) if fallback and index == 0
+                        else owner.warnings if fallback else tuple(dict.fromkeys(old_warnings)))
             if index == 0 and budget_exhausted:
                 warnings += (f"latest walk reached its call budget; scanned the {len(attempted):,} newest objects; "
                              f"{passed:,} passed",)
@@ -1481,9 +1511,16 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
     except _LatestWalkBudget:
         return finish(combine(budget_exhausted=True), executor)
     except _RecencyOrderViolation as error:
-        fresh = execute_staged_workflow_run(run, registry, counted, graph=graph,
-            reference_time=clock, validate_semantic_model=validate_semantic_model,
-            _disable_walk=True, _identity_order=True, _evidence_budget=evidence_budget)
+        try:
+            fresh = execute_staged_workflow_run(run, registry, counted, graph=graph,
+                reference_time=clock, validate_semantic_model=validate_semantic_model,
+                _disable_walk=True, _identity_order=True, _evidence_budget=evidence_budget)
+        except _LatestWalkBudget as exhausted_budget:
+            message = "latest walk reached its call budget during identity-order fallback; narrow your search"
+            owner, result, _ = root_snapshot(last_examined)
+            failed = owner.model_copy(update={"state": StepRunState.FAILED, "latest_walk": None, "error": message})
+            raise WorkflowExecutionError(message, workflow_run=_updated_run(run, failed),
+                                         completed_steps=(result,)) from exhausted_budget
         result = combine(fresh, fallback=True)
         owner = result.run.steps[0]
         warning = f"recency_order_violation: {error.route}; discarded walk results and evaluated complete discovery"

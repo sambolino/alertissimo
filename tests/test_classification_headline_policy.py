@@ -881,13 +881,18 @@ def test_every_reviewed_code_exists_and_normalized_names_are_unique():
                            for name in ('codes', 'positive', 'within') if row.get(name) is not None)
 
 
-def test_all_headline_rows_and_selection_rules_are_unchanged():
+def test_headline_rows_and_reviewed_selection_rules():
     baseline = json.loads((ROOT / "tests/fixtures/classifiers/headline_policies_before_meaning_review_1.json").read_text())
     for before in baseline:
         current = load_policy(before["broker"], before["origin"])
         assert current["headline"] == before["headline"]
         for producer in before["headline"]:
-            previous = classifier(before, producer)
+            previous = dict(classifier(before, producer))
+            if (before["broker"], before["origin"], producer) == (
+                "alerce", "lsst", "stamp_classifier_rubin_beta_20260421",
+            ):
+                # P11b: a search may list a class other than the top-ranked one.
+                previous["require_best_rank_one"] = True
             reviewed = dict(classifier(current, producer))
             reviewed.pop("citation_sources", None)
             assert {key: value for key, value in previous.items() if key != "description"} == {

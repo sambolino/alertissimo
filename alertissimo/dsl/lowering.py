@@ -92,6 +92,7 @@ class SurfaceLoweringError(ValueError):
         clause_index: int | None = None,
     ) -> None:
         self.code = code
+        self.message = message
         self.clause_index = clause_index
         location = f"clause {clause_index}: " if clause_index is not None else ""
         super().__init__(f"{location}{message} [{code}]")
@@ -835,7 +836,10 @@ def _lower_derivation(clause, noun, clause_index):
             )
         return DeriveLightcurveStep(method=method, window=window)
     if noun == "classification" and clause.method and clause.product.casefold() == "classification":
-        return ClassifyStep(method=clause.method, window=window)
+        raise SurfaceLoweringError(
+            f"no local classifier named {clause.method} is registered",
+            code="unknown_local_classifier", clause_index=clause_index,
+        )
     if noun == "color_magnitude" and clause.method is None and (match := _COLOR_MAGNITUDE_RE.fullmatch(clause.product)):
         return DeriveColorMagnitudeStep(method="nearest_v1", window=window,
                                         color=match["color"], magnitude_field=match["magnitude"])

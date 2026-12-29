@@ -537,28 +537,10 @@ def _requirement_checks(
             evidence=_endpoint_evidence(endpoints),
         ),)
 
-    if clause.kind == "derive" and noun in {"lightcurve", "color_magnitude", "color_color"}:
+    if clause.kind == "derive":
         return (SurfaceCapabilityCheck(subject="requirement", status=SurfaceCapabilityStatus.SUPPORTED,
             reason="local derivation consumes its broker lightcurve evidence",
             clause_index=clause_index, semantic_noun=noun, channel="alertissimo"),)
-    if clause.method is not None:
-        return tuple(
-            SurfaceCapabilityCheck(
-                subject="requirement",
-                status=SurfaceCapabilityStatus.DEFERRED,
-                reason=(
-                    "an explicit producing method was requested; local/algorithm "
-                    "capabilities are not modeled by the provider CapabilityGraph"
-                ),
-                clause_index=clause_index,
-                origin=origin,
-                broker=broker,
-                semantic_noun=noun,
-                producer=clause.source,
-                channel=channel,
-            )
-            for origin in surface.candidates.origins
-        )
 
     # Reuse canonical lowering to recognize Get operations. Ontology nouns are
     # not duplicated in a second DSL retrieval vocabulary.

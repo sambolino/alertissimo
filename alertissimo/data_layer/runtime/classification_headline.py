@@ -826,7 +826,7 @@ def validate_policy(policy: Mapping) -> None:
         if (not isinstance(method, dict) or required_method - set(method)
             or set(method) - required_method - {
                 "versions", "version_rule", "basis", "input_survey_field",
-                "latest_observation", "allow_rank_one", "sources", "citation_sources",
+                "latest_observation", "allow_rank_one", "require_best_rank_one", "sources", "citation_sources",
             }):
             raise HeadlinePolicyError("invalid classifier declaration")
         producer = method["producer"]
@@ -857,7 +857,7 @@ def validate_policy(policy: Mapping) -> None:
             not isinstance(method["basis"], str) or method["basis"] not in {"model", "contextual", "broker_composite"}
         ):
             raise HeadlinePolicyError("unknown assessment basis")
-        for flag in ("latest_observation", "allow_rank_one"):
+        for flag in ("latest_observation", "allow_rank_one", "require_best_rank_one"):
             if flag in method and type(method[flag]) is not bool:
                 raise HeadlinePolicyError(f"{flag} must be boolean")
         if "input_survey_field" in method and (
@@ -978,8 +978,9 @@ def _producer(record: SemanticRecord) -> str | None:
     return qualifier.partition(":")[0] if noun == "classification" else None
 
 
-def _outputs(record: SemanticRecord, allow_rank_one: bool):
-    if record.get("best.class") is not None:
+def _outputs(record: SemanticRecord, allow_rank_one: bool, *, require_best_rank_one: bool = False):
+    rank = record.get("best.rank")
+    if record.get("best.class") is not None and (not require_best_rank_one or type(rank) in (int, float) and rank == 1):
         return [("best", record.get("best.class"))]
     if not allow_rank_one:
         return []
@@ -1041,7 +1042,8 @@ def derive_headline_fields(portfolio: Portfolio, *, broker: str, origin: str,
         method = next(item for item in policy["classifiers"] if item["producer"] == producer)
         records = [r for r in inputs if _producer(r) == method["producer"]]
         candidates = [(r, output, label) for r in records
-                      for output, label in _outputs(r, method.get("allow_rank_one", False))]
+                      for output, label in _outputs(r, method.get("allow_rank_one", False),
+                                                    require_best_rank_one=method.get("require_best_rank_one", False))]
         if not candidates:
             continue
         result.update({"best.source_method": method["producer"], "best.basis": method["basis"]})

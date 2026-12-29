@@ -521,6 +521,11 @@ levels:
   [broker]:
     description: "Broker whose point supplied the primary photometric values"
     type: string
+  [filled_from]:
+    description: "Brokers that supplied missing values on this composite point, in via order"
+    type: array
+    items:
+      type: string
   [converted]:
     description: "Whether photometric values were converted between AB magnitudes and nJy"
     type: boolean
