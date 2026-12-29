@@ -25,7 +25,7 @@ ADAPTER = "alertissimo.data_layer.transforms.temporal:time_bound"
 
 
 def source(clause):
-    return f'objects from ztf via fink\n{clause}\nwith classification where classification.best.class = "SN candidate"\n'
+    return f'objects from ztf via fink\n{clause}\nfetch classification where classification.best.class = "SN candidate"\n'
 
 
 def lower(clause):

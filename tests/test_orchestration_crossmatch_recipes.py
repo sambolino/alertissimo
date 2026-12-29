@@ -123,7 +123,7 @@ def test_lasair_rubin_crossmatch_sends_one_integer_id_per_sherlock_form(graph, m
 
     monkeypatch.setattr(transports, "urlopen", urlopen)
     monkeypatch.setenv("LASAIR_LSST_TOKEN", "fixture-only")
-    source = "objects " + ", ".join(ids) + " from lsst via lasair\nwith crossmatch via lasair"
+    source = "objects " + ", ".join(ids) + " from lsst via lasair\nfetch crossmatch via lasair"
     result = execute_dsl(source, graph=graph, continue_from=None)
     assert [form["objectId"] for is_sherlock, form in calls if not is_sherlock] == list(ids)
     assert [form for is_sherlock, form in calls if is_sherlock] == [

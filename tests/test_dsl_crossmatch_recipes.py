@@ -25,7 +25,7 @@ def graph():
 def test_fink_ztf_native_catalog_uses_id_targeted_objects_route(graph, catalog):
     result = validate_dsl(
         "object ZTF20abc from ztf via fink\n"
-        f"with crossmatch from {catalog}\n",
+        f"fetch crossmatch from {catalog}\n",
         graph=graph, continue_from=None,
     )
     assert result.is_runnable, result.lowering_error
@@ -36,7 +36,7 @@ def test_fink_ztf_native_catalog_uses_id_targeted_objects_route(graph, catalog):
 
 @pytest.mark.parametrize("catalog", ["3hsp", "4lac"])
 def test_fink_lsst_uses_real_catalog_names_without_x_aliases(graph, catalog):
-    prefix = "object 170587117485817955 from lsst via fink\nwith crossmatch from "
+    prefix = "object 170587117485817955 from lsst via fink\nfetch crossmatch from "
     result = validate_dsl(prefix + catalog, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     assert result.compilation.workflow.steps[-1].catalog == catalog
@@ -65,7 +65,7 @@ def test_catalog_requirement_matches_lowered_retrieval(graph, broker, origin, ca
     surface = parse_surface_script(
         f"objects from {origin} via {broker}\n"
         "inside (34, 33, 3arcsec)\n"
-        f"with crossmatch from {catalog}\n"
+        f"fetch crossmatch from {catalog}\n"
     )
     step = lower_surface(surface).workflow.steps[1]
     result = validate_step_capabilities(step, graph)
@@ -96,7 +96,7 @@ def test_catalog_requirement_matches_lowered_retrieval(graph, broker, origin, ca
 
 def test_catalog_broker_override_preserves_all_candidate_origins(graph):
     surface = parse_surface_script(
-        "objects from lsst, ztf via alerce\nwith crossmatch from gaia_dr3 via antares\n"
+        "objects from lsst, ztf via alerce\nfetch crossmatch from gaia_dr3 via antares\n"
     )
     report = validate_surface_capabilities(surface, graph=graph)
     checks = tuple(check for check in report.checks if check.subject == "requirement")
@@ -139,7 +139,7 @@ def test_supported_catalog_evidence_is_limited_to_eligible_recipe_endpoints(tmp_
     )
     assert "cone_search" in record.endpoints
     surface = parse_surface_script(
-        "objects ZTF1 from ztf via antares\nwith crossmatch from gaia_dr3\n"
+        "objects ZTF1 from ztf via antares\nfetch crossmatch from gaia_dr3\n"
     )
     report = validate_surface_capabilities(surface, graph=graph)
     assert report.status is SurfaceCapabilityStatus.SUPPORTED
@@ -157,7 +157,7 @@ def test_owned_catalog_recipe_cannot_fall_back_to_static_mapping(tmp_path):
     edit_yaml(destination / "capabilities.yaml", constant_target)
     graph = build_capability_graph(root)
     surface = parse_surface_script(
-        "objects ZTF1 from ztf via antares\nwith crossmatch from gaia_dr3\n"
+        "objects ZTF1 from ztf via antares\nfetch crossmatch from gaia_dr3\n"
     )
     report = validate_surface_capabilities(surface, graph=graph)
     check, = (check for check in report.checks if check.subject == "requirement")
@@ -172,7 +172,7 @@ def test_owned_catalog_recipe_cannot_fall_back_to_static_mapping(tmp_path):
 def test_explicit_catalog_requirement_cannot_inherit_another_endpoints_mapping(graph):
     source = (
         "objects from ztf via fink\ninside (34, 33, 3arcsec)\n"
-        "with crossmatch from gaia_dr3 where identity.object_id exists\n"
+        "fetch crossmatch from gaia_dr3 where identity.object_id exists\n"
     )
     surface = parse_surface_script(source)
     report = validate_surface_capabilities(surface, graph=graph)

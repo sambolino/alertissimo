@@ -33,7 +33,7 @@ def build_dsl(*, ra: float, dec: float, radius_arcsec: float) -> str:
         "objects from ztf via alerce\n"
         f"inside ({ra}, {dec}, {radius_arcsec}arcsec)\n"
         "latest 1\n"
-        "with lightcurve via fink\n"
+        "fetch lightcurve via fink\n"
     )
 
 

@@ -64,8 +64,8 @@ match on position inside 1.0arcsec
         "dsl-cross-provider",
         """objects from ztf via lasair
 inside (124.87996115142856, -6.0205001, 5arcsec)
-with lightcurve via fink
-with lightcurve via lasair
+fetch lightcurve via fink
+fetch lightcurve via lasair
 order by summary.time.last_mjd desc
 """,
         required_env=("LASAIR_ZTF_TOKEN",),
@@ -74,9 +74,9 @@ order by summary.time.last_mjd desc
         "dsl-filter-candidate-flow",
         """objects from ztf via lasair
 inside (124.87996115142856, -6.0205001, 300.0arcsec)
-with measurement via fink
+fetch measurement via fink
 filter measurement@ztf:fink.quality.real_bogus >= 0.8
-with lightcurve via lasair
+fetch lightcurve via lasair
 """,
         required_env=("LASAIR_ZTF_TOKEN",),
     ),
@@ -86,18 +86,18 @@ with lightcurve via lasair
 inside (124.87996115142856, -6.0205001, 1.0arcsec)
 latest 1
 confirm by 2 via fink, alerce, antares
-with lightcurve via fink
+fetch lightcurve via fink
 """,
     ),
     FacadeScenario(
         "dsl-confirm-predicate-quorum",
         """objects from ztf via alerce
 inside (124.87996115142856, -6.0205001, 1.0arcsec)
-with classification via fink
-with classification via lasair
+fetch classification via fink
+fetch classification via lasair
 confirm by 2 via fink, lasair where exists classification.best.class
 latest 1
-with lightcurve via fink
+fetch lightcurve via fink
 """,
         required_env=("LASAIR_ZTF_TOKEN",),
     ),
@@ -105,15 +105,15 @@ with lightcurve via fink
         "dsl-classification-reuse",
         f"""objects from lsst via alerce
 inside ({LSST_SAMPLE_RA}, {LSST_SAMPLE_DEC}, {LSST_SAMPLE_RADIUS_ARCSEC}arcsec)
-with classification from {CLASSIFIER} where best.class = \"SN\" and best.probability >= 0.5
+fetch classification from {CLASSIFIER} where best.class = \"SN\" and best.probability >= 0.5
 """,
     ),
     FacadeScenario(
         "fink-lsst-consolidation",
         f"""objects from lsst via alerce
 inside ({LSST_SAMPLE_RA}, {LSST_SAMPLE_DEC}, {LSST_SAMPLE_RADIUS_ARCSEC}arcsec)
-with classification from {CLASSIFIER} where best.class = \"SN\" and best.probability >= 0.5
-with lightcurve via fink
+fetch classification from {CLASSIFIER} where best.class = \"SN\" and best.probability >= 0.5
+fetch lightcurve via fink
 order by summary.time.last_mjd desc
 """,
     ),

@@ -13,7 +13,7 @@ from alertissimo.orchestration.runtime import CandidateInputRef
 
 DSL = """objects from lsst via fink
     inside (124.87996115142856, -6.0205001, 5arcsec)
-    with lightcurve via fink
+    fetch lightcurve via fink
 """
 
 
@@ -71,7 +71,7 @@ def test_explicit_target_binds_same_objects_to_primary_and_forced_supplement():
 def test_standalone_forced_photometry_surface_requirement_remains_unsupported():
     graph = build_capability_graph()
     source = """objects from lsst via fink
-    with forced_photometry via fink
+    fetch forced_photometry via fink
 """
 
     with pytest.raises(SurfaceLoweringError) as caught:

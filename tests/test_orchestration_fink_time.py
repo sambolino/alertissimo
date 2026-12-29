@@ -85,7 +85,7 @@ def graph():
 
 def program(window="10d", tail=""):
     return ('objects from ztf via fink\n'
-            f'within {window}\nwith classification from fink where classification.best.class = "SN candidate"\n{tail}')
+            f'within {window}\nfetch classification from fink where classification.best.class = "SN candidate"\n{tail}')
 
 
 def execute(source, graph, transport, **kwargs):
@@ -148,7 +148,7 @@ def test_exact_recheck_rejects_overlap_and_margin_only_candidates_before_retriev
     rows = ROWS + [alert(IDS[4], 59009.95, 6), alert(IDS[4], 59020.05, 7)]
     transport = ReplayTransport(rows, enforce_scan=False,
                                 objects=rows + [alert(IDS[0], 59040, 8)])
-    result = execute(program(tail="with lightcurve via fink\nwith classification via fink\n"), graph, transport)
+    result = execute(program(tail="fetch lightcurve via fink\nfetch classification via fink\n"), graph, transport)
     assert identities(result.portfolios) == set(IDS[:3])
     retrievals = [params for endpoint, params in transport.calls if endpoint == "objects"]
     assert retrievals
@@ -185,7 +185,7 @@ def test_continuation_retains_exact_selection_and_the_original_clock(graph):
     executor = RegistryEndpointExecutor(transports={"rest": transport})
     first = execute_dsl(program(), graph=graph, executor=executor, reference_time=NOW, continue_from=None)
     before = deepcopy(transport.calls)
-    second = execute_dsl("with lightcurve via fink\n", graph=graph, executor=executor,
+    second = execute_dsl("fetch lightcurve via fink\n", graph=graph, executor=executor,
                          reference_time=NOW + timedelta(days=1), continue_from=first)
     assert transport.calls[:len(before)] == before
     assert not any(name == "latests" for name, _ in transport.calls[len(before):])
@@ -229,7 +229,7 @@ def test_latest_needs_object_recency_even_with_a_complete_class_window(graph, wi
 
     # A downstream history request happens after discovery selection. It must
     # not turn mapped per-alert history dates into an object-recency proof.
-    source += "latest 1\nwith lightcurve via fink\n"
+    source += "latest 1\nfetch lightcurve via fink\n"
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     transport = ReplayTransport()
     with pytest.raises(SurfaceLoweringError, match="latest requires") as raised:
@@ -246,7 +246,7 @@ def test_class_alert_recency_can_rank_objects_differently_from_later_history(gra
     later_a["i:jdendhist"] = later_a["i:jd"]
     later_a["v:classification"] = "Unknown"
     transport = ReplayTransport([a, b], objects=[a, b, later_a])
-    result = execute(program(tail="with lightcurve via fink\n"), graph, transport)
+    result = execute(program(tail="fetch lightcurve via fink\n"), graph, transport)
 
     def recencies(portfolios):
         return {summary_object_identity(p)[1]: max(
@@ -305,7 +305,7 @@ ANOMALY_WINDOW = '"2023-01-25T14:00:00+02:00", "2023-01-26T08:00:00+02:00"'
 def anomaly_program(origin="ztf", window=None, condition=None):
     window = f"within {ANOMALY_WINDOW}" if window is None else window
     condition = condition or f"{ANOMALY_FLAG} = true"
-    return f"objects from {origin} via fink\n{window}\nwith classification from anomaly_detection where {condition}"
+    return f"objects from {origin} via fink\n{window}\nfetch classification from anomaly_detection where {condition}"
 
 
 class AnomalyReplay:
@@ -338,7 +338,7 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
     result = execute(anomaly_program(), graph, transport)
-    assert result.workflow.dsl_version == 46
+    assert result.workflow.dsl_version == 47
     assert [step.op for step in result.workflow.steps] == ["population", "get_classification"]
     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
     assert len(transport.calls) == 1
@@ -356,7 +356,7 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
 
 
 def test_anomaly_producer_where_is_identical_to_a_scoped_retrieval(graph):
-    explicit = "objects from ztf via fink\nwithin 3d\nwith classification from anomaly_detection where assessment.anomaly.flag = true"
+    explicit = "objects from ztf via fink\nwithin 3d\nfetch classification from anomaly_detection where assessment.anomaly.flag = true"
     implicit = f"objects from ztf via fink\nwithin 3d\nwhere {ANOMALY_FLAG} = true"
     a, b = (validate_dsl(program, graph=graph, continue_from=None) for program in (explicit, implicit))
     assert a.is_runnable and b.is_runnable

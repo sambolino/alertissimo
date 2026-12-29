@@ -44,7 +44,7 @@ names or physical parameters.
 objects from lsst, ztf via alerce
 inside (150.124522, 0.877582, 300arcsec)
 match on position inside 1arcsec
-with lightcurve via fink
+fetch lightcurve via fink
 ```
 
 Match retains candidates participating in a successful relation; only survivors
@@ -52,7 +52,7 @@ feed later retrievals. Named lookup uses the same canonical pipeline:
 
 ```text
 object ZTF21abfmbix from ztf via alerce
-with classification via alerce
+fetch classification via alerce
 ```
 
 Lookup does not admit initial inside/within/latest. Continuation cannot change the
@@ -78,7 +78,7 @@ is deferred. `order by` is display intent, not a candidate-selection Step.
 objects from ztf via alerce
 inside (124.87996, -6.02050, 1arcsec)
 latest 10
-with classification via fink
+fetch classification via fink
 filter classification@snn:fink.contest.supernova.all.probability >= 0.5
 ```
 
@@ -94,8 +94,8 @@ Multiple retrievals accumulate material for each candidate:
 objects from ztf via lasair
 inside (124.87996, -6.02050, 5arcsec)
 latest 1
-with lightcurve via fink
-with lightcurve via alerce
+fetch lightcurve via fink
+fetch lightcurve via alerce
 ```
 
 ## Predicates and qualifications
@@ -147,7 +147,7 @@ A scoped condition follows its requirement inline or on the next line:
 
 ```text
 object ZTF23aaklqou from ztf via alerce
-with classification from lc_classifier where best.class = "SN" and best.probability >= 0.5
+fetch classification from lc_classifier where best.class = "SN" and best.probability >= 0.5
 ```
 
 Use `where` without a colon. It attaches to the preceding search, `with`,
@@ -158,7 +158,7 @@ Every retrieval product accepts a broker list drawn from the candidate's brokers
 
 ```text
 object ZTF21abfmbix from ztf via alerce, fink
-with classification via alerce, fink
+fetch classification via alerce, fink
 ```
 
 The list requests each broker's material; it is not quorum. An inline condition

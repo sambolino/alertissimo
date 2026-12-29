@@ -84,11 +84,11 @@ def test_feature_retrieval_uses_exact_version_and_replays_original_receipts(
 
     executor.calls.clear()
     result = execute_dsl(
-        source + "with summary.photometry.g.feature.MedianBRP via alerce\n"
-        "with summary.color.g-r.feature via alerce",
+        source + "fetch summary.photometry.g.feature.MedianBRP via alerce\n"
+        "fetch summary.color.g-r.feature via alerce",
         executor=executor, continue_from=None,
     )
-    assert result.workflow.dsl_version == 46
+    assert result.workflow.dsl_version == 47
     assert executor.calls == [
         (origin, "query_object", {"oid": oid}),
         (origin, "query_features", {"oid": oid, **({"version": "27.9.0"} if origin == "lsst" else {})}),
@@ -138,7 +138,7 @@ def test_conflicts_are_unknown_on_one_path_per_candidate_and_version(with_filter
             dict(good, name="Skipped", value=float("inf")), dict(good, name="Skipped", value=True),
             dict(good, name="OtherVersion", version="27.5.7A32.dev1")]
     executor = CapturedExecutor(rows)
-    source = f"objects {ZTFOID}, ZTF17aaabasp from ztf via alerce\nwith summary.photometry.g.feature"
+    source = f"objects {ZTFOID}, ZTF17aaabasp from ztf via alerce\nfetch summary.photometry.g.feature"
     if with_filter:
         source += "\nfilter summary.photometry.g.feature.Amplitude = -2"
     result = execute_dsl(source, executor=executor, continue_from=None)
@@ -169,11 +169,11 @@ def test_conflicts_are_unknown_on_one_path_per_candidate_and_version(with_filter
 def test_summary_recipe_scope_and_spelling_hints():
     source = f"object {RUBINOID} from lsst via alerce\n"
     expected = {
-        "with summary": ["query_object"],
-        "with summary.feature": ["query_features"],
-        "with summary.photometry.r.feature": ["query_features"],
-        "with summary.color.u-g.feature": ["query_features"],
-        "with summary.position\nwith summary.color.g-r.feature": ["query_object", "query_features"],
+        "fetch summary": ["query_object"],
+        "fetch summary.feature": ["query_features"],
+        "fetch summary.photometry.r.feature": ["query_features"],
+        "fetch summary.color.u-g.feature": ["query_features"],
+        "fetch summary.position\nfetch summary.color.g-r.feature": ["query_object", "query_features"],
     }
     for request, endpoints in expected.items():
         validation = validate_dsl(source + request, continue_from=None)
@@ -184,7 +184,7 @@ def test_summary_recipe_scope_and_spelling_hints():
         ("color.g-r.feature.Color_variation", "color_variation"),
         ("feature.W1-W2", "W1_W2"),
     ):
-        validation = validate_dsl(source + f"with summary\nfilter summary@lsst:alerce.{path} > 0",
+        validation = validate_dsl(source + f"fetch summary\nfilter summary@lsst:alerce.{path} > 0",
                                   continue_from=None)
         warning, = validation.semantic.warnings
         assert f"did you mean {hint!r}?" in warning.message
@@ -194,12 +194,12 @@ def test_summary_recipe_scope_and_spelling_hints():
     assert syntax.parse_error.line == 2
     other = validate_dsl(source + "filter summary@lsst:fink.feature.Power_rate_1/2 > 0", continue_from=None)
     assert "did you mean" not in other.parse_error.message
-    bad_pair = validate_dsl(f"object {ZTFOID} from ztf via alerce\nwith summary.color.u-g.feature",
+    bad_pair = validate_dsl(f"object {ZTFOID} from ztf via alerce\nfetch summary.color.u-g.feature",
                             continue_from=None)
     assert not bad_pair.is_runnable
-    broad = validate_dsl(source + "with summary.photometry", continue_from=None)
+    broad = validate_dsl(source + "fetch summary.photometry", continue_from=None)
     assert [p.endpoint for p in broad.plan.steps[1].endpoint_plans] == ["query_magstats"]
-    where = validate_dsl(source + "with summary.feature\nwhere summary.feature.Coordinate_x > 0",
+    where = validate_dsl(source + "fetch summary.feature\nwhere summary.feature.Coordinate_x > 0",
                          continue_from=None)
     assert [p.endpoint for p in where.plan.steps[1].endpoint_plans] == ["query_features"]
     assert [step.op for step in where.compilation.workflow.steps] == ["population", "get_summary"]
@@ -231,12 +231,12 @@ def test_v36_workflow_migrates_before_adding_a_summary_get():
     lookup = validate_dsl(f"object {ZTFOID} from ztf via alerce", continue_from=None)
     previous = WorkflowIR.model_validate(v45_snapshot(lookup.compilation.workflow, 36))
     filtered = compile_surface_fragment(parse_surface_fragment("filter summary.detection_count > 0"), previous)
-    assert filtered.workflow.dsl_version == 46
-    with_features = compile_surface_fragment(parse_surface_fragment("with summary.feature via alerce"), previous)
-    assert with_features.workflow.dsl_version == 46
+    assert filtered.workflow.dsl_version == 47
+    with_features = compile_surface_fragment(parse_surface_fragment("fetch summary.feature via alerce"), previous)
+    assert with_features.workflow.dsl_version == 47
     assert with_features.workflow.steps[:-1] == previous.steps
     assert with_features.workflow.steps[-1].op == "get_summary"
-    assert previous.dsl_version == 46
+    assert previous.dsl_version == 47
 
 
 def test_rubin_feature_route_sends_the_real_rest_query_parameters(monkeypatch):

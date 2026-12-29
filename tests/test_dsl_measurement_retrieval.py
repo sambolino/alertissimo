@@ -126,11 +126,11 @@ def measurements(result, broker, origin):
 @pytest.mark.parametrize("broker,origin", PAIRS)
 def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, broker, origin):
     executor = Executor(broker, origin)
-    source = executor.lookup + "with measurement"
+    source = executor.lookup + "fetch measurement"
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 46
+    assert workflow.dsl_version == 47
     assert [step.op for step in workflow.steps] == ["population", "get_measurement"]
     assert isinstance(workflow.steps[-1], RetrieveMeasurementStep)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
@@ -157,7 +157,7 @@ def test_measurement_can_acquire_history_absent_from_the_lookup(graph, broker):
     plain = execute_dsl(executor.lookup, graph=graph, executor=executor, continue_from=None)
     assert not measurements(plain, broker, "ztf")
     before = plain.to_dict()
-    enriched = execute_dsl("with measurement", graph=graph, executor=executor, continue_from=plain)
+    enriched = execute_dsl("fetch measurement", graph=graph, executor=executor, continue_from=plain)
     rows = measurements(enriched, broker, "ztf")
     assert rows
     assert any(any(key.endswith(".upper_limit") and value is True for key, value in r.fields.items())
@@ -176,15 +176,15 @@ def test_missing_measurement_recipe_names_the_provider_and_never_uses_legacy_out
         if (recipe.broker, recipe.origin, recipe.op) != (broker, origin, "get_measurement")
     ))
     executor = Executor(broker, origin)
-    result = validate_dsl(executor.lookup + "with measurement", graph=restricted, continue_from=None)
+    result = validate_dsl(executor.lookup + "fetch measurement", graph=restricted, continue_from=None)
     assert result.is_valid and not result.is_runnable
     assert broker in str(result.lowering_error)
     assert "get_measurement" in str(result.lowering_error)
 
 
 @pytest.mark.parametrize("tail", [
-    "with measurement\nfilter measurement.quality.real_bogus > 0.5",
-    "with measurement\nwhere measurement.quality.real_bogus > 0.5",
+    "fetch measurement\nfilter measurement.quality.real_bogus > 0.5",
+    "fetch measurement\nwhere measurement.quality.real_bogus > 0.5",
 ])
 def test_incidental_reference_cannot_discharge_an_explicit_acquisition_requirement(graph, tail):
     restricted = replace(graph, recipe_capabilities=tuple(
@@ -217,7 +217,7 @@ def test_supplementary_forced_calls_stay_optional(graph, broker, origin, endpoin
 
 def test_collection_capable_optional_supplement_stays_optional_through_the_facade(graph):
     executor = Executor("fink", "lsst", fail="fp")
-    result = execute_dsl(executor.lookup + "with measurement", graph=graph,
+    result = execute_dsl(executor.lookup + "fetch measurement", graph=graph,
                          executor=executor, continue_from=None)
     assert measurements(result, "fink", "lsst")
     assert any(call[2] == "fp" for call in executor.calls)
@@ -227,7 +227,7 @@ def test_collection_capable_optional_supplement_stays_optional_through_the_facad
 def test_required_measurement_call_failure_is_visible(graph):
     executor = Executor("lasair", "ztf", summary_only=True, fail="lightcurves")
     with pytest.raises(WorkflowExecutionError, match="controlled measurement acquisition failure"):
-        execute_dsl(executor.lookup + "with measurement", graph=graph,
+        execute_dsl(executor.lookup + "fetch measurement", graph=graph,
                     executor=executor, continue_from=None)
 
 
@@ -251,7 +251,7 @@ def test_measurement_broker_override_binds_the_selected_object_identity(graph):
             assert params["objectIds"] == history.object_id
             return history.execute(broker, origin, endpoint, params=params, headers=headers)
 
-    source = f"object {history.object_id} from ztf via alerce\nwith measurement via lasair"
+    source = f"object {history.object_id} from ztf via alerce\nfetch measurement via lasair"
     result = execute_dsl(source, graph=graph, executor=CrossBrokerExecutor(), continue_from=None)
     assert len(measurements(result, "lasair", "ztf")) == 21
     assert [(b, e) for b, _, e, _ in calls] == [("alerce", "query_object"), ("lasair", "lightcurves")]
@@ -260,9 +260,9 @@ def test_measurement_broker_override_binds_the_selected_object_identity(graph):
 @pytest.mark.parametrize("collection", ["measurement@ztf:lasair", "lightcurve@ztf:lasair.points"])
 def test_measurements_and_series_points_are_not_pooled(graph, collection):
     executor = Executor("lasair", "ztf", summary_only=True)
-    source = executor.lookup + "with measurement\n"
+    source = executor.lookup + "fetch measurement\n"
     if collection.startswith("lightcurve"):
-        source += "with lightcurve\n"
+        source += "fetch lightcurve\n"
     witnessed = execute_dsl(source + f"filter count({collection}) >= 21", graph=graph,
                             executor=executor, continue_from=None)
     assert len(witnessed.portfolios) == 1
@@ -274,7 +274,7 @@ def test_measurements_and_series_points_are_not_pooled(graph, collection):
 
 def test_measurement_completeness_remains_open_and_later_filters_reuse_material(graph):
     executor = Executor("lasair", "ztf", summary_only=True)
-    first = execute_dsl(executor.lookup + "with measurement", graph=graph,
+    first = execute_dsl(executor.lookup + "fetch measurement", graph=graph,
                         executor=executor, continue_from=None)
     calls = deepcopy(executor.calls)
     selected = execute_dsl("filter count(measurement@ztf:lasair) >= 21", graph=graph,
@@ -287,8 +287,8 @@ def test_measurement_completeness_remains_open_and_later_filters_reuse_material(
 
 
 @pytest.mark.parametrize("tail", [
-    "with measurement where photometry.g.upper_limit = false",
-    "with measurement\nfilter count(measurement@ztf:lasair where photometry.g.upper_limit = false) >= 1",
+    "fetch measurement where photometry.g.upper_limit = false",
+    "fetch measurement\nfilter count(measurement@ztf:lasair where photometry.g.upper_limit = false) >= 1",
 ])
 def test_scoped_and_later_predicates_use_the_retrieved_measurements(graph, tail):
     executor = Executor("lasair", "ztf", summary_only=True)
@@ -341,8 +341,8 @@ def test_old_versions_refuse_new_operation_and_migrated_intent_can_continue(grap
         "sources": [{"broker": "alerce", "origin": "ztf"}],
     }]})
     assert WorkflowIR.model_validate_json(legacy.model_dump_json()) == legacy
-    child = compile_surface_fragment(parse_surface_fragment("with measurement"), legacy, graph=graph).workflow
-    assert child.dsl_version == 46 and child.steps[0] == legacy.steps[0]
+    child = compile_surface_fragment(parse_surface_fragment("fetch measurement"), legacy, graph=graph).workflow
+    assert child.dsl_version == 47 and child.steps[0] == legacy.steps[0]
     assert child.steps[-1].op == "get_measurement"
 
 

@@ -168,7 +168,7 @@ def test_public_facade_refuses_unbound_required_inputs_without_calling_executor(
 def test_public_validation_and_binder_agree_on_eligible_required_predicate(tmp_path):
     root, _ = provider(tmp_path)
     graph = build_capability_graph(root)
-    source = 'objects from lsst via alerce\nwith classification from lc_classifier where best.class = "SN"\n'
+    source = 'objects from lsst via alerce\nfetch classification from lc_classifier where best.class = "SN"\n'
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     step = validation.compilation.workflow.steps[0]

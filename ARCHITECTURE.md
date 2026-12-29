@@ -74,12 +74,12 @@ uncertainties when assessing an association. Use the field in `where`,
 summary@alertissimo:lasair.separation.total` selects Lasair's distance
 for display order.
 
-DSL version 45 attaches `where` to its search, `latest`, `confirm`, or `with`.
-An independent `filter` selects from the working set at its authored position.
-Conditions require an explicit product retrieval for non-summary evidence.
-Missing summary fields use existing target-bound summary recipes. Native
-filters use ID-bound provider queries. Date-only bounds cover UTC calendar
-days in a closed interval.
+DSL version 47 uses `fetch` for broker products and `derive` for local
+products. `where` attaches to a search, `latest`, `confirm`, or `fetch`.
+Conditions and derivations acquire missing broker material as target-bound
+evidence steps. Derived-field conditions require their derivation ahead of
+selection. Native filters use ID-bound provider queries and date-only bounds
+cover UTC calendar days in a closed interval.
 
 DSL version 44 adds value quantifiers and channel-only qualifiers
 (`crossmatch@*:fink`). Value quantifiers and implicit array comparisons
@@ -207,7 +207,7 @@ for batch in monitor_dsl(program, state_path="lasair-ztf-monitor.json"):
     print(batch.end, len(batch.portfolios))
 ```
 
-Beta ranking composes `with <product> using <method>` (registered local derivation
+Beta ranking composes `derive <product> using <method>` (registered local derivation
 into a separate `@alertissimo` product) and ordinary `order by` on one produced
 attribute. `ranked by` remains in grammar/code as retained, unscoped future custom
 ranking intent, but validation rejects it as outside the beta DSL and NLP generation
@@ -417,20 +417,13 @@ Compatible older runs load without a new refusal or implicit version upgrade;
 their completed prefix remains immutable. This is the completed item-4a contract;
 future route admission still needs its own ordering and completeness proof.
 
-`with` requirements use Portfolio record nouns and admitted abstract families.
-Ontology components and enum values do not become standalone request nouns. The
-`measurement` record, explicit `lightcurve` series product, `data_product` artifact
-and transient display projection remain distinct. Existing `GetLightcurveStep`
-retrieval remains separate from opt-in local `LightcurveStep` derivation.
-Version 13 admits `with lightcurve using photometry_v1` using that existing
-operation. Its registered name is defined once as `LIGHTCURVE_DERIVATION_METHOD`
-in `orchestration/ir/models.py`; no method field, registry or new operation is
-introduced. It requires earlier broker lightcurve material, makes no physical
-calls, and produces separate `lightcurve@alertissimo:<broker>` records with
-`--derived_from-->` edges carrying the method. Sources and historical views remain
-immutable. Staging and receipt replay derive before downstream Filters; continuation
-retains completed views. Completeness is inherited through those provenance edges
-using existing transient collection proofs, never fabricated persisted fields.
+`fetch` requirements use Portfolio record nouns and admitted abstract families.
+Ontology components retain their parent product. `derive lightcurve` makes one
+product per object and method, qualified as `lightcurve@<method>:alertissimo`.
+The default `photometry_v1` computes features from the composite of scoped
+broker curves. A preceding explicit fetch selects input brokers; otherwise
+lowering adds targeted lightcurve evidence. `--derived_from-->` edges retain
+input provenance and staged execution and replay evaluate the same pinned window.
 
 Array selectors now use mapping declarations, including the originating payload
 when known. Missing arrays remain candidates if declared; rate-only products do
@@ -456,7 +449,7 @@ and own-epoch forced values on detections without merging them with the forced
 series product. LSST precovery arrives through alerts after discovery and depends
 on retrieval time; missing magnitude/flux is never an ordinary limit flag.
 
-An ontology-valid `with <product>.<component>` records qualified semantic references
+An ontology-valid `fetch <product>.<component>` records qualified semantic references
 in the Get's `required_components`. The existing resolver promotes every producing
 call within that product's own recipe, without changing declarations or importing
 another operation's calls. References strengthen matching unexecuted Gets; completed

@@ -74,7 +74,7 @@ def test_json_mode_preserves_object_fanout_and_has_no_dynamic_format_selection(g
 
 def test_public_data_product_retains_all_stamps_under_the_correct_candidate(graph):
     transport = ReplayTransport()
-    source = SOURCE + "with data_product via fink\n"
+    source = SOURCE + "fetch data_product via fink\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     result = execute_dsl(source, graph=graph, executor=executor(transport), continue_from=None)
@@ -100,7 +100,7 @@ def test_public_data_product_retains_all_stamps_under_the_correct_candidate(grap
 def test_enrichment_family_executes_concrete_steps_and_replays_without_new_calls(graph):
     transport = ReplayTransport()
     endpoint_executor = executor(transport)
-    first = execute_dsl(SOURCE + "with enrichment\n", graph=graph,
+    first = execute_dsl(SOURCE + "fetch enrichment\n", graph=graph,
                         executor=endpoint_executor, continue_from=None)
     assert {step.op for step in first.workflow.steps} == {
         "population", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
@@ -111,7 +111,7 @@ def test_enrichment_family_executes_concrete_steps_and_replays_without_new_calls
         assert {"measurement", "lightcurve", "data_product"} <= families
         assert not {"detection", "enrichment"} & families
     calls = deepcopy(transport.calls)
-    second = execute_dsl("with enrichment via fink\n", graph=graph,
+    second = execute_dsl("fetch enrichment via fink\n", graph=graph,
                          executor=endpoint_executor, continue_from=first)
     assert second.workflow.steps == first.workflow.steps
     assert transport.calls == calls
@@ -121,16 +121,16 @@ def test_enrichment_family_executes_concrete_steps_and_replays_without_new_calls
 
 def test_admitted_family_member_failure_is_not_silently_ignored(graph):
     with pytest.raises(WorkflowExecutionError, match="required matri"):
-        execute_dsl(SOURCE + "with enrichment\n", graph=graph,
+        execute_dsl(SOURCE + "fetch enrichment\n", graph=graph,
                     executor=executor(ReplayTransport({})), continue_from=None)
 
 
 def test_continuation_fetches_images_only_for_filter_survivors(graph):
     transport = ReplayTransport()
     endpoint_executor = executor(transport)
-    first = execute_dsl(SOURCE + "with measurement via fink\n", graph=graph, executor=endpoint_executor, continue_from=None)
+    first = execute_dsl(SOURCE + "fetch measurement via fink\n", graph=graph, executor=endpoint_executor, continue_from=None)
     before = deepcopy(transport.calls)
-    second = execute_dsl("filter measurement@ztf:fink.quality.real_bogus >= 0.9\nwith data_product via fink\n",
+    second = execute_dsl("filter measurement@ztf:fink.quality.real_bogus >= 0.9\nfetch data_product via fink\n",
                          graph=graph, executor=endpoint_executor, continue_from=first)
     assert transport.calls[:len(before)] == before
     assert [(endpoint, params["objectId"]) for endpoint, params in transport.calls[len(before):]] == [
@@ -150,7 +150,7 @@ def test_continuation_fetches_images_only_for_filter_survivors(graph):
 def test_missing_archive_binary_or_malformed_stamps_fail_the_required_call(graph, payload):
     transport = ReplayTransport(payload)
     with pytest.raises(WorkflowExecutionError, match="required matri"):
-        execute_dsl(SOURCE + "with data_product via fink\n", graph=graph,
+        execute_dsl(SOURCE + "fetch data_product via fink\n", graph=graph,
                     executor=executor(transport), continue_from=None)
 
 

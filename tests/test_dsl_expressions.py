@@ -175,7 +175,7 @@ def test_digit_leading_producer_keeps_numeric_literals_distinct():
 
 def test_native_producer_names_in_scoped_requirements_and_fragments():
     fragment = parse_surface_fragment(
-        "with crossmatch from 3hsp via fink where identity.object_id exists\n"
+        "fetch crossmatch from 3hsp via fink where identity.object_id exists\n"
         "filter crossmatch@3hsp:fink.identity.object_id exists\n"
     )
     assert fragment.clauses[0].source == "3hsp"
@@ -256,7 +256,7 @@ def test_scoped_with_predicate_uses_expression_grammar_as_actual_syntax_gate():
     with pytest.raises(DSLParseError, match="invalid expression syntax"):
         parse_surface_script(
             "objects from lsst via alerce\n"
-            "with classification from lc_classifier where best.probability >>> 0.8\n"
+            "fetch classification from lc_classifier where best.probability >>> 0.8\n"
         )
 
 
@@ -316,7 +316,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
     executor.payloads['query_objects'] = json.loads(Path('tests/fixtures/alerce/ztf/query_objects.json').read_text())
     value = next(row['probability'] for row in payload
                  if row['classifier_name'] == 'lc_classifier' and row['class_name'] == 'SNIa')
-    source = (executor.lookup + 'with classification from lc_classifier via alerce\n'
+    source = (executor.lookup + 'fetch classification from lc_classifier via alerce\n'
               f'filter classification@{qualifiers}.Assessment.SNIa.Probability = {value}')
     result = execute_dsl(source, executor=executor, continue_from=None)
     portfolio, = result.portfolios
@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
     assert result.workflow.steps[-1].condition.left.field_path == 'assessment.SNIa.probability'
     assert result.workflow.steps[-1].condition.left.qualified_record_type == 'classification@lc_classifier:alerce'
-    assert result.workflow.dsl_version == 46
+    assert result.workflow.dsl_version == 47
     from alertissimo.api import validate_dsl
     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
     validation = validate_dsl(lower, continue_from=result)
@@ -430,12 +430,12 @@ def test_unit_extrema_validate_and_serialize_the_authored_threshold(comparison, 
     from alertissimo.api import validate_dsl
     from alertissimo.orchestration.ir import WorkflowIR
 
-    source = ("object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\nfilter " + comparison)
+    source = ("object ZTF23aaklqou from ztf via alerce\nfetch lightcurve via alerce\nfilter " + comparison)
     result = validate_dsl(source, continue_from=None)
 
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 46
+    assert workflow.dsl_version == 47
     restored = WorkflowIR.model_validate_json(workflow.model_dump_json())
     condition = restored.steps[-1].condition.left.condition
     comparison = condition.operand if condition.kind == "not" else condition
@@ -449,8 +449,8 @@ def test_confirm_uses_its_own_authored_unit():
 
     source = (
         "object ZTF23aaklqou from ztf via alerce\n"
-        "with summary via alerce where position.ra > 60arcmin\n"
-        "with summary via alerce where position.ra > 1deg\n"
+        "fetch summary via alerce where position.ra > 60arcmin\n"
+        "fetch summary via alerce where position.ra > 1deg\n"
         "confirm by 1 via alerce where summary@ztf:alerce.position.ra > 60arcmin"
     )
     result = validate_dsl(source, continue_from=None)

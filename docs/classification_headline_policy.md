@@ -64,7 +64,7 @@ segment or alternative nested-classifier spelling is introduced. The reference f
 
 ```text
 object ZTF20aaaaaaa from ztf via alerce
-with classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
+fetch classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
 ```
 
 The `with classification` clause supplies material for its condition.
@@ -123,8 +123,8 @@ existing native-record interpretation and explicit voice mechanism apply:
 
 ```text
 object ZTF20acpwljl from ztf via fink
-with classification via alerce
-with classification via lasair
+fetch classification via alerce
+fetch classification via lasair
 confirm by 2 via alerce, tns:lasair where classification.best.taxon = "supernova"
 ```
 
@@ -532,16 +532,16 @@ formatting, e.g. `2222 Ia` and `9220 Asteroid (Alertissimo ext.)`.
 
 ```text
 objects ZTF20aaaaaaa from ztf via alerce
-with classification via alerce
-with classification via fink
-with classification via lasair
+fetch classification via alerce
+fetch classification via fink
+fetch classification via lasair
 confirm by 2 via alerce, fink, lasair where classification.best.taxon = "supernova"
 ```
 
 ```text
 objects from ztf via alerce
 inside (10, 20, 5arcsec)
-with classification where classification.best.taxon = "snia"
+fetch classification where classification.best.taxon = "snia"
 latest 1
 ```
 
@@ -565,7 +565,7 @@ search:
 
 ```text
 objects from ztf via alerce
-with classification where classification.best.taxon = "supernova"
+fetch classification where classification.best.taxon = "supernova"
 ```
 
 For each classifier in that pair's ordered `headline` list, the existing policy
@@ -651,7 +651,7 @@ mandatory; an overlapping/unknown code comparison supplies no discovery label.
 
 ```text
 objects from ztf via alerce
-with classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
+fetch classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
 latest 10
 ```
 
@@ -936,7 +936,7 @@ overrides the candidate survey. For example:
 
 ```text
 object ZTF20aaaaaaa from ztf via fink
-with classification via alerce
+fetch classification via alerce
 confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce where classification.best.taxon = "supernova"
 ```
 
@@ -944,8 +944,8 @@ A conditional voice can be named explicitly as well:
 
 ```text
 object ZTF20aaaaaaa from ztf via fink
-with classification via alerce
-with classification via antares
+fetch classification via alerce
+fetch classification via antares
 confirm by 2 via alerce, superphot_plus:antares where classification.best.taxon = "supernova"
 ```
 

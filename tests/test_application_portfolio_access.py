@@ -178,7 +178,7 @@ def test_public_dsl_result_exposes_separate_candidates_and_serializes_the_same_e
             return TransportResult([deepcopy(rows[oid]) for oid in requested], status_code=200, content_type="application/json")
 
     transport = ReplayTransport()
-    source = f"objects {', '.join(ids)} from ztf via fink\nwith lightcurve via fink\n"
+    source = f"objects {', '.join(ids)} from ztf via fink\nfetch lightcurve via fink\n"
     result = execute_dsl(source, graph=build_capability_graph(),
                          executor=RegistryEndpointExecutor(transports={"rest": transport}), continue_from=None)
     assert {candidate_identity(p) for p in result.portfolios} == {("ztf", oid) for oid in ids}

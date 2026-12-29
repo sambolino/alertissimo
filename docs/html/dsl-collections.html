@@ -176,7 +176,7 @@ parameter bindings may use distinct names. Parenthesized bodies and count
 arguments can span lines and include <code>#</code> comments.</p>
 <p>An admitted example is a later filter over requested material:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects ZTF20aaaaaaa, ZTF20bbbbbbb from ztf via alerce
-with lightcurve via fink
+fetch lightcurve via fink
 filter for every {band} in [g, r]: (
     count(lightcurve@ztf:fink.points
           where photometry.{band}.psf.mag exists
@@ -227,7 +227,7 @@ The reviewed ANTARES payload is ZTF-only. A band-level <code>.upper_limit</code>
 the band's primary measurement. AllWISE's <code>.aperture.upper_limit</code> independently
 describes its standard aperture, using only aperture flag bit 32; one limit flag
 must never stand in for the other.</p>
-<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>with crossmatch from gaia_dr3 via antares
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>fetch crossmatch from gaia_dr3 via antares
 filter for every {band} in [G, BP, RP]: (
     crossmatch@gaia_dr3:antares.photometry.{band}.mag exists
 )
@@ -242,7 +242,7 @@ quality or classifier policies. Runtime results still depend on available eviden
 <!-- item7-example: detection-band -->
 
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF17aaabasp from ztf via alerce
-with lightcurve via lasair
+fetch lightcurve via lasair
 filter count(lightcurve@ztf:lasair.points
              where photometry.g.upper_limit = false) &gt;= 5
 </code></pre></div>
@@ -255,7 +255,7 @@ separate collections; never add their counts as if they were distinct observatio
 <!-- item7-example: vetted-measurements -->
 
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF17aaabasp from ztf via alerce
-with measurement via fink
+fetch measurement via fink
 filter count(measurement@ztf:fink
              where photometry.g.upper_limit = false
                and image_metrics.elongation &lt; 1.5) &gt;= 2
@@ -279,7 +279,7 @@ detection in the broker's history:</p>
 <!-- item7-example: temporal-witnesses -->
 
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF17aaabasp from ztf via alerce
-with lightcurve via lasair
+fetch lightcurve via lasair
 filter (
     count(lightcurve@ztf:lasair.points
           where photometry.g.upper_limit = true and time.mjd &lt; 60000) &gt;= 1
@@ -297,7 +297,7 @@ one-sigma witness uses an existing field-to-field comparison, with positive erro
 <!-- item7-example: forced-one-sigma -->
 
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF17aaabasp from ztf via alerce
-with lightcurve.forced_photometry_points via lasair
+fetch lightcurve.forced_photometry_points via lasair
 filter count(lightcurve@ztf:lasair.forced_photometry_points
              where forced_photometry.r.flux.error &gt; 0
                and forced_photometry.r.flux &gt;= forced_photometry.r.flux.error) &gt;= 1
@@ -326,18 +326,18 @@ This is an availability limitation, not LSST collection-completeness evidence.</
 <h2 id="counting-projection-and-evidence">Counting, projection and evidence<a class="headerlink" href="#counting-projection-and-evidence" title="Link to this section">#</a></h2>
 <h3 id="required-components-and-references">Required components and references<a class="headerlink" href="#required-components-and-references" title="Link to this section">#</a></h3>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF18abbuksn from ztf via alerce
-with lightcurve.forced_photometry_points
+fetch lightcurve.forced_photometry_points
 </code></pre></div>
 </div>
 <p>This requires the producing calls in the lightcurve recipe and keeps an object
 whose calls succeed with empty arrays. It does not select objects with FP. To
 select those that actually have it, use either:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF18abbuksn from ztf via alerce
-with lightcurve where forced_photometry_points exists
+fetch lightcurve where forced_photometry_points exists
 </code></pre></div>
 </div>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF18abbuksn from ztf via alerce
-with lightcurve
+fetch lightcurve
 filter count(lightcurve@ztf:alerce.forced_photometry_points where time.mjd &gt; 60000) &gt;= 1
 </code></pre></div>
 </div>
@@ -525,20 +525,16 @@ outside the route, future retrievals and another origin's fields are not proof.
 Matching a bound <code>{band}</code>/<code>{output}</code> path proves possible mapped material, not
 that every branch or value is present. Missing values remain unknown at evaluation.
 Classification method selection removes other methods from the material proof.</p>
-<p>In DSL v45, give every non-summary product used by a condition its own
-<code>with</code> clause. The condition can follow that clause as <code>where</code> or run in a
-separate <code>filter</code>. Alertissimo reuses compatible discovery material and can
-complete missing summary fields. A cone, supported temporal population or
-native narrowing must establish the population.</p>
+<p>Missing broker material is retrieved at the condition that needs it when a registered route can supply it. Use <code>fetch</code> to include a product explicitly or choose its broker or producer. A condition on a local product requires an earlier <code>derive</code>.</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via alerce
 inside (10, 20, 30arcsec)
-with measurement via alerce
+fetch measurement via alerce
 latest 1 where count(measurement@ztf:alerce where photometry.g.psf.mag &lt; 19) &gt;= 3
 </code></pre></div>
 </div>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via alerce
 inside (10, 20, 30arcsec)
-with classification from lc_classifier where assessment.SNIa.probability &gt;= 0.8
+fetch classification from lc_classifier where assessment.SNIa.probability &gt;= 0.8
 latest 1
 </code></pre></div>
 </div>
@@ -548,7 +544,7 @@ per-candidate exclusions and warnings. Explicit retrievals remain strict.</p>
 <p>Place confirmation before <code>latest</code> to rank only confirmed survivors.</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via alerce
 inside (10, 20, 30arcsec)
-with classification via fink
+fetch classification via fink
 confirm by 1 via fink where classification.best.taxon = "supernova"
 latest 1
 </code></pre></div>
@@ -636,7 +632,7 @@ required. Completeness is relative to the broker's holdings at retrieval time,
 never to the survey. The ordinary <code>points</code> arrays continue to mix detections and
 limits; only count conditions entailing <code>upper_limit = false</code> can close.</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF18abbuksn from ztf via alerce
-with lightcurve
+fetch lightcurve
 filter count(lightcurve@ztf:alerce.points
              where photometry.g.upper_limit = false
                and quality.real_bogus &gt;= 0.8) = 2
@@ -699,24 +695,18 @@ Delivery is validated for endpoint existence, the exact produced collection, and
 non-empty, duplicate-free subset of the origin's ontology filter domain. It never
 establishes completeness by itself.</p>
 <h2 id="derived-lightcurve-products">Derived lightcurve products<a class="headerlink" href="#derived-lightcurve-products" title="Link to this section">#</a></h2>
-<p>Derivation is explicit and never retrieves source material:</p>
+<p>Derivation is explicit. Missing broker light curves are retrieved as evidence before the local step:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects ZTF18abbuksn from ztf via alerce
-with lightcurve via alerce
-with lightcurve using photometry_v1
-filter count(lightcurve@alertissimo:alerce.magnitude_rate_points
+derive lightcurve
+filter count(lightcurve@photometry_v1:alertissimo.magnitude_rate_points
              where from_upper_limit = true) &gt;= 1
 </code></pre></div>
 </div>
-<p><code>using</code> names an Alertissimo method, without an <code>alertissimo:</code> prefix. The only
-registered lightcurve method is <code>photometry_v1</code>; unknown names are rejected with
-the registered names. It requires an earlier <code>with lightcurve via &lt;broker&gt;</code> or
-inherited continuation material, and cannot combine with <code>from</code>/<code>via</code>. It derives
-one separate <code>lightcurve@alertissimo:&lt;broker&gt;</code> record per usable source lightcurve,
-linked to that source by <code>--derived_from--&gt;</code> with <code>method = photometry_v1</code>. Brokers
-are never pooled, sources are untouched, and replay/continuation make no new calls.
-Without <code>using</code>, no local lightcurve is derived: existing unqualified counts keep
-their result. After derivation, both products can declare <code>points</code>, so an
-unqualified <code>lightcurve.points</code> includes both products. Qualify the path to count one product.</p>
+<p><code>photometry_v1</code> is the default. It computes features on composite points and
+emits one <code>lightcurve@photometry_v1:alertissimo</code> per object. Use <code>using composite</code>
+for the merged measurements alone. Provenance edges identify the contributing
+broker records. After derivation, both native and derived products can declare
+<code>points</code>. Qualify the selection to count just one product.</p>
 <p>The fixed method's conventions are:</p>
 <ul>
 <li>Consecutive reported epochs in the same filter produce a rate point at the later
@@ -737,8 +727,7 @@ unqualified <code>lightcurve.points</code> includes both products. Qualify the p
   Rate points use the later epoch as primary, so their delta is negative. Colour
   points use g as primary, so their delta is r−g.</li>
 <li>Supplied flux and flux error are retained; signed SNR is finite flux divided by
-  positive finite flux error. Missing inputs stay unknown: magnitude alone does
-  not supply calibrated signed flux, and limits never become measured flux. Ordinary values use
+  positive finite flux error. Missing inputs stay unknown: AB magnitude can supply a positive flux estimate, and limits remain limits. Ordinary values use
   <code>points.photometry.&lt;band&gt;.psf.snr</code>. Forced values keep the ontology's forced noun:
   <code>forced_photometry_points.forced_photometry.&lt;band&gt;.psf.snr</code>.</li>
 </ul>

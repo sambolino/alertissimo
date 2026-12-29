@@ -13,7 +13,7 @@ The programs below validate against the current language. Monitors (`monitor bat
 ```dsl
 objects from lsst via lasair
 where native "objects.nDiaSources >= 3 and objects.lastDiaSourceMjdTai > 61390"
-with classification via lasair
+fetch classification via lasair
 confirm by 2 via alerce, fink, lasair where classification.best.taxon = "supernova"
 ```
 
@@ -38,8 +38,8 @@ A native selection has three rules. It appears at most once, as a whole term joi
 objects from lsst via lasair
 where topic "lasair_1234_fast_risers"
 monitor live
-with lightcurve via alerce
-with classification via fink
+fetch lightcurve via alerce
+fetch classification via fink
 notify email to me
 ```
 
@@ -56,7 +56,7 @@ A program without `monitor` runs once. `monitor` makes it repeat:
 
 ```dsl
 objects from ztf via fink
-with classification from anomaly_detection where classification@anomaly_detection:fink.assessment.anomaly.flag = true
+fetch classification from anomaly_detection where classification@anomaly_detection:fink.assessment.anomaly.flag = true
 monitor batch 1d
 export as jsonl to "fink-anomalies.jsonl"
 ```

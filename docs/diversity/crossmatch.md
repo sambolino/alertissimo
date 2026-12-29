@@ -163,7 +163,7 @@ This is what each ZTF pair returned for SN 2023ixf in the 17 December 2026 captu
 
 ```dsl
 objects ZTF23aaklqou from ztf via alerce
-with crossmatch via alerce
+fetch crossmatch via alerce
 ```
 
 | Pair | Records | What they say |
@@ -243,7 +243,7 @@ The two can point in opposite directions. In SN 2023ixf's portfolio, one Pan-STA
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with crossmatch
+fetch crossmatch
 filter count(crossmatch where transient.classification.best.taxon = "supernova") >= 1
 ```
 
@@ -251,7 +251,7 @@ This keeps SN 2023ixf, AT 2026pab and AT 2026ekf, where some Sherlock match says
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with crossmatch
+fetch crossmatch
 filter count(crossmatch where classification.assessment.catalogue.class = "agn") >= 1
 ```
 
@@ -272,7 +272,7 @@ Each catalogue keeps its own bands: Gaia's `G`, `BP`, `RP`; WISE's `W1` to `W4`;
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch from unwise
+fetch crossmatch from unwise
 filter for every {band}: (crossmatch@unwise:alerce.photometry.{band}.psf.mag < 18)
 ```
 
@@ -281,7 +281,7 @@ This keeps 3C 273 (W1 11.1, W2 10.8) and AT 2026pab, whose unWISE source is the 
 <!-- dsl-check: expect-error "qualify catalogue crossmatches by producer" -->
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch
+fetch crossmatch
 filter for every {band}: (crossmatch.photometry.{band}.mag < 18)
 ```
 
@@ -314,8 +314,8 @@ When independent routes report the same source with the same values, you can tru
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce, fink
-with crossmatch from gaia_dr1 via alerce
-with crossmatch from gaia_dr1 via fink
+fetch crossmatch from gaia_dr1 via alerce
+fetch crossmatch from gaia_dr1 via fink
 filter crossmatch@gaia_dr1:alerce.photometry.G.mag < 21 and crossmatch@gaia_dr1:fink.photometry.G.mag < 21
 ```
 
@@ -353,7 +353,7 @@ A galaxy less than 2″ away in SDSS DR10, through ALeRCE:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch from sdss_dr10
+fetch crossmatch from sdss_dr10
 filter count(crossmatch@sdss_dr10:alerce where separation.total < 2 and classification.assessment.catalogue.class = "galaxy") >= 1
 ```
 
@@ -365,7 +365,7 @@ Keep objects where some match is a plausible host closer than 20 kiloparsecs, ac
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with crossmatch
+fetch crossmatch
 filter count(crossmatch where transient.classification.best.taxon = "supernova" and separation.projected < 20) >= 1
 ```
 
@@ -377,7 +377,7 @@ A significant Gaia parallax means a star in our Galaxy:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch from gaia_dr2
+fetch crossmatch from gaia_dr2
 filter crossmatch@gaia_dr2:alerce.astrometric_solution.parallax > 1 and crossmatch@gaia_dr2:alerce.astrometric_solution.parallax.error < 0.2
 ```
 
@@ -385,7 +385,7 @@ No object passes. 3C 273's Gaia DR2 parallax is 0.011 ± 0.041 mas, as expected 
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch from gaia_dr2
+fetch crossmatch from gaia_dr2
 filter crossmatch@gaia_dr2:alerce.astrometric_solution.excess_noise.significance > 2
 ```
 
@@ -395,7 +395,7 @@ This keeps SN 2023ixf (significance 81, a knot in M101) and SN 2026gzf (20, its 
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch from vsx
+fetch crossmatch from vsx
 filter exists crossmatch@vsx:alerce.position.ra
 ```
 
@@ -405,7 +405,7 @@ This keeps 3C 273, listed in VSX 0.94″ away, and drops the others. `exists` as
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-with crossmatch from tns
+fetch crossmatch from tns
 filter crossmatch@tns:fink.classification.assessment.catalogue.taxon = "supernova"
 ```
 
@@ -415,7 +415,7 @@ This keeps SN 2023ixf ("SN II"), SN 2026gzf ("SN Ic-BL") and AT 2026ekf ("SN Ia"
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-with crossmatch from mangrove
+fetch crossmatch from mangrove
 filter crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity < 50
 ```
 
@@ -427,14 +427,14 @@ One `with` clause can request the same product from several of the candidates' b
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce, fink, lasair, antares
-with crossmatch via alerce, fink, lasair, antares
+fetch crossmatch via alerce, fink, lasair, antares
 ```
 
 Inside a `count` condition, paths are relative to each counted record:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with crossmatch from sdss_dr12 via lasair
+fetch crossmatch from sdss_dr12 via lasair
 filter count(crossmatch@sdss_dr12:lasair where separation.total < 2 and classification.assessment.catalogue.class = "galaxy") >= 1
 ```
 

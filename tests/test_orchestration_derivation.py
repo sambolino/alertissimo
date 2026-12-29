@@ -91,13 +91,13 @@ def test_complete_workflow_derives_color_magnitude_into_its_own_step_view():
     provider_output = result.normalized.steps[0].executions[0]
     assert len(provider_output.portfolios) == 1
     provider_portfolio = provider_output.portfolios[0]
-    assert provider_portfolio.records_of_type("color_magnitude@alertissimo") == ()
+    assert provider_portfolio.records_of_type("color_magnitude@nearest_v1:alertissimo") == ()
 
     derive_output = result.normalized.steps[1]
     assert derive_output.executions == ()
     assert len(derive_output.portfolios) == 1
     portfolio = derive_output.portfolios[0]
-    (derived,) = portfolio.records_of_type("color_magnitude@alertissimo")
+    (derived,) = portfolio.records_of_type("color_magnitude@nearest_v1:alertissimo")
     assert derived.internal_source is None
     assert derived.fields["points"] == (
         {
@@ -123,7 +123,7 @@ def test_color_color_derivation_produces_non_temporal_semantic_points():
         step_index=2,
     )
 
-    (record,) = derived.records_of_type("color_color@alertissimo")
+    (record,) = derived.records_of_type("color_color@nearest_v1:alertissimo")
     assert record.internal_source is None
     assert record.fields["points"] == (
         {

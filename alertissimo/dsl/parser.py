@@ -46,7 +46,7 @@ _ANGLE_RE = re.compile(
     re.IGNORECASE,
 )
 _WITHIN_PREFIX = re.compile(r"^(?:(?:first|last)\s+)?within(?:\s|$)", re.IGNORECASE)
-_WHERE_OWNERS = "where belongs to a search, latest, confirm, or with clause; use filter for a new stage"
+_WHERE_OWNERS = "where belongs to a search, latest, confirm, or fetch clause; use filter for a new stage"
 _CLAUSE_TOKENS = re.compile(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|[()]|[A-Za-z_][\w]*''')
 _CLAUSE_PREFIXES = (
     "inside",
@@ -54,7 +54,8 @@ _CLAUSE_PREFIXES = (
     "latest ",
     "where ",
     "filter ",
-    "with ",
+    "fetch ",
+    "derive ",
     "confirm ",
     "match",
     "order by ",
@@ -213,7 +214,7 @@ class _SurfaceTransformer(Transformer):
             if isinstance(owner, (LatestClause, ConfirmClause, RequirementClause)):
                 if isinstance(owner, RequirementClause):
                     if owner.predicates or owner.provider_selection is not None:
-                        raise DSLParseError("a with clause takes at most one where", line=line)
+                        raise DSLParseError("a fetch clause takes at most one where", line=line)
                     if selection is not None and selection.kind == "topic":
                         raise DSLParseError("topic is only allowed in a search", line=line)
                     clauses[-1] = _with_predicates(owner, (condition,) if condition is not None else (), selection)
@@ -383,13 +384,20 @@ class _SurfaceTransformer(Transformer):
 
         return self.requirement_scope
 
+    def derive_clause(self, items):
+        return RequirementClause(
+            kind="derive", product=str(items[0]),
+            method=next((item[1] for item in items[1:] if isinstance(item, tuple)), None),
+            window=next((item for item in items[1:] if isinstance(item, WithinClause)), None),
+        )
+
     def scoped_where(self, items):
         return str(items[0]).strip()
 
     def retrieval_where(self, items):
         return items[0]
 
-    def with_clause(self, items):
+    def fetch_clause(self, items):
         self.requirement_scope = None
         requirement = items[0]
         if len(items) == 1:
@@ -490,6 +498,22 @@ def _reject_inline_where(line_no: int, text: str):
         depth += (token == "(") - (token == ")")
 
 
+def _check_retrieval_verb(line_no, text):
+    tokens = [token.casefold() for token in _CLAUSE_TOKENS.findall(text) if not token.startswith("#")]
+    if not tokens:
+        return
+    if tokens[0] == "fetch" and "using" in tokens[:tokens.index("where") if "where" in tokens else None]:
+        raise DSLParseError("using belongs to derive; fetch retrieves a broker product", line=line_no)
+    if tokens[0] == "derive" and any(token in {"from", "via"} for token in tokens):
+        raise DSLParseError("derive cannot use from or via; fetch selects the input brokers", line=line_no)
+    if re.match(r"with(?:\s|$)", text, re.IGNORECASE):
+        product = text[4:].strip()
+        replacement = "derive" if re.match(r"color-(?:magnitude|color)\b", product, re.IGNORECASE) or re.match(
+            r"(?:lightcurve|classification)\s+using\b", product, re.IGNORECASE,
+        ) else "fetch"
+        raise DSLParseError(f"use '{replacement} {product}'", line=line_no)
+
+
 def _preflight_structure(script: str) -> None:
     lines = _meaningful_lines(script)
     if not lines:
@@ -508,6 +532,7 @@ def _preflight_structure(script: str) -> None:
         )
 
     for line_no, text in lines[1:]:
+        _check_retrieval_verb(line_no, text)
         _reject_inline_where(line_no, text)
         lowered = text.lower()
         if lowered.startswith(("object ", "objects ", "alert ", "alerts ")):
@@ -528,10 +553,10 @@ def _preflight_structure(script: str) -> None:
                     "latest requires a positive integer count",
                     line=line_no,
                 )
-        if lowered.startswith("with "):
+        if lowered.startswith("fetch "):
             if text.endswith(":"):
                 raise DSLParseError(
-                    "with predicates attach with 'where <expression>'; remove the colon",
+                    "fetch predicates attach with 'where <expression>'; remove the colon",
                     line=line_no,
                 )
         if is_within and re.search(r"\bwithin\s*\[", text, re.IGNORECASE):
@@ -542,9 +567,10 @@ def _preflight_fragment(fragment: str) -> None:
     lines = _meaningful_lines(fragment)
     if not lines:
         raise DSLParseError("DSL continuation fragment is empty")
-    allowed = ("filter ", "with ", "confirm ", "match", "order by ", "ranked by ",
+    allowed = ("filter ", "fetch ", "derive ", "confirm ", "match", "order by ", "ranked by ",
                "monitor ", "export ", "notify ", "where ")
     for line_no, text in lines:
+        _check_retrieval_verb(line_no, text)
         _reject_inline_where(line_no, text)
         lowered = text.lower()
         if lowered.startswith("objects "):

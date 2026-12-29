@@ -21,10 +21,10 @@ LASAIR_SUMMARY_PARAMS = {
 }
 FIRST_PASS = f"""objects from ztf via lasair
 inside ({RA}, {DEC}, {RADIUS_ARCSEC}arcsec)
-with lightcurve via fink
+fetch lightcurve via fink
 """
 CONTINUATION = """filter any lightcurve@ztf:fink.points.quality.real_bogus >= 0.8
-with lightcurve via lasair
+fetch lightcurve via lasair
 """
 
 
@@ -129,11 +129,11 @@ def test_object_lookup_starts_workflow_and_continuation_reuses_its_execution():
     assert [step.op for step in first.workflow.steps] == ["population"]
     assert len(executor.calls) == 1
 
-    validation = api.validate_dsl("with lightcurve via antares\n")
+    validation = api.validate_dsl("fetch lightcurve via antares\n")
     assert validation.is_valid
     assert validation.is_runnable
 
-    second = api.execute_dsl("with lightcurve via antares\n", executor=executor)
+    second = api.execute_dsl("fetch lightcurve via antares\n", executor=executor)
 
     assert [step.op for step in second.workflow.steps] == [
         "population",

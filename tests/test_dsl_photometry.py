@@ -2,7 +2,9 @@
 from copy import deepcopy
 from dataclasses import replace
 from itertools import count
+import json
 import math
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -29,9 +31,9 @@ from alertissimo.orchestration.planner import plan_workflow
 from alertissimo.orchestration.runtime import WorkflowRun
 
 LOOKUP = 'objects ZTF18abbuksn from ztf via alerce\n'
-GET = 'with lightcurve via alerce\n'
-USING = f'with lightcurve using {METHOD}\n'
-DERIVED = 'lightcurve@alertissimo:alerce'
+GET = 'fetch lightcurve via alerce\n'
+USING = f'derive lightcurve using {METHOD}\n'
+DERIVED = 'lightcurve@photometry_v1:alertissimo'
 
 
 @pytest.fixture(scope='module')
@@ -91,16 +93,28 @@ class Executor:
 
 
 @pytest.mark.parametrize('body,reason', [
-    (USING, 'earlier with lightcurve'),
-    (GET + 'with lightcurve using missing_method', 'registered methods'),
-    (GET + f'with lightcurve via alerce using {METHOD}', 'cannot combine'),
-    (GET + f'with lightcurve from ztf using {METHOD}', 'cannot combine'),
-    (GET + f'with lightcurve using alertissimo:{METHOD}', 'registered methods'),
+    ('with lightcurve', 'fetch lightcurve'),
+    ('with lightcurve using photometry_v1', 'derive lightcurve using photometry_v1'),
+    ('fetch lightcurve using photometry_v1', 'using'),
+    ('derive lightcurve using missing_method', 'use composite or photometry_v1'),
+    ('derive lightcurve via alerce using photometry_v1', 'derive cannot use from or via'),
 ])
-def test_derivation_requires_a_known_unprefixed_method_and_earlier_material(graph, body, reason):
+def test_derivation_requires_a_registered_method_and_refuses_retired_syntax(graph, body, reason):
     result = validate_dsl(LOOKUP + body, graph=graph, continue_from=None)
     assert not result.is_runnable
     assert reason in str(result.semantic.errors if result.semantic else '') + str(result.parse_error) + str(result.lowering_error)
+
+
+def test_derive_acquires_its_evidence_and_a_derived_filter_needs_its_own_clause(graph):
+    question = f'filter count({DERIVED}.points) >= 1'
+    assert not validate_dsl(LOOKUP + question, graph=graph, continue_from=None).is_runnable
+    executor = Executor()
+    result = execute_dsl(LOOKUP + 'derive lightcurve\n' + question, graph=graph,
+                         executor=executor, continue_from=None)
+    assert len(result.portfolios) == 1
+    assert result.workflow.steps[1].evidence_for == 2
+    assert result.run.steps[1].execution_ids
+    assert not result.run.steps[2].execution_ids
 
 
 def test_ordinary_count_without_using_keeps_its_candidate_and_makes_no_derivation(graph):
@@ -109,7 +123,7 @@ def test_ordinary_count_without_using_keeps_its_candidate_and_makes_no_derivatio
                          executor=executor, graph=graph, continue_from=None)
     assert len(result.portfolios) == 1
     assert all(step.op != 'lightcurve' for step in result.workflow.steps)
-    assert not any(r.semantic_type.startswith('lightcurve@alertissimo') for r in result.portfolios[0].records)
+    assert not any(r.semantic_type.startswith('lightcurve@') and r.semantic_type.endswith(':alertissimo') for r in result.portfolios[0].records)
 
 
 def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(graph, monkeypatch):
@@ -120,14 +134,14 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
     assert validation.compilation.workflow.steps[1].required_components == ()
     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
     assert len(result.portfolios) == 1
-    assert result.workflow.dsl_version == 46
+    assert result.workflow.dsl_version == 47
     assert [s.op for s in result.workflow.steps] == ['population', 'get_lightcurve', 'lightcurve', 'prune']
     assert result.run.steps[2].state.value == 'succeeded'
     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
     assert result.staged.bindings[2].bound_calls == ()
     before, calls = result.to_dict(), deepcopy(executor.calls)
     native = result.result.steps[1].portfolios[0]
-    assert not any(r.semantic_type.startswith('lightcurve@alertissimo') for r in native.records)
+    assert not any(r.semantic_type.startswith('lightcurve@') and r.semantic_type.endswith(':alertissimo') for r in native.records)
     derived, = result.portfolios[0].records_of_type(DERIVED)
     edge, = [e for e in result.portfolios[0].edges if e.subject == derived.internal_record_id]
     assert edge.edge_type == '--derived_from-->' and edge.fields['method'] == METHOD
@@ -159,7 +173,7 @@ def test_derivation_can_be_added_in_continuation_without_calls_or_prefix_changes
     assert executor.calls == calls
 
 
-def test_rates_colours_and_snr_are_broker_local_source_immutable_and_limit_rate_unknown():
+def test_rates_colours_and_snr_use_one_composite_source_immutable_and_limit_rate_unknown():
     points = (point(60000., mag=21., limit=True),
               {**point(60001.), 'photometry.g.psf.flux': 100., 'photometry.g.psf.flux.error': 10.},
               point(60002., mag=19., error=.2),
@@ -170,13 +184,12 @@ def test_rates_colours_and_snr_are_broker_local_source_immutable_and_limit_rate_
                        ('lightcurve@ztf:lasair', {'points': (point(60002., mag=30.),)}))
     result = derive(source)
     alerce, = result.records_of_type(DERIVED)
-    lasair, = result.records_of_type('lightcurve@alertissimo:lasair')
-    assert alerce.fields['points'][0] == points[0]  # no measured flux for a limit
+    assert alerce.fields['points'][0]['photometry.g.limit.mag'] == points[0]['photometry.g.limit.mag']
     p = alerce.fields['points'][1]
     assert p['photometry.g.psf.flux'] == 100.
     assert p['photometry.g.psf.snr'] == 10.
-    assert 'photometry.g.psf.flux' not in alerce.fields['points'][2]
-    assert 'photometry.g.psf.snr' not in alerce.fields['points'][2]
+    merged = next(p for p in alerce.fields['points'] if p['time.mjd'] == 60002.)
+    assert merged['provenance.broker'] == 'alerce' and merged['photometry.g.psf.mag'] == 19.
     assert alerce.fields['forced_photometry_points'][0]['forced_photometry.g.psf.snr'] == -2.
     limit, measured = alerce.fields['magnitude_rate_points']
     assert limit['from_upper_limit'] is True and limit['time.delta'] == -1.
@@ -185,7 +198,6 @@ def test_rates_colours_and_snr_are_broker_local_source_immutable_and_limit_rate_
     assert measured['photometry.g.mag.rate.error'] == pytest.approx(math.hypot(.1, .2))
     color, = alerce.fields['color_points']
     assert color['color.g-r.diff'] == .5 and color['time.delta'] == pytest.approx(.1)
-    assert lasair.fields['magnitude_rate_points'] == ()
     assert result.records[:len(source.records)] == source.records
     assert derive(result) == result  # deterministic identities, no duplicate edges
 
@@ -195,7 +207,7 @@ def test_native_estimates_are_retained_alongside_the_opted_in_method():
                        ('lightcurve@fast_transient_rate:fink', {'magnitude_rate_points': ({'photometry.g.mag.rate': 99.},)}))
     result = derive(source)
     assert result.records[:len(source.records)] == source.records
-    local, = result.records_of_type('lightcurve@alertissimo:fink')
+    local, = result.records_of_type('lightcurve@photometry_v1:alertissimo')
     assert local.fields['magnitude_rate_points'][0]['photometry.g.mag.rate'] == -1.
 
 
@@ -211,15 +223,128 @@ def test_tied_epochs_missing_operands_and_invalid_errors_never_manufacture_rates
     assert 'photometry.i.psf.snr' not in derived.fields['points'][-1]
 
 
-def test_lsst_low_snr_forced_epoch_is_never_an_upper_limit():
-    source = portfolio(('lightcurve@lsst:alerce', {'forced_photometry_points': (
-        {'time.mjd': 1., 'forced_photometry.r.psf.flux': .1, 'forced_photometry.r.psf.flux.error': 1.},
-    )}), origin='lsst')
+def test_rubin_low_snr_forced_epoch_becomes_a_five_sigma_limit_only_in_the_composite():
+    forced = {'time.mjd': 60000., 'forced_photometry.r.psf.flux': -.1, 'forced_photometry.r.psf.flux.error': 1.}
+    source = portfolio(('lightcurve@lsst:fink', {'forced_photometry_points': (forced,)}), origin='lsst')
     derived, = derive(source).records_of_type(DERIVED)
     assert derived.fields['magnitude_rate_points'] == ()
-    p, = derived.fields['forced_photometry_points']
-    assert p['forced_photometry.r.psf.snr'] == .1
-    assert not any('upper_limit' in k for k in p)
+    p, = derived.fields['points']
+    assert p['photometry.r.psf.flux'] == -.1
+    assert p['photometry.r.psf.flux.error'] == 1.
+    assert p['photometry.r.upper_limit'] is True
+    assert p['photometry.r.limit.flux'] == 5.
+    assert p['photometry.r.limit.mag'] == pytest.approx(31.4 - 2.5 * math.log10(5.))
+    assert p['provenance.origin'] == 'lsst' and p['provenance.broker'] == 'fink'
+    assert p['provenance.converted'] and p['provenance.derived']
+    assert 'photometry.r.psf.mag' not in p
+    assert source.records[1].fields['forced_photometry_points'] == (forced,)
+
+
+def test_composite_merges_overlapping_17_december_epochs_using_via_order():
+    # The archived payload is ALeRCE-only. Pair its actual epochs with a
+    # synthetic second broker to exercise the cross-broker merge boundary.
+    capture = Path(__file__).parent / "fixtures/alerce/ztf/lightcurve_20261217.json"
+    call = next(row for row in json.loads(capture.read_text())["raw_calls"]
+                if row["endpoint"] == "query_lightcurve")
+    rows = call["payload"]["detections"][:3]
+    alerce = tuple(point(row["mjd"], mag=row["magpsf"], error=row["sigmapsf"]) for row in rows)
+    fink = tuple(point(row["mjd"] + 0.75 / 86400, mag=row["magpsf"] + 0.1) for row in rows)
+    source = portfolio(('lightcurve@ztf:alerce', {'points': alerce}),
+                       ('lightcurve@ztf:fink', {'points': fink}))
+    result = derive_portfolio(DeriveLightcurveStep(method="composite"), source, step_index=2,
+                              broker_order=("fink", "alerce"))
+    merged, = result.records_of_type("lightcurve@composite:alertissimo")
+    assert len(merged.fields["points"]) == len(rows)
+    assert {p["provenance.origin"] for p in merged.fields["points"]} == {"ztf"}
+    assert {p["provenance.broker"] for p in merged.fields["points"]} == {"fink"}
+    assert [p["photometry.g.psf.mag"] for p in merged.fields["points"]] == [p["photometry.g.psf.mag"] for p in fink]
+    assert {e.target for e in result.edges} == {r.internal_record_id for r in source.records[1:]}
+    assert result.records[:-1] == source.records
+
+
+def test_rubin_detection_wins_at_the_same_visit_and_flux_and_magnitude_select_the_same_points():
+    def flux_row(mjd, flux, error, prefix):
+        return {"time.mjd": mjd, f"{prefix}.r.psf.flux": flux, f"{prefix}.r.psf.flux.error": error}
+
+    detections = (flux_row(60000., 100000., 10., "photometry"), flux_row(60001., 10., 1., "photometry"))
+    forced = (flux_row(60000. + 0.5 / 86400, -2., 1., "forced_photometry"),
+              flux_row(60002., 10000., 10., "forced_photometry"))
+    source = portfolio(('lightcurve@lsst:fink', {'points': detections, 'forced_photometry_points': forced}), origin='lsst')
+    result = derive_portfolio(DeriveLightcurveStep(method="composite"), source, step_index=2)
+    merged, = result.records_of_type("lightcurve@composite:alertissimo")
+    rows = merged.fields["points"]
+    assert len(rows) == 3 and rows[0]["photometry.r.psf.flux"] == 100000.
+    for item in rows:
+        flux = item["photometry.r.psf.flux"]
+        assert item["photometry.r.psf.mag"] == pytest.approx(31.4 - 2.5 * math.log10(flux))
+        assert (item["photometry.r.psf.mag"] < 19.) == (flux > 10 ** ((31.4 - 19.) / 2.5))
+
+
+def test_composite_replays_fink_rubin_flux_and_ab_magnitude(graph, paths):
+    capture = Path(__file__).parent / "fixtures/ui/sources/fink_pair"
+
+    class CapturedFink:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            assert (broker, origin) == ("fink", "lsst")
+            payload = json.loads((capture / f"lsst_{endpoint}.json").read_text())
+            return ExecutionResult(
+                payload=payload,
+                execution_provenance=InternalExecutionProvenance(
+                    InternalExecutionId(f"rubin-capture:{endpoint}"), broker, origin, endpoint, params=params,
+                ),
+            )
+
+    result = execute_dsl(
+        "object 313936986529333309 from lsst via fink\nderive lightcurve using composite",
+        executor=CapturedFink(), graph=graph, continue_from=None,
+    )
+    source, = result.portfolios
+    composite, = source.records_of_type("lightcurve@composite:alertissimo")
+    detected, = [curve for curve in source.records_of_type("lightcurve@lsst:fink") if "points" in curve.fields]
+    observed = {}
+    for point in composite.fields["points"]:
+        assert point["provenance.origin"] == "lsst"
+        assert point["provenance.broker"] == "fink"
+        for key, flux in point.items():
+            if not key.endswith(".psf.flux"):
+                continue
+            field = key.removesuffix(".flux")
+            if flux > 0:
+                assert point[f"{field}.mag"] == pytest.approx(31.4 - 2.5 * math.log10(flux))
+                assert point["provenance.converted"] is True
+            else:
+                assert f"{field}.mag" not in point
+            observed[(point["time.mjd"], key)] = point
+    original_thresholds = []
+    composite_thresholds = []
+    for point in detected.fields["points"]:
+        if "photometry.g.psf.flux" not in point:
+            continue
+        flux = point["photometry.g.psf.flux"]
+        if flux <= 0:
+            continue
+        current = observed[(point["time.mjd"], "photometry.g.psf.flux")]
+        original_thresholds.append(flux > 10 ** ((31.4 - 19.) / 2.5))
+        composite_thresholds.append(current["photometry.g.psf.mag"] < 19.)
+    assert set(original_thresholds) == {False, True}
+    assert original_thresholds == composite_thresholds
+    native = condition("any lightcurve@lsst:fink.points.photometry.g.psf.flux > 19mag", paths, origin="lsst")
+    derived = condition("any lightcurve@composite:alertissimo.points.photometry.g.psf.mag < 19mag", paths, origin="lsst")
+    assert evaluate_portfolio_predicate_truth(source, native, graph=graph) is True
+    assert evaluate_portfolio_predicate_truth(source, derived, graph=graph) is True
+
+
+def test_derive_window_includes_both_endpoints_and_replays(graph):
+    result = execute_dsl(
+        LOOKUP + 'derive lightcurve using composite within "2023-02-25T00:00:00Z", "2023-02-26T00:00:00Z"',
+        executor=Executor(), graph=graph, continue_from=None,
+    )
+    composite = "lightcurve@composite:alertissimo"
+    record, = result.portfolios[0].records_of_type(composite)
+    assert [p["time.mjd"] for p in record.fields["points"]] == [60000., 60001.]
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    replayed, = replay.steps[-1].portfolios[0].records_of_type(composite)
+    assert replayed.fields == record.fields
 
 
 @pytest.mark.parametrize('complete,expected', [(False, None), (True, True)])
@@ -257,7 +382,7 @@ def test_derived_and_native_arrays_can_be_counted_together(graph):
 
 
 def test_fink_points_ignore_declared_rate_only_products_at_validation_and_runtime(paths, graph):
-    source = LOOKUP + 'with lightcurve via fink\nfilter count(lightcurve.points) >= 1'
+    source = LOOKUP + 'fetch lightcurve via fink\nfilter count(lightcurve.points) >= 1'
     assert validate_dsl(source, graph=graph, continue_from=None).is_runnable
     p = portfolio(('lightcurve@ztf:fink', {'points': (point(1.),)}),
                   ('lightcurve@fink', {'magnitude_rate_points': ({'photometry.g.mag.rate': .5},),
@@ -292,11 +417,11 @@ def test_version_12_run_loads_and_continues_unchanged_and_version_12_runtime_ref
         staged=staged, result=finalize_local_semantics(staged.normalized))
     calls = deepcopy(executor.calls)
     child = execute_dsl('filter count(lightcurve.points) >= 1', executor=executor, graph=graph, continue_from=previous)
-    assert child.workflow.dsl_version == 46 and executor.calls == calls
+    assert child.workflow.dsl_version == 47 and executor.calls == calls
     assert child.workflow.steps[:len(legacy.steps)] == legacy.steps
-    assert previous.workflow.dsl_version == 46
+    assert previous.workflow.dsl_version == 47
     addition = compile_surface_fragment(parse_surface_fragment(USING), legacy, graph=graph)
-    assert addition.workflow.dsl_version == 46 and addition.workflow.steps[:-1] == legacy.steps
+    assert addition.workflow.dsl_version == 47 and addition.workflow.steps[:-1] == legacy.steps
     current = execute_dsl(LOOKUP + GET + USING, executor=Executor(), graph=graph, continue_from=None)
     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 12)
     with pytest.raises(ValidationError, match='newer than supported version 12'):
@@ -314,16 +439,15 @@ def test_colour_window_is_declared_and_nearest_r_can_pair_with_each_g_like_fink(
     assert [p['color.g-r.diff'] for p in local.fields['color_points']] == [1., 2.]
 
 
-def test_older_provisional_derivation_loads_without_a_new_refusal_but_planning_requires_material(graph):
-    from alertissimo.orchestration.planner import PlanningDeferredError
-    legacy = WorkflowIR.model_validate({'dsl_version': 12, 'steps': [{'op': 'lightcurve'}]})
-    assert WorkflowIR.model_validate_json(legacy.model_dump_json()) == legacy
-    with pytest.raises(PlanningDeferredError, match='earlier with lightcurve'):
-        plan_workflow(legacy, graph)
+@pytest.mark.parametrize("version", [12, 46])
+def test_older_photometry_derivation_must_be_recompiled(version):
+    steps = [{"op": "lightcurve"}]
+    with pytest.raises(ValidationError, match="changed in version 47; recompile"):
+        WorkflowIR.model_validate({"dsl_version": version, "steps": steps})
 
 
 def test_each_using_occurrence_consumes_the_material_available_at_that_point(graph):
-    source = LOOKUP + GET + USING + 'with lightcurve via fink\n' + USING
+    source = LOOKUP + GET + USING + 'fetch lightcurve via fink\n' + USING
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_runnable, result.lowering_error
     assert [s.op for s in result.compilation.workflow.steps] == [

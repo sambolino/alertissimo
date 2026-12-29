@@ -18,15 +18,15 @@ DSL = """objects from ztf via alerce
 inside (124.87996115142856, -6.0205001, 1arcsec)
 latest 1
 confirm by 2 via fink, lasair
-with lightcurve via fink
+fetch lightcurve via fink
 """
 PREDICATE_DSL = """objects from ztf via alerce
 inside (124.87996115142856, -6.0205001, 1arcsec)
-with classification via fink
-with classification via lasair
+fetch classification via fink
+fetch classification via lasair
 confirm by 2 via fink, lasair where classification.best.class = "SN"
 latest 1
-with lightcurve via fink
+fetch lightcurve via fink
 """
 
 

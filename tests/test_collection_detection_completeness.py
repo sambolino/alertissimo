@@ -22,7 +22,7 @@ PROVIDER = Path(__file__).parents[1] / "alertissimo/data_layer/providers/alerce/
 OBJECT_ID = "ZTF18abbuksn"
 COLLECTION = "lightcurve@ztf:alerce.points"
 G = f"count({COLLECTION} where photometry.g.upper_limit = false)"
-PROGRAM = f"object {OBJECT_ID} from ztf via alerce\nwith lightcurve\n"
+PROGRAM = f"object {OBJECT_ID} from ztf via alerce\nfetch lightcurve\n"
 
 
 @pytest.fixture(scope="module")
@@ -188,7 +188,7 @@ def test_lsst_detection_status_does_not_supply_a_completeness_proof(graph):
             ))
 
     oid = payloads["objects"][0]["r:diaObjectId"]
-    source = (f"object {oid} from lsst via fink\nwith lightcurve\n"
+    source = (f"object {oid} from lsst via fink\nfetch lightcurve\n"
               "filter count(lightcurve@lsst:fink.points where photometry.i.upper_limit = false) = 1")
     result = execute_dsl(source, graph=graph, executor=LsstExecutor(), continue_from=None)
     assert result.portfolios == ()

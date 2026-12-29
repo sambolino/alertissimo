@@ -515,6 +515,19 @@ levels:
 <provenance>:
   description: "Contextual provenance of the enclosing record or assertion"
 
+  [origin]:
+    description: "Survey of the source photometric point"
+    type: string
+  [broker]:
+    description: "Broker whose point supplied the primary photometric values"
+    type: string
+  [converted]:
+    description: "Whether photometric values were converted between AB magnitudes and nJy"
+    type: boolean
+  [derived]:
+    description: "Whether a convention was used to derive the photometric constraint"
+    type: boolean
+
   <producer>:
     description: "Agent that produced the enclosing record or assertion"
     $ref: <_provenance_core>

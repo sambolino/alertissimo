@@ -231,7 +231,7 @@ def test_full_history_reuse_and_continuation_cannot_resurrect_rejected_ids(graph
     endpoint_executor = executor(monkeypatch, client)
     first = execute_dsl(program(cone=cone), graph=graph, executor=endpoint_executor, continue_from=None, reference_time=NOW)
     original_calls = deepcopy(client.calls)
-    second = execute_dsl("with lightcurve via antares\n", graph=graph, executor=endpoint_executor,
+    second = execute_dsl("fetch lightcurve via antares\n", graph=graph, executor=endpoint_executor,
                          continue_from=first, reference_time=NOW + timedelta(days=1))
     assert client.calls == original_calls
     assert second.run.steps[1].endpoint_plans[0].execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=1)
@@ -249,7 +249,7 @@ def test_full_history_reuse_and_continuation_cannot_resurrect_rejected_ids(graph
 @pytest.mark.parametrize("cone", [False, True], ids=["coordinate", "cone"])
 def test_inline_history_reuse_fetches_no_second_lightcurve(graph, monkeypatch, cone):
     client = NativeClient()
-    result = execute_dsl(program(cone=cone, tail="with lightcurve via antares\n"), graph=graph,
+    result = execute_dsl(program(cone=cone, tail="fetch lightcurve via antares\n"), graph=graph,
                          executor=executor(monkeypatch, client), continue_from=None, reference_time=NOW)
     assert len(client.calls) == 1 + len(IDS)
     assert result.run.steps[1].endpoint_plans[0].execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=1)
@@ -337,7 +337,7 @@ def test_first_last_reduce_complete_unsorted_detection_history_and_ignore_limits
                  IDS[2]: [59010], IDS[3]: [59020], IDS[4]: []}
     client = NativeClient(histories=histories, limit_times=(58900, 59100))
     endpoint_executor = executor(monkeypatch, client)
-    source = program(window, cone=cone, mode=mode, tail="with lightcurve via antares\n")
+    source = program(window, cone=cone, mode=mode, tail="fetch lightcurve via antares\n")
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     result = execute_dsl(source, graph=graph, executor=endpoint_executor, continue_from=None, reference_time=NOW)
@@ -492,7 +492,7 @@ def test_latest_continuation_replays_all_history_and_fetches_only_selected_ids(g
                         continue_from=None, reference_time=NOW)
     assert identities(first.portfolios) == {IDS[0], IDS[3]}
     calls = deepcopy(client.calls)
-    second = execute_dsl("filter summary.position.ra >= 50.03\nwith lightcurve via antares\n",
+    second = execute_dsl("filter summary.position.ra >= 50.03\nfetch lightcurve via antares\n",
                          graph=graph, executor=endpoint_executor, continue_from=first,
                          reference_time=NOW + timedelta(days=2))
     # Selection is a reuse barrier: the new retrieval is explicitly bound to D.

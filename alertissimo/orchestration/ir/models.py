@@ -8,7 +8,7 @@ from pydantic import model_validator
 
 from .operations import IRModel, NonEmptyStr
 from .predicates import Predicate, and_predicates
-from .steps import EnrichStep, MatchStep, PruneStep, RecencyPlacement, RecencyStep, RetrievePopulationStep, StepUnion
+from .steps import ClassifyStep, DeriveStep, RetrieveLightcurveStep, EnrichStep, MatchStep, PruneStep, RecencyPlacement, RecencyStep, RetrievePopulationStep, StepUnion
 
 
 CONTEST_QUANTIFIER_VERSION = 31
@@ -21,7 +21,7 @@ UNIT_LITERAL_VERSION = 43
 VALUE_QUANTIFICATION_VERSION = 44
 CLAUSE_CONDITION_VERSION = 45
 IR_OPERATIONS_VERSION = 46
-CURRENT_DSL_VERSION = IR_OPERATIONS_VERSION
+CURRENT_DSL_VERSION = 47
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -52,7 +52,7 @@ class WorkflowIR(_VersionedWorkflow):
     steps: list[StepUnion]
     name: NonEmptyStr | None = None
     description: NonEmptyStr | None = None
-    dsl_version: Literal[IR_OPERATIONS_VERSION] = IR_OPERATIONS_VERSION
+    dsl_version: Literal[CURRENT_DSL_VERSION] = CURRENT_DSL_VERSION
 
     @model_validator(mode="before")
     @classmethod
@@ -64,14 +64,18 @@ class WorkflowIR(_VersionedWorkflow):
             raise ValueError("dsl_version must be a positive integer")
         if version > CURRENT_DSL_VERSION:
             raise ValueError(f"DSL version {version} is newer than supported version {CURRENT_DSL_VERSION}")
-        if version == IR_OPERATIONS_VERSION:
+        if version == CURRENT_DSL_VERSION:
             return value
-        from .migration import migrate_workflow
+        from .migration import migrate_workflow, refuse_old_derivations
+
+        refuse_old_derivations(value)
+        if version == IR_OPERATIONS_VERSION:
+            return {**value, "dsl_version": CURRENT_DSL_VERSION}
 
         return migrate_workflow(value)
 
     def __init__(self, **data: Any) -> None:
-        data.setdefault("dsl_version", IR_OPERATIONS_VERSION)
+        data.setdefault("dsl_version", CURRENT_DSL_VERSION)
         super().__init__(**data)
 
     @model_validator(mode="after")
@@ -94,8 +98,9 @@ class WorkflowIR(_VersionedWorkflow):
                     )):
                     raise ValueError("population evidence must immediately follow its conditioned population")
                 continue
-            if not isinstance(owner, (PruneStep, EnrichStep)) or owner.condition is None:
-                raise ValueError("evidence_for must reference a prune or a conditioned enrichment")
+            derivation_input = isinstance(owner, (ClassifyStep, DeriveStep)) and isinstance(step, RetrieveLightcurveStep)
+            if not derivation_input and (not isinstance(owner, (PruneStep, EnrichStep)) or owner.condition is None):
+                raise ValueError("evidence_for must reference a prune, a conditioned enrichment, or a derivation")
             if population is None or step.target is not None or any(
                 not isinstance(item, EnrichStep) or item.condition is not None
                 for item in self.steps[index:target]

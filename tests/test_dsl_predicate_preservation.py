@@ -81,11 +81,11 @@ class ReplayExecutor:
 
 
 @pytest.mark.parametrize("tail", [
-    'with classification via fink where best.class = "SN candidate"\n',
-    'with classification via fink where (best.class = "SN candidate" or best.class = "Kilonova") and exists best.class\n',
-    f"with classification via fink\nfilter {CONDITION}\n",
-    f"with classification from fink via fink where {CONDITION}\n",
-    f"with classification from fink via fink\nwhere {CONDITION}\n",
+    'fetch classification via fink where best.class = "SN candidate"\n',
+    'fetch classification via fink where (best.class = "SN candidate" or best.class = "Kilonova") and exists best.class\n',
+    f"fetch classification via fink\nfilter {CONDITION}\n",
+    f"fetch classification from fink via fink where {CONDITION}\n",
+    f"fetch classification from fink via fink\nwhere {CONDITION}\n",
 ])
 def test_lookup_conditions_retrieve_then_select_instead_of_disappearing(graph, tail):
     executor = ReplayExecutor()
@@ -106,7 +106,7 @@ def test_lookup_conditions_retrieve_then_select_instead_of_disappearing(graph, t
 
 
 def test_fresh_scoped_lookup_matches_continuation_without_changing_prior_result(graph):
-    clause = 'with classification via fink where best.class = "SN candidate"\n'
+    clause = 'fetch classification via fink where best.class = "SN candidate"\n'
     fresh = execute_dsl(LOOKUP + clause, graph=graph, executor=ReplayExecutor(), continue_from=None)
     executor = ReplayExecutor()
     first = execute_dsl(LOOKUP, graph=graph, executor=executor, continue_from=None)
@@ -121,7 +121,7 @@ def test_fresh_scoped_lookup_matches_continuation_without_changing_prior_result(
 
 
 def test_lookup_conditions_run_before_an_explicit_later_filter(graph):
-    source = (LOOKUP + 'with classification via fink where best.class = "SN candidate"\n'
+    source = (LOOKUP + 'fetch classification via fink where best.class = "SN candidate"\n'
               + "filter summary.detection_count >= 1\n")
     result = execute_dsl(source, graph=graph, executor=ReplayExecutor(), continue_from=None)
     assert [step.op for step in result.workflow.steps] == ["population", "get_classification"]
@@ -140,7 +140,7 @@ def test_summary_only_lookup_condition_is_not_silently_ignored(graph):
 
 def test_lookup_adjacent_confirmation_keeps_its_proposition_in_confirm():
     workflow = lower_surface(parse_surface_script(
-        LOOKUP + 'with classification via fink\nconfirm by 1 via fink where classification.best.class = "SN candidate"\n'
+        LOOKUP + 'fetch classification via fink\nconfirm by 1 via fink where classification.best.class = "SN candidate"\n'
     )).workflow
     assert [step.op for step in workflow.steps] == ["population", "get_classification", "confirm"]
     assert workflow.steps[2].condition is not None
@@ -203,11 +203,11 @@ def test_missing_discovery_summary_field_has_a_batched_completion_route(graph):
 
 
 @pytest.mark.parametrize("tail", [
-    'with classification via fink where best.class = "SN candidate"\n',
-    f"with classification via fink\nfilter {CONDITION}\n",
-    f"with classification via fink where {CONDITION}\n",
-    f"with classification via fink\nwhere {CONDITION}\n",
-    'with classification via fink where (best.class = "SN candidate" or best.class = "Kilonova") and exists best.class\n',
+    'fetch classification via fink where best.class = "SN candidate"\n',
+    f"fetch classification via fink\nfilter {CONDITION}\n",
+    f"fetch classification via fink where {CONDITION}\n",
+    f"fetch classification via fink\nwhere {CONDITION}\n",
+    'fetch classification via fink where (best.class = "SN candidate" or best.class = "Kilonova") and exists best.class\n',
 ])
 def test_cross_broker_cone_condition_runs_after_its_classification_retrieval(graph, tail):
     executor = ReplayExecutor()
@@ -229,10 +229,10 @@ def test_cross_broker_cone_condition_runs_after_its_classification_retrieval(gra
 
 def test_cross_broker_initial_selection_precedes_later_filter_and_retrieval(graph):
     executor = ReplayExecutor()
-    source = CONE + 'with classification via fink where best.class = "SN candidate"\n'
+    source = CONE + 'fetch classification via fink where best.class = "SN candidate"\n'
     first = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     snapshot = first.to_dict()
-    second = execute_dsl("filter summary.detection_count >= 1\nwith lightcurve via fink\n",
+    second = execute_dsl("filter summary.detection_count >= 1\nfetch lightcurve via fink\n",
                          graph=graph, executor=executor, continue_from=first)
     assert first.to_dict() == snapshot
     assert second.workflow.steps[:len(first.workflow.steps)] == first.workflow.steps
@@ -242,8 +242,8 @@ def test_cross_broker_initial_selection_precedes_later_filter_and_retrieval(grap
 
 
 def test_later_explicit_request_does_not_suppress_initial_evidence_retrieval(graph):
-    source = (CONE + f"with classification via fink where {CONDITION}\n"
-              + "filter summary.detection_count >= 1\nwith classification from fink via fink\n")
+    source = (CONE + f"fetch classification via fink where {CONDITION}\n"
+              + "filter summary.detection_count >= 1\nfetch classification from fink via fink\n")
     executor = ReplayExecutor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert [step.op for step in result.workflow.steps] == ["population", "get_classification", "get_classification"]
@@ -254,7 +254,7 @@ def test_later_explicit_request_does_not_suppress_initial_evidence_retrieval(gra
 
 
 def test_initial_cross_broker_predicate_requires_mapped_get_fields(graph):
-    source = CONE + "with classification via fink where best.probability >= 0.8\n"
+    source = CONE + "fetch classification via fink where best.probability >= 0.8\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert not validation.is_runnable
     assert [issue.code for issue in validation.semantic.errors] == ["undeliverable_condition_path"]
@@ -265,9 +265,9 @@ def test_initial_cross_broker_predicate_requires_mapped_get_fields(graph):
 
 
 @pytest.mark.parametrize("source, scales", [
-    (CONE.replace("from ztf", "from lsst") + 'within 7d\nwith classification via fink where best.class = "SN candidate"\n',
+    (CONE.replace("from ztf", "from lsst") + 'within 7d\nfetch classification via fink where best.class = "SN candidate"\n',
      {"lsst": "tai"}),
-    ('objects from ztf, lsst via alerce\nwithin 7d\nwith classification via fink where best.class = "SN candidate"\n',
+    ('objects from ztf, lsst via alerce\nwithin 7d\nfetch classification via fink where best.class = "SN candidate"\n',
      {"ztf": "utc", "lsst": "tai"}),
 ])
 def test_admitted_alerce_lsst_time_preserves_the_whole_cross_broker_condition(graph, source, scales):
@@ -283,7 +283,7 @@ def test_admitted_alerce_lsst_time_preserves_the_whole_cross_broker_condition(gr
 
 
 def test_unbounded_cross_broker_condition_still_requires_a_discovery_bound(graph):
-    source = 'objects from ztf via alerce\nwith classification via fink where best.class = "SN candidate"\n'
+    source = 'objects from ztf via alerce\nfetch classification via fink where best.class = "SN candidate"\n'
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     executor = ReplayExecutor()
     with pytest.raises((PlanningDeferredError, SurfaceLoweringError)):
@@ -320,7 +320,7 @@ def test_available_discovery_residual_still_selects_from_real_material(graph):
 
 def test_dynamic_mapped_measurement_fields_remain_admitted(graph):
     source = ('objects from ztf via fink\nwithin 7d\n'
-              'with classification where best.class = "SN candidate"\n'
-              'with measurement\nfilter measurement@ztf:fink.photometry.g.psf.mag < 20\n')
+              'fetch classification where best.class = "SN candidate"\n'
+              'fetch measurement\nfilter measurement@ztf:fink.photometry.g.psf.mag < 20\n')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error

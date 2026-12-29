@@ -194,11 +194,15 @@ def _within(clause: WithinClause, *, clause_index: int) -> TemporalRelation:
                                     end=Bound(anchor=now))
 
         start, end = _within_bounds(clause)
-        return TemporalRelation(subject=subject, start=start, end=end)
     except (ValueError, OverflowError) as exc:
         raise SurfaceLoweringError(
             f"invalid within window: {exc}", code="invalid_time_window", clause_index=clause_index,
         ) from exc
+    if start.anchor.at > end.anchor.at:
+        raise SurfaceLoweringError(
+            "the window starts after it ends", code="invalid_time_window", clause_index=clause_index,
+        )
+    return TemporalRelation(subject=subject, start=start, end=end)
 
 
 def _radius_arcsec(clause: InsideClause, *, clause_index: int) -> float:
@@ -745,6 +749,11 @@ def _lower_requirement(
                               producer=clause.source, channel=clause.via or surface.candidates.broker),
         )})
 
+    if clause.kind == "derive":
+        return _lower_derivation(clause, noun, clause_index)
+    if clause.method is not None or noun in _LOCAL_REQUIREMENTS:
+        raise SurfaceLoweringError("use derive for local computation", code="derive_required", clause_index=clause_index)
+
     effective_broker = clause.via or surface.candidates.broker
     sources = _candidate_sources(surface, broker=effective_broker)
 
@@ -761,14 +770,6 @@ def _lower_requirement(
 
     if noun == "classification":
         _require_plain_product(clause, noun, clause_index=clause_index)
-        if clause.method is not None:
-            if clause.source is not None or clause.via is not None:
-                raise SurfaceLoweringError(
-                    "classification using <method> is local in v0.1 and cannot also carry from/via qualifiers",
-                    code="mixed_local_provider_classification",
-                    clause_index=clause_index,
-                )
-            return ClassifyStep(method=clause.method)
         return RetrieveClassificationStep(
             sources=sources,
             classifier=clause.source,
@@ -788,14 +789,6 @@ def _lower_requirement(
 
     if noun == "lightcurve":
         _require_plain_product(clause, noun, clause_index=clause_index)
-        if clause.method is not None:
-            if clause.method != LIGHTCURVE_DERIVATION_METHOD:
-                raise SurfaceLoweringError(f"unknown lightcurve method; registered methods: {LIGHTCURVE_DERIVATION_METHOD}",
-                                           code="unknown_derivation_method", clause_index=clause_index)
-            if clause.source is not None or clause.via is not None or clause.brokers:
-                raise SurfaceLoweringError(f"lightcurve using {LIGHTCURVE_DERIVATION_METHOD} cannot combine with from/via",
-                                           code="qualified_local_derivation", clause_index=clause_index)
-            return DeriveLightcurveStep(method=LIGHTCURVE_DERIVATION_METHOD)
         _reject_method(clause, clause_index=clause_index)
         _reject_producer(clause, clause_index=clause_index)
         return RetrieveLightcurveStep(sources=sources)
@@ -824,51 +817,52 @@ def _lower_requirement(
         _reject_producer(clause, clause_index=clause_index)
         return RetrieveDataProductStep(sources=sources)
 
-    if noun == "color_magnitude":
-        if clause.source is not None or clause.via is not None or clause.method is not None:
-            raise SurfaceLoweringError(
-                "color-magnitude is a local derivation in v0.1 and cannot carry from/via/using qualifiers",
-                code="qualified_local_derivation",
-                clause_index=clause_index,
-            )
-        match = _COLOR_MAGNITUDE_RE.fullmatch(clause.product.strip())
-        if match is None:
-            raise SurfaceLoweringError(
-                "color-magnitude lowering requires 'color-magnitude <color> vs <magnitude-field>'",
-                code="incomplete_color_magnitude",
-                clause_index=clause_index,
-            )
-        return DeriveColorMagnitudeStep(
-            method="color_magnitude",
-            color=match.group("color"),
-            magnitude_field=match.group("magnitude"),
-        )
-
-    if noun == "color_color":
-        if clause.source is not None or clause.via is not None or clause.method is not None:
-            raise SurfaceLoweringError(
-                "color-color is a local derivation in v0.1 and cannot carry from/via/using qualifiers",
-                code="qualified_local_derivation",
-                clause_index=clause_index,
-            )
-        match = _COLOR_COLOR_RE.fullmatch(clause.product.strip())
-        if match is None:
-            raise SurfaceLoweringError(
-                "color-color lowering requires 'color-color <color-x> vs <color-y-field>'",
-                code="incomplete_color_color",
-                clause_index=clause_index,
-            )
-        return DeriveColorColorStep(
-            method="color_color",
-            color_x=match.group("x"),
-            color_y=match.group("y"),
-        )
-
     raise SurfaceLoweringError(
         f"ontology product {noun!r} has no canonical retrieval/derivation IR mapping yet",
         code="unmapped_requirement_type",
         clause_index=clause_index,
     )
+
+
+def _lower_derivation(clause, noun, clause_index):
+    window = _within(clause.window, clause_index=clause_index) if clause.window else None
+    if noun == "lightcurve" and clause.product.casefold() == "lightcurve":
+        method = clause.method or LIGHTCURVE_DERIVATION_METHOD
+        if method not in {"composite", LIGHTCURVE_DERIVATION_METHOD}:
+            raise SurfaceLoweringError(
+                "unknown lightcurve method; use composite or photometry_v1",
+                code="unknown_derivation_method", clause_index=clause_index,
+            )
+        return DeriveLightcurveStep(method=method, window=window)
+    if noun == "classification" and clause.method and clause.product.casefold() == "classification":
+        return ClassifyStep(method=clause.method, window=window)
+    if noun == "color_magnitude" and clause.method is None and (match := _COLOR_MAGNITUDE_RE.fullmatch(clause.product)):
+        return DeriveColorMagnitudeStep(method="nearest_v1", window=window,
+                                        color=match["color"], magnitude_field=match["magnitude"])
+    if noun == "color_color" and clause.method is None and (match := _COLOR_COLOR_RE.fullmatch(clause.product)):
+        return DeriveColorColorStep(method="nearest_v1", window=window, color_x=match["x"], color_y=match["y"])
+    raise SurfaceLoweringError(
+        "expected derive lightcurve, derive color-magnitude <colour> vs <field>, "
+        "derive color-color <colour> vs <colour>, or derive classification using <method>",
+        code="invalid_derivation", clause_index=clause_index,
+    )
+
+
+def _append_derived_step(steps, step, surface, graph):
+    """Record needed light curves as ordinary evidence Gets before derivation."""
+    from alertissimo.orchestration.validation import validate_step_capabilities
+
+    start = max(index for index, item in enumerate(steps) if isinstance(item, RetrievePopulationStep))
+    if any(isinstance(item, RetrieveLightcurveStep) for item in steps[start:]):
+        steps.append(step)
+        return
+    sources = [
+        source for source in _candidate_sources(surface)
+        if validate_step_capabilities(RetrieveLightcurveStep(sources=[source]), graph).status == "supported"
+    ]
+    if not sources:
+        raise SurfaceLoweringError("no lightcurve retrieval is available for derive", code="derivation_evidence_unavailable")
+    steps.extend((RetrieveLightcurveStep(sources=sources, evidence_for=len(steps) + 1), step))
 
 
 def _lower_requirements(
@@ -1270,7 +1264,7 @@ def _condition_completions(
     origins = surface.candidates.origins
     groups = {}
     for ref in references:
-        if ref.producer == "alertissimo" or cone_separation_reference(ref):
+        if ref.channel == "alertissimo" or ref.producer == "alertissimo" or cone_separation_reference(ref):
             continue
         producer = ref.producer if ref.semantic_type in {"classification", "crossmatch"} else None
         if headline_reference(ref) or (ref.semantic_type == "classification" and full_classification):
@@ -1612,7 +1606,10 @@ def _lower_surface_intent(
                     surface, requirement, clause_index=index, record_types=record_types,
                     semantic_paths=semantic_paths, graph=graph,
                 ):
-                    _append_requirement_step(steps, step)
+                    if isinstance(step, (ClassifyStep, DeriveStep)):
+                        _append_derived_step(steps, step, surface, graph)
+                    else:
+                        _append_requirement_step(steps, step)
             if clause.predicates:
                 scoped = _scoped_requirement_predicate(
                     surface, clause, noun=signature[0], record_types=record_types, clause_index=index,
@@ -1819,7 +1816,10 @@ def _lower_fragment_intent(
                         raise SurfaceLoweringError(str(error), code="workflow_language_version") from error
                     return SurfaceCompilation(workflow=workflow, view=view)
                 for step in requested:
-                    _append_requirement_step(steps, step, protected_prefix=len(base_workflow.steps))
+                    if isinstance(step, (ClassifyStep, DeriveStep)):
+                        _append_derived_step(steps, step, context, graph)
+                    else:
+                        _append_requirement_step(steps, step, protected_prefix=len(base_workflow.steps))
             if clause.predicates:
                 noun = resolve_record_type(clause.product, record_types)
                 assert noun is not None

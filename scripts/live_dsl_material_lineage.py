@@ -164,7 +164,7 @@ def build_dsl(
         f"inside ({ra}, {dec}, {radius_arcsec}arcsec)",
     ]
     lines.extend(
-        f"with {product} via {broker}"
+        f"fetch {product} via {broker}"
         for product, broker in scenario.enrichments
     )
     return "\n".join(lines) + "\n"

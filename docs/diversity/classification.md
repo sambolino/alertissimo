@@ -185,7 +185,7 @@ Unknown is never treated as false. A program that keeps objects "not of type Ia"
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
-with classification
+fetch classification
 filter classification@sherlock:lasair.best.taxon = "supernova"
 ```
 
@@ -279,7 +279,7 @@ A headline is either a class or the reason there is none. ALeRCE's `conflict` me
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with classification
+fetch classification
 filter classification@headline:alerce.best.status = "conflict"
 ```
 
@@ -323,7 +323,7 @@ Alertissimo keeps the group with each contest, so a contest's positive side has 
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-with classification
+fetch classification
 filter for any {positive}, {reference}: (
     classification@snn:fink.contest.{positive}.taxon = "snia"
     and classification@snn:fink.contest.{positive}.{reference}.probability >= 0.8
@@ -338,7 +338,7 @@ The same idea covers star/galaxy scores. Fink and ANTARES both pass on the ZTF p
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-with classification
+fetch classification
 filter classification@sextractor:fink.contest.star.galaxy.score > 0.9
 ```
 
@@ -367,7 +367,7 @@ Over the ZTF set:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce, fink, lasair, antares
-with classification via alerce, fink, lasair, antares
+fetch classification via alerce, fink, lasair, antares
 confirm by 2 where classification.best.taxon = "supernova"
 ```
 
@@ -377,7 +377,7 @@ Over the Rubin set:
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via alerce, fink, lasair, antares
-with classification via alerce, fink, lasair, antares
+fetch classification via alerce, fink, lasair, antares
 confirm by 2 where classification.best.taxon = "supernova"
 ```
 
@@ -387,9 +387,9 @@ If the candidates come from one broker, `confirm … via` names the brokers to a
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
-with classification via alerce
-with classification via fink
-with classification via lasair
+fetch classification via alerce
+fetch classification via fink
+fetch classification via lasair
 confirm by 2 via alerce, fink, lasair where classification.best.taxon = "supernova"
 ```
 
@@ -399,8 +399,8 @@ A voice can also be one named classifier instead of a broker's headline:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce, fink, lasair, antares
-with classification via lasair
-with classification via alerce
+fetch classification via lasair
+fetch classification via alerce
 confirm by 2 via lasair, stamp_classifier_2025_beta:alerce where classification.best.taxon = "supernova"
 ```
 
@@ -410,7 +410,7 @@ This confirms SN 2023ixf, AT 2026pab and AT 2026ekf: Lasair's context and ALeRCE
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce, fink, lasair, antares
-with classification via alerce, fink, lasair, antares
+fetch classification via alerce, fink, lasair, antares
 filter count(classification@headline where best.status = "available") >= 3
 ```
 
@@ -429,7 +429,7 @@ Disagreement shows which objects deserve a closer look. ALeRCE's two light-curve
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via alerce
-with classification
+fetch classification
 filter classification@stamp_classifier_rubin_beta:alerce.best.taxon = "agn" and classification@headline:alerce.best.taxon = "supernova"
 ```
 
@@ -447,7 +447,7 @@ Some classifiers don't name a class at all. They look for objects that don't res
 ```dsl
 objects from ztf via fink
 within 3d
-with classification from anomaly_detection where classification@anomaly_detection:fink.assessment.anomaly.flag = true
+fetch classification from anomaly_detection where classification@anomaly_detection:fink.assessment.anomaly.flag = true
 ```
 
 This asks Fink for the alerts it tagged in the last three days. The flag is true only for alerts that came from Fink's anomaly list, and unknown everywhere else.
@@ -482,7 +482,7 @@ TNS's class, through Lasair:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with classification
+fetch classification
 filter classification@tns:lasair.best.taxon = "snia"
 ```
 
@@ -490,7 +490,7 @@ This keeps AT 2026pab and AT 2026ekf. SN 2023ixf (SN II) and SN 2026gzf (SN Ic-B
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with classification
+fetch classification
 filter count(classification@tns:lasair where best.taxon = "snii") >= 1
 ```
 
@@ -502,7 +502,7 @@ ALeRCE returns one record per class and version, so count the records instead of
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with classification
+fetch classification
 filter count(classification@lc_classifier:alerce where for any {output}: (
     assessment.{output}.taxon = "supernova"
     and assessment.{output}.probability > 0.2
@@ -513,7 +513,7 @@ This keeps SN 2023ixf (version 1.1.13 gives SNII 0.21), SN 2026gzf and AT 2026ek
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with classification
+fetch classification
 filter classification@lc_classifier:alerce.best.taxon = "snii"
 ```
 
@@ -523,7 +523,7 @@ This keeps SN 2023ixf, where one of the two versions selects SNII. Asking ALeRCE
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-with classification
+fetch classification
 filter count(classification@snn:fink where contest.SNIa.nonIa.probability >= 0.8) >= 1
 ```
 
@@ -533,7 +533,7 @@ This keeps SN 2023ixf and AT 2026ekf, with four such alerts each (chapter 5).
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via fink
-with classification
+fetch classification
 filter classification@cats:fink.best.taxon = "supernova"
 ```
 
@@ -543,7 +543,7 @@ This keeps all four Rubin objects, because each has at least one source that CAT
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via antares
-with classification
+fetch classification
 filter classification@isolation_forest:antares.assessment.anomaly.score > 0.5
 ```
 

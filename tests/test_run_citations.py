@@ -94,7 +94,7 @@ def test_empty_catshtm_call_is_credited_after_the_candidate_is_filtered_out():
                        if endpoint == "query_object" else [])
             return receipt(broker, origin, endpoint, payload=payload, params=params)
 
-    source = ('objects ZTF23aaklqou from ztf via alerce\nwith crossmatch from xmm_dr7 via alerce\n'
+    source = ('objects ZTF23aaklqou from ztf via alerce\nfetch crossmatch from xmm_dr7 via alerce\n'
               'filter summary.detection_count > 5')
     result = execute_dsl(source, executor=Executor(), continue_from=None)
     assert result.portfolios == ()

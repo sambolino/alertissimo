@@ -128,7 +128,7 @@ def test_retrieval_retains_distance_units_under_existing_supplement_policy(expli
         portfolios = staged.normalized.steps[-1].portfolios
         expected_calls = {"query_lightcurve", "query_forced_photometry"}
     else:
-        result = execute_dsl("objects ZTF18abbuksn from ztf via alerce\nwith enrichment\n",
+        result = execute_dsl("objects ZTF18abbuksn from ztf via alerce\nfetch enrichment\n",
                              graph=graph, executor=executor, continue_from=None)
         staged, portfolios = result.staged, result.portfolios
         # Family Gets inherit candidate flow, not the lookup's explicit selector.

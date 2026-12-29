@@ -101,7 +101,7 @@ def test_empty_export_retains_columns_and_default_filename(tmp_path, monkeypatch
 
 @pytest.mark.parametrize(("source", "columns"), [
     ("objects from ztf via alerce\ninside (10, 2, 10arcsec)\nfilter summary.position.ra > 100", [POSITION]),
-    (f"object {FIRST} from ztf via alerce\nwith lightcurve where any points.photometry.g.psf.mag < 10mag",
+    (f"object {FIRST} from ztf via alerce\nfetch lightcurve where any points.photometry.g.psf.mag < 10mag",
      ["lightcurve@ztf:alerce.points", "lightcurve@ztf:alerce.points.photometry.g.psf.mag"]),
 ])
 def test_empty_export_resolves_columns_from_filtered_retrievals(tmp_path, graph, source, columns):

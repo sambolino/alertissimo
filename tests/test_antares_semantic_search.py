@@ -123,7 +123,7 @@ def test_frozen_and_synthetic_pages_are_replayable_and_survivors_bind_retrieval(
     assert isinstance(first.staged.execution.steps[0].executions[0].payload, tuple)
     assert first.staged.execution.steps[0].executions[0].payload[0] == FROZEN
     assert identities(normalize_workflow_execution(first.staged.execution).steps[0].portfolios) == set(IDS)
-    second = execute_dsl("filter summary.position.ra >= 51\nwith lightcurve via antares\n",
+    second = execute_dsl("filter summary.position.ra >= 51\nfetch lightcurve via antares\n",
                          graph=graph, executor=endpoint_executor, continue_from=first)
     assert client.calls[1:] == [("get_by_ztf_object_id", IDS[1])]
     assert client.pages_read == 2
@@ -140,7 +140,7 @@ def test_overbroad_response_cannot_promote_foreign_identity_or_outside_coordinat
     foreign = {**deepcopy(FROZEN), "locus_id": "ANT-LSST"}
     foreign["properties"] = {"lsst_dia_object_id": "123"}
     client = NativeClient(pages=[rows() + [outside, foreign]])
-    result = execute_dsl(source(tail="with lightcurve via antares\n"), graph=graph,
+    result = execute_dsl(source(tail="fetch lightcurve via antares\n"), graph=graph,
                          executor=executor(monkeypatch, client), continue_from=None)
     assert identities(result.portfolios) == set(IDS)
     assert [name for name, _ in client.calls] == ["search", "get_by_ztf_object_id", "get_by_ztf_object_id"]
@@ -149,7 +149,7 @@ def test_overbroad_response_cannot_promote_foreign_identity_or_outside_coordinat
 
 def test_empty_search_does_not_issue_targeted_retrieval(graph, monkeypatch):
     client = NativeClient(pages=[])
-    result = execute_dsl(source(tail="with lightcurve via antares\n"), graph=graph,
+    result = execute_dsl(source(tail="fetch lightcurve via antares\n"), graph=graph,
                          executor=executor(monkeypatch, client), continue_from=None)
     assert result.portfolios == () and len(client.calls) == 1
 
@@ -157,7 +157,7 @@ def test_empty_search_does_not_issue_targeted_retrieval(graph, monkeypatch):
 def test_iterator_failure_is_owned_by_execution_and_cannot_become_partial_success(graph, monkeypatch):
     client = NativeClient(fail=True)
     with pytest.raises(WorkflowExecutionError, match="controlled later-page failure"):
-        execute_dsl(source(tail="with lightcurve via antares\n"), graph=graph,
+        execute_dsl(source(tail="fetch lightcurve via antares\n"), graph=graph,
                     executor=executor(monkeypatch, client), continue_from=None)
     assert [name for name, _ in client.calls] == ["search"]
 

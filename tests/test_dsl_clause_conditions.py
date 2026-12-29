@@ -50,7 +50,7 @@ class Replay:
 def test_lookup_latest_has_an_ordered_boundary(suffix, expected, topups):
     executor = Replay()
     result = execute_dsl(LOOKUP + "alerce\n" + suffix, executor=executor, continue_from=None)
-    assert result.workflow.dsl_version == 46
+    assert result.workflow.dsl_version == 47
     assert tuple(summary_object_identity(p)[1] for p in result.portfolios) == expected
     assert tuple(params["oid"] for _, endpoint, params in executor.calls if endpoint == "query_magstats") == topups
 
@@ -70,7 +70,7 @@ def test_summary_completion_combines_fields_and_reuses_completed_material():
 
 
 def test_confirm_uses_its_where_and_bare_confirm_has_no_proposition():
-    base = LOOKUP + "alerce, fink\nwith classification via alerce, fink\n"
+    base = LOOKUP + "alerce, fink\nfetch classification via alerce, fink\n"
     bare = validate_dsl(base + 'filter classification.best.taxon = "supernova"\nconfirm by 2',
                         continue_from=None)
     attached = validate_dsl(base + 'confirm by 2\nwhere classification.best.taxon = "supernova"',
@@ -95,7 +95,7 @@ def test_confirm_assembles_its_own_proposition_material_and_retains_it():
 
 @pytest.mark.parametrize("suffix", [
     "where any lightcurve.points.photometry.g.psf.mag < 19mag",
-    "filter any lightcurve.points.photometry.g.psf.mag < 19mag\nwith lightcurve",
+    "filter any lightcurve.points.photometry.g.psf.mag < 19mag\nfetch lightcurve",
 ])
 def test_conditions_fetch_a_lightcurve_at_their_own_stage(suffix):
     result = validate_dsl(LOOKUP + "alerce\n" + suffix, continue_from=None)
@@ -107,7 +107,7 @@ def test_conditions_fetch_a_lightcurve_at_their_own_stage(suffix):
 
 
 def test_with_where_attaches_on_either_line():
-    source = LOOKUP + "alerce\nwith lightcurve"
+    source = LOOKUP + "alerce\nfetch lightcurve"
     condition = "where any points.photometry.g.psf.mag < 19mag"
     inline = validate_dsl(source + " " + condition, continue_from=None)
     block = validate_dsl(source + "\n" + condition, continue_from=None)
@@ -119,7 +119,7 @@ def test_with_where_attaches_on_either_line():
                                    "export as json", "match on position inside 1arcsec"])
 def test_where_after_a_non_owner_explains_attachment(owner):
     result = validate_dsl(LOOKUP + f"alerce\n{owner}\nwhere summary.position.ra > 2", continue_from=None)
-    assert "where belongs to a search, latest, confirm, or with clause" in str(result.parse_error)
+    assert "where belongs to a search, latest, confirm, or fetch clause" in str(result.parse_error)
 
 
 def test_native_filter_preserves_source_text_and_bounds_the_lasair_call():
@@ -175,7 +175,7 @@ def test_older_saved_run_continues_only_when_its_meaning_is_unchanged():
                      compilation=result.compilation.model_copy(update={"workflow": loaded.workflow}))
     calls = list(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id", executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 46
+    assert child.workflow.dsl_version == 47
     assert child.workflow.steps[:len(loaded.workflow.steps)] == loaded.workflow.steps
     assert {summary_object_identity(p) for p in child.portfolios} == {("ztf", oid) for oid in IDS}
     assert executor.calls == calls
@@ -209,8 +209,8 @@ def test_bare_dates_close_the_window_at_the_end_of_the_final_utc_day():
 
 @pytest.mark.parametrize("left,right", [
     ("where summary.position.ra > 9", "filter summary.position.ra > 9"),
-    ("with lightcurve where any points.photometry.g.psf.mag < 19mag",
-     "with lightcurve\nfilter any lightcurve.points.photometry.g.psf.mag < 19mag"),
+    ("fetch lightcurve where any points.photometry.g.psf.mag < 19mag",
+     "fetch lightcurve\nfilter any lightcurve.points.photometry.g.psf.mag < 19mag"),
     (f"latest 1 where {MAG}", f"filter {MAG}\nlatest 1"),
     (f"where {MAG} and summary.position.ra > 9", f"where summary.position.ra > 9 and {MAG}"),
 ])
@@ -224,7 +224,7 @@ def test_v46_equivalent_clauses_compile_to_the_same_workflow(left, right):
 
 
 def test_native_where_and_filter_keep_the_unowned_conjunct_at_the_same_boundary():
-    base = LOOKUP + "alerce, lasair\nwith lightcurve via alerce"
+    base = LOOKUP + "alerce, lasair\nfetch lightcurve via alerce"
     native = 'native via lasair "objects.ncand > 3"'
     dissolved = validate_dsl(base + "\nfilter " + native, continue_from=None)
     attached = validate_dsl(base + " where " + native, continue_from=None)
@@ -238,7 +238,7 @@ def test_native_where_and_filter_keep_the_unowned_conjunct_at_the_same_boundary(
 
 
 def test_adjacent_prunes_fold_only_the_owned_conjunct():
-    source = LOOKUP + ("alerce, lasair\nwith lightcurve via alerce\n"
+    source = LOOKUP + ("alerce, lasair\nfetch lightcurve via alerce\n"
                        "filter summary.position.ra > 9\n"
                        'filter native via lasair "objects.ncand > 3"')
     result = validate_dsl(source, continue_from=None)
@@ -250,7 +250,7 @@ def test_adjacent_prunes_fold_only_the_owned_conjunct():
 
 
 def test_same_broker_native_condition_folds_into_enrichment():
-    base = LOOKUP + "lasair\nwith lightcurve via lasair"
+    base = LOOKUP + "lasair\nfetch lightcurve via lasair"
     native = 'native via lasair "objects.ncand > 3"'
     attached = validate_dsl(base + " where " + native, continue_from=None)
     separate = validate_dsl(base + "\nfilter " + native, continue_from=None)
@@ -274,7 +274,7 @@ def test_retrieval_native_where_replays_the_query_over_working_objects(enrichmen
             return super().execute(broker=broker, origin=origin, endpoint=endpoint, params=params)
 
     text = "objects.ncand > 3"
-    source = LOOKUP + f'alerce, lasair\nwith lightcurve via {enrichment_broker} where native via lasair "{text}"'
+    source = LOOKUP + f'alerce, lasair\nfetch lightcurve via {enrichment_broker} where native via lasair "{text}"'
     executor = NativeReplay()
     result = execute_dsl(source, executor=executor, continue_from=None)
     assert tuple(summary_object_identity(portfolio)[1] for portfolio in result.portfolios) == IDS[:1]

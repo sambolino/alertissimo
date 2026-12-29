@@ -318,21 +318,31 @@ def evaluate_portfolio_predicate_truth(
     mapping_cache = {}
     evidence = dict(collection_evidence or {})
     by_id = {record.internal_record_id: record for record in portfolio.records}
+    parents = {}
     for edge in portfolio.edges:
         derived, source = by_id.get(edge.subject), by_id.get(edge.target)
-        if (edge.edge_type != "--derived_from-->" or edge.fields.get("method") != LIGHTCURVE_DERIVATION_METHOD
-            or derived is None or source is None or not derived.semantic_type.startswith("lightcurve@alertissimo:")):
-            continue
+        if (edge.edge_type == "--derived_from-->" and derived is not None and source is not None
+            and derived.semantic_type in {"lightcurve@photometry_v1:alertissimo", "lightcurve@composite:alertissimo"}):
+            parents.setdefault(derived.internal_record_id, []).append(source)
+    for identifier, sources in parents.items():
+        derived = by_id[identifier]
         for name in ("points", "forced_photometry_points", "magnitude_rate_points", "color_points"):
+            if name not in derived.fields:
+                continue
             parent = name if name in {"points", "forced_photometry_points"} else "points"
+            # Rubin composite points may include forced epochs outside a broker's detection population.
+            if parent == "points" and any(s.semantic_type.startswith("lightcurve@lsst:") and
+                                         s.get("forced_photometry_points") for s in sources):
+                continue
             for suffix in ((), ("detections",)) if name == parent else ((),):
-                key = (source.internal_record_id.value, parent, *suffix)
-                if key in evidence:
-                    proof = evidence[key]
-                    if name not in {"points", "forced_photometry_points"}:
-                        from alertissimo.orchestration.derivation.derive import _photometry_complete_array
-                        proof = (proof[0] and _photometry_complete_array(source, name), proof[1])
-                    evidence.setdefault((derived.internal_record_id.value, name, *suffix), proof)
+                proofs = [evidence.get((source.internal_record_id.value, parent, *suffix)) for source in sources]
+                if not proofs or not all(proof and proof[0] for proof in proofs):
+                    continue
+                if name != parent:
+                    from alertissimo.orchestration.derivation.derive import _photometry_complete_array
+                    if not all(_photometry_complete_array(source, name) for source in sources):
+                        continue
+                evidence[(identifier.value, name, *suffix)] = (True, frozenset().union(*(p[1] for p in proofs)))
 
     def product_key(record):
         noun, producer, channel = _record_parts(record.semantic_type)
@@ -516,14 +526,10 @@ def evaluate_portfolio_predicate_truth(
 
         noun, producer, channel = _record_parts(record.semantic_type)
         root = path.split(".", 1)[0]
-        if noun == "lightcurve" and producer == "alertissimo":
-            if root not in LIGHTCURVE_DERIVATION_ARRAYS:
-                return False
-            source = next((by_id.get(edge.target) for edge in portfolio.edges
-                           if edge.subject == record.internal_record_id and edge.edge_type == "--derived_from-->"
-                           and edge.fields.get("method") == LIGHTCURVE_DERIVATION_METHOD), None)
-            parent = root if root in {"points", "forced_photometry_points"} else "points"
-            return source is not None and array_candidate(source, parent)
+        if channel == "alertissimo" and noun in {"lightcurve", "color_magnitude", "color_color"}:
+            return root in record.fields and (
+                root in LIGHTCURVE_DERIVATION_ARRAYS if noun == "lightcurve" else root == "points"
+            )
         return any(noun == n and producer == p and channel in (None, c) and root in arrays
                    for n, p, c, _, arrays in declared_collection_products(mapped_fields(record)))
 
@@ -576,7 +582,8 @@ def evaluate_portfolio_predicate_truth(
             matches = tuple(record for record in matches if array_candidate(record, collection.field_path))
         if node.combine and relative_paths:
             matches = tuple(record for record in matches if (
-                record.semantic_type.startswith("lightcurve@alertissimo:")
+                record.semantic_type.endswith(":alertissimo")
+                and record.semantic_type.partition("@")[0] in {"lightcurve", "color_magnitude", "color_color"}
                 or mapped_condition(record, collection, relative_paths)
             ))
         empties = empty_products(collection, groups, detection_only) if collection.field_path else set()

@@ -63,6 +63,8 @@ from .ir.steps import (
     RetrieveSummaryStep,
     RetrieveSpectrumStep,
     EnrichStep,
+    DeriveColorColorStep,
+    DeriveColorMagnitudeStep,
     DeriveLightcurveStep,
     MatchStep,
     MonitorStep,
@@ -73,6 +75,7 @@ from .ir.operations import (
     TargetSelector,
 )
 from .ir.models import (
+    LIGHTCURVE_DERIVATION_ARRAYS,
     WorkflowIR,
 )
 
@@ -2103,9 +2106,9 @@ def collection_workflow_issues(
             lightcurve_material = True
         if isinstance(step, DeriveLightcurveStep):
             if not lightcurve_material:
-                return ((index, f"{LIGHTCURVE_DERIVATION_METHOD} requires an earlier with lightcurve via <broker>; it never retrieves material"),)
-            if step.target is not None or retrieval_sources(step) or step.bands is not None or endpoint_time_context(step) is not None:
-                return ((index, f"{LIGHTCURVE_DERIVATION_METHOD} uses earlier broker lightcurves without extra target/source/band/time selection"),)
+                return ((index, f"{LIGHTCURVE_DERIVATION_METHOD} requires a lightcurve evidence retrieval before derivation"),)
+            if step.target is not None or retrieval_sources(step) or step.bands is not None:
+                return ((index, f"{LIGHTCURVE_DERIVATION_METHOD} uses earlier broker lightcurves without extra target, source or band selection"),)
     targets = tuple(index for index, step in enumerate(workflow.steps)
                     if contains_collection_predicate(workflow.local_retrieval_condition(index)) or
                     (not isinstance(step, ConfirmStep) and contains_container_reference(workflow.local_retrieval_condition(index))))
@@ -2125,7 +2128,7 @@ def collection_workflow_issues(
     # Each group is a tuple of alternative required output sets. Empty variants
     # are retained: a projection or route without a field is not a proof.
     groups = []
-    local_lightcurves = set()
+    local_products = set()
     native_lightcurves = set()
     origins = ()
     issues = []
@@ -2136,10 +2139,12 @@ def collection_workflow_issues(
         for origin in candidate_origins or (None,):
             absent = set(labels)
             for reference in iter_semantic_references(predicate):
-                if reference.semantic_type != "lightcurve" or reference.producer != "alertissimo":
+                if reference.channel not in (None, "alertissimo"):
                     continue
-                if any(origin in (None, survey) and reference.channel in (None, channel)
-                       for survey, channel in local_lightcurves):
+                root = reference.field_path.split(".")[0]
+                if any(reference.semantic_type == noun and origin in (None, survey)
+                       and reference.producer in (None, method) and (not root or root in arrays)
+                       for noun, method, _, survey, arrays in local_products):
                     absent.discard(reference.qualified_record_type + ("." + reference.field_path if reference.field_path else ""))
             for variants in material:
                 applicable = tuple(tuple(field for field in fields if origin in (None, field.origin))
@@ -2157,14 +2162,21 @@ def collection_workflow_issues(
         collection = index in targets
         if isinstance(step, RetrievePopulationStep) or isinstance(step, EnrichStep) and step.target is not None:
             groups = []
-            local_lightcurves.clear()
+            local_products.clear()
             native_lightcurves.clear()
             origins = tuple(dict.fromkeys(source.origin for source in retrieval_sources(step) if source.origin))
         if isinstance(step, RetrieveLightcurveStep):
             native_lightcurves.update((source.origin or origin, source.broker) for source in retrieval_sources(step)
                                       for origin in (origins or (None,)))
         if isinstance(step, DeriveLightcurveStep):
-            local_lightcurves.update(native_lightcurves)
+            arrays = (frozenset({"points", "forced_photometry_points"}) if step.method == "composite"
+                      else LIGHTCURVE_DERIVATION_ARRAYS)
+            local_products.update(("lightcurve", step.method, "alertissimo", survey, arrays)
+                                  for survey, _ in native_lightcurves)
+        if isinstance(step, (DeriveColorColorStep, DeriveColorMagnitudeStep)):
+            noun = "color_color" if isinstance(step, DeriveColorColorStep) else "color_magnitude"
+            local_products.update((noun, "nearest_v1", "alertissimo", survey, frozenset({"points"}))
+                                  for survey, _ in native_lightcurves)
         if isinstance(step, RetrieveClassificationStep) and step.classifier is not None:
             def keep(field):
                 affected = not retrieval_sources(step) or any(
@@ -2215,12 +2227,9 @@ def collection_workflow_issues(
             issues.append((index, "item 4a: collection predicate has no admitted material evaluation placement"))
         if collection:
             from alertissimo.data_layer.runtime.capability_graph import declared_collection_products
-            from .ir.models import LIGHTCURVE_DERIVATION_ARRAYS
             from .ir.predicates import validate_collection_selectors
             fields = tuple(dict.fromkeys(field for variants in groups for variant in variants for field in variant))
-            products = declared_collection_products(fields) + tuple(
-                ("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
-                for origin, broker in sorted(local_lightcurves))
+            products = declared_collection_products(fields) + tuple(sorted(local_products, key=lambda item: item[:4]))
             try:
                 validate_collection_selectors(predicate, products)
             except ValueError as error:

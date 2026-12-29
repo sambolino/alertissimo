@@ -47,11 +47,11 @@ def build_dsl(*, ra: float, dec: float, radius_arcsec: float, quorum: int) -> st
     return (
         "objects from ztf via alerce\n"
         f"inside ({ra}, {dec}, {radius_arcsec}arcsec)\n"
-        "with classification via fink\n"
-        "with classification via lasair\n"
+        "fetch classification via fink\n"
+        "fetch classification via lasair\n"
         f"confirm by {quorum} via {brokers} where {PREDICATE_TEXT}\n"
         "latest 1\n"
-        "with lightcurve via fink\n"
+        "fetch lightcurve via fink\n"
     )
 
 

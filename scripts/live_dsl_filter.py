@@ -5,9 +5,9 @@ The scenario is the live counterpart of ``test_dsl_filter_candidate_flow``:
 
     objects from ztf via lasair
         inside (...)
-        with lightcurve via fink
+        fetch lightcurve via fink
         filter any lightcurve@ztf:fink.points.quality.real_bogus >= <threshold>
-        with lightcurve via lasair
+        fetch lightcurve via lasair
 
 The condition evaluates against the Fink material, and the downstream Lasair
 call must bind only surviving candidate identities. Live data may legitimately make the selection empty or
@@ -72,9 +72,9 @@ def main() -> int:
 
     dsl = f"""objects from ztf via lasair
     inside ({args.ra}, {args.dec}, {args.radius_arcsec}arcsec)
-    with lightcurve via fink
+    fetch lightcurve via fink
     filter any lightcurve@ztf:fink.points.quality.real_bogus >= {args.threshold}
-    with lightcurve via lasair
+    fetch lightcurve via lasair
 """
 
     print("=== DSL ===")

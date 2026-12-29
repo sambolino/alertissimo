@@ -30,10 +30,10 @@ def classification_check(report):
 
 
 @pytest.mark.parametrize("source, status", [
-    ("objects 1 from lsst via alerce\nwith classification\n", "supported"),
-    ("objects 1 from lsst via alerce\nwith classification from lc_classifier\n", "supported"),
-    ("objects ZTF1 from ztf via fink\nwith classification from fink\n", "supported"),
-    ("objects ZTF1 from ztf via fink\nwith classification from unknown\n", "unsupported"),
+    ("objects 1 from lsst via alerce\nfetch classification\n", "supported"),
+    ("objects 1 from lsst via alerce\nfetch classification from lc_classifier\n", "supported"),
+    ("objects ZTF1 from ztf via fink\nfetch classification from fink\n", "supported"),
+    ("objects ZTF1 from ztf via fink\nfetch classification from unknown\n", "unsupported"),
 ])
 def test_fresh_classification_matches_lowered_get(graph, source, status):
     surface = parse_surface_script(source)
@@ -56,9 +56,9 @@ def test_fresh_classification_matches_lowered_get(graph, source, status):
 
 
 @pytest.mark.parametrize("clauses, population_owns_condition", [
-    ('with classification from lc_classifier where best.class = "SN"\n', True),
-    ('with classification from lc_classifier\nwhere classification@lc_classifier.best.class = "SN"\n', True),
-    ('with classification from lc_classifier\nfilter classification@lc_classifier.best.class = "SN"\n', False),
+    ('fetch classification from lc_classifier where best.class = "SN"\n', True),
+    ('fetch classification from lc_classifier\nwhere classification@lc_classifier.best.class = "SN"\n', True),
+    ('fetch classification from lc_classifier\nfilter classification@lc_classifier.best.class = "SN"\n', False),
 ])
 def test_qualified_discovery_material_preserves_emitted_retrieval(graph, clauses, population_owns_condition):
     surface = parse_surface_script("objects from lsst via alerce\n" + clauses)
@@ -87,7 +87,7 @@ def test_later_explicit_requirement_keeps_the_intervening_filter(graph):
         "objects from lsst via alerce\n"
         "where summary.time.last_mjd >= 0\n"
         "filter exists summary.identity.object_id\n"
-        "with classification from lc_classifier\n"
+        "fetch classification from lc_classifier\n"
     )
     workflow = compile_surface_to_ir(surface, graph=graph)
     assert [step.op for step in workflow.steps] == ["population", "get_classification"]
@@ -102,8 +102,8 @@ def test_later_explicit_requirement_keeps_the_intervening_filter(graph):
 def test_a_later_lowering_failure_does_not_erase_earlier_discovery_proof(graph):
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN"\n'
-        "with data_product science\n"
+        'fetch classification from lc_classifier where best.class = "SN"\n'
+        "fetch data_product science\n"
     )
     check = classification_check(validate_surface_capabilities(surface, graph=graph))
     assert check.status is SurfaceCapabilityStatus.SUPPORTED
@@ -131,8 +131,8 @@ def test_valid_classification_routes_do_not_need_operation_tags(tmp_path):
     edit_yaml(destination / "endpoints.yaml", remove_tags)
     graph = build_capability_graph(root)
     for source in (
-        "objects 1 from lsst via alerce\nwith classification\n",
-        'objects from lsst via alerce\nwith classification from lc_classifier where best.class = "SN"\n',
+        "objects 1 from lsst via alerce\nfetch classification\n",
+        'objects from lsst via alerce\nfetch classification from lc_classifier where best.class = "SN"\n',
     ):
         surface = parse_surface_script(source)
         assert validate_surface_capabilities(surface, graph=graph).status is SurfaceCapabilityStatus.SUPPORTED
@@ -147,7 +147,7 @@ def test_unbindable_owned_classification_does_not_borrow_family_or_selector_evid
     edit_yaml(destination / "capabilities.yaml", invalid)
     graph = build_capability_graph(root)
     surface = parse_surface_script(
-        'objects 1 from lsst via alerce\nwith classification from lc_classifier\n'
+        'objects 1 from lsst via alerce\nfetch classification from lc_classifier\n'
     )
     check = classification_check(validate_surface_capabilities(surface, graph=graph))
     assert check.status is SurfaceCapabilityStatus.DEFERRED
@@ -157,7 +157,7 @@ def test_unbindable_owned_classification_does_not_borrow_family_or_selector_evid
 
 def discovery_base(graph):
     surface = parse_surface_script(
-        'objects from lsst via alerce\nwith classification from lc_classifier where best.class = "SN"\n'
+        'objects from lsst via alerce\nfetch classification from lc_classifier where best.class = "SN"\n'
     )
     owner = compile_surface_to_ir(surface, graph=graph).steps[0]
     return WorkflowIR(steps=[owner])
@@ -173,7 +173,7 @@ def test_continuation_uses_actual_base_workflow(graph, barrier):
         base = WorkflowIR(steps=[owner, RecencyStep(count=1)])
     elif barrier == "lookup":
         base = WorkflowIR(steps=[RetrievePopulationStep(target=TargetSelector(ids=["1"], kind="object"), sources=owner.sources)])
-    fragment = parse_surface_fragment("with classification from lc_classifier\n")
+    fragment = parse_surface_fragment("fetch classification from lc_classifier\n")
     check = classification_check(validate_surface_fragment_capabilities(fragment, base, graph=graph))
     assert check.status is SurfaceCapabilityStatus.SUPPORTED
     compilation = compile_surface_fragment(fragment, base, graph=graph)
@@ -196,10 +196,10 @@ def test_continuation_uses_actual_base_workflow(graph, barrier):
 
 def test_duplicate_continuation_checks_the_existing_emitted_occurrence(graph):
     surface = parse_surface_script(
-        'objects from lsst via alerce\nwith classification from lc_classifier where best.class = "SN"\n'
+        'objects from lsst via alerce\nfetch classification from lc_classifier where best.class = "SN"\n'
     )
     base = compile_surface_to_ir(surface, graph=graph)
-    fragment = parse_surface_fragment("with classification from lc_classifier\n")
+    fragment = parse_surface_fragment("fetch classification from lc_classifier\n")
     report = validate_surface_fragment_capabilities(fragment, base, graph=graph)
     assert report.status is SurfaceCapabilityStatus.SUPPORTED
     assert compile_surface_fragment(fragment, base, graph=graph).workflow == base

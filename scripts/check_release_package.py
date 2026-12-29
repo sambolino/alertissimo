@@ -193,7 +193,7 @@ if not validation.is_valid or not validation.is_runnable:
     raise RuntimeError(f"installed-wheel DSL validation failed: {validation!r}")
 
 family = validate_dsl(
-    "objects ZTF21abfmbix from ztf via fink\nwith enrichment\n",
+    "objects ZTF21abfmbix from ztf via fink\nfetch enrichment\n",
     graph=graph, continue_from=None,
 )
 if not family.is_runnable:
@@ -205,7 +205,7 @@ if {step.op for step in family.compilation.workflow.steps} != {
 plan_workflow(family.compilation.workflow, graph)
 
 taxon = validate_dsl(
-    'objects from ztf via alerce\nwith classification where classification.best.taxon = "supernova"',
+    'objects from ztf via alerce\nfetch classification where classification.best.taxon = "supernova"',
     graph=graph, continue_from=None,
 )
 if not taxon.is_runnable:

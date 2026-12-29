@@ -139,7 +139,7 @@ def test_production_modes_have_distinct_membership_and_only_default_fetches_hist
 def test_history_is_reused_without_resurrection_and_continuation_retains_the_clock(graph, monkeypatch):
     client = NativeClient()
     endpoint_executor = executor(monkeypatch, client)
-    first = execute_dsl(program(tail="with lightcurve via alerce\n"), graph=graph,
+    first = execute_dsl(program(tail="fetch lightcurve via alerce\n"), graph=graph,
                         executor=endpoint_executor, continue_from=None, reference_time=NOW)
     expected = {IDS[0], IDS[2], IDS[3]}
     assert identities(first.portfolios) == expected
@@ -158,7 +158,7 @@ def test_history_is_reused_without_resurrection_and_continuation_retains_the_clo
                        and record.internal_source.payload_key == "query_lightcurve.detections")
         assert times == HISTORY[oid]  # Includes times outside the selected interval.
     old_calls = len(client.calls)
-    second = execute_dsl("with classification via alerce\n", graph=graph, executor=endpoint_executor,
+    second = execute_dsl("fetch classification via alerce\n", graph=graph, executor=endpoint_executor,
                          continue_from=first, reference_time=NOW + timedelta(days=1))
     assert len(client.calls) == old_calls + 9  # Three IDs, probabilities plus LC/stamp summaries.
     assert identities(second.portfolios) == expected
@@ -295,7 +295,7 @@ def test_window_range_composition_requires_a_matching_declared_proof(tmp_path, c
 @pytest.mark.parametrize("cone", [False, True])
 @pytest.mark.parametrize("latest,expected", [(1, [IDS[2]]), (2, [IDS[2], IDS[0]])])
 def test_default_latest_follows_complete_discovery_and_temporal_membership(graph, monkeypatch, cone, latest, expected):
-    source = program(cone=cone, tail=f"latest {latest}\nwith classification via alerce\n")
+    source = program(cone=cone, tail=f"latest {latest}\nfetch classification via alerce\n")
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     client = NativeClient()
@@ -334,7 +334,7 @@ def test_composite_latest_continuation_fetches_only_current_selected_ids(graph, 
     first = execute_dsl(program(tail="latest 2\n"), graph=graph, executor=endpoint_executor,
                         continue_from=None, reference_time=NOW)
     before = deepcopy(client.calls)
-    fragment = ("filter summary.time.last_mjd >= 59040\n" if filtered else "") + "with lightcurve via alerce\n"
+    fragment = ("filter summary.time.last_mjd >= 59040\n" if filtered else "") + "fetch lightcurve via alerce\n"
     second = execute_dsl(fragment, graph=graph, executor=endpoint_executor, continue_from=first,
                          reference_time=NOW + timedelta(days=1))
     expected = {IDS[2]} if filtered else {IDS[0], IDS[2]}
@@ -353,7 +353,7 @@ def test_composite_latest_continuation_fetches_only_current_selected_ids(graph, 
 
 def test_residual_and_temporal_pruning_both_precede_composite_latest(graph, monkeypatch):
     client = NativeClient()
-    result = execute_dsl(program(tail="where summary.time.first_mjd != 59011\nlatest 1\nwith classification via alerce\n"),
+    result = execute_dsl(program(tail="where summary.time.first_mjd != 59011\nlatest 1\nfetch classification via alerce\n"),
                          graph=graph, executor=executor(monkeypatch, client), continue_from=None, reference_time=NOW)
     assert identities(result.portfolios) == {IDS[0]}
     # Residual excludes C; temporal membership excludes the higher-ranked B.

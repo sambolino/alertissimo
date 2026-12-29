@@ -32,7 +32,7 @@ from alertissimo.orchestration.validation import (
 
 IDS = ('ZTF20aaaaaaa', 'ZTF20bbbbbbb')
 LOOKUP = f'objects {", ".join(IDS)} from ztf via alerce\n'
-GET = 'with lightcurve via fink\n'
+GET = 'fetch lightcurve via fink\n'
 LC = 'lightcurve@ztf:fink'
 COUNT = f'count({LC}.points where photometry.g.psf.mag exists and photometry.g.upper_limit = false) >= 5'
 EVERY = (f'for every {{band}} in [g, r]: (count({LC}.points where '
@@ -99,7 +99,7 @@ class Executor:
     (COUNT, GET), (EVERY, GET), (f'count({LC}.points) >= 10', GET),
     (f'for any {{band}}: (any {LC}.points.photometry.{{band}}.psf.mag < 19)', GET),
     (f'every {LC}.points.photometry.g.psf.mag < 19', GET),
-    (OUTPUT, 'with classification from lc_classifier via alerce\n'),
+    (OUTPUT, 'fetch classification from lc_classifier via alerce\n'),
 ])
 def test_later_collection_filters_validate_and_plan_after_required_material(graph, expression, material):
     # max < 19 is admissible but still unknown on open completeness.
@@ -113,7 +113,7 @@ def test_later_collection_filters_validate_and_plan_after_required_material(grap
     assert result.compilation.workflow.steps[-1].where is not None
 
 
-@pytest.mark.parametrize('material', [GET, 'with classification via fink\n'])
+@pytest.mark.parametrize('material', [GET, 'fetch classification via fink\n'])
 def test_fink_contests_do_not_supply_assessment_output_probabilities(graph, material):
     question = OUTPUT.replace("classification.assessment", "classification@*:fink.assessment")
     source = LOOKUP + material + 'filter ' + question
@@ -129,7 +129,7 @@ def test_fink_contests_do_not_supply_assessment_output_probabilities(graph, mate
 @pytest.mark.parametrize('expression', [COUNT, EVERY])
 def test_public_filter_selects_witnessed_candidates_and_binds_only_survivors(graph, expression):
     executor = Executor()
-    source = LOOKUP + GET + 'filter ' + expression + '\nwith classification via fink'
+    source = LOOKUP + GET + 'filter ' + expression + '\nfetch classification via fink'
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == [IDS[0]]
     fink = [params['objectId'].split(',') for broker, endpoint, params in executor.calls if broker == 'fink']
@@ -321,7 +321,7 @@ def test_one_incomplete_alternative_route_cannot_borrow_another_routes_fields(gr
 
 
 def test_future_product_does_not_make_an_earlier_unqualified_filter_ambiguous(graph):
-    source = LOOKUP + GET + 'filter count(lightcurve.points) >= 5\nwith lightcurve via alerce'
+    source = LOOKUP + GET + 'filter count(lightcurve.points) >= 5\nfetch lightcurve via alerce'
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     # Canonical validation retains that occurrence order through JSON too.
@@ -330,7 +330,7 @@ def test_future_product_does_not_make_an_earlier_unqualified_filter_ambiguous(gr
 
 
 def test_continuation_can_combine_products_from_the_inherited_prefix(graph):
-    base = lower_surface(parse_surface_script(LOOKUP + GET + 'with lightcurve via lasair'), graph=graph).workflow
+    base = lower_surface(parse_surface_script(LOOKUP + GET + 'fetch lightcurve via lasair'), graph=graph).workflow
     fragment = parse_surface_fragment('filter count(lightcurve.points) >= 5')
     from alertissimo.dsl import validate_surface_fragment_semantics
     report = validate_surface_fragment_semantics(fragment, base)
@@ -378,7 +378,7 @@ def test_runtime_ambiguity_is_visible_through_the_public_facade(graph, monkeypat
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).steps[-1].warnings == warnings
     assert result.to_dict()['run']['steps'][-1]['warnings'] == list(warnings)
     before, calls = result.to_dict(), len(executor.calls)
-    continued = execute_dsl('with classification via fink', graph=graph, executor=executor, continue_from=result)
+    continued = execute_dsl('fetch classification via fink', graph=graph, executor=executor, continue_from=result)
     assert continued.portfolios == () and len(executor.calls) == calls
     assert continued.run.steps[:len(result.run.steps)] == result.run.steps
     assert result.to_dict() == before
@@ -578,7 +578,8 @@ def test_magnitude_quantifiers_on_the_17_december_alerce_capture(graph):
             ))
 
     executor = Replay()
-    parent = execute_dsl(document["dsl"], graph=graph, executor=executor, continue_from=None)
+    program = document["dsl"].replace("\nwith lightcurve", "\nfetch lightcurve")
+    parent = execute_dsl(program, graph=graph, executor=executor, continue_from=None)
     assert len(executor.calls) == len(calls) and set(executor.calls) == set(calls)
 
     def kept(condition):

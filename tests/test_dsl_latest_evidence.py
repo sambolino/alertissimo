@@ -40,7 +40,7 @@ def identities(portfolios):
 
 
 def program(count=2, tail=None):
-    return CONE + (tail or 'with classification via fink where best.class = "SN candidate"\n') + f"latest {count}\n"
+    return CONE + (tail or 'fetch classification via fink where best.class = "SN candidate"\n') + f"latest {count}\n"
 
 
 class ReplayTransport:
@@ -117,9 +117,9 @@ def executor(transport, max_pages=8):
 
 
 @pytest.mark.parametrize("tail", [
-    'with classification via fink where best.class = "SN candidate"\n',
-    f"with classification via fink\nfilter {CONDITION}\n",
-    f"with classification via fink\nwhere {CONDITION}\n",
+    'fetch classification via fink where best.class = "SN candidate"\n',
+    f"fetch classification via fink\nfilter {CONDITION}\n",
+    f"fetch classification via fink\nwhere {CONDITION}\n",
 ])
 def test_latest_waits_for_initial_predicate_and_uses_only_discovery_recency(graph, tail):
     source = program(tail=tail)
@@ -148,7 +148,7 @@ def test_latest_waits_for_initial_predicate_and_uses_only_discovery_recency(grap
 
 
 def test_latest_boundary_precedes_explicit_filter_and_downstream_retrieval(graph):
-    source = program() + "filter summary@ztf:alerce.detection_count >= 20\nwith lightcurve via fink\n"
+    source = program() + "filter summary@ztf:alerce.detection_count >= 20\nfetch lightcurve via fink\n"
     transport = ReplayTransport()
     result = execute_dsl(source, graph=graph, executor=executor(transport), continue_from=None)
     assert result.workflow.steps[0].recency.after == 1
@@ -183,13 +183,13 @@ def test_continuation_replays_old_population_and_never_refills_latest(graph):
     first = execute_dsl(program(count=1), graph=graph, executor=endpoint_executor,
                         continue_from=None, reference_time=NOW)
     snapshot = first.to_dict()
-    second = execute_dsl("with lightcurve via fink\n", graph=graph, executor=endpoint_executor,
+    second = execute_dsl("fetch lightcurve via fink\n", graph=graph, executor=endpoint_executor,
                          continue_from=first, reference_time=NOW + timedelta(days=1))
     assert identities(first.portfolios) == identities(second.portfolios) == [IDS[1]]
     assert transport.calls[-1][2]["objectId"] == IDS[1]
     assert len(transport.calls) == 5
     old_calls = deepcopy(transport.calls)
-    third = execute_dsl("filter summary@ztf:alerce.detection_count >= 20\nwith lightcurve via fink\n",
+    third = execute_dsl("filter summary@ztf:alerce.detection_count >= 20\nfetch lightcurve via fink\n",
                         graph=graph, executor=endpoint_executor, continue_from=second,
                         reference_time=NOW + timedelta(days=2))
     assert third.portfolios == ()
@@ -202,7 +202,7 @@ def test_continuation_replays_old_population_and_never_refills_latest(graph):
 @pytest.mark.parametrize("empty_discovery", [False, True])
 def test_empty_initial_population_does_not_fetch_downstream_or_invent_a_match(graph, empty_discovery):
     transport = ReplayTransport(labels={}, empty=empty_discovery)
-    result = execute_dsl(program() + "filter exists summary.identity.object_id\nwith lightcurve via fink\n",
+    result = execute_dsl(program() + "filter exists summary.identity.object_id\nfetch lightcurve via fink\n",
                          graph=graph, executor=executor(transport), continue_from=None)
     assert result.portfolios == ()
     if empty_discovery:
@@ -253,7 +253,7 @@ def test_repeated_page_identity_falls_back_without_consuming_an_extra_latest_slo
 
 @pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst").replace("via alerce", "via fink")])
 def test_unproven_discovery_latest_contract_still_defers_before_transport(graph, prefix):
-    source = prefix + 'latest 1\nwith classification via lasair where best.class = "SN"\n'
+    source = prefix + 'latest 1\nfetch classification via lasair where best.class = "SN"\n'
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     transport = ReplayTransport()
     with pytest.raises((SurfaceLoweringError, PlanningDeferredError)):

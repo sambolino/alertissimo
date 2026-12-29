@@ -176,10 +176,10 @@ def test_ztf_class_and_model_are_pushed_while_probability_is_rechecked_locally(g
     data = [{**row, "classifier": "lc_classifier", "class": "SN", "probability": 0.95}
             for row in rows("ztf")]
     client = RecordedClient("ztf", data)
-    source = ('objects from ztf via alerce\nwith classification from lc_classifier where classification@lc_classifier.best.class = "SN" '
+    source = ('objects from ztf via alerce\nfetch classification from lc_classifier where classification@lc_classifier.best.class = "SN" '
               'and classification@lc_classifier.best.probability >= 0.8 '
               'and summary.time.last_mjd >= 61000 and summary.time.last_mjd <= 61100\n'
-              'with lightcurve via alerce\n')
+              'fetch lightcurve via alerce\n')
     result = execute_dsl(source, graph=graph, executor=install_client(monkeypatch, client), continue_from=None)
     assert {summary_object_identity(p) for p in result.portfolios} == {("ztf", "ZTF18abbuksn")}
     reused, = result.run.steps[1].endpoint_plans
@@ -203,7 +203,7 @@ def test_ztf_class_and_model_are_pushed_while_probability_is_rechecked_locally(g
 
 def test_ztf_selector_does_not_manufacture_class_evidence_from_null_capture_fields(graph, monkeypatch):
     client = RecordedClient("ztf", ignore_class_filter=True)
-    source = 'objects from ztf via alerce\nwith classification from lc_classifier where classification@lc_classifier.best.class = "SN"\nwith lightcurve via alerce\n'
+    source = 'objects from ztf via alerce\nfetch classification from lc_classifier where classification@lc_classifier.best.class = "SN"\nfetch lightcurve via alerce\n'
     result = execute_dsl(source, graph=graph, executor=install_client(monkeypatch, client), continue_from=None)
     assert result.portfolios == ()
     assert all(endpoint == "query_objects" for endpoint, _ in client.calls)
@@ -240,7 +240,7 @@ def test_wrong_channel_classification_is_rejected_before_transport(graph, monkey
     # The public DSL verifies mapped material before the planner is called.
     with pytest.raises(SurfaceLoweringError, match=r"classification@lc_classifier:fink\.best\.class") as caught:
         execute_dsl(
-            population + 'with classification from lc_classifier where classification@lc_classifier:fink.best.class = "SN"\n',
+            population + 'fetch classification from lc_classifier where classification@lc_classifier:fink.best.class = "SN"\n',
             graph=graph, executor=install_client(monkeypatch, client), continue_from=None,
         )
     assert caught.value.code == "ontology_undeliverable_condition_path"
@@ -251,7 +251,7 @@ def test_wrong_channel_classification_is_rejected_before_transport(graph, monkey
 def test_operational_pagination_limit_is_not_silent_search_truncation(graph, monkeypatch):
     client = RecordedClient("ztf")
     endpoint_executor = install_client(monkeypatch, client, page_size=1, max_pages=1)
-    source = "objects from ztf via alerce\nwhere summary.time.last_mjd >= 61000\nwith lightcurve via alerce\n"
+    source = "objects from ztf via alerce\nwhere summary.time.last_mjd >= 61000\nfetch lightcurve via alerce\n"
     with pytest.raises(WorkflowExecutionError, match="execution-policy limit"):
         execute_dsl(source, graph=graph, executor=endpoint_executor, continue_from=None)
     assert len(client.calls) == 1 and client.calls[0][0] == "query_objects"
