@@ -262,6 +262,27 @@ def test_composite_merges_overlapping_17_december_epochs_using_via_order():
     assert result.records[:-1] == source.records
 
 
+def test_composite_records_only_brokers_that_filled_gaps_in_via_order():
+    winner = {key: value for key, value in point(60000.).items() if not key.endswith(".mag.error")}
+    source = portfolio(
+        ("lightcurve@ztf:fink", {"points": (winner, point(60001.))}),
+        ("lightcurve@ztf:lasair", {"points": ({**winner, "photometry.g.limit.mag": 22.},)}),
+        ("lightcurve@ztf:alerce", {"points": (point(60000., mag=19.),)}),
+        ("lightcurve@ztf:antares", {"points": (point(60000., mag=21., error=.3),)}),
+    )
+    result = derive_portfolio(DeriveLightcurveStep(method="composite"), source, step_index=2,
+                              broker_order=("fink", "alerce", "lasair", "antares"))
+    record, = result.records_of_type("lightcurve@composite:alertissimo")
+    merged, untouched = record.fields["points"]
+    assert merged["provenance.broker"] == "fink"
+    assert merged["provenance.filled_from"] == ("alerce", "lasair")
+    assert merged["photometry.g.psf.mag"] == 20.
+    assert merged["photometry.g.psf.mag.error"] == .1
+    assert merged["photometry.g.limit.mag"] == 22.
+    assert "provenance.filled_from" not in untouched
+    assert result.records[:-1] == source.records
+
+
 def test_rubin_detection_wins_at_the_same_visit_and_flux_and_magnitude_select_the_same_points():
     def flux_row(mjd, flux, error, prefix):
         return {"time.mjd": mjd, f"{prefix}.r.psf.flux": flux, f"{prefix}.r.psf.flux.error": error}

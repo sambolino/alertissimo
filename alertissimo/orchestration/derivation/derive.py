@@ -529,12 +529,20 @@ def _composite_lightcurve(portfolio, step, reference_time, broker_order=()):
             upper = f"photometry.{band}.upper_limit"
             root = f"photometry.{band}"
             _convert_composite_photometry(merged, root)
+            contributing = {}
             for _, other in ordered[1:]:
                 if (merged.get(upper) is True) != (other.get(upper) is True):
                     continue
                 for key, value in other.items():
-                    if key.startswith("photometry.") and merged.get(key) is None:
+                    if key.startswith("photometry.") and value is not None and merged.get(key) is None:
                         merged[key] = value
+                        broker = other["provenance.broker"]
+                        if broker != winner["provenance.broker"]:
+                            contributing[broker] = None
+            if contributing:
+                merged["provenance.filled_from"] = tuple(sorted(
+                    contributing, key=lambda broker: precedence.get(broker, len(precedence)),
+                ))
             _convert_composite_photometry(merged, root)
             if not forced or merged["provenance.origin"] == "lsst":
                 points.append(merged)

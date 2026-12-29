@@ -278,16 +278,9 @@ def test_provider_object_histories_support_dsl_lightcurve_requirements(
     assert requirement.evidence[0].endpoints == (endpoint,)
 
 
-def test_explicit_algorithm_is_deferred_to_local_method_capabilities():
-    report = _validate(
-        "objects from ztf via antares\n"
-        "derive classification using alertissimo:clasMeV2\n"
-    )
-
-    requirement = next(
-        check for check in report.checks if check.subject == "requirement"
-    )
-    assert requirement.status is SurfaceCapabilityStatus.DEFERRED
+def test_unregistered_local_classifier_is_rejected_before_capability_validation():
+    with pytest.raises(SurfaceCapabilityValidationError, match="unknown_local_classifier"):
+        _validate("objects from ztf via antares\nderive classification using alertissimo:clasMeV2\n")
 
 
 def test_inside_requires_registered_spatial_object_capability():

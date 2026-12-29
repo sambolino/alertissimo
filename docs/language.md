@@ -190,11 +190,11 @@ derive lightcurve using composite within 7d
 filter any lightcurve@composite:alertissimo.points.photometry.g.psf.mag < 19mag
 ```
 
-The composite treats detections with the same survey, band and epoch within one second as duplicates across brokers. The order of `via` chooses the primary values. Later brokers fill gaps. Each point gives its survey and primary broker in `provenance.origin` and `provenance.broker`. Flux in nJy and AB magnitude are related by m = 31.4 − 2.5 log₁₀(f / nJy). Magnitude error is 1.0857 times flux error divided by positive flux. Nonpositive flux has unknown magnitude. Converted fields are marked in point provenance.
+The composite treats detections with the same survey, band and epoch within one second as duplicates across brokers. The order of `via` chooses the primary values. Later brokers fill gaps. Each point gives its survey and primary broker in `provenance.origin` and `provenance.broker`. When later brokers supply missing values, `provenance.filled_from` lists those brokers in `via` order. Flux in nJy and AB magnitude are related by m = 31.4 − 2.5 log₁₀(f / nJy). Magnitude error is 1.0857 times flux error divided by positive flux. Nonpositive flux has unknown magnitude. Converted fields are marked in point provenance.
 
 A Rubin forced point below 5σ supplies a derived upper limit with flux 5 times the reported flux error and the corresponding AB magnitude. The measured forced flux stays available on the point. A detection takes precedence over a coincident forced point. Broker records retain their original values.
 
-Derived records use `<product>@<method>:alertissimo`. Use `@*:alertissimo` to select local products by channel. The nearest-time colour forms are `derive color-magnitude <colour> vs <field>` and `derive color-color <colour> vs <colour>`, optionally followed by `within`. Local classifier syntax is `derive classification using <method>`; execution requires a registered classifier.
+Derived records use `<product>@<method>:alertissimo`. Use `@*:alertissimo` to select local products by channel. The nearest-time colour forms are `derive color-magnitude <colour> vs <field>` and `derive color-color <colour> vs <colour>`, optionally followed by `within`. Local classifier syntax is `derive classification using <method>`. Validation refuses an unregistered method.
 
 ## 6. Agreement between brokers: `confirm` and `match`
 

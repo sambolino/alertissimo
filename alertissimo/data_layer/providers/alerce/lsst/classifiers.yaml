@@ -86,6 +86,7 @@
       "version_rule": "exact",
       "basis": "model",
       "allow_rank_one": true,
+      "require_best_rank_one": true,
       "versions": [
         "2.0.2",
         202

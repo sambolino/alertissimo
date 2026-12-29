@@ -849,7 +849,7 @@ def validate_surface_semantics(
                 _lower_derivation(clause, noun, index)
             except SurfaceLoweringError as error:
                 issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR,
-                    code=error.code, message=str(error), clause_index=index))
+                    code=error.code, message=error.message, clause_index=index))
             continue
         if isinstance(clause, RequirementClause):
             noun = resolve_record_type(clause.product, model.record_types)

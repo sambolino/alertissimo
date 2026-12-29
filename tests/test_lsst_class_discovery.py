@@ -8,6 +8,7 @@ through Alertissimo's own planning, normalization and headline code.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 from itertools import count
 from pathlib import Path
@@ -16,7 +17,7 @@ import pytest
 import yaml
 
 from alertissimo.api import execute_dsl, validate_dsl
-from alertissimo.data_layer.execution import ExecutionResult
+from alertissimo.data_layer.execution import ExecutionPolicy, ExecutionResult
 from alertissimo.data_layer.representations import (
     InternalExecutionId,
     InternalExecutionProvenance,
@@ -28,8 +29,9 @@ from alertissimo.data_layer.runtime.classification_headline import (
     load_policy,
     validate_policy,
 )
-from alertissimo.orchestration.normalization import summary_object_identity
+from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import plan_workflow
+from alertissimo.orchestration.runtime import WorkflowExecutionError
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/lsst_class_discovery"
@@ -48,18 +50,32 @@ def graph():
 class CaptureReplay:
     """Serve the captured answers; any other request fails the test."""
 
-    def __init__(self):
+    def __init__(self, *, page_size=100, lasair_rows=None, alerce_rows=None, bad_lasair_order=False):
         self.calls, self.sequence = [], count()
+        self.policy = ExecutionPolicy(page_size, 100, Path("lsst-class-replay"), 1000, 300, 300)
+        self.lasair_rows = LASAIR["rows"] if lasair_rows is None else lasair_rows
+        self.alerce_rows = ALERCE["class_search"]["rows"] if alerce_rows is None else alerce_rows
+        self.bad_lasair_order = bad_lasair_order
 
     def execute(self, broker, origin, endpoint, params=None, headers=None):
         params = dict(params or {})
         self.calls.append((broker, endpoint, params))
         if (broker, endpoint) == ("alerce", "query_objects"):
-            payload = ALERCE["class_search"]["rows"][:int(params.get("page_size", 100))]
+            size = params.get("page_size", 100)
+            start = (params.get("page", 1) - 1) * size
+            payload = self.alerce_rows[start:start + size]
         elif (broker, endpoint) == ("alerce", "query_probabilities"):
             payload = ALERCE["probabilities"][str(params["oid"])]
         elif (broker, endpoint) == ("lasair", "query"):
-            payload = LASAIR["rows"][:int(params.get("limit", 100))]
+            offset, limit = params["offset"], params["limit"]
+            newest = "ORDER BY objects.lastDiaSourceMjdTai DESC" in params["conditions"]
+            if newest and self.bad_lasair_order:
+                rows = self.lasair_rows  # Recorded last-MJD order without the requested tie-break.
+            else:
+                rows = sorted(self.lasair_rows, key=lambda row: (
+                    -row["lastDiaSourceMjdTai"] if newest else 0, row["diaObjectId"],
+                ))
+            payload = [dict(row, nDiaSources=row.get("nDiaSources", 5)) for row in rows[offset:offset + limit]]
         elif (broker, endpoint) == ("lasair", "object"):
             row = next(r for r in LASAIR["rows"] if str(r["diaObjectId"]) == str(params["objectId"]))
             payload = {"diaObjectId": row["diaObjectId"], "objectData": {},
@@ -115,9 +131,23 @@ def test_alerce_lsst_class_search_matches_the_headline(graph):
     # The walk orders by last detection, newest first, then by object identifier.
     newest = sorted(rows, key=lambda r: (-r["lastmjd"], int(r["oid"])))[:10]
     assert sorted(found) == sorted(str(r["oid"]) for r in newest)
-    # The headline is read from each object's classifier answer, not from the listing row.
-    checked = {str(p["oid"]) for b, e, p in executor.calls if e == "query_probabilities"}
-    assert checked == set(found)
+    # Every captured listing row has a reviewed version and rank one.
+    assert not any(endpoint == "query_probabilities" for _, endpoint, _ in executor.calls)
+
+
+@pytest.mark.parametrize("rank", [None, 2])
+def test_alerce_lsst_search_class_requires_proven_rank_one(graph, rank):
+    rows = ALERCE["class_search"]["rows"]
+    first = min(rows, key=lambda row: (-row["lastmjd"], row["oid"]))
+    executor = CaptureReplay(alerce_rows=[
+        dict(row, ranking=rank) if row is first else row for row in rows
+    ])
+    result = execute_dsl("objects from lsst via alerce\n" + SUPERNOVA + "latest 3\n",
+                         graph=graph, executor=executor, continue_from=None)
+    assert {str(params["oid"]) for _, endpoint, params in executor.calls
+            if endpoint == "query_probabilities"} == {str(first["oid"])}
+    assert str(first["oid"]) in {identity for _, identity in map(summary_object_identity, result.portfolios)}
+    assert len(result.portfolios) == 3
 
 
 def test_alerce_lsst_class_search_missed_no_headline_supernova_over_its_span():
@@ -165,6 +195,69 @@ def test_lasair_lsst_capture_is_newest_first_and_sherlock_agrees(graph):
     assert 'sherlock_classifications.classification = "SN"' in query["conditions"]
     assert "ORDER BY objects.lastDiaSourceMjdTai DESC" in query["conditions"]
     assert len(result.portfolios) == 20
+    assert [(e, p.get("limit")) for _, e, p in executor.calls] == [("query", 20)]
+    assert result.run.steps[0].latest_walk.status == "completed"
+    expected = sorted(rows, key=lambda row: (-row["lastDiaSourceMjdTai"], row["diaObjectId"]))[:20]
+    assert [identity for _, identity in map(summary_object_identity, result.portfolios)] == [
+        str(row["diaObjectId"]) for row in expected
+    ]
+
+
+def test_lasair_lsst_missing_search_label_is_acquired_only_for_that_candidate(graph):
+    rows = sorted(LASAIR["rows"], key=lambda row: (-row["lastDiaSourceMjdTai"], row["diaObjectId"]))
+    missing = {key: value for key, value in rows[0].items() if key != "classification"}
+    executor = CaptureReplay(lasair_rows=[missing, *rows[1:]])
+    result = execute_dsl("objects from lsst via lasair\n" + SUPERNOVA + "latest 20\n",
+                         graph=graph, executor=executor, continue_from=None)
+    assert len(result.portfolios) == 20
+    assert [(endpoint, params.get("objectId")) for _, endpoint, params in executor.calls] == [
+        ("query", None), ("object", str(missing["diaObjectId"])),
+    ]
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert [summary_object_identity(p) for p in replay.steps[-1].portfolios] == [
+        summary_object_identity(p) for p in result.portfolios
+    ]
+
+
+def test_lasair_lsst_order_violation_falls_back_to_bounded_identity_pages(graph):
+    executor = CaptureReplay(page_size=20, bad_lasair_order=True)
+    result = execute_dsl("objects from lsst via lasair\nwhere summary.detection_count > 3\nlatest 20",
+                         graph=graph, executor=executor, continue_from=None)
+    owner = result.run.steps[0]
+    assert owner.latest_walk.status == "fell_back"
+    assert any("recency_order_violation: lasair/lsst/query" in note for note in owner.warnings)
+    identity_pages = [params for _, endpoint, params in executor.calls
+                      if endpoint == "query" and params["conditions"].endswith("ORDER BY objects.diaObjectId")]
+    assert [(params["offset"], params["limit"]) for params in identity_pages] == [
+        (offset, 20) for offset in range(0, len(LASAIR["rows"]) + 1, 20)
+    ]
+    expected = sorted(LASAIR["rows"], key=lambda row: (-row["lastDiaSourceMjdTai"], row["diaObjectId"]))[:20]
+    assert [identity for _, identity in map(summary_object_identity, result.portfolios)] == [
+        str(row["diaObjectId"]) for row in expected
+    ]
+
+
+def test_lasair_fallback_pages_count_against_the_walk_budget(graph):
+    executor = CaptureReplay(page_size=20, bad_lasair_order=True)
+    executor.policy = replace(executor.policy, evidence_latest_walk_max_calls=3)
+    source = "objects from lsst via lasair\nwhere summary.detection_count > 3\nlatest 20"
+    with pytest.raises(WorkflowExecutionError, match="call budget during identity-order fallback"):
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert [params["offset"] for _, _, params in executor.calls] == [0, 0, 20]
+
+
+def test_alerce_lsst_notes_when_walk_pages_split_one_exposure(graph):
+    rows = ALERCE["class_search"]["rows"]
+    page_size = next(index for index in range(1, len(rows))
+                     if rows[index]["lastmjd"] == rows[index - 1]["lastmjd"])
+    executor = CaptureReplay(page_size=page_size)
+    result = execute_dsl("objects from lsst via alerce\n" + SUPERNOVA + f"latest {page_size + 1}\n",
+                         graph=graph, executor=executor, continue_from=None)
+    assert len(result.portfolios) == page_size + 1
+    notes = result.run.steps[0].warnings
+    assert [note for note in notes if "objects may be missed" in note] == [
+        "alerce/lsst: newest-first paging crossed a page boundary inside one exposure; objects may be missed"
+    ]
 
 
 def test_fink_tag_capture_documents_a_narrower_selection():

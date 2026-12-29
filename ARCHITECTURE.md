@@ -393,11 +393,13 @@ evaluate-then-rank. Current simple walk routes are ALeRCE/ZTF and ALeRCE/LSST
 taxon label streams. LSST routes declare their audited TAI comparison scale.
 Ordering is never inferred from physical parameter names. Lasair's walk compiles
 `ORDER BY objects.jdmax DESC, objects.objectId` only after all identity-ordered SQL
-fragments are conjoined; its existing identity-ordered scan remains the complete
-non-walk/fallback path. ALeRCE's API accepts one sort column, so the walk reads an
+fragments are conjoined. Its identity-ordered fallback scans explicit offset
+pages within the same walk call budget. ALeRCE's API accepts one sort column, so the walk reads an
 entire equal-MJD group before sorting survey/object IDs locally. Repeated IDs
 across pages or non-monotone received pages cause fallback, not trusted partial
-selection; a tie group exceeding a limit fails rather than being cut short.
+selection. When native paging splits an equal-epoch group, the receipt warns
+that objects may be missed. A tie group exceeding a limit fails rather than
+being cut short.
 
 Version 10 adds optional `StepRun.latest_walk`, omitted when unset. `completed`
 records `exhausted_plan_indexes` and the last examined `cutoff` (MJD, survey,

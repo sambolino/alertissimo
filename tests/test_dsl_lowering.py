@@ -18,13 +18,11 @@ from alertissimo.dsl import (
 )
 from alertissimo.orchestration.ir import (
     BooleanPredicate,
-    ClassifyStep,
     DeriveColorMagnitudeStep,
     ComparisonPredicate,
     PruneStep,
     RetrieveClassificationStep,
     RetrieveCrossmatchStep,
-    RetrieveLightcurveStep,
     RetrievePopulationStep,
     MatchStep,
     PredicateLiteral,
@@ -457,18 +455,19 @@ def test_with_crossmatch_preserves_fixed_origin_and_local_broker_override():
     ]
 
 
-def test_classification_using_method_lowers_to_local_classify():
-    compilation = _lower(
+def test_unregistered_local_classification_is_refused_before_planning():
+    from alertissimo.api import validate_dsl
+
+    checked = validate_dsl(
         "objects from ztf via antares\n"
-        "derive classification using alertissimo:clasMeV2\n"
+        "derive classification using alertissimo:clasMeV2\n",
+        continue_from=None,
     )
 
-    _, evidence, step = compilation.workflow.steps
-    assert isinstance(evidence, RetrieveLightcurveStep)
-    assert evidence.evidence_for == 2
-    assert isinstance(step, ClassifyStep)
-    assert step.method == "alertissimo:clasMeV2"
-    assert "sources" not in type(step).model_fields
+    assert not checked.is_runnable and checked.plan is None
+    issue, = checked.semantic.errors
+    assert issue.code == "unknown_local_classifier"
+    assert issue.message == "no local classifier named alertissimo:clasMeV2 is registered"
 
 
 def test_color_magnitude_requirement_lowers_to_local_derivation():

@@ -831,15 +831,21 @@ def _mark_candidate_dependencies(
 
 def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
     """Declare pair-local evidence inputs without replacing physical call ownership."""
+    from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
     from alertissimo.orchestration.ir.predicates import ComparisonPredicate
-    if workflow.dsl_version < 9 or initial_discovery_steps(workflow, graph) is None:
+    from .predicate_realization import discovery_predicate_variants
+
+    if workflow.dsl_version < 9:
         return steps  # The optional format extension is absent in saved older plans.
+    initial_routes = initial_discovery_steps(workflow, graph)
     rewritten = list(steps)
     discovery = None
     question = None
     for index, step in enumerate(workflow.steps):
         if is_search(step):
-            discovery = index if len({s.broker for s in retrieval_sources(step)}) > 1 else None
+            single_source = (len(retrieval_sources(step)) == 1 and step.native_query is None
+                             and workflow.population_evidence_end(index) > index)
+            discovery = index if single_source or index == 0 and initial_routes is not None else None
             question = None
         if discovery is None:
             continue
@@ -866,8 +872,30 @@ def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
                           if (root.broker, root.origin) == (plan.broker, plan.origin)
                           and root.required and root.candidate_input_from_plan is None
                           and root.execution_reuse_from is None)
-            if roots and plan.candidate_input_from is not None and plan.execution_reuse_from is None:
+            if (roots and refs[0].channel in (None, plan.broker)
+                    and plan.candidate_input_from is not None and plan.execution_reuse_from is None):
                 plan = plan.model_copy(update={"discovery_evidence_from": roots})
+                if (isinstance(step, RetrieveClassificationStep) and step.evidence_for == discovery
+                        and discovery >= previous_count):
+                    # Discovery narrows the search. The required classification
+                    # step verifies the whole headline condition, including rows
+                    # whose projection omits the label used by the native filter.
+                    native, _ = headline_search_predicate(
+                        question, broker=plan.broker, origin=plan.origin, graph=graph,
+                    )
+                    if native is not None:
+                        branches = discovery_predicate_variants(native)
+                        owner = rewritten[discovery]
+                        owner_plans = list(owner.endpoint_plans)
+                        for reference in roots:
+                            root = owner_plans[reference.plan_index]
+                            realization = root.predicate_realization
+                            if (realization is not None and realization.residual == realization.pushdown
+                                    and realization.residual in branches):
+                                owner_plans[reference.plan_index] = root.model_copy(update={
+                                    "predicate_realization": realization.model_copy(update={"residual": None}),
+                                })
+                        rewritten[discovery] = owner.model_copy(update={"endpoint_plans": tuple(owner_plans)})
             plans.append(plan)
         rewritten[index] = steps[index].model_copy(update={"endpoint_plans": tuple(plans)})
     return tuple(rewritten)
@@ -1397,11 +1425,21 @@ def plan_workflow(
     planned_steps = _mark_equivalent_retrieval_reuse(workflow, planned_steps)
     planned_steps = _mark_discovery_evidence(workflow, planned_steps, graph, previous_count=previous_count)
     if previous_run is not None:
-        planned_steps = tuple(step_run.model_copy(update={"endpoint_plans": tuple(
-            plan.model_copy(update={"discovery_evidence_from": previous_run.steps[index].endpoint_plans[position].discovery_evidence_from})
-            if position < len(previous_run.steps[index].endpoint_plans) else plan
-            for position, plan in enumerate(step_run.endpoint_plans))})
-            if index < previous_count else step_run for index, step_run in enumerate(planned_steps))
+        prefix = []
+        for index, owner in enumerate(planned_steps[:previous_count]):
+            prior_plans = previous_run.steps[index].endpoint_plans
+            plans = list(owner.endpoint_plans)
+            verifies_later = is_search(workflow.steps[index]) and workflow.population_evidence_end(index) > index
+            for position, (plan, recorded) in enumerate(zip(plans, prior_plans)):
+                updates = {"discovery_evidence_from": recorded.discovery_evidence_from}
+                realization = plan.predicate_realization
+                # Keep a completed headline search's recorded placement of verification.
+                if (verifies_later and realization is not None and realization.residual == realization.pushdown
+                        and recorded.predicate_realization == realization.model_copy(update={"residual": None})):
+                    updates["predicate_realization"] = recorded.predicate_realization
+                plans[position] = plan.model_copy(update=updates)
+            prefix.append(owner.model_copy(update={"endpoint_plans": tuple(plans)}))
+        planned_steps = (*prefix, *planned_steps[previous_count:])
     expected_calls, plan_warnings = _estimate_calls(
         workflow, planned_steps, graph, policy or load_execution_policy(),
         previous_run=previous_run,
