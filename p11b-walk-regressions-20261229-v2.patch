@@ -1,0 +1,71 @@
+diff --git a/alertissimo/orchestration/confirmation/confirm.py b/alertissimo/orchestration/confirmation/confirm.py
+index 2ba53ed..239f4e7 100644
+--- a/alertissimo/orchestration/confirmation/confirm.py
++++ b/alertissimo/orchestration/confirmation/confirm.py
+@@ -110,6 +110,10 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
+     population = {identity for identity in population if identity is not None and identity[0] == plan.origin}
+     if not population:
+         return frozenset(), ()
++    step = run.workflow.steps[step_index]
++    condition = (run.workflow.steps[step.evidence_for].condition
++                 if isinstance(step, RetrieveClassificationStep) and step.evidence_for is not None
++                 else step.condition)
+     try:
+         policy = load_policy(plan.broker, plan.origin)
+         exact = (policy.get("discovery") or {}).get("status") == "exact"
+@@ -132,6 +136,10 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
+         complete &= (realization is not None and realization.pushdown is not None and realization.residual is None)
+         complete &= not bool({"page", "offset", "limit", "count"} & set(root.request_params))
+         search = run.workflow.steps[reference.step_index]
++        # A canonical population checks the whole headline after its own
++        # evidence steps. Older separate-prune plans keep their top-up rules.
++        reuse_delivered = (exact and search.condition == condition
++                           and run.workflow.population_evidence_end(reference.step_index) > reference.step_index)
+         if endpoint_time_context(search) is not None:
+             complete &= (root.time_selection is not None and root.time_selection.complete
+                          and root.time_selection.method == "native"
+@@ -142,13 +150,9 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
+             for portfolio in execution.portfolios:
+                 identity = summary_object_identity(portfolio)
+                 seen.add(identity)
+-                if exact and identity in population:
++                if reuse_delivered and identity in population:
+                     delivered.append(portfolio)
+     settled = population - seen if complete else set()
+-    step = run.workflow.steps[step_index]
+-    condition = (run.workflow.steps[step.evidence_for].condition
+-                 if isinstance(step, RetrieveClassificationStep) and step.evidence_for is not None
+-                 else step.condition)
+     inherited = []
+     for index, earlier in enumerate(run.workflow.steps[:step_index]):
+         if not isinstance(earlier, RetrieveClassificationStep) or earlier.evidence_for is None:
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index fb64334..d23e21e 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -1314,8 +1314,9 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+         if size_parameter is not None:
+             size = RegistryEndpointExecutor.automatic_page_size(spec, size_parameter, size)
+         if offset_contract:
+-            # A stable SQL stream only needs the requested number up front.
+-            size = min(size, search.recency.count)
++            # When the page policy permits it, retain a pair of rows to
++            # detect inverted ordering even for a one-object request.
++            size = min(size, max(2, search.recency.count))
+         previous = None
+         seen = set()
+         group = []
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index be26d4d..adbac88 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -843,7 +843,8 @@ def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
+     question = None
+     for index, step in enumerate(workflow.steps):
+         if is_search(step):
+-            single_source = len(retrieval_sources(step)) == 1 and step.native_query is None
++            single_source = (len(retrieval_sources(step)) == 1 and step.native_query is None
++                             and workflow.population_evidence_end(index) > index)
+             discovery = index if single_source or index == 0 and initial_routes is not None else None
+             question = None
+         if discovery is None:
