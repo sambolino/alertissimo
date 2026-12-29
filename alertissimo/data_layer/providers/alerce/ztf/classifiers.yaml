@@ -13,6 +13,9 @@ sources:
 headline:
 - lc_classifier
 - stamp_classifier
+discovery:
+  status: exact
+  audit: tests/test_dsl_taxon_discovery.py
 classifiers:
 - producer: sdss_dr10
   citation_sources:

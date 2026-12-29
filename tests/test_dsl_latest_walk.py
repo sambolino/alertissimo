@@ -219,7 +219,9 @@ def test_target_programs_find_locally_verified_supernovae_and_keep_all_voices(gr
     assert {voice.broker for voice in result.workflow.steps[-1].voices} == {"alerce", "fink", "lasair"}
     assert any(e.execution_provenance.broker == "fink" for e in result.staged.execution.steps[-1].executions)
     if windowed:
-        note = "fink/ztf: no search by time window alone; objects found through alerce, lasair"
+        # D17: the note gives the reason Fink's class search is not used.
+        note = ("fink/ztf: Fink's class index covers past alerts, while Alertissimo reads the class of the latest alert, "
+                "so the two can differ; objects found through alerce, lasair")
         assert note in result.to_dict()["run"]["steps"][0]["warnings"]
     else:
         assert result.run.steps[0].latest_walk.status == "completed"

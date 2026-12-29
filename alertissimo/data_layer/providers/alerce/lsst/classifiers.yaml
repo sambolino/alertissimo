@@ -14,6 +14,7 @@
   "headline": [
     "stamp_classifier_rubin_beta_20260421"
   ],
+  "discovery": {"status": "exact", "audit": "tests/test_lsst_class_discovery.py::test_alerce_lsst_class_search_matches_the_headline"},
   "classifiers": [
     {
       "producer": "sdss_dr10",
@@ -118,6 +119,24 @@
         {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
         {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
         {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "stamp_sn_offnuclear_rubin_beta",
+      "kind": "model",
+      "description": "Native classifier name: stamp_sn_offnuclear_rubin_beta, version 1, first seen in the LSST class-search capture of 29 December 2026. A two-label stamp model (SNoffnuclear, notSNoffnuclear); its meaning is not reviewed, so it is never a headline and its labels carry no taxonomy codes. ALeRCE's object listing sometimes returns this classifier's row instead of the headline classifier's, so the headline is read only from rows that name the headline classifier.",
+      "sources": [
+        "tests/fixtures/alerce/lsst/capture_20261229/query_probabilities_171387531419975791.json",
+        "tests/fixtures/lsst_class_discovery/alerce_lsst.json"
+      ],
+      "citation_sources": [
+        "query_probabilities#classifier_name",
+        "query_objects#classifier_name"
+      ],
+      "vocabulary": [
+        {"label": "SNoffnuclear", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "notSNoffnuclear", "codes": null, "scope": "candidate", "status": "unreviewed"}
       ],
       "sentinels": []
     }

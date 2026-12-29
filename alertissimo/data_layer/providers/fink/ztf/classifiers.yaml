@@ -14,6 +14,7 @@
   "headline": [
     "fink"
   ],
+  "discovery": {"status": "none", "reason": "Fink's class index covers past alerts, while Alertissimo reads the class of the latest alert, so the two can differ"},
   "classifiers": [
     {
       "producer": "tns",

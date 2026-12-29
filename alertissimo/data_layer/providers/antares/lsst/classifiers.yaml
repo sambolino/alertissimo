@@ -10,6 +10,7 @@
     "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
   ],
   "headline": [],
+  "discovery": {"status": "none", "reason": "ANTARES has no headline classifier"},
   "classifiers": [
     {
       "producer": "superphot_plus",

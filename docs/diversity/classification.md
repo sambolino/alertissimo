@@ -238,6 +238,7 @@ The table lists every classifier producer in the eight inventories, with its kin
 | `stamp_classifier_2025_beta` | M |  |  |  |  |  |  |  |
 | `stamp_classifier_rubin_beta` |  | M |  |  |  |  |  |  |
 | `stamp_classifier_rubin_beta_20260421` |  | M★1 |  |  |  |  |  |  |
+| `stamp_sn_offnuclear_rubin_beta` |  | M |  |  |  |  |  |  |
 | `superluminous` |  |  | S |  |  |  |  |  |
 | `superphot_plus` |  |  |  |  |  |  | C | C |
 | `tags` |  |  |  |  |  |  | F | F |

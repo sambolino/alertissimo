@@ -14,6 +14,7 @@
   "headline": [
     "sherlock"
   ],
+  "discovery": {"status": "exact", "unqualified_class": true, "audit": "tests/test_lsst_class_discovery.py::test_lasair_class_search_reads_the_headline_column"},
   "classifiers": [
     {
       "producer": "sherlock",

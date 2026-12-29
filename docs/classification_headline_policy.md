@@ -605,16 +605,29 @@ The same lowering supports an explicit `classification@headline:alerce` equality
 and a literal on the left. Negative/NOT-only and unaudited queries still need another admitted
 bounded/natively narrowed population. Named-model discovery has a separate audit below.
 
+A class condition on the search line, such as `where classification.best.taxon = "supernova"`,
+can be passed to a broker's search so that Alertissimo does not have to read the classification of
+every object. Alertissimo then reads each candidate's classification itself and keeps only those that
+meet the condition, so no object enters the result on the strength of the broker's search alone. The
+search can only change which objects are found. For that reason a class condition is passed only to a
+search that selects on the same classifier and label field that the headline reads; there, passing it
+returns the same objects as reading every object, only faster. Each provider's classifier policy
+declares this as its discovery route, `exact` with the test that audits it, or `none` with the reason
+(decision D17, 29 December 2026). A broker whose route is `none` is left out of the search with that
+reason in the result's note and still answers confirmations (decision D15).
+
 | Route | Headline taxon discovery | Audit boundary |
 |---|---|---|
-| ALeRCE/ZTF | Enabled for positive headline equality | Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; explicit `ranking=1` |
-| Fink/ZTF | Deferred | Class index searches historical alerts while the headline selects the latest supplied observation; no proof that every supporter is found |
-| ALeRCE/LSST | Deferred | Native search has not been aligned with the exact reviewed headline classifier versions |
-| Fink/LSST | Deferred | No reviewed compatible native class/producer search realization |
-| Lasair/ZTF | Deferred | Raw Sherlock equality has a separate SQL contract; no reviewed headline-taxon realization |
-| Lasair/LSST | Deferred | No reviewed compatible native class/producer search realization |
-| ANTARES/ZTF | No headline classifiers | Bounded headline conditions are always unknown with a plan warning; no native headline-taxon search |
-| ANTARES/LSST | No headline classifiers | Same headline abstention; no candidate scope or search contract is inferred |
+| ALeRCE/ZTF | Exact | Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; explicit `ranking=1` |
+| ALeRCE/LSST | Exact | The search names `stamp_classifier_rubin_beta_20260421`. It sends no rank, so it may also return objects where SN is not the top class, and the check against each object's classifier answer drops them. In the capture of 29 December, with `ranking=1`, it returned 100 objects newest first, all version 2.0.2; the 30 rechecked had SN as their top class, and over the 9 exposures they span (8,209 objects listed) it returned all 67 objects whose headline is SN. Every candidate is still checked against its own classifier answer, because the object listing sometimes carries the `stamp_sn_offnuclear_rubin_beta` row instead of the headline's (`tests/test_lsst_class_discovery.py`) |
+| Lasair/ZTF | Exact | The SQL condition is on `sherlock_classifications.classification`, the field Lasair's headline reads. Without a time window the same query ordered by `objects.jdmax` answered HTTP 504 on 29 December, so add `within` |
+| Lasair/LSST | Exact | Sherlock's label joined to `objects`, newest first by `objects.lastDiaSourceMjdTai` (`objects.maxTai`, listed on Lasair's schema page, does not exist). In the capture all 100 rows were SN and Sherlock's own answer agreed for the 5 checked. Sherlock's SN describes the object's position near a galaxy, not its light curve |
+| Fink/ZTF | None | Fink's class index covers past alerts, while Alertissimo reads the class of the latest alert, so the two can differ |
+| Fink/LSST | None | Fink/LSST has no search by its classification. Its tags, such as `most_likely_sn` (CATS SN with score at least 0.9, SuperNNova at least 0.7, quality cuts), are Fink's own narrower selections, not searches by class |
+| ANTARES/ZTF | None (no headline classifiers) | Bounded headline conditions are always unknown with a plan warning; no native headline-taxon search |
+| ANTARES/LSST | None (no headline classifiers) | Same headline abstention; no candidate scope or search contract is inferred |
+
+One limit of the ALeRCE/LSST route is known and not yet handled. ALeRCE orders its object search by last detection time only, and one Rubin exposure gives thousands of objects the same time, so paging through one exposure repeats some objects and skips others (3,732 repeats in 12,000 rows in the capture). A search that needs only the first page, such as `latest 100`, is not affected; a longer walk can miss objects.
 
 The [recorded contract audit](../tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json)
 retains the API's rank-1 description and a source excerpt. The class binding now

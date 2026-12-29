@@ -1,0 +1,235 @@
+{
+ "captured_at": "2026-12-28T21:55:39.399860+00:00",
+ "headline_labels_of_most_likely_sn": {
+  "171361157224857876": 11,
+  "171361157243732101": 11,
+  "171387531803230500": 11,
+  "171387531805852127": 11,
+  "171387531806376092": 11,
+  "171387531806900634": 11,
+  "171387531806900704": 11,
+  "171387531808997648": 11,
+  "171387531810046120": 11,
+  "171387531818434901": 11,
+  "171387531819483162": 11,
+  "171387531820531999": 11,
+  "171387531823677615": 11,
+  "171387531824202044": 11,
+  "171387531825250710": 11,
+  "171387531825775046": 11,
+  "171391935393039169": 11,
+  "171391935395662113": 11,
+  "171391935418204280": 11,
+  "171391935418204560": 11,
+  "171391935423971557": 11,
+  "171391935437078907": 11,
+  "171391935437603255": 11,
+  "171391935442846111": 11,
+  "171391935819808803": 11,
+  "171391935843926048": 11,
+  "171391935844450562": 11,
+  "171391935895830536": 11,
+  "171391935897403751": 11,
+  "171391935901073690": 11
+ },
+ "script": "scripts/evidence/capture_lsst_class_search.py",
+ "summary": {
+  "tag_early_snia_candidate": {
+   "alerts": 20,
+   "columns": 144,
+   "is_negative": 0,
+   "mjd_range": [
+    61399.0669058426,
+    61402.0849256036
+   ],
+   "negative_flux": 0,
+   "newest_first": true,
+   "objects": 11,
+   "snr_at_most_10": 1
+  },
+  "tag_extragalactic_new_candidate": {
+   "alerts": 20,
+   "columns": 144,
+   "is_negative": 0,
+   "mjd_range": [
+    61402.3060564653,
+    61402.306931072
+   ],
+   "negative_flux": 0,
+   "newest_first": true,
+   "objects": 20,
+   "snr_at_most_10": 15
+  },
+  "tag_most_likely_sn": {
+   "alerts": 300,
+   "columns": 144,
+   "is_negative": 0,
+   "mjd_range": [
+    61402.306931072,
+    61402.3087391824
+   ],
+   "negative_flux": 0,
+   "newest_first": true,
+   "objects": 292,
+   "snr_at_most_10": 0
+  },
+  "tag_most_likely_sn_7d": {
+   "alerts": 300,
+   "columns": 144,
+   "is_negative": 0,
+   "mjd_range": [
+    61402.306931072,
+    61402.3087391824
+   ],
+   "negative_flux": 0,
+   "newest_first": true,
+   "objects": 292,
+   "snr_at_most_10": 0
+  },
+  "tag_most_likely_sn_before_fix": {
+   "alerts": 0,
+   "columns": 0,
+   "is_negative": 0,
+   "mjd_range": null,
+   "negative_flux": 0,
+   "newest_first": null,
+   "objects": 0,
+   "snr_at_most_10": 0
+  },
+  "tag_most_likely_sn_until_2026-11-01": {
+   "alerts": 5,
+   "columns": 144,
+   "is_negative": 0,
+   "mjd_range": [
+    61344.2526803435,
+    61344.3188067328
+   ],
+   "negative_flux": 0,
+   "newest_first": true,
+   "objects": 5,
+   "snr_at_most_10": 0
+  },
+  "tag_most_likely_sn_until_2026-11-15": {
+   "alerts": 5,
+   "columns": 144,
+   "is_negative": 0,
+   "mjd_range": [
+    61358.2735872061,
+    61358.2735872061
+   ],
+   "negative_flux": 0,
+   "newest_first": true,
+   "objects": 5,
+   "snr_at_most_10": 0
+  },
+  "tag_most_likely_sn_until_2026-12-01": {
+   "alerts": 5,
+   "columns": 144,
+   "is_negative": 0,
+   "mjd_range": [
+    61374.1597223233,
+    61374.2231233542
+   ],
+   "negative_flux": 0,
+   "newest_first": true,
+   "objects": 5,
+   "snr_at_most_10": 0
+  },
+  "tag_most_likely_sn_until_2026-12-15": {
+   "alerts": 5,
+   "columns": 144,
+   "is_negative": 0,
+   "mjd_range": [
+    61388.329056907,
+    61388.3314734514
+   ],
+   "negative_flux": 0,
+   "newest_first": true,
+   "objects": 3,
+   "snr_at_most_10": 0
+  },
+  "tag_sn_near_galaxy_candidate": {
+   "alerts": 20,
+   "columns": 144,
+   "is_negative": 0,
+   "mjd_range": [
+    61233.4121420251,
+    61233.4121420251
+   ],
+   "negative_flux": 0,
+   "newest_first": true,
+   "objects": 20,
+   "snr_at_most_10": 10
+  }
+ },
+ "tags_list": {
+  "early_snia_candidate": {
+   "API support": true,
+   "description": "Select alerts with a early SN Ia classifier score > 0.5 OR those with score above 0.5 and log10(ratio_flux) above 0.5. See https://arxiv.org/abs/2404.08798 for classifier algorithm."
+  },
+  "extragalactic_lt20mag_candidate": {
+   "API support": true,
+   "description": "Select alerts that are rising, bright (mag < 20), and extragalactic candidates"
+  },
+  "extragalactic_new_candidate": {
+   "API support": true,
+   "description": "Select LSST alerts new (< 5days first apparition), bright (mag < 24), potentially extragalactic with a fading or rising rate passing the cuts"
+  },
+  "extragalactic_svom": {
+   "API support": false,
+   "description": "Select LSST alerts new (< 5days first apparition), bright (mag < 24), potentially extragalactic"
+  },
+  "faint_trails": {
+   "API support": true,
+   "description": "Select faint trails measuring more than 2 arcsec (mag between 18-21) with an elongated and continuous shape"
+  },
+  "fast_transient_gvom": {
+   "API support": false,
+   "description": "\nSelect LSST alerts that are:\n- new (< 5days first apparition)\n- bright (mag < 21)\n- potentially extragalactic\n- behaving like fast transient (magnitude rate < 0.3 mag/day)\n"
+  },
+  "fink_fat_sso_candidate": {
+   "API support": false,
+   "description": "Select alerts that are potential unknown solar system moving object for the Fink Asteroid Tracker (Fink-FAT)"
+  },
+  "hostless_candidate": {
+   "API support": true,
+   "description": "Select LSST alerts that are hostless according to ELEPHANT. See https://arxiv.org/abs/2404.18165."
+  },
+  "in_simbad": {
+   "API support": false,
+   "description": "Select alerts with a known counterpart in SIMBAD at the time of emission by Rubin"
+  },
+  "in_tns": {
+   "API support": true,
+   "description": "Select alerts with a known counterpart in TNS (AT or confirmed) at the time of emission by Rubin"
+  },
+  "is_solar_system": {
+   "API support": false,
+   "description": "Select alerts with a known counterpart in the Minor Planet Center at the time of emission by Rubin"
+  },
+  "mdwarf_flare": {
+   "API support": true,
+   "description": "Select alerts that are likely to be M dwarf flares, in bluer bands, and high airmass for DCR-based temperature inference"
+  },
+  "most_likely_sn": {
+   "API support": true,
+   "description": "Selects alerts that are likely to be SN, based on SuperNNova and CATS classifiers."
+  },
+  "remove_unlikely_transients": {
+   "API support": false,
+   "description": "Filters out alerts unlikely to be transients of interest to the DESC community."
+  },
+  "sn_near_galaxy_candidate": {
+   "API support": true,
+   "description": "Select alerts matching in catalogs to a galaxy and properties consistent with SNe"
+  },
+  "snia_in_tns": {
+   "API support": true,
+   "description": "Select alerts which have been spectroscopically confirmed as SN Ia in TNS."
+  },
+  "uniform_sample": {
+   "API support": false,
+   "description": "Select 1% of all live alerts in a uniformly random way"
+  }
+ }
+}

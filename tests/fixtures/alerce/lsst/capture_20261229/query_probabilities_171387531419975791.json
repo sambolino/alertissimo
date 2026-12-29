@@ -1,0 +1,51 @@
+[
+  {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 7.309831e-14,
+    "ranking": 2
+  },
+  {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.61452365,
+    "ranking": 1
+  },
+  {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.3243793,
+    "ranking": 2
+  },
+  {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+  },
+  {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.013836352,
+    "ranking": 4
+  },
+  {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0020942078,
+    "ranking": 5
+  },
+  {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.045166485,
+    "ranking": 3
+  }
+]
