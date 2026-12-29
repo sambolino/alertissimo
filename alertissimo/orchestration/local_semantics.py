@@ -238,7 +238,7 @@ def finalize_local_semantics(
         if (isinstance(step, RecencyStep) or step_index in run.workflow.counterpart_populations()
             or filters_retrieved_population(step)
             or (is_lookup(step) or isinstance(step, EnrichStep) or is_search(step) and step.native_query is not None)
-            and step.condition is not None):
+            and run.workflow.local_retrieval_condition(step_index) is not None):
             continue
 
         if not isinstance(step, (DeriveStep, MatchStep)):

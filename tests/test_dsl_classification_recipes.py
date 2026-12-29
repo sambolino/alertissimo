@@ -55,16 +55,21 @@ def test_fresh_classification_matches_lowered_get(graph, source, status):
         assert caught.value.code == f"{status}_capability"
 
 
-@pytest.mark.parametrize("clauses", [
-    'with classification from lc_classifier where best.class = "SN"\n',
-    'with classification from lc_classifier\nwhere classification@lc_classifier.best.class = "SN"\n',
-    'with classification from lc_classifier\nfilter classification@lc_classifier.best.class = "SN"\n',
+@pytest.mark.parametrize("clauses, population_owns_condition", [
+    ('with classification from lc_classifier where best.class = "SN"\n', True),
+    ('with classification from lc_classifier\nwhere classification@lc_classifier.best.class = "SN"\n', True),
+    ('with classification from lc_classifier\nfilter classification@lc_classifier.best.class = "SN"\n', False),
 ])
-def test_qualified_discovery_material_preserves_emitted_retrieval(graph, clauses):
+def test_qualified_discovery_material_preserves_emitted_retrieval(graph, clauses, population_owns_condition):
     surface = parse_surface_script("objects from lsst via alerce\n" + clauses)
     workflow = compile_surface_to_ir(surface, graph=graph)
     owner, consumer = workflow.steps
-    assert consumer.where is not None
+    assert owner.condition is not None
+    if population_owns_condition:
+        assert consumer.where is None and consumer.evidence_for == 0
+        assert workflow.local_retrieval_condition(1) == owner.condition
+    else:
+        assert consumer.where is not None
     material, = classification_material_capabilities(consumer, (owner,), graph)
     report = validate_surface_capabilities(surface, graph=graph)
     check = classification_check(report)

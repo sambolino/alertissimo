@@ -63,8 +63,10 @@ def walk_position(portfolio, step_run=None, *, time_scale=None):
 
 def apply_walk_cutoff(step_run, view):
     receipt = step_run.latest_walk
-    if receipt is None or receipt.cutoff is None:
+    if receipt is None:
         return view
+    if receipt.cutoff is None:
+        return replace(view, materialized_portfolios=()) if receipt.status == "budget_exhausted" else view
     cutoff = receipt.cutoff
     position = (-cutoff.mjd, cutoff.origin, cutoff.object_id)
     return StepPortfolioResult(step_index=view.step_index, executions=view.executions,

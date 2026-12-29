@@ -24,6 +24,7 @@ from alertissimo.orchestration.ir.predicates import (
     SemanticReference,
     and_predicates,
     cone_separation_reference,
+    contains_collection_predicate,
     iter_semantic_references,
 )
 from alertissimo.orchestration.ir.operations import (
@@ -173,6 +174,17 @@ def _counterpart_source(origin: str, broker: str | None) -> Source:
     )
 
 
+def _within_bounds(clause: WithinClause) -> tuple[Bound, Bound]:
+    def bound(value, *, upper=False):
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            instant = datetime.combine(date.fromisoformat(value), time.max if upper else time.min, timezone.utc)
+        else:
+            instant = datetime.fromisoformat(value)
+        return Bound(anchor=Instant(kind="at", at=instant))
+
+    return bound(clause.start), bound(clause.end, upper=True)
+
+
 def _within(clause: WithinClause, *, clause_index: int) -> TemporalRelation:
     subject = Subject(grain="measurement", element=None if clause.mode == "detection" else clause.mode)
     try:
@@ -181,14 +193,8 @@ def _within(clause: WithinClause, *, clause_index: int) -> TemporalRelation:
             return TemporalRelation(subject=subject, start=Bound(anchor=now, offset=-_duration(clause.duration)),
                                     end=Bound(anchor=now))
 
-        def bound(value, *, upper=False):
-            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-                instant = datetime.combine(date.fromisoformat(value), time.max if upper else time.min, timezone.utc)
-            else:
-                instant = datetime.fromisoformat(value)
-            return Bound(anchor=Instant(kind="at", at=instant))
-
-        return TemporalRelation(subject=subject, start=bound(clause.start), end=bound(clause.end, upper=True))
+        start, end = _within_bounds(clause)
+        return TemporalRelation(subject=subject, start=start, end=end)
     except (ValueError, OverflowError) as exc:
         raise SurfaceLoweringError(
             f"invalid within window: {exc}", code="invalid_time_window", clause_index=clause_index,
@@ -274,6 +280,7 @@ def _scoped_requirement_predicate(
     record_types: frozenset[str],
     clause_index: int,
     before_latest: bool = False,
+    default_channel: bool = True,
 ) -> Predicate | None:
     if clause.brokers:
         alternatives = tuple(dict.fromkeys(
@@ -297,7 +304,7 @@ def _scoped_requirement_predicate(
             clause_index=clause_index,
             scoped_noun=noun,
             scoped_producer=clause.source,
-            scoped_channel=clause.via or surface.candidates.broker,
+            scoped_channel=clause.via or (surface.candidates.broker if default_channel or clause.source else None),
             before_latest=before_latest,
         )
         for expression in clause.predicates
@@ -991,7 +998,7 @@ def _validate_semantics(
     first = report.errors[0]
     raise SurfaceLoweringError(
         first.message,
-        code=f"ontology_{first.code}",
+        code=first.code if first.code == "invalid_time_window" else f"ontology_{first.code}",
         clause_index=first.clause_index,
     )
 
@@ -1113,23 +1120,43 @@ def _implicit_requirements_from_where(
     return tuple(requirements)
 
 
+def _same_retrieval(previous, requested, index):
+    if not isinstance(previous, EnrichStep) or not isinstance(requested, EnrichStep):
+        return False
+    ignore = {"required_components", "where"}
+    if (isinstance(previous, RetrieveClassificationStep) and previous.evidence_for is not None
+        and previous.evidence_for < index):
+        # A canonical population fetch still puts the classification product
+        # in the result. Its condition owner does not change the requested Get.
+        ignore.add("evidence_for")
+    return previous.model_dump(exclude=ignore) == requested.model_dump(exclude=ignore)
+
+
 def _append_requirement_step(steps, step, *, protected_prefix=0):
     if step in steps and not isinstance(step, DeriveLightcurveStep):
         return
     if isinstance(step, EnrichStep):
-        if any(isinstance(previous, EnrichStep)
-               and previous.model_dump(exclude={"required_components", "where"}) == step.model_dump(exclude={"required_components", "where"})
-               and set(step.required_components) <= set(previous.required_components) for previous in steps):
+        if any(_same_retrieval(previous, step, index)
+               and set(step.required_components) <= set(previous.required_components)
+               for index, previous in enumerate(steps)):
             return
         for index in range(len(steps) - 1, protected_prefix - 1, -1):
             previous = steps[index]
             if not isinstance(previous, EnrichStep):
                 break
-            if previous.model_dump(exclude={"required_components", "where"}) == step.model_dump(exclude={"required_components", "where"}):
+            if _same_retrieval(previous, step, index):
                 components = tuple(dict.fromkeys(previous.required_components + step.required_components))
                 steps[index] = type(previous).model_validate({**previous.model_dump(), "required_components": components})
                 return
     steps.append(step)
+
+
+def _retrieval_component(reference: SemanticReference) -> SemanticReference:
+    root = reference.field_path.split(".", 1)[0]
+    if (reference.semantic_type != "summary" and not output_taxon_path(reference.ontology_path)
+        and renamed_output_path(f"{reference.qualified_record_type}.{root}") is None):
+        return reference.model_copy(update={"field_path": root})
+    return reference
 
 
 def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph, *, protected_prefix: int = 0) -> WorkflowIR:
@@ -1148,11 +1175,7 @@ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph,
             if (not reference.field_path or classification_derived_reference(reference)
                 or reference.semantic_type == "lightcurve" and reference.producer == "alertissimo"):
                 continue
-            component = reference
-            root = reference.field_path.split(".", 1)[0]
-            if (reference.semantic_type != "summary" and not output_taxon_path(reference.ontology_path)
-                    and renamed_output_path(f"{reference.qualified_record_type}.{root}") is None):
-                component = reference.model_copy(update={"field_path": root})
+            component = _retrieval_component(reference)
             for owner_index in range(index if isinstance(step, EnrichStep) else index - 1, population_start - 1, -1):
                 owner = steps[owner_index]
                 if not isinstance(owner, EnrichStep) or owner.op != "get_" + reference.semantic_type:
@@ -1200,6 +1223,10 @@ def lower_surface(
     name: str | None = None,
 ) -> SurfaceCompilation:
     """Lower ontology-valid surface intent into scientific IR plus view metadata."""
+    if graph is None:
+        from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+
+        graph = build_capability_graph()
     semantic_model = semantic_paths or _semantic_path_model()
     _validate_semantics(surface, semantic_model, graph=graph)
     return _lower_surface_intent(
@@ -1228,63 +1255,154 @@ def _lower_delivery(surface: SurfaceScript) -> list[MonitorStep | ExportStep | N
     return monitor + actions
 
 
-def _append_condition(steps, predicate, graph):
-    """Complete missing summary material using existing target-bound recipes."""
-    if predicate is None:
-        return
-    if graph is not None:
-        from alertissimo.orchestration.validation import initial_material_gaps, predicate_material_gaps, validate_step_capabilities
+def _condition_completions(
+    steps, predicate, graph, surface, record_types, *, population=False, full_classification=False, protected_prefix=0,
+):
+    """Find targeted retrievals that can supply missing condition material."""
+    from alertissimo.orchestration.ir.predicates import ExistsPredicate
+    from alertissimo.orchestration.validation import (
+        classification_material_capabilities, initial_material_gaps, predicate_material_gaps, validate_step_capabilities,
+    )
 
-        references = tuple(dict.fromkeys(ref for ref in iter_semantic_references(predicate)
-                                        if ref.semantic_type == "summary" and ref.field_path))
-        root = steps[0]
-        completions = []
-        for source in root.sources:
-            if not source.broker or not source.origin:
-                continue
-            from alertissimo.orchestration.ir.predicates import ExistsPredicate
-            mapped = graph.fields_for_source(source.origin, source.broker, "summary")
-            components = tuple(ref for ref in references
-                               if ref.channel in (None, source.broker)
-                               and ref.producer in (None, source.origin)
-                               and not cone_separation_reference(ref)
-                               and not predicate_material_gaps(ExistsPredicate(reference=ref), mapped, broker=source.broker))
+    if graph is None:
+        return ()
+    references = tuple(dict.fromkeys(iter_semantic_references(predicate)))
+    origins = surface.candidates.origins
+    groups = {}
+    for ref in references:
+        if ref.producer == "alertissimo" or cone_separation_reference(ref):
+            continue
+        producer = ref.producer if ref.semantic_type in {"classification", "crossmatch"} else None
+        if headline_reference(ref) or (ref.semantic_type == "classification" and full_classification):
+            producer = None
+        groups.setdefault((ref.semantic_type, producer, ref.channel), []).append(ref)
+
+    completions = []
+    for (noun, producer, channel), refs in groups.items():
+        try:
+            retrieval = _lower_requirement(
+                surface, RequirementClause(product=noun, source=producer, via=channel),
+                clause_index=0, record_types=record_types,
+            )
+        except SurfaceLoweringError as error:
+            if error.code != "unmapped_requirement_type":
+                raise
+            continue
+        if not isinstance(retrieval, EnrichStep):
+            continue
+        for source in retrieval.sources:
+            fields = graph.fields_for_source(source.origin, source.broker, noun)
+            # A product acquired later in the program cannot prove material for
+            # this condition. Nor can discovery from a different pair do so.
+            prefix = []
+            promotable = []
+            for index, item in enumerate(steps):
+                if not isinstance(item, (RetrievePopulationStep, EnrichStep)):
+                    continue
+                matching = [entry for entry in item.sources if entry.broker in (None, source.broker)
+                            and entry.origin in (None, source.origin)]
+                if matching:
+                    owned = item.model_copy(update={"sources": matching})
+                    prefix.append(owned)
+                    if index >= protected_prefix and isinstance(owned, EnrichStep) and owned.op == retrieval.op:
+                        promotable.append(owned)
+            selected_classifications = ()
+            if noun == "classification" and channel is None and not population:
+                selected_classifications = tuple(
+                    item.model_copy(update={"sources": matching})
+                    for item in steps if isinstance(item, RetrieveClassificationStep)
+                    and item.evidence_for is None
+                    and (matching := [entry for entry in item.sources if entry.origin in (None, source.origin)])
+                )
+            components = []
+            for ref in refs:
+                if noun in {"summary", "measurement", "lightcurve"} and ref.producer in origins:
+                    if source.origin != ref.producer:
+                        continue
+                question = ExistsPredicate(reference=ref)
+                if selected_classifications and not initial_material_gaps(
+                    question, selected_classifications, graph, allow_parameters=True,
+                ):
+                    continue  # The condition can read the classification already chosen by the program.
+                if predicate_material_gaps(question, fields, broker=source.broker, allow_parameters=True):
+                    continue
+                material = prefix
+                if headline_reference(ref) or noun in {"measurement", "lightcurve"} and contains_collection_predicate(predicate):
+                    # Search rows may show individual detections without a
+                    # complete history. Identity-bound lookup can supply one.
+                    material = [item for item in prefix if not is_search(item)]
+                    if headline_reference(ref):
+                        material = [item for item in material if isinstance(item, EnrichStep)]
+                if population and noun == "classification":
+                    components.append(ref)
+                    continue
+                if not initial_material_gaps(question, material, graph, allow_parameters=True):
+                    continue
+                if ref.field_path and not classification_derived_reference(ref) and any(
+                    initial_material_gaps(question, (owner,), graph, allow_parameters=True)
+                    and validate_step_capabilities(owner.model_copy(update={
+                        "required_components": (*owner.required_components, _retrieval_component(ref)),
+                    }), graph).status == "supported"
+                    for owner in promotable
+                    if getattr(owner, "classifier", None) in (None, producer) and getattr(owner, "catalog", None) in (None, producer)
+                ):
+                    # The canonical reference pass strengthens this occurrence
+                    # without scheduling another retrieval.
+                    continue
+                components.append(ref)
             if not components:
                 continue
-            question = and_predicates(ExistsPredicate(reference=ref) for ref in components)
-            prefix = [item.model_copy(update={"sources": [source]}) if item is root else item
-                      for item in steps]
-            absent = set(initial_material_gaps(question, prefix, graph))
-            missing = tuple(ref for ref in components
-                            if f"{ref.qualified_record_type}.{ref.field_path}" in absent)
-            if not missing:
-                continue
-            retrieval = RetrieveSummaryStep(sources=[source], required_components=missing)
-            if validate_step_capabilities(retrieval, graph).status == "supported":
-                completions.append(retrieval)
-            else:
+            required = tuple(ref for ref in components if ref.field_path and not classification_derived_reference(ref))
+            probe = retrieval.model_copy(update={"sources": [source], "required_components": required})
+            if (isinstance(probe, RetrieveClassificationStep) and classification_material_capabilities(probe, tuple(prefix), graph)
+                or validate_step_capabilities(probe, graph).status == "supported"):
+                completions.append(probe)
+            elif noun == "summary":
                 raise SurfaceLoweringError(
                     f"{source.broker}/{source.origin} cannot complete summary fields: "
-                    + ", ".join(ref.field_path for ref in missing),
+                    + ", ".join(ref.field_path for ref in components),
                     code="summary_completion_unavailable",
                 )
-        target = len(steps) + len(completions)
-        steps.extend(item.model_copy(update={"evidence_for": target}) for item in completions)
+    for item in (*steps, *completions):
+        if not isinstance(item, RetrieveClassificationStep) or item.classifier is None:
+            continue
+        for source in item.sources:
+            producers = {ref.producer for ref in references
+                         if ref.semantic_type == "classification" and ref.channel in (None, source.broker)
+                         and ref.producer not in (None, "headline")}
+            if len(producers) > 1:
+                raise SurfaceLoweringError(
+                    "classification evidence would replace a different producer on the same source",
+                    code="conflicting_classification_producers",
+                )
+    return tuple(completions)
+
+
+def _append_condition(steps, predicate, graph, surface, record_types, *, protected_prefix=0):
+    if predicate is None:
+        return
+    completions = _condition_completions(
+        steps, predicate, graph, surface, record_types, protected_prefix=protected_prefix,
+    )
+    target = len(steps) + len(completions)
+    steps.extend(item.model_copy(update={"evidence_for": target}) for item in completions)
     steps.append(PruneStep(where=predicate))
 
 
-def _append_filter(steps, surface, clause, *, record_types, graph, index):
+def _append_filter(steps, surface, clause, *, record_types, graph, index, protected_prefix=0):
     if clause.provider_selection is not None:
         queries = _native_queries(clause.provider_selection, _candidate_sources(surface), clause_index=index)
         steps.append(PruneStep(where=and_predicates(queries)))
     if clause.condition is not None:
         predicate = _semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
-        _append_condition(steps, predicate, graph)
+        _append_condition(steps, predicate, graph, surface, record_types, protected_prefix=protected_prefix)
 
 
 def _owns_conjunct(step: RetrieveStep, node: Predicate) -> bool:
     if isinstance(node, NativeQuery):
         return node.source in step.sources
+    if is_search(step) and contains_collection_predicate(node):
+        return False
     if isinstance(step, RetrievePopulationStep) and any(
         cone_separation_reference(ref) for ref in iter_semantic_references(node)
     ):
@@ -1354,6 +1472,39 @@ def _append_retrieval_native_condition(steps, surface, clause, index):
     steps.append(PruneStep(where=and_predicates(queries)))
 
 
+def _initial_classification_condition(surface, candidate, consumed, record_types, graph):
+    """Canonicalize the initial class question without crossing a selection."""
+    from alertissimo.orchestration.validation import intrinsic_discovery_selectors
+
+    if not is_search(candidate) or candidate.native_query is not None:
+        return None, None
+
+    def is_class_question(predicate):
+        return predicate is not None and (
+            any(classification_derived_reference(ref) for ref in iter_semantic_references(predicate))
+            or bool(graph and intrinsic_discovery_selectors(predicate, graph))
+        )
+
+    if candidate.condition is not None:
+        return (candidate.condition, None) if is_class_question(candidate.condition) else (None, None)
+    for index, clause in enumerate(surface.clauses):
+        if index in consumed or isinstance(clause, (OrderByClause, ExportClause, MonitorClause, NotifyClause)):
+            continue
+        if (isinstance(clause, RequirementClause) and clause.product == "classification"
+            and clause.predicates and not (clause.via or clause.brokers or clause.method)
+            and clause.provider_selection is None):
+            return _scoped_requirement_predicate(
+                surface, clause, noun="classification", record_types=record_types,
+                clause_index=index, default_channel=False,
+            ), index
+        if isinstance(clause, FilterClause) and clause.condition is not None and clause.provider_selection is None:
+            predicate = _semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
+            if is_class_question(predicate):
+                return predicate, index
+        break
+    return None, None
+
+
 def _lower_surface_intent(
     surface: SurfaceScript, *, record_types: frozenset[str], name: str | None = None,
     stop_before: tuple[str, str | None, str | None] | None = None,
@@ -1362,6 +1513,12 @@ def _lower_surface_intent(
     """Lower the search and each subsequent selection at its authored position."""
     semantic_paths = semantic_paths or _semantic_path_model()
     candidate, consumed = _candidate_operation(surface, record_types=record_types)
+    initial, initial_clause = (None, None) if stop_before is not None else _initial_classification_condition(
+        surface, candidate, consumed, record_types, graph,
+    )
+    if initial_clause is not None:
+        consumed = consumed | {initial_clause}
+        candidate = _replace_condition(candidate, initial)
     provider_filter = None
     condition = candidate.condition
     local = None
@@ -1378,10 +1535,10 @@ def _lower_surface_intent(
     elif condition is not None and any(cone_separation_reference(ref) for ref in iter_semantic_references(condition)):
         local = condition
         candidate = _replace_condition(candidate, None)
-    elif condition is not None and graph is not None:
+    elif condition is not None and graph is not None and initial is None:
         from alertissimo.orchestration.validation import initial_material_gaps
 
-        if initial_material_gaps(condition, (candidate,), graph, discovery_only=True):
+        if contains_collection_predicate(condition) or initial_material_gaps(condition, (candidate,), graph, discovery_only=True):
             local = condition
             root = _replace_condition(candidate, None)
             try:
@@ -1425,9 +1582,16 @@ def _lower_surface_intent(
                     if not bounded and (needs_population or narrows_class):
                         raise  # An unaudited condition cannot turn into a full archive scan.
     steps = [candidate]
+    if initial is not None and local is None:
+        requirement = surface.clauses[initial_clause] if initial_clause is not None else None
+        completions = _condition_completions(
+            steps, initial, graph, surface, record_types, population=True,
+            full_classification=isinstance(requirement, RequirementClause) and requirement.source is None,
+        )
+        steps.extend(step.model_copy(update={"evidence_for": 0}) for step in completions)
     if provider_filter is not None:
         steps.append(PruneStep(where=provider_filter))
-    _append_condition(steps, local, graph)
+    _append_condition(steps, local, graph, surface, record_types)
     view = ResultViewSpec()
     for index, clause in enumerate(surface.clauses):
         if index in consumed or isinstance(clause, (WhereClause, ExportClause, MonitorClause, NotifyClause)):
@@ -1453,14 +1617,14 @@ def _lower_surface_intent(
                 scoped = _scoped_requirement_predicate(
                     surface, clause, noun=signature[0], record_types=record_types, clause_index=index,
                 )
-                _append_condition(steps, scoped, graph)
+                _append_condition(steps, scoped, graph, surface, record_types)
             _append_retrieval_native_condition(steps, surface, clause, index)
         elif isinstance(clause, FilterClause):
             _append_filter(steps, surface, clause, record_types=record_types, graph=graph, index=index)
         elif isinstance(clause, LatestClause):
             if clause.condition is not None:
                 predicate = _semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
-                _append_condition(steps, predicate, graph)
+                _append_condition(steps, predicate, graph, surface, record_types)
             steps.append(RecencyStep(count=clause.count))
         elif isinstance(clause, ConfirmClause):
             predicate = (_semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
@@ -1569,6 +1733,10 @@ def compile_surface_fragment(
 ) -> SurfaceCompilation:
     """Lower additional DSL clauses directly onto canonical WorkflowIR intent."""
 
+    if graph is None:
+        from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+
+        graph = build_capability_graph()
     semantic_model = semantic_paths or _semantic_path_model()
     try:
         context = fragment_surface_context(fragment, base_workflow)
@@ -1638,10 +1806,7 @@ def _lower_fragment_intent(
                 if _requirement_signature(context, requirement, record_types) == stop_before:
                     step = requested[0]
                     prior = next((i for i, previous in enumerate(steps)
-                                  if previous == step or isinstance(step, EnrichStep)
-                                  and isinstance(previous, EnrichStep)
-                                  and previous.model_dump(exclude={"where", "required_components"})
-                                  == step.model_dump(exclude={"where", "required_components"})), len(steps))
+                                  if previous == step or _same_retrieval(previous, step, i)), len(steps))
                     prefix = steps[:prior]
                     if not prefix:
                         raise SurfaceLoweringError(
@@ -1665,11 +1830,12 @@ def _lower_fragment_intent(
                     record_types=record_types,
                     clause_index=index,
                 )
-                _append_condition(steps, scoped, graph)
+                _append_condition(steps, scoped, graph, context, record_types, protected_prefix=len(base_workflow.steps))
             _append_retrieval_native_condition(steps, context, clause, index)
             continue
         if isinstance(clause, FilterClause):
-            _append_filter(steps, context, clause, record_types=record_types, graph=graph, index=index)
+            _append_filter(steps, context, clause, record_types=record_types, graph=graph, index=index,
+                           protected_prefix=len(base_workflow.steps))
             continue
         if isinstance(clause, ConfirmClause):
             steps.append(_lower_confirm(context, clause, predicate=confirm_predicates[index]))

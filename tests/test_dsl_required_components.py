@@ -169,12 +169,13 @@ def test_selection_and_retrieval_are_distinct(graph, empty, selection):
     "where lightcurve.forced_photometry_points exists",
     "filter lightcurve@ztf:alerce.forced_photometry_points exists",
 ])
-def test_missing_parent_retrieval_requires_an_explicit_with(graph, tail):
+def test_condition_fetches_the_parent_of_a_required_component(graph, tail):
     executor = Executor()
-    result = validate_dsl(executor.lookup + tail, graph=graph, continue_from=None)
-    assert not result.is_valid and not result.is_runnable
-    assert "add `with lightcurve` before this condition" in str(result.semantic.errors)
-    assert executor.calls == []
+    result = execute_dsl(executor.lookup + tail, graph=graph, executor=executor, continue_from=None)
+    assert len(result.portfolios) == 1
+    assert [step.op for step in result.workflow.steps] == ["population", "get_lightcurve"]
+    assert result.workflow.steps[1].evidence_for == 1
+    assert any(endpoint == executor.forced_endpoint for endpoint, _ in executor.calls)
 
 
 @pytest.mark.parametrize("clause", ["where", "filter"])
@@ -274,13 +275,11 @@ def test_qualified_reference_does_not_promote_another_origin(graph):
         assert len(calls) == (2 if source.source.origin == "ztf" else 1)
 
 
-def test_sealed_prefix_is_immutable_and_explicit_new_request_reuses_only_required_calls(graph):
+def test_sealed_prefix_is_immutable_and_condition_fetches_only_missing_required_calls(graph):
     executor = Executor()
     first = execute_dsl(executor.lookup + "with lightcurve", graph=graph, executor=executor, continue_from=None)
     calls, before = len(executor.calls), first.to_dict()
-    unavailable = validate_dsl("filter " + count_for(executor), graph=graph, continue_from=first)
-    assert not unavailable.is_runnable and "item 4a" in str(unavailable.lowering_error)
-    second = execute_dsl("with lightcurve.forced_photometry_points\nfilter " + count_for(executor), graph=graph,
+    second = execute_dsl("filter " + count_for(executor), graph=graph,
                          executor=executor, continue_from=first)
     assert len(second.portfolios) == 1
     assert [endpoint for endpoint, _ in executor.calls[calls:]] == ["query_forced_photometry"]

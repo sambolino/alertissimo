@@ -211,7 +211,9 @@ taxon = validate_dsl(
 if not taxon.is_runnable:
     raise RuntimeError(f"installed-wheel taxon discovery failed: {taxon!r}")
 if ([step.op for step in taxon.compilation.workflow.steps] != ["population", "get_classification"]
-    or taxon.compilation.workflow.steps[-1].where is None):
+    or taxon.compilation.workflow.steps[0].condition is None
+    or taxon.compilation.workflow.steps[1].where is not None
+    or taxon.compilation.workflow.steps[1].evidence_for != 0):
     raise RuntimeError("installed-wheel taxon discovery lost shared evidence/local verification")
 taxon_run = plan_workflow(taxon.compilation.workflow, graph)
 if len(taxon_run.steps[0].endpoint_plans) != 5:

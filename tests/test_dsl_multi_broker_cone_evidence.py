@@ -213,12 +213,13 @@ def test_summary_condition_can_join_the_multi_broker_expression(graph, temporal_
     assert identities(result.portfolios) == [IDS[0]]
 
 
-def test_request_after_a_later_filter_cannot_supply_an_earlier_condition(graph):
+def test_early_condition_fetches_evidence_before_the_later_request(graph):
     source = (program("with classification via alerce\n")
               + f"filter {SUMMARY} >= 1\nwith classification via fink\n")
-    validation = validate_dsl(source, graph=graph, continue_from=None)
-    assert not validation.is_valid
-    assert "add `with classification` before this condition" in str(validation.semantic.errors)
+    validated = validate_dsl(source, graph=graph, continue_from=None)
+    assert validated.is_runnable, validated.lowering_error
+    evidence = [step for step in validated.compilation.workflow.steps if getattr(step, "evidence_for", None) is not None]
+    assert any(step.op == "get_classification" and step.sources[0].broker == "fink" for step in evidence)
 
 
 def test_unmapped_field_at_one_broker_cannot_borrow_another_brokers_probability(graph):

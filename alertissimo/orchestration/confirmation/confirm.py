@@ -15,8 +15,7 @@ from collections import defaultdict
 from dataclasses import replace
 
 from alertissimo.data_layer.representations import Portfolio
-from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, materialize_headlines
-from alertissimo.orchestration.ir.predicates import iter_semantic_references
+from alertissimo.data_layer.runtime.classification_headline import materialize_headlines
 from alertissimo.orchestration.ir.steps import ConfirmStep
 from alertissimo.orchestration.ir.operations import Source
 from .capability import reviewed_classifier_voice, voice_predicate
@@ -25,7 +24,7 @@ from alertissimo.orchestration.normalization.models import (
     consolidate_portfolios,
     summary_object_identity,
 )
-from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate
+from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate, prune_portfolios
 
 
 class ConfirmExecutionError(ValueError):
@@ -65,23 +64,29 @@ def _voices_for_candidate(step, broker, origin):
 
 
 def _voice_attests(step, portfolio, voice, identity):
-    if voice.producer is None:
-        return _portfolio_attests(step, portfolio)
-    if not reviewed_classifier_voice(voice.broker, identity[0], voice.producer):
-        return False  # Unavailable in this survey, even when another survey admits it.
-    # Read-only witness projection. Keep every original assertion in stored output;
-    # only this classifier's records may witness its vote. Status and condition
-    # bind the same assertion through the existing scalar predicate evaluator.
-    records = tuple(record for record in portfolio.records
-                    if record.semantic_type.partition("@")[0] != "classification"
-                    or record.semantic_type.partition("@")[2].partition(":")[0] == voice.producer)
-    removed = {record.internal_record_id for record in portfolio.records} - {
-        record.internal_record_id for record in records
-    }
-    edges = tuple(edge for edge in portfolio.edges
-                  if not any(value in removed for value in (edge.subject, edge.target)))
-    witness = replace(portfolio, records=records, edges=edges)
-    return evaluate_portfolio_predicate(witness, voice_predicate(step.condition, voice))
+    witness = portfolio
+    if voice.producer is not None:
+        if not reviewed_classifier_voice(voice.broker, identity[0], voice.producer):
+            return False  # Unavailable in this survey, even when another survey admits it.
+        # Evaluate the named producer's records while keeping the stored witness intact.
+        records = tuple(record for record in portfolio.records
+                        if record.semantic_type.partition("@")[0] != "classification"
+                        or record.semantic_type.partition("@")[2].partition(":")[0] == voice.producer)
+        removed = {record.internal_record_id for record in portfolio.records} - {
+            record.internal_record_id for record in records
+        }
+        edges = tuple(edge for edge in portfolio.edges if edge.subject not in removed and edge.target not in removed)
+        witness = replace(portfolio, records=records, edges=edges)
+    question = voice_predicate(step.condition, voice)
+    if question is None:
+        return True
+    # Complementary calls by the same voice can carry fields of its one summary.
+    # Use the same transient completion and conflict handling as a Filter.
+    sources = {execution.endpoint for execution in witness.executions}
+    summary_evidence = (frozenset(execution.internal_execution_id.value for execution in witness.executions)
+                        if len(sources) > 1 else frozenset())
+    return bool(prune_portfolios((witness,), question, summary_evidence=summary_evidence))
+
 
 
 
@@ -201,11 +206,7 @@ def confirm_step_portfolios(
     }
     declared_brokers = _declared_brokers(step)
     votes: dict[tuple[str, str], set[tuple[str, str | None]]] = defaultdict(set)
-    normalized = any(source.producer is not None for source in retrieval_sources(step)) or (
-        step.condition is not None and any(
-            classification_derived_reference(ref) for ref in iter_semantic_references(step.condition)
-        )
-    )
+    composite = step.condition is not None or any(source.producer is not None for source in retrieval_sources(step))
     broker_material = defaultdict(list)
     for portfolio in prior_evidence:
         brokers = {execution.broker for execution in portfolio.executions}
@@ -221,7 +222,7 @@ def confirm_step_portfolios(
             raise ConfirmExecutionError(
                 f"confirm execution broker {broker!r} is not one of the declared sources"
             )
-        if normalized:
+        if composite:
             broker_material[broker].extend(execution.portfolios)
             continue
         for portfolio in execution.portfolios:

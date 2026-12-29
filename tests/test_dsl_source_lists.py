@@ -214,16 +214,24 @@ def test_unplannable_pair_is_named_and_never_silently_dropped(graph, candidate):
         if (recipe.op, recipe.origin, recipe.broker) == (operation, "lsst", "alerce")
         else recipe for recipe in graph.recipe_capabilities))
     result = validate_dsl(candidate, graph=missing, continue_from=None)
-    assert not result.is_runnable
-    assert "alerce/lsst" in str(result.lowering_error)
     checks = [c for c in result.capabilities.checks if c.subject == "candidates"]
     assert len(checks) == (2 if operation == "lookup" else 4)
-    assert any(c.origin == "lsst" and c.broker == "alerce"
-               and c.status.value != "supported" for c in checks)
+    pair, = (c for c in checks if (c.origin, c.broker) == ("lsst", "alerce"))
     executor = Executor()
-    with pytest.raises(SurfaceLoweringError, match="alerce/lsst"):
-        execute_dsl(candidate, graph=missing, executor=executor, continue_from=None)
-    assert executor.calls == []
+    if operation == "lookup":
+        assert not result.is_runnable and "alerce/lsst" in str(result.lowering_error)
+        assert pair.status.value != "supported"
+        with pytest.raises(SurfaceLoweringError, match="alerce/lsst"):
+            execute_dsl(candidate, graph=missing, executor=executor, continue_from=None)
+        assert executor.calls == []
+    else:
+        assert result.is_runnable and pair.status.value == "not_applicable"
+        assert pair.reason.startswith("alerce/lsst: ") and pair.reason.endswith("objects found through fink")
+        run = execute_dsl(candidate, graph=missing, executor=executor, continue_from=None)
+        assert pair.reason in run.to_dict()["run"]["steps"][0]["warnings"]
+        assert {(broker, origin) for broker, origin, _, _ in executor.calls} == {
+            ("fink", "lsst"), ("fink", "ztf"), ("alerce", "ztf"),
+        }
 
 
 def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immutable(graph):
@@ -437,11 +445,15 @@ def test_unplannable_initial_evidence_pair_keeps_its_own_error(graph):
     question = CONE + 'with classification where classification.best.taxon = "supernova"'
     good = validate_dsl("objects from ztf via alerce\n" + question, graph=missing, continue_from=None)
     assert good.is_runnable, good
-    for brokers in ("fink", "fink, alerce"):
-        failed = validate_dsl(f"objects from ztf via {brokers}\n" + question,
-                              graph=missing, continue_from=None)
-        assert not failed.is_runnable
-        assert "fink/ztf" in str(failed.lowering_error)
+    failed = validate_dsl("objects from ztf via fink\n" + question, graph=missing, continue_from=None)
+    assert not failed.is_runnable and "fink/ztf" in str(failed.lowering_error)
+    source = "objects from ztf via fink, alerce\n" + question
+    result = execute_dsl(source, graph=missing, executor=EvidenceExecutor(), continue_from=None)
+    assert {plan.broker for plan in result.run.steps[0].endpoint_plans} == {"alerce"}
+    assert any(warning.startswith("fink/ztf: cone recipe") and warning.endswith("objects found through alerce")
+               for warning in result.to_dict()["run"]["steps"][0]["warnings"])
+    assert any(plan.broker == "fink" for step in result.run.steps[1:] for plan in step.endpoint_plans)
+    assert identities(result.portfolios) == {("ztf", SHARED), ("ztf", ALERCE_ONLY)}
 
 
 def test_lookup_names_one_survey_but_keeps_all_brokers(graph):

@@ -250,7 +250,7 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
         stage = "Filter" if step.op == "get_summary" else "initial Filter"
         message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for {stage} "
                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
-        if step.op == "get_summary":
+        if step.op == "get_summary" or step.evidence_for < step_run.step_index:
             warnings.append(message)
             continue  # A different Boolean arm can still establish the condition.
         budget_unknown = any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
@@ -473,7 +473,7 @@ def _filtered_retrieval_view(view, portfolios, *, executions=None):
 
 def filter_material_view(step, view, run, results, *, graph, registry, cache, diagnostics):
     """Evaluate a folded or native-adjacent local condition on the delivered view."""
-    predicate = step.condition
+    predicate = run.workflow.local_retrieval_condition(view.step_index)
     if predicate is None:
         return view
     boundary = view.step_index + int(isinstance(step, EnrichStep))
@@ -1288,11 +1288,19 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
                 "cannot be both executed and vacuous"
             )
 
+        walk = result.run.steps[0].latest_walk
+        root = result.run.workflow.steps[0]
+        empty_walk_prefix = (
+            walk is not None and walk.status == "budget_exhausted" and walk.cutoff is None
+            and is_search(root) and root.recency is not None
+            and step_run.step_index <= (root.recency.after or 0)
+        )
         missing_plan_indexes = set(range(len(step_run.endpoint_plans))) - set(step_run.active_execution_plan_indexes)
         missing_required = tuple(
             index
             for index in sorted(missing_plan_indexes)
             if step_run.endpoint_plans[index].required
+            and not empty_walk_prefix
             and index not in step_run.vacuous_plan_indexes
             and not (allow_partial_evidence and isinstance(step, EnrichStep) and step.evidence_for is not None)
             and not (step.op == "get_summary" and step.evidence_for is not None and any(

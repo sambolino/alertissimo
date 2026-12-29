@@ -313,12 +313,11 @@ def test_explicit_plural_measurement_retrieval_keeps_required_singular_fanout(gr
     "measurement.quality.real_bogus > 0.5",
     "measurement@ztf:lasair.quality.real_bogus > 0.5",
 ])
-def test_incidental_measurement_predicates_need_an_explicit_product(graph, condition):
+def test_lookup_measurements_can_be_filtered_without_retrieval(graph, condition):
     executor = Executor("lasair", "ztf")
-    validation = validate_dsl(executor.lookup + "where " + condition, graph=graph, continue_from=None)
-    assert not validation.is_valid and not validation.is_runnable
-    assert "add `with measurement` before this condition" in validation.semantic.errors[0].message
-    result = execute_dsl(executor.lookup, graph=graph, executor=executor, continue_from=None)
+    result = execute_dsl(executor.lookup + "where " + condition, graph=graph,
+                         executor=executor, continue_from=None)
+    assert [step.op for step in result.workflow.steps] == ["population"]
     assert len(measurements(result, "lasair", "ztf")) == 21
     assert len(executor.calls) == 1
 

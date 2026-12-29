@@ -189,9 +189,11 @@ def test_plan_exposes_walk_confirmation_cost_and_budget_enforces_it(graph):
     assert ids(result.portfolios) == [A]
     assert [params["ztf_object_id"] for broker, _, params in executor.calls if broker == "antares"] == [A]
     limited = Executor(maximum=1)
-    with pytest.raises(WorkflowExecutionError, match="[Nn]arrow"):
-        execute_dsl(source, graph=graph, executor=limited, continue_from=None)
-    assert len([call for call in limited.calls if call[0] == "antares"]) == 0
+    partial = execute_dsl(source, graph=graph, executor=limited, continue_from=None)
+    assert partial.portfolios == ()
+    assert partial.run.steps[0].latest_walk.status == "budget_exhausted"
+    assert any("scanned the 0 newest objects; 0 passed" in warning for warning in partial.run.steps[0].warnings)
+    assert len(limited.calls) == 1 and limited.calls[0][0] == "alerce"
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
 
 

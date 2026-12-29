@@ -80,14 +80,30 @@ def test_confirm_uses_its_where_and_bare_confirm_has_no_proposition():
     assert attached.compilation.workflow.steps[-1].where is not None
 
 
+def test_confirm_assembles_its_own_proposition_material_and_retains_it():
+    executor = Replay()
+    source = LOOKUP + f"alerce\nconfirm by 1 via alerce where summary.position.ra > 9 and {MAG}"
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    assert [step.op for step in result.workflow.steps] == ["population", "confirm"]
+    assert result.workflow.steps[0].condition is None
+    assert [p.endpoint for p in result.run.steps[-1].endpoint_plans] == ["query_object", "query_magstats"]
+    assert tuple(summary_object_identity(p)[1] for p in result.portfolios) == IDS[:1]
+    assert any(r.get("photometry.g.psf.mag.mean") == 18 for r in result.portfolios[0].records)
+    receipt = result.staged.execution.steps[-1]
+    assert {e.execution_provenance.endpoint for e in receipt.executions} == {"query_object", "query_magstats"}
+
+
 @pytest.mark.parametrize("suffix", [
     "where any lightcurve.points.photometry.g.psf.mag < 19mag",
     "filter any lightcurve.points.photometry.g.psf.mag < 19mag\nwith lightcurve",
 ])
-def test_conditions_cannot_implicitly_fetch_a_lightcurve(suffix):
+def test_conditions_fetch_a_lightcurve_at_their_own_stage(suffix):
     result = validate_dsl(LOOKUP + "alerce\n" + suffix, continue_from=None)
-    assert not result.is_valid
-    assert "add `with lightcurve` before this condition" in str(result.semantic.errors)
+    assert result.is_runnable, result.lowering_error
+    evidence = result.compilation.workflow.steps[1]
+    assert evidence.op == "get_lightcurve"
+    assert evidence.evidence_for == 1
+    assert evidence.where is not None
 
 
 def test_with_where_attaches_on_either_line():
@@ -120,6 +136,57 @@ def test_native_filter_preserves_source_text_and_bounds_the_lasair_call():
     assert receipt.params["native_text"] == text
     replay = normalize_workflow_execution(result.staged.execution)
     assert [summary_object_identity(p)[1] for p in replay.steps[-1].portfolios] == [IDS[0]]
+
+
+def test_native_filter_on_multiple_brokers_requires_a_named_broker():
+    base = LOOKUP + "alerce, lasair"
+    result = validate_dsl(base + '\nfilter native "objects.ncand > 3"', continue_from=None)
+    issue, = result.semantic.errors
+    assert issue.message == 'name the broker: `native via lasair "…"`'
+    assert result.capabilities is None
+    assert validate_dsl(base + '\nfilter native via lasair "objects.ncand > 3"',
+                        continue_from=None).is_runnable
+    parent = execute_dsl(base, executor=Replay(), continue_from=None)
+    continuation = validate_dsl('filter native "objects.ncand > 3"', continue_from=parent)
+    assert [item.message for item in continuation.semantic.errors] == [issue.message]
+    assert continuation.capabilities is None
+
+
+
+def test_older_saved_run_continues_only_when_its_meaning_is_unchanged():
+    from dataclasses import replace
+    import json
+
+    from pydantic import ValidationError
+
+    from alertissimo.orchestration.runtime.models import WorkflowRun
+    from stored_ir_fixtures import v45_snapshot
+
+    executor = Replay()
+    result = execute_dsl(LOOKUP + "alerce", executor=executor, continue_from=None)
+    raw = result.run.model_dump(mode="json")
+    raw["workflow"] = v45_snapshot(result.workflow, 15)
+    loaded = WorkflowRun.model_validate_json(json.dumps(raw))
+    staged = replace(
+        result.staged, execution=replace(result.staged.execution, run=loaded),
+        normalized=replace(result.staged.normalized, run=loaded),
+    )
+    parent = replace(result, staged=staged, result=staged.normalized,
+                     compilation=result.compilation.model_copy(update={"workflow": loaded.workflow}))
+    calls = list(executor.calls)
+    child = execute_dsl("filter exists summary.identity.object_id", executor=executor, continue_from=parent)
+    assert child.workflow.dsl_version == 46
+    assert child.workflow.steps[:len(loaded.workflow.steps)] == loaded.workflow.steps
+    assert {summary_object_identity(p) for p in child.portfolios} == {("ztf", oid) for oid in IDS}
+    assert executor.calls == calls
+
+    raw["workflow"]["steps"].append({
+        "op": "filter", "predicate": {"kind": "exists", "reference": {
+            "kind": "reference", "semantic_type": "crossmatch", "field_path": "redshift.value",
+        }},
+    })
+    with pytest.raises(ValidationError, match="version 16; recompile from its DSL text"):
+        WorkflowRun.model_validate_json(json.dumps(raw))
 
 
 def test_native_search_on_first_line_uses_its_named_channel():

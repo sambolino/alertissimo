@@ -115,13 +115,11 @@ def test_later_collection_filters_validate_and_plan_after_required_material(grap
 
 @pytest.mark.parametrize('material', [GET, 'with classification via fink\n'])
 def test_fink_contests_do_not_supply_assessment_output_probabilities(graph, material):
-    source = LOOKUP + material + 'filter ' + OUTPUT
+    question = OUTPUT.replace("classification.assessment", "classification@*:fink.assessment")
+    source = LOOKUP + material + 'filter ' + question
     result = validate_dsl(source, graph=graph, continue_from=None)
-    assert not result.is_runnable
-    if material == GET:
-        assert 'add `with classification` before this condition' in str(result.semantic.errors)
-    else:
-        assert 'assessment.{output}.probability' in str(result.lowering_error)
+    assert result.is_valid and not result.is_runnable
+    assert 'assessment.{output}.probability' in str(result.lowering_error)
     executor = Executor()
     with pytest.raises(SurfaceLoweringError):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -213,10 +211,13 @@ def test_initial_discovery_uses_explicit_history_before_its_initial_filter(graph
     assert result.compilation.workflow.steps[1].evidence_for is None
 
 
-def test_future_retrieval_does_not_supply_an_earlier_filter(graph):
+def test_filter_fetches_material_before_a_future_retrieval(graph):
     result = validate_dsl(LOOKUP + 'filter ' + COUNT + '\n' + GET, graph=graph, continue_from=None)
-    assert not result.is_valid and not result.is_runnable
-    assert 'add `with lightcurve` before this condition' in str(result.semantic.errors)
+    assert result.is_runnable, result.lowering_error
+    evidence, requested = result.compilation.workflow.steps[1:]
+    assert evidence.op == requested.op == 'get_lightcurve'
+    assert evidence.evidence_for == 1 and evidence.condition is not None
+    assert requested.evidence_for is None and requested.condition is None
 
 
 @pytest.mark.parametrize('separator', [' ', '\n'])
@@ -392,7 +393,6 @@ def test_runtime_ambiguity_is_visible_through_the_public_facade(graph, monkeypat
 
 
 @pytest.mark.parametrize('source', [
-    LOOKUP + 'filter ' + COUNT + '\n' + GET,
     LOOKUP + GET + 'confirm by 1 via fink where ' + COUNT,
 ])
 def test_rejected_collection_programs_make_no_provider_calls(graph, source):
@@ -433,7 +433,7 @@ def test_initial_collection_latest_checks_evidence_before_ranking(graph, ordered
     assert identities(replay.steps[-1].portfolios) == [IDS[0]]
 
 
-def test_discovery_witnesses_require_an_explicit_measurement_product(graph):
+def test_discovery_witnesses_are_completed_by_an_identity_bound_history(graph):
     class ConeExecutor(Executor):
         def execute(self, broker, origin, endpoint, params=None, headers=None):
             assert (broker, origin) == ('fink', 'ztf')
@@ -449,9 +449,7 @@ def test_discovery_witnesses_require_an_explicit_measurement_product(graph):
                 InternalExecutionId(f'collection:{endpoint}'), broker, origin, endpoint, dict(params or {})))
     expression = 'count(measurement@ztf:fink where quality.real_bogus >= 0.8) >= 1'
     population = 'objects from ztf via fink\ninside (10, 20, 30arcsec)\n'
-    missing = validate_dsl(population + 'where ' + expression, graph=graph, continue_from=None)
-    assert 'add `with measurement` before this condition' in str(missing.semantic.errors)
-    source = population + 'with measurement where ' + expression
+    source = population + 'where ' + expression
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and validation.is_runnable, validation.lowering_error
     plans = plan_workflow(validation.compilation.workflow, graph)
@@ -509,11 +507,13 @@ def test_discovery_residual_ambiguity_reaches_existing_warnings_in_each_phase(pa
         assert messages == list(warnings)
 
 
-def test_another_brokers_material_cannot_supply_a_qualified_collection(graph):
+def test_qualified_collection_fetches_from_the_named_broker(graph):
     lasair_condition = COUNT.replace('lightcurve@ztf:fink', 'lightcurve@ztf:lasair')
     result = validate_dsl(LOOKUP + GET + 'filter ' + lasair_condition, graph=graph, continue_from=None)
-    assert not result.is_valid and not result.is_runnable
-    assert 'add `with lightcurve` before this condition' in str(result.semantic.errors)
+    assert result.is_runnable, result.lowering_error
+    fink, lasair = result.compilation.workflow.steps[1:]
+    assert fink.sources == [Source(origin="ztf", broker="fink")] and fink.condition is None
+    assert lasair.sources == [Source(origin="ztf", broker="lasair")] and lasair.evidence_for == 2
 
 
 @pytest.mark.parametrize('producer', ['custom_model', 'lsst'])

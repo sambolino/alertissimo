@@ -213,7 +213,10 @@ def test_cone_normalized_selection_precedes_latest(graph):
         'objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
         'with classification where classification.best.taxon = "supernova"\nlatest 1'), graph=graph).workflow
     assert [step.op for step in workflow.steps] == ["population", "get_classification", "latest"]
-    assert workflow.steps[-2].where is not None
+    population, evidence, latest = workflow.steps
+    assert population.condition is not None and latest.count == 1
+    assert evidence.where is None and evidence.evidence_for == 0
+    assert workflow.local_retrieval_condition(1) == population.condition
 
 
 def test_bounded_discovery_filters_taxon_before_global_latest(graph):
