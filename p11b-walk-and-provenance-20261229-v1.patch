@@ -1,0 +1,916 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 467827d..9f0513c 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -393,11 +393,13 @@ evaluate-then-rank. Current simple walk routes are ALeRCE/ZTF and ALeRCE/LSST
+ taxon label streams. LSST routes declare their audited TAI comparison scale.
+ Ordering is never inferred from physical parameter names. Lasair's walk compiles
+ `ORDER BY objects.jdmax DESC, objects.objectId` only after all identity-ordered SQL
+-fragments are conjoined; its existing identity-ordered scan remains the complete
+-non-walk/fallback path. ALeRCE's API accepts one sort column, so the walk reads an
++fragments are conjoined. Its identity-ordered fallback scans explicit offset
++pages within the same walk call budget. ALeRCE's API accepts one sort column, so the walk reads an
+ entire equal-MJD group before sorting survey/object IDs locally. Repeated IDs
+ across pages or non-monotone received pages cause fallback, not trusted partial
+-selection; a tie group exceeding a limit fails rather than being cut short.
++selection. When native paging splits an equal-epoch group, the receipt warns
++that objects may be missed. A tie group exceeding a limit fails rather than
++being cut short.
+ 
+ Version 10 adds optional `StepRun.latest_walk`, omitted when unset. `completed`
+ records `exhausted_plan_indexes` and the last examined `cutoff` (MJD, survey,
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+index be75fd0..06b494e 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+@@ -86,6 +86,7 @@
+       "version_rule": "exact",
+       "basis": "model",
+       "allow_rank_one": true,
++      "require_best_rank_one": true,
+       "versions": [
+         "2.0.2",
+         202
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index 8bea5ac..8039a0e 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -826,7 +826,7 @@ def validate_policy(policy: Mapping) -> None:
+         if (not isinstance(method, dict) or required_method - set(method)
+             or set(method) - required_method - {
+                 "versions", "version_rule", "basis", "input_survey_field",
+-                "latest_observation", "allow_rank_one", "sources", "citation_sources",
++                "latest_observation", "allow_rank_one", "require_best_rank_one", "sources", "citation_sources",
+             }):
+             raise HeadlinePolicyError("invalid classifier declaration")
+         producer = method["producer"]
+@@ -857,7 +857,7 @@ def validate_policy(policy: Mapping) -> None:
+             not isinstance(method["basis"], str) or method["basis"] not in {"model", "contextual", "broker_composite"}
+         ):
+             raise HeadlinePolicyError("unknown assessment basis")
+-        for flag in ("latest_observation", "allow_rank_one"):
++        for flag in ("latest_observation", "allow_rank_one", "require_best_rank_one"):
+             if flag in method and type(method[flag]) is not bool:
+                 raise HeadlinePolicyError(f"{flag} must be boolean")
+         if "input_survey_field" in method and (
+@@ -978,8 +978,9 @@ def _producer(record: SemanticRecord) -> str | None:
+     return qualifier.partition(":")[0] if noun == "classification" else None
+ 
+ 
+-def _outputs(record: SemanticRecord, allow_rank_one: bool):
+-    if record.get("best.class") is not None:
++def _outputs(record: SemanticRecord, allow_rank_one: bool, *, require_best_rank_one: bool = False):
++    rank = record.get("best.rank")
++    if record.get("best.class") is not None and (not require_best_rank_one or type(rank) in (int, float) and rank == 1):
+         return [("best", record.get("best.class"))]
+     if not allow_rank_one:
+         return []
+@@ -1041,7 +1042,8 @@ def derive_headline_fields(portfolio: Portfolio, *, broker: str, origin: str,
+         method = next(item for item in policy["classifiers"] if item["producer"] == producer)
+         records = [r for r in inputs if _producer(r) == method["producer"]]
+         candidates = [(r, output, label) for r in records
+-                      for output, label in _outputs(r, method.get("allow_rank_one", False))]
++                      for output, label in _outputs(r, method.get("allow_rank_one", False),
++                                                    require_best_rank_one=method.get("require_best_rank_one", False))]
+         if not candidates:
+             continue
+         result.update({"best.source_method": method["producer"], "best.basis": method["basis"]})
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index b3e0d1f..3e59fd6 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -521,6 +521,11 @@ levels:
+   [broker]:
+     description: "Broker whose point supplied the primary photometric values"
+     type: string
++  [filled_from]:
++    description: "Brokers that supplied missing values on this composite point, in via order"
++    type: array
++    items:
++      type: string
+   [converted]:
+     description: "Whether photometric values were converted between AB magnitudes and nJy"
+     type: boolean
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index 4fdf6ca..077e98d 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -537,28 +537,10 @@ def _requirement_checks(
+             evidence=_endpoint_evidence(endpoints),
+         ),)
+ 
+-    if clause.kind == "derive" and noun in {"lightcurve", "color_magnitude", "color_color"}:
++    if clause.kind == "derive":
+         return (SurfaceCapabilityCheck(subject="requirement", status=SurfaceCapabilityStatus.SUPPORTED,
+             reason="local derivation consumes its broker lightcurve evidence",
+             clause_index=clause_index, semantic_noun=noun, channel="alertissimo"),)
+-    if clause.method is not None:
+-        return tuple(
+-            SurfaceCapabilityCheck(
+-                subject="requirement",
+-                status=SurfaceCapabilityStatus.DEFERRED,
+-                reason=(
+-                    "an explicit producing method was requested; local/algorithm "
+-                    "capabilities are not modeled by the provider CapabilityGraph"
+-                ),
+-                clause_index=clause_index,
+-                origin=origin,
+-                broker=broker,
+-                semantic_noun=noun,
+-                producer=clause.source,
+-                channel=channel,
+-            )
+-            for origin in surface.candidates.origins
+-        )
+ 
+     # Reuse canonical lowering to recognize Get operations. Ontology nouns are
+     # not duplicated in a second DSL retrieval vocabulary.
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index c4081b6..4ad9d4e 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -92,6 +92,7 @@ class SurfaceLoweringError(ValueError):
+         clause_index: int | None = None,
+     ) -> None:
+         self.code = code
++        self.message = message
+         self.clause_index = clause_index
+         location = f"clause {clause_index}: " if clause_index is not None else ""
+         super().__init__(f"{location}{message} [{code}]")
+@@ -835,7 +836,10 @@ def _lower_derivation(clause, noun, clause_index):
+             )
+         return DeriveLightcurveStep(method=method, window=window)
+     if noun == "classification" and clause.method and clause.product.casefold() == "classification":
+-        return ClassifyStep(method=clause.method, window=window)
++        raise SurfaceLoweringError(
++            f"no local classifier named {clause.method} is registered",
++            code="unknown_local_classifier", clause_index=clause_index,
++        )
+     if noun == "color_magnitude" and clause.method is None and (match := _COLOR_MAGNITUDE_RE.fullmatch(clause.product)):
+         return DeriveColorMagnitudeStep(method="nearest_v1", window=window,
+                                         color=match["color"], magnitude_field=match["magnitude"])
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index 16bf35d..05fe279 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -849,7 +849,7 @@ def validate_surface_semantics(
+                 _lower_derivation(clause, noun, index)
+             except SurfaceLoweringError as error:
+                 issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR,
+-                    code=error.code, message=str(error), clause_index=index))
++                    code=error.code, message=error.message, clause_index=index))
+             continue
+         if isinstance(clause, RequirementClause):
+             noun = resolve_record_type(clause.product, model.record_types)
+diff --git a/alertissimo/orchestration/confirmation/confirm.py b/alertissimo/orchestration/confirmation/confirm.py
+index 0d35c21..2ba53ed 100644
+--- a/alertissimo/orchestration/confirmation/confirm.py
++++ b/alertissimo/orchestration/confirmation/confirm.py
+@@ -15,7 +15,9 @@ from collections import defaultdict
+ from dataclasses import replace
+ 
+ from alertissimo.data_layer.representations import Portfolio
+-from alertissimo.data_layer.runtime.classification_headline import materialize_headlines
++from alertissimo.data_layer.runtime.classification_headline import (
++    HeadlinePolicyError, derive_headline_fields, load_policy, materialize_headlines,
++)
+ from alertissimo.orchestration.ir.steps import ConfirmStep
+ from alertissimo.orchestration.ir.operations import Source
+ from .capability import reviewed_classifier_voice, voice_predicate
+@@ -97,7 +99,7 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
+     complete earlier classification recipe may settle either truth or unknown.
+     No invented execution or derived negative classification is stored.
+     """
+-    from alertissimo.orchestration.ir.steps import RetrieveClassificationStep, PruneStep
++    from alertissimo.orchestration.ir.steps import RetrieveClassificationStep
+     from alertissimo.orchestration.runtime import StepRunState
+     from alertissimo.data_layer.runtime.record_builder import _bound_target_ids
+     refs = plan.discovery_evidence_from
+@@ -106,7 +108,16 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
+     population = {summary_object_identity(portfolio)
+                   for portfolio in views[plan.candidate_input_from.step_index].portfolios}
+     population = {identity for identity in population if identity is not None and identity[0] == plan.origin}
++    if not population:
++        return frozenset(), ()
++    try:
++        policy = load_policy(plan.broker, plan.origin)
++        exact = (policy.get("discovery") or {}).get("status") == "exact"
++    except HeadlinePolicyError:
++        policy, exact = None, False
++
+     seen, complete = set(), True
++    delivered = []
+     for reference in refs:
+         owner = run.steps[reference.step_index]
+         root = owner.endpoint_plans[reference.plan_index]
+@@ -126,8 +137,13 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
+                          and root.time_selection.method == "native"
+                          and root.time_selection.mode == endpoint_time_context(search)["mode"])
+         for execution in views[reference.step_index].executions:
+-            if execution.execution_id in receipts:
+-                seen.update(summary_object_identity(portfolio) for portfolio in execution.portfolios)
++            if execution.execution_id not in receipts:
++                continue
++            for portfolio in execution.portfolios:
++                identity = summary_object_identity(portfolio)
++                seen.add(identity)
++                if exact and identity in population:
++                    delivered.append(portfolio)
+     settled = population - seen if complete else set()
+     step = run.workflow.steps[step_index]
+     condition = (run.workflow.steps[step.evidence_for].condition
+@@ -156,6 +172,27 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
+                          if summary_object_identity(portfolio) in covered
+                          and all(provenance.broker == plan.broker and provenance.origin == plan.origin
+                                  for provenance in portfolio.executions))
++    # On replay, keep an acquisition that the saved receipt actually made.
++    # In an unexecuted step the result does not yet exist.
++    covered_now = set()
++    if step_index < len(results):
++        owner = run.steps[step_index]
++        plan_index = owner.endpoint_plans.index(plan)
++        indexes = owner.execution_plan_indexes or tuple(range(len(results[step_index].executions)))
++        discarded = set(owner.latest_walk.discarded_execution_ids) if owner.latest_walk else set()
++        covered_now = {(plan.origin, str(oid)) for index, execution in zip(indexes, results[step_index].executions)
++                       if index == plan_index and execution.internal_execution_id.value not in discarded
++                       for oid in _bound_target_ids(execution, providers_root=registry.root)}
++    for portfolio in consolidate_portfolios(tuple(delivered)):
++        identity = summary_object_identity(portfolio)
++        if identity in settled or identity in covered_now:
++            continue
++        headline = derive_headline_fields(portfolio, broker=plan.broker, origin=plan.origin, policy=policy)
++        # A lower-precedence label doesn't rule out an undelivered preferred one.
++        if (headline["best.status"] == "available" and headline.get("best.taxon")
++                and headline.get("best.source_method") == policy["headline"][0]):
++            settled.add(identity)
++            inherited.append(portfolio)
+     return frozenset(settled), tuple(inherited)
+ 
+ 
+diff --git a/alertissimo/orchestration/derivation/derive.py b/alertissimo/orchestration/derivation/derive.py
+index b8d08da..e7f6fb7 100644
+--- a/alertissimo/orchestration/derivation/derive.py
++++ b/alertissimo/orchestration/derivation/derive.py
+@@ -529,12 +529,20 @@ def _composite_lightcurve(portfolio, step, reference_time, broker_order=()):
+             upper = f"photometry.{band}.upper_limit"
+             root = f"photometry.{band}"
+             _convert_composite_photometry(merged, root)
++            contributing = {}
+             for _, other in ordered[1:]:
+                 if (merged.get(upper) is True) != (other.get(upper) is True):
+                     continue
+                 for key, value in other.items():
+-                    if key.startswith("photometry.") and merged.get(key) is None:
++                    if key.startswith("photometry.") and value is not None and merged.get(key) is None:
+                         merged[key] = value
++                        broker = other["provenance.broker"]
++                        if broker != winner["provenance.broker"]:
++                            contributing[broker] = None
++            if contributing:
++                merged["provenance.filled_from"] = tuple(sorted(
++                    contributing, key=lambda broker: precedence.get(broker, len(precedence)),
++                ))
+             _convert_composite_photometry(merged, root)
+             if not forced or merged["provenance.origin"] == "lsst":
+                 points.append(merged)
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 5b65877..fb64334 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -11,12 +11,14 @@ from alertissimo.orchestration.ir.steps import is_search, is_lookup, endpoint_ti
+ 
+ from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
+ 
+-from dataclasses import dataclass
++from dataclasses import dataclass, replace
+ from datetime import datetime, timezone
+ from typing import Protocol
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+-from alertissimo.data_layer.execution.executor import EndpointPaginationError, ExecutionPolicyLimitError
++from alertissimo.data_layer.execution.executor import (
++    EndpointPaginationError, ExecutionPolicyLimitError, RegistryEndpointExecutor,
++)
+ from alertissimo.data_layer.execution.policy import load_execution_policy
+ from alertissimo.orchestration.derivation.derive import apply_cone_separation
+ from alertissimo.orchestration.runtime.runner import _is_evidence_plan, _execute_evidence_call
+@@ -879,8 +881,17 @@ def execute_staged_workflow_run(
+                     workflow_run=updated_run,
+                     completed_steps=tuple(step_results),
+                 ) from error
++            fallback_offset = None
+             if _identity_order and step_index == 0:
+-                bound = tuple(_ordered_root_call(call, graph, newest=False) for call in bound)
++                bound = [_ordered_root_call(call, graph, newest=False) for call in bound]
++                if len(bound) == 1:
++                    fallback_offset = RegistryEndpointExecutor._offset_parameters(bound[0].endpoint_spec)
++                if fallback_offset is not None:
++                    offset, limit = fallback_offset
++                    page_size = RegistryEndpointExecutor.automatic_page_size(
++                        bound[0].endpoint_spec, limit, policy.default_auto_page_size,
++                    )
++                    bound[0] = replace(bound[0], params={**bound[0].params, offset: 0, limit: page_size})
+             plan_executions: list[ExecutionResult] = []
+             if _topic_lookup_attempts and step_index == 0:
+                 bound = _topic_lookup_calls(
+@@ -923,6 +934,17 @@ def execute_staged_workflow_run(
+                                 "reused execution is not available from its declared "
+                                 f"owner {key}"
+                             ) from error
++                    if fallback_offset is not None:
++                        page, = produced
++                        payload = page.payload
++                        if not isinstance(payload, list) or len(payload) > page_size:
++                            raise EndpointPaginationError("identity-order fallback requires a bounded array page")
++                        if payload and any(payload == previous.payload for previous in plan_executions):
++                            raise EndpointPaginationError("identity-order fallback returned a repeated page")
++                        if len(payload) == page_size:
++                            if len(bound) >= policy.max_auto_pages:
++                                raise ExecutionPolicyLimitError("identity-order fallback reached max_auto_pages; narrow your search")
++                            bound.append(replace(call, params={**call.params, offset: call.params[offset] + page_size}))
+                 except _LatestWalkBudget:
+                     raise
+                 except Exception as error:
+@@ -1168,7 +1190,6 @@ def _walk_eligible(run, graph):
+ 
+ def _ordered_root_call(call, graph, *, newest):
+     """Use the explicit claim and mapped columns, never ordering parameter names."""
+-    from dataclasses import replace
+     from alertissimo.data_layer.transforms.sql import newest_first_conditions
+     from alertissimo.data_layer.runtime.capability_graph import canonical_semantic_path
+     plan, spec = call.endpoint_plan, call.endpoint_spec
+@@ -1214,9 +1235,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+     are retained in the existing occurrence-aligned execution objects for replay.
+     No predicate/quorum evaluator or provider-specific routing lives in this loop.
+     """
+-    from dataclasses import replace
+     import heapq
+-    from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
+     from alertissimo.orchestration.ir.steps import RetrievePopulationStep
+     from alertissimo.orchestration.runtime.models import LatestWalkCutoff, LatestWalkReceipt
+     from alertissimo.orchestration.normalization.normalize import _normalize_planned_step
+@@ -1243,7 +1262,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+                 params={**dict(params or {}), **dict(result.execution_provenance.params)}))
+ 
+     counted = CountedExecutor()
+-    root_calls, root_executions = [], []
++    root_calls, root_executions, walk_warnings = [], [], []
+     exhausted = set()
+     attempted = []
+     last_examined = None
+@@ -1261,6 +1280,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+             "time_reference": clock if endpoint_time_context(search) is not None else None,
+             "execution_ids": tuple(item.internal_execution_id.value for _, item in results),
+             "execution_plan_indexes": tuple(index for index, _ in results),
++            "warnings": (*run.steps[0].warnings, *walk_warnings),
+         })
+         result = StepExecutionResult(step_index=0, executions=tuple(item for _, item in results))
+         binding = StepBindingResult(step_index=0, bound_calls=tuple(call for _, call in calls),
+@@ -1293,6 +1313,9 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+         size_parameter = (page_contract or offset_contract)[1]
+         if size_parameter is not None:
+             size = RegistryEndpointExecutor.automatic_page_size(spec, size_parameter, size)
++        if offset_contract:
++            # A stable SQL stream only needs the requested number up front.
++            size = min(size, search.recency.count)
+         previous = None
+         seen = set()
+         group = []
+@@ -1325,8 +1348,13 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+                 exhausted.add(index)
+             positions = []
+             prior_pages = set(seen)
+-            for row in values:
++            for row_index, row in enumerate(values):
+                 position = row_position(execution, row, plan)
++                if page_contract and row_index == 0 and previous is not None and position[0] == previous[0]:
++                    note = (f"{plan.broker}/{plan.origin}: newest-first paging crossed a page boundary "
++                            "inside one exposure; objects may be missed")
++                    if note not in walk_warnings:
++                        walk_warnings.append(note)
+                 if (previous is not None and (position[0] < previous[0]
+                     or offset_contract and position < previous)) or position[1:] in prior_pages:
+                     raise _RecencyOrderViolation(plan)
+@@ -1398,7 +1426,8 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+                             if position not in called and position not in executed
+                             and (plan.candidate_input_from is not None or plan.candidate_input_from_plan is not None))
+             receipt = None
+-            warnings = owner.warnings if fallback else tuple(dict.fromkeys(old_warnings))
++            warnings = (tuple(dict.fromkeys((*owner.warnings, *walk_warnings))) if fallback and index == 0
++                        else owner.warnings if fallback else tuple(dict.fromkeys(old_warnings)))
+             if index == 0 and budget_exhausted:
+                 warnings += (f"latest walk reached its call budget; scanned the {len(attempted):,} newest objects; "
+                              f"{passed:,} passed",)
+@@ -1481,9 +1510,16 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+     except _LatestWalkBudget:
+         return finish(combine(budget_exhausted=True), executor)
+     except _RecencyOrderViolation as error:
+-        fresh = execute_staged_workflow_run(run, registry, counted, graph=graph,
+-            reference_time=clock, validate_semantic_model=validate_semantic_model,
+-            _disable_walk=True, _identity_order=True, _evidence_budget=evidence_budget)
++        try:
++            fresh = execute_staged_workflow_run(run, registry, counted, graph=graph,
++                reference_time=clock, validate_semantic_model=validate_semantic_model,
++                _disable_walk=True, _identity_order=True, _evidence_budget=evidence_budget)
++        except _LatestWalkBudget as exhausted_budget:
++            message = "latest walk reached its call budget during identity-order fallback; narrow your search"
++            owner, result, _ = root_snapshot(last_examined)
++            failed = owner.model_copy(update={"state": StepRunState.FAILED, "latest_walk": None, "error": message})
++            raise WorkflowExecutionError(message, workflow_run=_updated_run(run, failed),
++                                         completed_steps=(result,)) from exhausted_budget
+         result = combine(fresh, fallback=True)
+         owner = result.run.steps[0]
+         warning = f"recency_order_violation: {error.route}; discarded walk results and evaluated complete discovery"
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 5153d36..be26d4d 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -831,15 +831,20 @@ def _mark_candidate_dependencies(
+ 
+ def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
+     """Declare pair-local evidence inputs without replacing physical call ownership."""
++    from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
+     from alertissimo.orchestration.ir.predicates import ComparisonPredicate
+-    if workflow.dsl_version < 9 or initial_discovery_steps(workflow, graph) is None:
++    from .predicate_realization import discovery_predicate_variants
++
++    if workflow.dsl_version < 9:
+         return steps  # The optional format extension is absent in saved older plans.
++    initial_routes = initial_discovery_steps(workflow, graph)
+     rewritten = list(steps)
+     discovery = None
+     question = None
+     for index, step in enumerate(workflow.steps):
+         if is_search(step):
+-            discovery = index if len({s.broker for s in retrieval_sources(step)}) > 1 else None
++            single_source = len(retrieval_sources(step)) == 1 and step.native_query is None
++            discovery = index if single_source or index == 0 and initial_routes is not None else None
+             question = None
+         if discovery is None:
+             continue
+@@ -866,8 +871,30 @@ def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
+                           if (root.broker, root.origin) == (plan.broker, plan.origin)
+                           and root.required and root.candidate_input_from_plan is None
+                           and root.execution_reuse_from is None)
+-            if roots and plan.candidate_input_from is not None and plan.execution_reuse_from is None:
++            if (roots and refs[0].channel in (None, plan.broker)
++                    and plan.candidate_input_from is not None and plan.execution_reuse_from is None):
+                 plan = plan.model_copy(update={"discovery_evidence_from": roots})
++                if (isinstance(step, RetrieveClassificationStep) and step.evidence_for == discovery
++                        and discovery >= previous_count):
++                    # Discovery narrows the search. The required classification
++                    # step verifies the whole headline condition, including rows
++                    # whose projection omits the label used by the native filter.
++                    native, _ = headline_search_predicate(
++                        question, broker=plan.broker, origin=plan.origin, graph=graph,
++                    )
++                    if native is not None:
++                        branches = discovery_predicate_variants(native)
++                        owner = rewritten[discovery]
++                        owner_plans = list(owner.endpoint_plans)
++                        for reference in roots:
++                            root = owner_plans[reference.plan_index]
++                            realization = root.predicate_realization
++                            if (realization is not None and realization.residual == realization.pushdown
++                                    and realization.residual in branches):
++                                owner_plans[reference.plan_index] = root.model_copy(update={
++                                    "predicate_realization": realization.model_copy(update={"residual": None}),
++                                })
++                        rewritten[discovery] = owner.model_copy(update={"endpoint_plans": tuple(owner_plans)})
+             plans.append(plan)
+         rewritten[index] = steps[index].model_copy(update={"endpoint_plans": tuple(plans)})
+     return tuple(rewritten)
+@@ -1397,11 +1424,21 @@ def plan_workflow(
+     planned_steps = _mark_equivalent_retrieval_reuse(workflow, planned_steps)
+     planned_steps = _mark_discovery_evidence(workflow, planned_steps, graph, previous_count=previous_count)
+     if previous_run is not None:
+-        planned_steps = tuple(step_run.model_copy(update={"endpoint_plans": tuple(
+-            plan.model_copy(update={"discovery_evidence_from": previous_run.steps[index].endpoint_plans[position].discovery_evidence_from})
+-            if position < len(previous_run.steps[index].endpoint_plans) else plan
+-            for position, plan in enumerate(step_run.endpoint_plans))})
+-            if index < previous_count else step_run for index, step_run in enumerate(planned_steps))
++        prefix = []
++        for index, owner in enumerate(planned_steps[:previous_count]):
++            prior_plans = previous_run.steps[index].endpoint_plans
++            plans = list(owner.endpoint_plans)
++            verifies_later = is_search(workflow.steps[index]) and workflow.population_evidence_end(index) > index
++            for position, (plan, recorded) in enumerate(zip(plans, prior_plans)):
++                updates = {"discovery_evidence_from": recorded.discovery_evidence_from}
++                realization = plan.predicate_realization
++                # Keep a completed headline search's recorded placement of verification.
++                if (verifies_later and realization is not None and realization.residual == realization.pushdown
++                        and recorded.predicate_realization == realization.model_copy(update={"residual": None})):
++                    updates["predicate_realization"] = recorded.predicate_realization
++                plans[position] = plan.model_copy(update=updates)
++            prefix.append(owner.model_copy(update={"endpoint_plans": tuple(plans)}))
++        planned_steps = (*prefix, *planned_steps[previous_count:])
+     expected_calls, plan_warnings = _estimate_calls(
+         workflow, planned_steps, graph, policy or load_execution_policy(),
+         previous_run=previous_run,
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index c98bb00..c18bfa9 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -619,7 +619,7 @@ reason in the result's note and still answers confirmations (decision D15).
+ | Route | Headline taxon discovery | Audit boundary |
+ |---|---|---|
+ | ALeRCE/ZTF | Exact | Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; explicit `ranking=1` |
+-| ALeRCE/LSST | Exact | The search names `stamp_classifier_rubin_beta_20260421`. It sends no rank, so it may also return objects where SN is not the top class, and the check against each object's classifier answer drops them. In the capture of 29 December, with `ranking=1`, it returned 100 objects newest first, all version 2.0.2; the 30 rechecked had SN as their top class, and over the 9 exposures they span (8,209 objects listed) it returned all 67 objects whose headline is SN. Every candidate is still checked against its own classifier answer, because the object listing sometimes carries the `stamp_sn_offnuclear_rubin_beta` row instead of the headline's (`tests/test_lsst_class_discovery.py`) |
++| ALeRCE/LSST | Exact | The search names `stamp_classifier_rubin_beta_20260421`. It sends no rank, so it may also return objects where SN is not the top class, and the check against each object's classifier answer drops them. In the capture of 29 December, with `ranking=1`, it returned 100 objects newest first, all version 2.0.2; the 30 rechecked had SN as their top class, and over the 9 exposures they span (8,209 objects listed) it returned all 67 objects whose headline is SN. Alertissimo reuses a listing row when it has the reviewed headline model and version at rank one. Otherwise it retrieves the candidate's classifier answer. The object listing sometimes carries the `stamp_sn_offnuclear_rubin_beta` row instead of the headline's (`tests/test_lsst_class_discovery.py`) |
+ | Lasair/ZTF | Exact | The SQL condition is on `sherlock_classifications.classification`, the field Lasair's headline reads. Without a time window the same query ordered by `objects.jdmax` answered HTTP 504 on 29 December, so add `within` |
+ | Lasair/LSST | Exact | Sherlock's label joined to `objects`, newest first by `objects.lastDiaSourceMjdTai` (`objects.maxTai`, listed on Lasair's schema page, does not exist). In the capture all 100 rows were SN and Sherlock's own answer agreed for the 5 checked. Sherlock's SN describes the object's position near a galaxy, not its light curve |
+ | Fink/ZTF | None | Fink's class index covers past alerts, while Alertissimo reads the class of the latest alert, so the two can differ |
+@@ -627,7 +627,7 @@ reason in the result's note and still answers confirmations (decision D15).
+ | ANTARES/ZTF | None (no headline classifiers) | Bounded headline conditions are always unknown with a plan warning; no native headline-taxon search |
+ | ANTARES/LSST | None (no headline classifiers) | Same headline abstention; no candidate scope or search contract is inferred |
+ 
+-One limit of the ALeRCE/LSST route is known and not yet handled. ALeRCE orders its object search by last detection time only, and one Rubin exposure gives thousands of objects the same time, so paging through one exposure repeats some objects and skips others (3,732 repeats in 12,000 rows in the capture). A search that needs only the first page, such as `latest 100`, is not affected; a longer walk can miss objects.
++ALeRCE orders its object search by last detection time only. One Rubin exposure can give thousands of objects the same time. Paging inside an exposure repeated 3,732 of 12,000 rows in the capture. When a walk crosses a page boundary inside an exposure, the receipt warns that objects may be missed.
+ 
+ The [recorded contract audit](../tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json)
+ retains the API's rank-1 description and a source excerpt. The class binding now
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index 9fffc0d..201a684 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -478,11 +478,13 @@ evaluate-then-rank. Current simple walk routes are ALeRCE/ZTF and ALeRCE/LSST
+ taxon label streams. LSST routes declare their audited TAI comparison scale.
+ Ordering is never inferred from physical parameter names. Lasair's walk compiles
+ <code>ORDER BY objects.jdmax DESC, objects.objectId</code> only after all identity-ordered SQL
+-fragments are conjoined; its existing identity-ordered scan remains the complete
+-non-walk/fallback path. ALeRCE's API accepts one sort column, so the walk reads an
++fragments are conjoined. Its identity-ordered fallback scans explicit offset
++pages within the same walk call budget. ALeRCE's API accepts one sort column, so the walk reads an
+ entire equal-MJD group before sorting survey/object IDs locally. Repeated IDs
+ across pages or non-monotone received pages cause fallback, not trusted partial
+-selection; a tie group exceeding a limit fails rather than being cut short.</p>
++selection. When native paging splits an equal-epoch group, the receipt warns
++that objects may be missed. A tie group exceeding a limit fails rather than
++being cut short.</p>
+ <p>Version 10 adds optional <code>StepRun.latest_walk</code>, omitted when unset. <code>completed</code>
+ records <code>exhausted_plan_indexes</code> and the last examined <code>cutoff</code> (MJD, survey,
+ object ID). "Examined" means one candidate's discovery residual and, if eligible,
+diff --git a/docs/html/classification-policy.html b/docs/html/classification-policy.html
+index fa157fb..1915060 100644
+--- a/docs/html/classification-policy.html
++++ b/docs/html/classification-policy.html
+@@ -855,7 +855,7 @@ reason in the result's note and still answers confirmations (decision D15).</p>
+ <tr>
+ <td>ALeRCE/LSST</td>
+ <td>Exact</td>
+-<td>The search names <code>stamp_classifier_rubin_beta_20260421</code>. It sends no rank, so it may also return objects where SN is not the top class, and the check against each object's classifier answer drops them. In the capture of 29 December, with <code>ranking=1</code>, it returned 100 objects newest first, all version 2.0.2; the 30 rechecked had SN as their top class, and over the 9 exposures they span (8,209 objects listed) it returned all 67 objects whose headline is SN. Every candidate is still checked against its own classifier answer, because the object listing sometimes carries the <code>stamp_sn_offnuclear_rubin_beta</code> row instead of the headline's (<code>tests/test_lsst_class_discovery.py</code>)</td>
++<td>The search names <code>stamp_classifier_rubin_beta_20260421</code>. It sends no rank, so it may also return objects where SN is not the top class, and the check against each object's classifier answer drops them. In the capture of 29 December, with <code>ranking=1</code>, it returned 100 objects newest first, all version 2.0.2; the 30 rechecked had SN as their top class, and over the 9 exposures they span (8,209 objects listed) it returned all 67 objects whose headline is SN. Alertissimo reuses a listing row when it has the reviewed headline model and version at rank one. Otherwise it retrieves the candidate's classifier answer. The object listing sometimes carries the <code>stamp_sn_offnuclear_rubin_beta</code> row instead of the headline's (<code>tests/test_lsst_class_discovery.py</code>)</td>
+ </tr>
+ <tr>
+ <td>Lasair/ZTF</td>
+@@ -889,7 +889,7 @@ reason in the result's note and still answers confirmations (decision D15).</p>
+ </tr>
+ </tbody>
+ </table>
+-</div><p>One limit of the ALeRCE/LSST route is known and not yet handled. ALeRCE orders its object search by last detection time only, and one Rubin exposure gives thousands of objects the same time, so paging through one exposure repeats some objects and skips others (3,732 repeats in 12,000 rows in the capture). A search that needs only the first page, such as <code>latest 100</code>, is not affected; a longer walk can miss objects.</p>
++</div><p>ALeRCE orders its object search by last detection time only. One Rubin exposure can give thousands of objects the same time. Paging inside an exposure repeated 3,732 of 12,000 rows in the capture. When a walk crosses a page boundary inside an exposure, the receipt warns that objects may be missed.</p>
+ <p>The <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json">recorded contract audit</a>
+ retains the API's rank-1 description and a source excerpt. The class binding now
+ declares <code>params: {ranking: {value: 1}}</code>, applied whenever that binding is realized,
+diff --git a/docs/html/language.html b/docs/html/language.html
+index 4a17e93..f65344b 100644
+--- a/docs/html/language.html
++++ b/docs/html/language.html
+@@ -270,9 +270,9 @@
+ <span class="k">filter</span><span class="w"> </span><span class="k">any</span><span class="w"> </span><span class="nb">lightcurve</span><span class="nd">@composite:alertissimo</span>.<span class="n">points.photometry.g.psf.mag</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">19</span><span class="n">mag</span>
+ </code></pre></div>
+ </div>
+-<p>The composite treats detections with the same survey, band and epoch within one second as duplicates across brokers. The order of <code>via</code> chooses the primary values. Later brokers fill gaps. Each point gives its survey and primary broker in <code>provenance.origin</code> and <code>provenance.broker</code>. Flux in nJy and AB magnitude are related by m = 31.4 − 2.5 log₁₀(f / nJy). Magnitude error is 1.0857 times flux error divided by positive flux. Nonpositive flux has unknown magnitude. Converted fields are marked in point provenance.</p>
++<p>The composite treats detections with the same survey, band and epoch within one second as duplicates across brokers. The order of <code>via</code> chooses the primary values. Later brokers fill gaps. Each point gives its survey and primary broker in <code>provenance.origin</code> and <code>provenance.broker</code>. When later brokers supply missing values, <code>provenance.filled_from</code> lists those brokers in <code>via</code> order. Flux in nJy and AB magnitude are related by m = 31.4 − 2.5 log₁₀(f / nJy). Magnitude error is 1.0857 times flux error divided by positive flux. Nonpositive flux has unknown magnitude. Converted fields are marked in point provenance.</p>
+ <p>A Rubin forced point below 5σ supplies a derived upper limit with flux 5 times the reported flux error and the corresponding AB magnitude. The measured forced flux stays available on the point. A detection takes precedence over a coincident forced point. Broker records retain their original values.</p>
+-<p>Derived records use <code>&lt;product&gt;@&lt;method&gt;:alertissimo</code>. Use <code>@*:alertissimo</code> to select local products by channel. The nearest-time colour forms are <code>derive color-magnitude &lt;colour&gt; vs &lt;field&gt;</code> and <code>derive color-color &lt;colour&gt; vs &lt;colour&gt;</code>, optionally followed by <code>within</code>. Local classifier syntax is <code>derive classification using &lt;method&gt;</code>; execution requires a registered classifier.</p>
++<p>Derived records use <code>&lt;product&gt;@&lt;method&gt;:alertissimo</code>. Use <code>@*:alertissimo</code> to select local products by channel. The nearest-time colour forms are <code>derive color-magnitude &lt;colour&gt; vs &lt;field&gt;</code> and <code>derive color-color &lt;colour&gt; vs &lt;colour&gt;</code>, optionally followed by <code>within</code>. Local classifier syntax is <code>derive classification using &lt;method&gt;</code>. Validation refuses an unregistered method.</p>
+ <h2 id="6-agreement-between-brokers-confirm-and-match">6. Agreement between brokers: <code>confirm</code> and <code>match</code><a class="headerlink" href="#6-agreement-between-brokers-confirm-and-match" title="Link to this section">#</a></h2>
+ <p><strong><code>confirm by &lt;N&gt; [via &lt;voice&gt;, …]</code></strong> keeps an object only if at least N voices support the <code>where</code> condition. A voice is a broker or a classifier at a broker (<code>lc_classifier_bhrf_forced_phot:alerce</code>). Without <code>via</code>, the brokers on the first line are the voices. Each voice must establish the whole condition from its own data, whatever the condition is about: a classification, a measurement or both. A voice without the data needed casts no vote. Voices are counted as written; Alertissimo does not test whether two classifiers are methodologically independent. <a href="classification-diversity.html">Classification diversity</a> explains how classifications from different brokers are compared.</p>
+ <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span>
+diff --git a/docs/language.md b/docs/language.md
+index e8435a4..bba96e1 100644
+--- a/docs/language.md
++++ b/docs/language.md
+@@ -190,11 +190,11 @@ derive lightcurve using composite within 7d
+ filter any lightcurve@composite:alertissimo.points.photometry.g.psf.mag < 19mag
+ ```
+ 
+-The composite treats detections with the same survey, band and epoch within one second as duplicates across brokers. The order of `via` chooses the primary values. Later brokers fill gaps. Each point gives its survey and primary broker in `provenance.origin` and `provenance.broker`. Flux in nJy and AB magnitude are related by m = 31.4 − 2.5 log₁₀(f / nJy). Magnitude error is 1.0857 times flux error divided by positive flux. Nonpositive flux has unknown magnitude. Converted fields are marked in point provenance.
++The composite treats detections with the same survey, band and epoch within one second as duplicates across brokers. The order of `via` chooses the primary values. Later brokers fill gaps. Each point gives its survey and primary broker in `provenance.origin` and `provenance.broker`. When later brokers supply missing values, `provenance.filled_from` lists those brokers in `via` order. Flux in nJy and AB magnitude are related by m = 31.4 − 2.5 log₁₀(f / nJy). Magnitude error is 1.0857 times flux error divided by positive flux. Nonpositive flux has unknown magnitude. Converted fields are marked in point provenance.
+ 
+ A Rubin forced point below 5σ supplies a derived upper limit with flux 5 times the reported flux error and the corresponding AB magnitude. The measured forced flux stays available on the point. A detection takes precedence over a coincident forced point. Broker records retain their original values.
+ 
+-Derived records use `<product>@<method>:alertissimo`. Use `@*:alertissimo` to select local products by channel. The nearest-time colour forms are `derive color-magnitude <colour> vs <field>` and `derive color-color <colour> vs <colour>`, optionally followed by `within`. Local classifier syntax is `derive classification using <method>`; execution requires a registered classifier.
++Derived records use `<product>@<method>:alertissimo`. Use `@*:alertissimo` to select local products by channel. The nearest-time colour forms are `derive color-magnitude <colour> vs <field>` and `derive color-color <colour> vs <colour>`, optionally followed by `within`. Local classifier syntax is `derive classification using <method>`. Validation refuses an unregistered method.
+ 
+ ## 6. Agreement between brokers: `confirm` and `match`
+ 
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index cd48cce..57b623e 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -881,13 +881,18 @@ def test_every_reviewed_code_exists_and_normalized_names_are_unique():
+                            for name in ('codes', 'positive', 'within') if row.get(name) is not None)
+ 
+ 
+-def test_all_headline_rows_and_selection_rules_are_unchanged():
++def test_headline_rows_and_reviewed_selection_rules():
+     baseline = json.loads((ROOT / "tests/fixtures/classifiers/headline_policies_before_meaning_review_1.json").read_text())
+     for before in baseline:
+         current = load_policy(before["broker"], before["origin"])
+         assert current["headline"] == before["headline"]
+         for producer in before["headline"]:
+-            previous = classifier(before, producer)
++            previous = dict(classifier(before, producer))
++            if (before["broker"], before["origin"], producer) == (
++                "alerce", "lsst", "stamp_classifier_rubin_beta_20260421",
++            ):
++                # P11b: a search may list a class other than the top-ranked one.
++                previous["require_best_rank_one"] = True
+             reviewed = dict(classifier(current, producer))
+             reviewed.pop("citation_sources", None)
+             assert {key: value for key, value in previous.items() if key != "description"} == {
+diff --git a/tests/test_dsl_capability_validation.py b/tests/test_dsl_capability_validation.py
+index 04e5d4a..d007061 100644
+--- a/tests/test_dsl_capability_validation.py
++++ b/tests/test_dsl_capability_validation.py
+@@ -278,16 +278,9 @@ def test_provider_object_histories_support_dsl_lightcurve_requirements(
+     assert requirement.evidence[0].endpoints == (endpoint,)
+ 
+ 
+-def test_explicit_algorithm_is_deferred_to_local_method_capabilities():
+-    report = _validate(
+-        "objects from ztf via antares\n"
+-        "derive classification using alertissimo:clasMeV2\n"
+-    )
+-
+-    requirement = next(
+-        check for check in report.checks if check.subject == "requirement"
+-    )
+-    assert requirement.status is SurfaceCapabilityStatus.DEFERRED
++def test_unregistered_local_classifier_is_rejected_before_capability_validation():
++    with pytest.raises(SurfaceCapabilityValidationError, match="unknown_local_classifier"):
++        _validate("objects from ztf via antares\nderive classification using alertissimo:clasMeV2\n")
+ 
+ 
+ def test_inside_requires_registered_spatial_object_capability():
+diff --git a/tests/test_dsl_lowering.py b/tests/test_dsl_lowering.py
+index 3e0d8f3..c9cd2b7 100644
+--- a/tests/test_dsl_lowering.py
++++ b/tests/test_dsl_lowering.py
+@@ -18,13 +18,11 @@ from alertissimo.dsl import (
+ )
+ from alertissimo.orchestration.ir import (
+     BooleanPredicate,
+-    ClassifyStep,
+     DeriveColorMagnitudeStep,
+     ComparisonPredicate,
+     PruneStep,
+     RetrieveClassificationStep,
+     RetrieveCrossmatchStep,
+-    RetrieveLightcurveStep,
+     RetrievePopulationStep,
+     MatchStep,
+     PredicateLiteral,
+@@ -457,18 +455,19 @@ def test_with_crossmatch_preserves_fixed_origin_and_local_broker_override():
+     ]
+ 
+ 
+-def test_classification_using_method_lowers_to_local_classify():
+-    compilation = _lower(
++def test_unregistered_local_classification_is_refused_before_planning():
++    from alertissimo.api import validate_dsl
++
++    checked = validate_dsl(
+         "objects from ztf via antares\n"
+-        "derive classification using alertissimo:clasMeV2\n"
++        "derive classification using alertissimo:clasMeV2\n",
++        continue_from=None,
+     )
+ 
+-    _, evidence, step = compilation.workflow.steps
+-    assert isinstance(evidence, RetrieveLightcurveStep)
+-    assert evidence.evidence_for == 2
+-    assert isinstance(step, ClassifyStep)
+-    assert step.method == "alertissimo:clasMeV2"
+-    assert "sources" not in type(step).model_fields
++    assert not checked.is_runnable and checked.plan is None
++    issue, = checked.semantic.errors
++    assert issue.code == "unknown_local_classifier"
++    assert issue.message == "no local classifier named alertissimo:clasMeV2 is registered"
+ 
+ 
+ def test_color_magnitude_requirement_lowers_to_local_derivation():
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index e25796d..bc4721d 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -262,6 +262,27 @@ def test_composite_merges_overlapping_17_december_epochs_using_via_order():
+     assert result.records[:-1] == source.records
+ 
+ 
++def test_composite_records_only_brokers_that_filled_gaps_in_via_order():
++    winner = {key: value for key, value in point(60000.).items() if not key.endswith(".mag.error")}
++    source = portfolio(
++        ("lightcurve@ztf:fink", {"points": (winner, point(60001.))}),
++        ("lightcurve@ztf:lasair", {"points": ({**winner, "photometry.g.limit.mag": 22.},)}),
++        ("lightcurve@ztf:alerce", {"points": (point(60000., mag=19.),)}),
++        ("lightcurve@ztf:antares", {"points": (point(60000., mag=21., error=.3),)}),
++    )
++    result = derive_portfolio(DeriveLightcurveStep(method="composite"), source, step_index=2,
++                              broker_order=("fink", "alerce", "lasair", "antares"))
++    record, = result.records_of_type("lightcurve@composite:alertissimo")
++    merged, untouched = record.fields["points"]
++    assert merged["provenance.broker"] == "fink"
++    assert merged["provenance.filled_from"] == ("alerce", "lasair")
++    assert merged["photometry.g.psf.mag"] == 20.
++    assert merged["photometry.g.psf.mag.error"] == .1
++    assert merged["photometry.g.limit.mag"] == 22.
++    assert "provenance.filled_from" not in untouched
++    assert result.records[:-1] == source.records
++
++
+ def test_rubin_detection_wins_at_the_same_visit_and_flux_and_magnitude_select_the_same_points():
+     def flux_row(mjd, flux, error, prefix):
+         return {"time.mjd": mjd, f"{prefix}.r.psf.flux": flux, f"{prefix}.r.psf.flux.error": error}
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index afc0674..ce1aa17 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -90,7 +90,9 @@ def test_public_taxon_discovery_finds_stamp_fallback_rejects_contradiction_and_d
+     assert all("probability" not in params for params in discovered)
+     assert all(not isinstance(v,tuple) for _,params in executor.calls for v in params.values())
+     retrieved=[p["oid"] for e,p in executor.calls if e=="query_probabilities"]
+-    assert sorted(retrieved)==sorted(["ZTF20stampaa","ZTF20shareda","ZTF20opposea"])
++    # The shared object already has the preferred headline in a search row.
++    # The stamp-only rows still need LC evidence before membership is settled.
++    assert sorted(retrieved)==sorted(["ZTF20stampaa","ZTF20opposea"])
+     for p in result.portfolios:
+         native=[r for r in p.records if policy.is_headline_record(r)]
+         assert len(native)==1 and policy.compare_taxa(native[0].get("best.taxon"),policy.resolve_taxon("supernova")) is True
+diff --git a/tests/test_lsst_class_discovery.py b/tests/test_lsst_class_discovery.py
+index 3ccd9d8..919cae6 100644
+--- a/tests/test_lsst_class_discovery.py
++++ b/tests/test_lsst_class_discovery.py
+@@ -8,6 +8,7 @@ through Alertissimo's own planning, normalization and headline code.
+ """
+ from __future__ import annotations
+ 
++from dataclasses import replace
+ import json
+ from itertools import count
+ from pathlib import Path
+@@ -16,7 +17,7 @@ import pytest
+ import yaml
+ 
+ from alertissimo.api import execute_dsl, validate_dsl
+-from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.execution import ExecutionPolicy, ExecutionResult
+ from alertissimo.data_layer.representations import (
+     InternalExecutionId,
+     InternalExecutionProvenance,
+@@ -28,8 +29,9 @@ from alertissimo.data_layer.runtime.classification_headline import (
+     load_policy,
+     validate_policy,
+ )
+-from alertissimo.orchestration.normalization import summary_object_identity
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+ from alertissimo.orchestration.planner import plan_workflow
++from alertissimo.orchestration.runtime import WorkflowExecutionError
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ FIXTURES = ROOT / "tests/fixtures/lsst_class_discovery"
+@@ -48,18 +50,32 @@ def graph():
+ class CaptureReplay:
+     """Serve the captured answers; any other request fails the test."""
+ 
+-    def __init__(self):
++    def __init__(self, *, page_size=100, lasair_rows=None, alerce_rows=None, bad_lasair_order=False):
+         self.calls, self.sequence = [], count()
++        self.policy = ExecutionPolicy(page_size, 100, Path("lsst-class-replay"), 1000, 300, 300)
++        self.lasair_rows = LASAIR["rows"] if lasair_rows is None else lasair_rows
++        self.alerce_rows = ALERCE["class_search"]["rows"] if alerce_rows is None else alerce_rows
++        self.bad_lasair_order = bad_lasair_order
+ 
+     def execute(self, broker, origin, endpoint, params=None, headers=None):
+         params = dict(params or {})
+         self.calls.append((broker, endpoint, params))
+         if (broker, endpoint) == ("alerce", "query_objects"):
+-            payload = ALERCE["class_search"]["rows"][:int(params.get("page_size", 100))]
++            size = params.get("page_size", 100)
++            start = (params.get("page", 1) - 1) * size
++            payload = self.alerce_rows[start:start + size]
+         elif (broker, endpoint) == ("alerce", "query_probabilities"):
+             payload = ALERCE["probabilities"][str(params["oid"])]
+         elif (broker, endpoint) == ("lasair", "query"):
+-            payload = LASAIR["rows"][:int(params.get("limit", 100))]
++            offset, limit = params["offset"], params["limit"]
++            newest = "ORDER BY objects.lastDiaSourceMjdTai DESC" in params["conditions"]
++            if newest and self.bad_lasair_order:
++                rows = self.lasair_rows  # Recorded last-MJD order without the requested tie-break.
++            else:
++                rows = sorted(self.lasair_rows, key=lambda row: (
++                    -row["lastDiaSourceMjdTai"] if newest else 0, row["diaObjectId"],
++                ))
++            payload = [dict(row, nDiaSources=row.get("nDiaSources", 5)) for row in rows[offset:offset + limit]]
+         elif (broker, endpoint) == ("lasair", "object"):
+             row = next(r for r in LASAIR["rows"] if str(r["diaObjectId"]) == str(params["objectId"]))
+             payload = {"diaObjectId": row["diaObjectId"], "objectData": {},
+@@ -115,9 +131,23 @@ def test_alerce_lsst_class_search_matches_the_headline(graph):
+     # The walk orders by last detection, newest first, then by object identifier.
+     newest = sorted(rows, key=lambda r: (-r["lastmjd"], int(r["oid"])))[:10]
+     assert sorted(found) == sorted(str(r["oid"]) for r in newest)
+-    # The headline is read from each object's classifier answer, not from the listing row.
+-    checked = {str(p["oid"]) for b, e, p in executor.calls if e == "query_probabilities"}
+-    assert checked == set(found)
++    # Every captured listing row has a reviewed version and rank one.
++    assert not any(endpoint == "query_probabilities" for _, endpoint, _ in executor.calls)
++
++
++@pytest.mark.parametrize("rank", [None, 2])
++def test_alerce_lsst_search_class_requires_proven_rank_one(graph, rank):
++    rows = ALERCE["class_search"]["rows"]
++    first = min(rows, key=lambda row: (-row["lastmjd"], row["oid"]))
++    executor = CaptureReplay(alerce_rows=[
++        dict(row, ranking=rank) if row is first else row for row in rows
++    ])
++    result = execute_dsl("objects from lsst via alerce\n" + SUPERNOVA + "latest 3\n",
++                         graph=graph, executor=executor, continue_from=None)
++    assert {str(params["oid"]) for _, endpoint, params in executor.calls
++            if endpoint == "query_probabilities"} == {str(first["oid"])}
++    assert str(first["oid"]) in {identity for _, identity in map(summary_object_identity, result.portfolios)}
++    assert len(result.portfolios) == 3
+ 
+ 
+ def test_alerce_lsst_class_search_missed_no_headline_supernova_over_its_span():
+@@ -165,6 +195,69 @@ def test_lasair_lsst_capture_is_newest_first_and_sherlock_agrees(graph):
+     assert 'sherlock_classifications.classification = "SN"' in query["conditions"]
+     assert "ORDER BY objects.lastDiaSourceMjdTai DESC" in query["conditions"]
+     assert len(result.portfolios) == 20
++    assert [(e, p.get("limit")) for _, e, p in executor.calls] == [("query", 20)]
++    assert result.run.steps[0].latest_walk.status == "completed"
++    expected = sorted(rows, key=lambda row: (-row["lastDiaSourceMjdTai"], row["diaObjectId"]))[:20]
++    assert [identity for _, identity in map(summary_object_identity, result.portfolios)] == [
++        str(row["diaObjectId"]) for row in expected
++    ]
++
++
++def test_lasair_lsst_missing_search_label_is_acquired_only_for_that_candidate(graph):
++    rows = sorted(LASAIR["rows"], key=lambda row: (-row["lastDiaSourceMjdTai"], row["diaObjectId"]))
++    missing = {key: value for key, value in rows[0].items() if key != "classification"}
++    executor = CaptureReplay(lasair_rows=[missing, *rows[1:]])
++    result = execute_dsl("objects from lsst via lasair\n" + SUPERNOVA + "latest 20\n",
++                         graph=graph, executor=executor, continue_from=None)
++    assert len(result.portfolios) == 20
++    assert [(endpoint, params.get("objectId")) for _, endpoint, params in executor.calls] == [
++        ("query", None), ("object", str(missing["diaObjectId"])),
++    ]
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert [summary_object_identity(p) for p in replay.steps[-1].portfolios] == [
++        summary_object_identity(p) for p in result.portfolios
++    ]
++
++
++def test_lasair_lsst_order_violation_falls_back_to_bounded_identity_pages(graph):
++    executor = CaptureReplay(page_size=20, bad_lasair_order=True)
++    result = execute_dsl("objects from lsst via lasair\nwhere summary.detection_count > 3\nlatest 20",
++                         graph=graph, executor=executor, continue_from=None)
++    owner = result.run.steps[0]
++    assert owner.latest_walk.status == "fell_back"
++    assert any("recency_order_violation: lasair/lsst/query" in note for note in owner.warnings)
++    identity_pages = [params for _, endpoint, params in executor.calls
++                      if endpoint == "query" and params["conditions"].endswith("ORDER BY objects.diaObjectId")]
++    assert [(params["offset"], params["limit"]) for params in identity_pages] == [
++        (offset, 20) for offset in range(0, len(LASAIR["rows"]) + 1, 20)
++    ]
++    expected = sorted(LASAIR["rows"], key=lambda row: (-row["lastDiaSourceMjdTai"], row["diaObjectId"]))[:20]
++    assert [identity for _, identity in map(summary_object_identity, result.portfolios)] == [
++        str(row["diaObjectId"]) for row in expected
++    ]
++
++
++def test_lasair_fallback_pages_count_against_the_walk_budget(graph):
++    executor = CaptureReplay(page_size=20, bad_lasair_order=True)
++    executor.policy = replace(executor.policy, evidence_latest_walk_max_calls=3)
++    source = "objects from lsst via lasair\nwhere summary.detection_count > 3\nlatest 20"
++    with pytest.raises(WorkflowExecutionError, match="call budget during identity-order fallback"):
++        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert [params["offset"] for _, _, params in executor.calls] == [0, 0, 20]
++
++
++def test_alerce_lsst_notes_when_walk_pages_split_one_exposure(graph):
++    rows = ALERCE["class_search"]["rows"]
++    page_size = next(index for index in range(1, len(rows))
++                     if rows[index]["lastmjd"] == rows[index - 1]["lastmjd"])
++    executor = CaptureReplay(page_size=page_size)
++    result = execute_dsl("objects from lsst via alerce\n" + SUPERNOVA + f"latest {page_size + 1}\n",
++                         graph=graph, executor=executor, continue_from=None)
++    assert len(result.portfolios) == page_size + 1
++    notes = result.run.steps[0].warnings
++    assert [note for note in notes if "objects may be missed" in note] == [
++        "alerce/lsst: newest-first paging crossed a page boundary inside one exposure; objects may be missed"
++    ]
+ 
+ 
+ def test_fink_tag_capture_documents_a_narrower_selection():
