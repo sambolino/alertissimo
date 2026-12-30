@@ -1,0 +1,415 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 0aad34e..fb36daf 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -441,10 +441,11 @@ map. A named match can use the latest map, a file-version pin, or an as-of pin.
+ Alertissimo evaluates credible levels locally on the retained bytes. Event-relative
+ discovery uses declared broker sky-map or cone routes when feasible and otherwise
+ a time-bounded recipe. Nested GraceDB HTTP calls consume the workflow evidence
+-budget. Batch event monitoring reuses the polling runner. The 50-cone cap
+-rejects full covers of the captured S250206dm 90% region at both surveyed
+-limits (231 cones at 5° and 41,696 cones at 1,000 arcsec). Those routes retain
+-their time-bounded fallback.
++budget. Batch event monitoring reuses the polling runner. At a 5° radius,
++the greedy order-7 cover of S250206dm's 90% region takes 23 cones for the
++offline map, 38 for Bilby,1, and 57–90 for the earlier maps. The 50-cone cap
++admits the two later covers. The earlier maps and the 1,000-arcsec radius,
++which is below the order-7 cell bound, use the time-bounded fallback.
+ 
+ Nested aggregates and arithmetic functions remain outside the beta DSL. Quantifiers
+ may nest with distinct ontology parameters; sibling aggregates and existing
+diff --git a/alertissimo/data_layer/providers/gcn/lvk/capabilities.yaml b/alertissimo/data_layer/providers/gcn/lvk/capabilities.yaml
+index afe0814..5185a3f 100644
+--- a/alertissimo/data_layer/providers/gcn/lvk/capabilities.yaml
++++ b/alertissimo/data_layer/providers/gcn/lvk/capabilities.yaml
+@@ -14,12 +14,15 @@ recipes:
+           params:
+             superevent_id: {from: step.target.ids}
+   semantic_search:
+-    - calls:
++    - target_kind: event
++      calls:
+         - endpoint: superevents
+-    - latest_selection: {call: 0, complete: true}
++    - target_kind: event
++      latest_selection: {call: 0, complete: true}
+       calls:
+         - endpoint: superevents
+-    - latest_selection: {call: 0, complete: true}
++    - target_kind: event
++      latest_selection: {call: 0, complete: true}
+       time_selection:
+         mode: detection
+         method: native
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index 51872c9..2a2feb1 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -803,7 +803,10 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
+                                      time_scale=selection.time_scale if selection is not None else "utc")
+ 
+ 
+-def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any], graph: CapabilityGraph, where: str) -> TimeSelectionCapability:
++def _time_selection(
++    raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any],
++    graph: CapabilityGraph, where: str, *, target_kind: str | None = None,
++) -> TimeSelectionCapability:
+     """Compile evidence in the existing recipe; mapping possibility is not coverage."""
+     from .capability_graph import canonical_semantic_path
+ 
+@@ -852,8 +855,7 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
+         or not any(canonical_semantic_path(item.semantic_path) == detection_identity for item in fields)
+     ):
+         raise RecipeRegistryError(f"{where}: detection_identity requires a mapped source identity in the detection evidence payload")
+-    has_event_identity = any(item.relative_field_path == "gravitational_wave.superevent_id" for item in fields)
+-    if noun == "measurement" and not has_event_identity and not any(
++    if noun == "measurement" and target_kind != "event" and not any(
+         canonical_semantic_path(item.semantic_path).startswith("measurement.photometry.")
+         and item.relative_field_path.endswith((".mag", ".flux"))
+         and "limit" not in item.relative_field_path.split(".") for item in fields
+@@ -1017,6 +1019,8 @@ def load_provider_capabilities(
+                 targeted = op in {"lookup", "get_cutout", "get_data_product", "get_summary"}
+                 required_keys = {"calls", "target_kind"} if targeted else {"calls"}
+                 keys = required_keys | ({"time_selection", "latest_selection"} if op in {"cone_search", "semantic_search", "sql_query"} else set())
++                if op == "semantic_search":
++                    keys.add("target_kind")
+                 _keys(recipe, keys, required_keys, where)
+                 raw_temporal = _mapping(recipe["time_selection"], where) if "time_selection" in recipe else {}
+                 target_kind = None
+@@ -1034,6 +1038,10 @@ def load_provider_capabilities(
+                         raise RecipeRegistryError(
+                             f"{where}: target_kind must be an explicit {models[op].__name__} target kind"
+                         )
++                elif "target_kind" in recipe:
++                    target_kind = recipe["target_kind"]
++                    if target_kind not in ("object", "event"):
++                        raise RecipeRegistryError(f"{where}: semantic search target_kind must be 'object' or 'event'")
+                 raw_calls = recipe["calls"]
+                 if not isinstance(raw_calls, list) or not raw_calls:
+                     raise RecipeRegistryError(f"{where}: calls must be a non-empty list")
+@@ -1226,7 +1234,8 @@ def load_provider_capabilities(
+                     ))
+                 if not any(call.required for call in calls):
+                     raise RecipeRegistryError(f"{where}: recipe must contain a required call")
+-                temporal = _time_selection(recipe["time_selection"], calls, endpoint_defs, graph, where) if "time_selection" in recipe else None
++                temporal = (_time_selection(recipe["time_selection"], calls, endpoint_defs, graph, where,
++                                            target_kind=target_kind) if "time_selection" in recipe else None)
+                 if temporal is None and any(
+                     any(isinstance(source, StepValueSource) and source.path == ("time_context",)
+                         for source in (tuple(value for _, value in item.source.inputs)
+diff --git a/alertissimo/data_layer/transforms/skymap.py b/alertissimo/data_layer/transforms/skymap.py
+index 3b60842..8ead67c 100644
+--- a/alertissimo/data_layer/transforms/skymap.py
++++ b/alertissimo/data_layer/transforms/skymap.py
+@@ -71,21 +71,22 @@ def credible_level(encoded: str, ra: float, dec: float) -> float | None:
+ 
+ 
+ def cone_cover(encoded: str, level: float, radius_arcsec: float, cap: int):
+-    """Cover the credible tiles with cones on one NESTED grid.
++    """Greedily cover the region on the order-7 NESTED grid.
+ 
+-    Use a conservative angular bound of 2/nside radians per cell. A selected
+-    tile contributes its entire parent or all its child cells on that grid.
+-    Return the exact cell count even if it exceeds the requested cap.
++    Return the measured count and centres if the cover fits the cap. A None
++    count means the radius cannot certify a full cell on this grid.
+     """
+-    import numpy as np  # loaded only when a sky map is read
++    from heapq import heapify, heappop, heappush
++    from math import acos, cos, isfinite, pi, radians, sin, sqrt
++
++    import numpy as np
++    from astropy_healpix import healpix_to_lonlat, healpix_to_xyz
+ 
+-    from math import ceil, log2, radians
+-    from astropy_healpix import healpix_to_lonlat
++    if not isfinite(radius_arcsec) or radius_arcsec <= 0:
++        raise ValueError("cone radius must be finite and positive")
+ 
+-    order = max(0, ceil(log2(2 / radians(radius_arcsec / 3600))))
+-    if order > 29:
+-        raise ValueError("cone radius is below the supported HEALPix resolution")
+-    shift = 2 * (29 - order)
++    nside = 128
++    shift = 2 * (29 - 7)
+     start, ends, levels, _, _ = read_skymap(encoded)
+     selected = levels <= level
+     spans = []
+@@ -95,9 +96,56 @@ def cone_cover(encoded: str, level: float, radius_arcsec: float, cap: int):
+             spans[-1] = (spans[-1][0], max(right, spans[-1][1]))
+         else:
+             spans.append((left, right))
+-    count = sum(end - begin for begin, end in spans)
+-    if count > cap or not count:
+-        return count, ()
+-    cells = np.concatenate([np.arange(begin, end, dtype=np.int64) for begin, end in spans])
+-    ra, dec = healpix_to_lonlat(cells, 2**order, order="nested")
+-    return count, tuple(zip(ra.degree.tolist(), dec.degree.tolist()))
++    if not spans:
++        return 0, ()
++
++    # The furthest HEALPix corner lies at the polar/equatorial transition.
++    # z values are the sine of the centre and corner latitudes.
++    z_centre = 2 / 3
++    z_corner = 1 - (1 - 1 / nside) ** 2 / 3
++    cell_radius = acos(z_centre * z_corner + cos(pi / (4 * nside))
++                       * sqrt((1 - z_centre**2) * (1 - z_corner**2)))
++    margin = radians(radius_arcsec / 3600) - cell_radius
++    if margin < 0:
++        return None, ()
++
++    cells = np.concatenate([np.arange(begin, end) for begin, end in spans])
++    lon, lat = healpix_to_lonlat(cells, nside, order="nested")
++    ra, dec = lon.degree, lat.degree
++    if margin >= pi:
++        return 1, ((float(ra[0]), float(dec[0])),) if cap >= 1 else ()
++    xyz = np.column_stack(healpix_to_xyz(cells, nside, order="nested"))
++    # Two centres within the usable angular radius differ along every
++    # Cartesian axis by at most its chord length. Search the widest axis
++    # first, then test exact chord distance to build each neighbour list.
++    chord = 2 * sin(margin / 2)
++    axis = xyz[:, np.argmax(np.ptp(xyz, axis=0))]
++    order = np.argsort(axis).astype(np.int32)
++    sorted_axis = axis[order]
++    lower = np.searchsorted(sorted_axis, axis - chord)
++    upper = np.searchsorted(sorted_axis, axis + chord, side="right")
++    neighbours = []
++    for vector, first, last in zip(xyz, lower, upper):
++        candidates = order[first:last]
++        offsets = xyz[candidates] - vector
++        squared = np.einsum("ij,ij->i", offsets, offsets)
++        neighbours.append(candidates[squared <= chord**2])
++
++    # Marginal coverage only decreases. Stale heap entries are upper bounds,
++    # and local indices preserve the order of the NESTED cell IDs.
++    queue = [(-len(candidates), index) for index, candidates in enumerate(neighbours)]
++    heapify(queue)
++    uncovered = np.ones(len(cells), dtype=bool)
++    remaining = len(cells)
++    centres = []
++    while remaining:
++        previous, index = heappop(queue)
++        candidates = neighbours[index]
++        active = candidates[uncovered[candidates]]
++        if len(active) != -previous:
++            heappush(queue, (-len(active), index))
++            continue
++        uncovered[active] = False
++        remaining -= len(active)
++        centres.append((float(ra[index]), float(dec[index])))
++    return len(centres), tuple(centres) if len(centres) <= cap else ()
+diff --git a/alertissimo/orchestration/matching/skymap.py b/alertissimo/orchestration/matching/skymap.py
+index a544f1c..b9219a5 100644
+--- a/alertissimo/orchestration/matching/skymap.py
++++ b/alertissimo/orchestration/matching/skymap.py
+@@ -174,7 +174,8 @@ def sky_probe_inputs(probe, portfolios, endpoint_plans, registry, policy, budget
+                     remaining = budget["limit"] - budget["calls"] if budget else policy.skymap_max_cones
+                     count, centres = cone_cover(product.get("payload"), probe.region.level, radius,
+                                                 min(policy.skymap_max_cones, remaining))
+-                    warnings.append(f"{broker}/{origin} sky-map cone cover for {identity[1]}: {count} cones")
++                    cover = f"{count} cones" if count is not None else "radius below the order-7 cell bound"
++                    warnings.append(f"{broker}/{origin} sky-map cone cover for {identity[1]}: {cover}")
+                     if centres:
+                         for ra, dec in centres:
+                             search = cone_population(sources=[route], ra=ra, dec=dec, radius=radius)
+diff --git a/alertissimo/orchestration/normalization/selection.py b/alertissimo/orchestration/normalization/selection.py
+index fd5f554..b0eac9b 100644
+--- a/alertissimo/orchestration/normalization/selection.py
++++ b/alertissimo/orchestration/normalization/selection.py
+@@ -8,7 +8,7 @@ import math
+ from collections.abc import Mapping
+ from dataclasses import replace
+ 
+-from alertissimo.orchestration.ir.steps import RetrievePopulationStep, RetrievePopulationStep, Step
++from alertissimo.orchestration.ir.steps import RetrievePopulationStep, Step
+ from alertissimo.orchestration.ir.models import WorkflowIR
+ from alertissimo.orchestration.runtime.models import StepRun
+ 
+@@ -413,8 +413,8 @@ def validate_time_selection_payloads(step_run: StepRun, result, *, graph=None) -
+                 raise TimeSelectionError(f"missing or malformed temporal evidence payload {proof.payload!r}: {error}") from error
+ 
+ 
+-def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
+-    """Read only mapped, source-aligned ordinary detections (or native summaries)."""
++def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field, *, target_kind=None):
++    """Read mapped, source-aligned detections, event epochs, or native summaries."""
+     values, invalid = [], False
+     for record in portfolio.records:
+         if record.semantic_type != f"{noun}@{plan.origin}:{plan.broker}":
+@@ -427,12 +427,11 @@ def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
+             continue
+         if source.internal_execution_id.value not in evidence_ids or source.payload_key != proof.payload:
+             continue
+-        if noun == "measurement":
+-            is_event = record.get("gravitational_wave.superevent_id") == record.get("identity.object_id")
++        if noun == "measurement" and target_kind != "event":
+             ordinary = [value for key, value in record.fields.items()
+                         if key.startswith("photometry.") and key.endswith((".mag", ".flux"))
+                         and "limit" not in key.split(".") and value is not None]
+-            if not (is_event and record.get("identity.object_id")) and not any(
++            if not any(
+                 type(value) in (int, float) and math.isfinite(value) for value in ordinary
+             ):
+                 # Mixed history arrays retain upper limits as records.
+@@ -444,13 +443,12 @@ def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
+                     type(value) in (int, float) and math.isfinite(value) for value in limits
+                 )
+                 continue
+-            if proof.detection_identity is not None:
+-                identifier = record.get(proof.detection_identity.removeprefix("measurement."))
+-                if type(identifier) not in (str, int) or str(identifier) == "":
+-                    # Photometry alone cannot establish this survey's
+-                    # witness in a broker's potentially mixed history.
+-                    invalid = True
+-                    continue
++        if noun == "measurement" and proof.detection_identity is not None:
++            identifier = record.get(proof.detection_identity.removeprefix("measurement."))
++            if type(identifier) not in (str, int) or str(identifier) == "":
++                # A measurement without a required identity cannot prove membership.
++                invalid = True
++                continue
+         value = record.get(field)
+         if type(value) not in (int, float) or not math.isfinite(value):
+             invalid = True
+@@ -549,7 +547,8 @@ def apply_time_selection(step: Step, step_run: StepRun, view: StepPortfolioResul
+                 continue
+             noun = "measurement" if context["mode"] == "detection" or proof.reduction else "summary"
+             field = "time.mjd" if noun == "measurement" else f"time.{context['mode']}_mjd"
+-            values, invalid = _temporal_values(portfolio, plan, proof, evidence_ids, noun, field)
++            values, invalid = _temporal_values(portfolio, plan, proof, evidence_ids, noun, field,
++                                               target_kind=step.entity)
+             if context["mode"] == "detection":
+                 if any(start <= value <= end for value in values):
+                     outcomes.append(True)
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index 5f38e42..1343f99 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -235,6 +235,9 @@ def _search_recipe_evidence(
+     raw = list(legacy)
+     discovery = "cone" if is_cone(step) else "SQL" if is_sql_search(step) else "semantic search"
+     for recipe in declared:
++        if (recipe.target_kind or "object") != (step.entity or "object"):
++            reasons.append("recipe target kind does not match the population")
++            continue
+         matching_calls = tuple(
+             call for call in recipe.calls if call.required and any(
+                 semantic_record_noun_matches(output.semantic_record_type, step.semantic_type)
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index bc233e3..78fd15d 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -492,10 +492,11 @@ map. A named match can use the latest map, a file-version pin, or an as-of pin.
+ Alertissimo evaluates credible levels locally on the retained bytes. Event-relative
+ discovery uses declared broker sky-map or cone routes when feasible and otherwise
+ a time-bounded recipe. Nested GraceDB HTTP calls consume the workflow evidence
+-budget. Batch event monitoring reuses the polling runner. The 50-cone cap
+-rejects full covers of the captured S250206dm 90% region at both surveyed
+-limits (231 cones at 5° and 41,696 cones at 1,000 arcsec). Those routes retain
+-their time-bounded fallback.</p>
++budget. Batch event monitoring reuses the polling runner. At a 5° radius,
++the greedy order-7 cover of S250206dm's 90% region takes 23 cones for the
++offline map, 38 for Bilby,1, and 57–90 for the earlier maps. The 50-cone cap
++admits the two later covers. The earlier maps and the 1,000-arcsec radius,
++which is below the order-7 cell bound, use the time-bounded fallback.</p>
+ <p>Nested aggregates and arithmetic functions remain outside the beta DSL. Quantifiers
+ may nest with distinct ontology parameters; sibling aggregates and existing
+ field-versus-field comparisons remain admitted. Nested aggregate representation
+diff --git a/tests/test_gcn_lvk_events.py b/tests/test_gcn_lvk_events.py
+index 7bca96c..4ac57ef 100644
+--- a/tests/test_gcn_lvk_events.py
++++ b/tests/test_gcn_lvk_events.py
+@@ -283,13 +283,30 @@ def test_inclusive_mass_tie_break_and_capped_cone_cover():
+     ra, dec = healpix_to_lonlat([5, 6], nside=1, order="nested")
+     assert credible_level(encoded, ra.degree[0], dec.degree[0]) == pytest.approx(.5)
+     assert credible_level(encoded, ra.degree[1], dec.degree[1]) == pytest.approx(7 / 12)
+-    real_map = captured_notice(EVENT, "S250206dm-update.json_v3")["event"]["skymap"]
+-    assert cone_cover(real_map, .90, 18000, 50) == (231, ())
+-    assert cone_cover(real_map, .90, 1000, 50) == (41696, ())
+     count, centres = cone_cover(encoded, .09, 18000, 1024)
+     assert count == len(centres) != 0
+ 
+ 
++@pytest.mark.parametrize(("notice", "count"), [
++    ("S250206dm-preliminary.json_v0", 90),
++    ("S250206dm-preliminary.json_v1", 57),
++    ("S250206dm-initial.json_v0", 57),
++    ("S250206dm-update.json_v0", 65),
++    ("S250206dm-update.json_v1", 65),
++    ("S250206dm-update.json_v2", 38),
++    ("S250206dm-update.json_v3", 23),
++])
++def test_greedy_cone_counts_on_captured_maps(notice, count):
++    from alertissimo.data_layer.transforms.skymap import cone_cover
++
++    encoded = captured_notice(EVENT, notice)["event"]["skymap"]
++    measured, centres = cone_cover(encoded, .90, 18000, 50)
++    assert measured == count
++    assert len(centres) == (count if count <= 50 else 0)
++    assert cone_cover(encoded, .90, 1000, 50) == (None, ())
++
++
++
+ def test_event_json_exports_metadata_without_inline_map(gracedb_replay):
+     from alertissimo.data_layer.runtime.serialization import render_export
+ 
+diff --git a/tests/test_orchestration_time_membership.py b/tests/test_orchestration_time_membership.py
+index d16292e..70fa8f9 100644
+--- a/tests/test_orchestration_time_membership.py
++++ b/tests/test_orchestration_time_membership.py
+@@ -293,6 +293,25 @@ def test_another_execution_or_broker_cannot_supply_the_witness(tmp_path, broker)
+     assert not selected.portfolios
+ 
+ 
++def test_superevent_field_does_not_make_an_optical_measurement_a_time_witness(tmp_path):
++    result, _, _, _, _ = run(tmp_path, executor=FixtureExecutor(rows=ROWS[:1]))
++    view = result.result.steps[0]
++    original, = view.portfolios
++    records = tuple(
++        replace(record, fields={
++            "time.mjd": record.get("time.mjd"),
++            "identity.object_id": IDS[0],
++            "identity.source_id": record.get("identity.source_id"),
++            "gravitational_wave.superevent_id": IDS[0],
++        }) if record.semantic_type == "measurement@ztf:alerce" else record
++        for record in original.records
++    )
++    candidate = replace(original, records=records)
++    with pytest.raises(TimeSelectionError, match="insufficient temporal evidence"):
++        apply_time_selection(result.workflow.steps[0], result.run.steps[0],
++                             replace(view, materialized_portfolios=(candidate,)))
++
++
+ def test_mapping_possibility_cannot_replace_a_requested_projection(tmp_path):
+     root, dest = contract(tmp_path, mode="first")
+     def endpoints(doc):
+diff --git a/tests/test_recipe_registry.py b/tests/test_recipe_registry.py
+index a58a57e..2c66025 100644
+--- a/tests/test_recipe_registry.py
++++ b/tests/test_recipe_registry.py
+@@ -382,3 +382,25 @@ def test_qualified_constants_cannot_override_a_conflicting_recipe_rank(tmp_path)
+                               graph=build_capability_graph(root), continue_from=None)
+     assert not validation.is_runnable
+     assert "conflicting planned parameter" in str(validation.lowering_error)
++
++
++def test_temporal_event_evidence_depends_on_the_search_target_kind(tmp_path):
++    root, destination = provider(tmp_path, "gcn", "lvk")
++    declarations = yaml.safe_load((PROVIDERS_ROOT / "gcn/lvk/capabilities.yaml").read_text())
++    temporal, = [recipe for recipe in declarations["recipes"]["semantic_search"]
++                 if "time_selection" in recipe]
++    temporal.pop("target_kind")
++    write_recipes(destination, declarations["recipes"])
++    with pytest.raises(CapabilityGraphError, match="detection evidence must map ordinary photometry"):
++        build_capability_graph(root)
++
++    temporal["target_kind"] = "event"
++    write_recipes(destination, declarations["recipes"])
++    path = destination / "mappings.yaml"
++    mappings = yaml.safe_load(path.read_text())
++    del mappings["mappings"]["measurement@lvk:gcn.gravitational_wave.superevent_id"]
++    path.write_text(yaml.safe_dump(mappings, sort_keys=False))
++    graph = build_capability_graph(root)
++    declared, = [recipe for recipe in graph.query_recipes(op="semantic_search")
++                 if recipe.time_selection is not None]
++    assert declared.target_kind == "event"
