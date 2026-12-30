@@ -73,7 +73,7 @@
         {"label": "SN IIn-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
         {"label": "SN IIP", "codes": [2224], "scope": "candidate", "status": "candidate"},
         {"label": "TDE", "codes": [2243], "scope": "candidate", "status": "candidate"},
-        {"label": "Varstar", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"}
+        {"label": "Varstar", "codes": [2231, 2233, 2234, 2320, 2331], "scope": "candidate", "status": "candidate"}
       ],
       "sentinels": ["", "Unknown", "nan"]
     },

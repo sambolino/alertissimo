@@ -170,7 +170,7 @@ You can write a class as its code (`2224`) or an alias (`"snii"`, `"ii"`). Some 
 |---|---|
 | `"supernova"` | 2220 SN-like, 2242 SLSN, 2246 PISN |
 | `"cataclysmic_variable"` | 2231 Fast/Other, 2234 Dwarf Novae |
-| `"variable_star"` | 2233 M-dwarf Flare, 2234 Dwarf Novae, 2320 Periodic, 2331 Non-Periodic/Other |
+| `"variable_star"` | 2231 Fast/Other, 2233 M-dwarf Flare, 2234 Dwarf Novae, 2320 Periodic, 2331 Non-Periodic/Other |
 <!-- /generated:taxonomy-unions -->
 
 `"supernova"` includes superluminous and pair-instability supernovae, which ELAsTiCC files under long transients.
@@ -418,7 +418,7 @@ filter count(classification@headline where best.status = "available") >= 3
 This keeps SN 2026gzf, AT 2026pab and AT 2026ekf (ALeRCE, Fink and Lasair). For SN 2023ixf and 3C 273 the result is **unknown**: a count can show that *at least* so many records satisfy a condition, but it can't show that fewer do unless the material is known to be complete. Over the Rubin set, the same program keeps all four objects. Here the `with` clause is needed: `@headline` names no broker, so it says which brokers' headlines to fetch. The `@headline` qualifier matters: without it, `count(classification …)` counts every classification record, and Fink alone delivers one per alert per module, so counts of records are not counts of brokers.
 
 > **For astronomers**
-> A bare broker in `confirm` is its headline voice for unqualified taxon conditions; `producer:broker` is an explicit classifier voice (DSL version 7), which must have reviewed candidate rows on at least one candidate survey and abstains (unknown, never support) on a survey where it doesn't run. Support needs an `available` status and the condition on one native assertion. Catalogue-only assessments, unreviewed labels, missing evidence and unresolved conditional input scope can't support. Each voice counts at most once, whatever the number of rows, versions or executions. After multi-broker discovery, omitting `via` uses the discovery brokers. The policy is [Explicit classifier voices in confirmation](../classification_headline_policy.md#explicit-classifier-voices-in-confirmation-version-7).
+> A bare broker in `confirm` is its headline voice for unqualified taxon conditions; `producer:broker` is an explicit classifier voice (DSL version 7), which must have reviewed candidate rows on at least one candidate survey and abstains (unknown, never support) on a survey where it doesn't run. Support needs an `available` status and the condition on one native assertion. Catalogue-only assessments, unreviewed labels, missing evidence and unresolved conditional input scope can't support. Each voice counts at most once, whatever the number of rows, versions or executions. After multi-broker discovery, omitting `via` uses the discovery brokers. The policy is [Explicit classifier voices in confirmation](../classification_headline_policy.md#8-classifier-voices-in-confirmation).
 
 ## 7. Using several brokers
 
@@ -573,9 +573,9 @@ When a broker gives no usable answer, the record says why: `missing`, `sentinel`
 
 ANTARES's DeSoto interface is mapped, but no capture has shown an output, and its labels have no established definition. Superphot+ counts only with proof of which survey's data it classified, and the current captures lack that proof.
 
-### Open decisions
+### Settled decisions
 
-These are recorded in [the policy](../classification_headline_policy.md#open-decisions-not-implemented): whether ALeRCE/ZTF should prefer its forced-photometry classifier (which has a tidal-disruption class), Fink's "Tracklet" semantics, the membership of the `variable_star` union, and whether `confirm` should restrict support by basis (model, context or report).
+Four questions that were open are now settled and recorded in [the policy](../classification_headline_policy.md#9-settled-decisions). ALeRCE/ZTF keeps its headline before the freeze, and its forced-photometry classifier, which has a tidal-disruption class, is asked for by name. Fink's "Tracklet" means an artificial satellite or space debris. The `variable_star` union includes classical novae. A confirmation is restricted to one basis (model, context or report) by writing the basis into its condition.
 
 ### Scores that use zero for "not scored"
 
@@ -592,4 +592,4 @@ Fink uses `Fail` for a failed SIMBAD lookup and ZTF can append an HTTP status. A
 A scheduled check compares every pair's live classifier outputs with its inventory and reports new labels, new producers, new versions and labels that disappeared, so that new vocabulary gets reviewed. It reports in a rolling issue and may open a draft pull request for safe additions; nothing is merged without a maintainer's review.
 
 > **For astronomers**
-> Fink-science 7.4.0 selection cuts (`apply_selection_cuts_ztf` and friends): SuperNNova needs at least 2 valid magnitudes and at most 90 days of history; the random forest at least 4 and `ndethist` ≤ 20; kilonova `ndethist` ≤ 20 and under 20 days; microlensing `ndethist` < 100 and at least 20 points. Fink delivers 0.0 for unscored alerts, and Alertissimo treats it as unknown. The audit is described in [Drift checks, weekly audit and review](../classification_headline_policy.md#drift-checks-weekly-audit-and-review).
+> Fink-science 7.4.0 selection cuts (`apply_selection_cuts_ztf` and friends): SuperNNova needs at least 2 valid magnitudes and at most 90 days of history; the random forest at least 4 and `ndethist` ≤ 20; kilonova `ndethist` ≤ 20 and under 20 days; microlensing `ndethist` < 100 and at least 20 points. Fink delivers 0.0 for unscored alerts, and Alertissimo treats it as unknown. The audit is described in [Drift checks, weekly audit and review](../classification_headline_policy.md#10-drift-checks-weekly-audit-and-review).

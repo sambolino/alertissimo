@@ -214,7 +214,7 @@ def test_observed_ztf_sherlock_position_preserves_scientific_roles():
     assert twomass["identity.object_id"] == "08193126-0601149"
     assert twomass["classification.assessment.catalogue.class"] == "star"
     assert twomass["transient.classification.best.class"] == "VS"
-    assert twomass["transient.classification.best.taxon"] == (2233, 2234, 2320, 2331)
+    assert twomass["transient.classification.best.taxon"] == (2231, 2233, 2234, 2320, 2331)  # D12
     assert twomass["transient.classification.best.method"] == "association"
     assert twomass["search_radius"] == 2.5
     assert records["crossmatch@panstarrs_dr1:lasair"]["search_radius"] == 35.0

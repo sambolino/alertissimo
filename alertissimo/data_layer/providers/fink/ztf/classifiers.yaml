@@ -72,7 +72,7 @@
         {"label": "SN IIn-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
         {"label": "SN IIP", "codes": [2224], "scope": "candidate", "status": "candidate"},
         {"label": "TDE", "codes": [2243], "scope": "candidate", "status": "candidate"},
-        {"label": "Varstar", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"}
+        {"label": "Varstar", "codes": [2231, 2233, 2234, 2320, 2331], "scope": "candidate", "status": "candidate"}
       ],
       "sentinels": ["", "Unknown", "nan"]
     },
@@ -451,7 +451,7 @@
         {"label": "SN candidate", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
         {"label": "Solar System candidate", "codes": [9200], "scope": "candidate", "status": "candidate"},
         {"label": "Solar System MPC", "codes": [9200], "scope": "candidate", "status": "candidate"},
-        {"label": "Tracklet", "codes": [9000], "scope": "candidate", "status": "candidate"},
+        {"label": "Tracklet", "codes": [9300], "scope": "candidate", "status": "candidate"},
         {"label": "**", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
         {"label": "**_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
         {"label": "Ae*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
@@ -1001,6 +1001,6 @@
       "sentinels": []
     }
   ],
-  "note": "Vocabulary snapshot supplied 2026-11-10: 315 SIMBAD, 43 TNS, 11 Fink labels. Unknown is an additional observed sentinel. Catalogue labels remain recognized context without a candidate taxon proposition. Latest observation-linked headline within the supplied material; never payload order and never a claim of complete/current archive coverage. Version-independent published output-label contract; no model-score interpretation. Bare catalogue labels are retained alongside prefixed labels. SIMBAD/TNS duplicates AGN, Galaxy, Nova, QSO and SN are merged into one bare row each. Tracklet maps to Moving (9000); satellite glint versus fast-moving object semantics are unverified, so narrower queries remain unresolved.",
+  "note": "Vocabulary snapshot supplied 2026-11-10: 315 SIMBAD, 43 TNS, 11 Fink labels. Unknown is an additional observed sentinel. Catalogue labels remain recognized context without a candidate taxon proposition. Latest observation-linked headline within the supplied material; never payload order and never a claim of complete/current archive coverage. Version-independent published output-label contract; no model-score interpretation. Bare catalogue labels are retained alongside prefixed labels. SIMBAD/TNS duplicates AGN, Galaxy, Nova, QSO and SN are merged into one bare row each. Tracklet maps to artificial satellite (9300), decision D11: Fink's tracklet filter describes alerts belonging to a tracklet, likely space debris or satellite glint (fink-filters; Karpov & Peloton 2022).",
   "audit": {"listing": "/api/v1/classes", "probes": ["ZTF21abfmbix"]}
 }

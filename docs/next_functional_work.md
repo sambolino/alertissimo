@@ -34,7 +34,7 @@ Open scientific choices remain listed in the headline policy.
 Reported TNS types are explicit native evidence/voices for Fink and Lasair on
 both surveys; `reported` never supplies a headline or a default confirmation vote.
 Fink/ZTF `(TNS) ...` composite labels remain catalogue associations. See the
-[TNS contract](classification_headline_policy.md#reported-tns-classifications-phase-2-item-9).
+[TNS contract](classification_headline_policy.md#7-reported-tns-classifications).
 No cross-method probability ordering or new probability threshold is introduced. Catalogue labels without a reviewed candidate proposition
 remain recognized context.
 
@@ -145,7 +145,7 @@ inside confirm, raw SQL/Elasticsearch escape hatches and the withdrawn
 ### Headline-taxon route audits
 
 These are native population-search audits, distinct from local interpretation,
-bounded evidence retrieval and raw class searches. The [policy guide](classification_headline_policy.md#audited-headline-taxon-discovery-4a-chunk-3)
+bounded evidence retrieval and raw class searches. The [policy guide](classification_headline_policy.md#6-searching-by-class)
 owns the evidence and exact realization rules.
 
 | Pair | Native headline-taxon discovery | Audit boundary/follow-up |
@@ -163,7 +163,7 @@ Phase-2 item 7 also admits positive named-model taxon discovery on ALeRCE/ZTF:
 LC/stamp individually and `lc_classifier_bhrf_forced_phot`, using only the named
 model's reviewed candidate labels and retaining whole-condition verification.
 BHRF sends its case-sensitive native name and `ranking=1` through an existing
-qualified binding. The [policy guide](classification_headline_policy.md#named-model-taxon-discovery-alerceztf-phase-2-item-7)
+qualified binding. The [policy guide](classification_headline_policy.md#6-searching-by-class)
 records the 2026-12-02 evidence and the remaining seven pair outcomes: no
 additional pair meets this item's reviewed rank-one, non-conditional model
 search contract. Their bounded/native interpretation, raw class requests and
@@ -218,7 +218,7 @@ All eight `classifiers.yaml` inventories, reviewed meanings, native-record taxon
 (version 6), producer voices (version 7), weekly audit and classifier docs are
 implemented (#378–#381, #385–#386, #388). Native assertions, per-classifier kinds,
 headline precedence and scoped interpretation digests stay distinct. The [review
-procedure](classification_headline_policy.md#drift-checks-weekly-audit-and-review)
+procedure](classification_headline_policy.md#10-drift-checks-weekly-audit-and-review)
 owns subsequent scientific decisions.
 
 Unresolved classifiers remain in the audit issue on every run until a reviewed

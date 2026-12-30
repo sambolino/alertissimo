@@ -420,7 +420,7 @@ placement rules below without changing these scientific decisions.
     containing both confirm and latest fails with "this workflow's meaning changed
     in version 5; recompile from its DSL text". Other compatible older workflows
     keep their version and behavior; native-interpretation/digest guards are in the
-    [classifier policy](classification_headline_policy.md#native-record-taxon-c3-dsl-version-6).
+    [classifier policy](classification_headline_policy.md#3-from-a-label-to-a-class).
     Version 33 retires the old ANTARES photometry leaves. Recompile affected
     workflows from their DSL text using the
     [ANTARES feature names](provider_field_coverage.md#antares-locus-statistics-version-33-8-december-2026).
