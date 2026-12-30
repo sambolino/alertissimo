@@ -562,7 +562,7 @@ class RegistryEndpointExecutor:
             broker=spec.broker,
             origin=spec.origin,
             endpoint=spec.endpoint,
-            params=dict(validated),
+            params={**validated, **transport_result.receipt_params},
             status="success",
             started_at=started.isoformat(),
             finished_at=finished.isoformat(),
@@ -587,7 +587,8 @@ class RegistryEndpointExecutor:
             response_content_type=transport_result.content_type,
             raw_size_bytes=transport_result.raw_size_bytes,
         )
-        return ExecutionResult(payload=transport_result.payload, execution_provenance=provenance)
+        return ExecutionResult(payload=transport_result.payload, execution_provenance=provenance,
+                               warnings=transport_result.warnings)
 
 
 EndpointExecutor = RegistryEndpointExecutor

@@ -235,7 +235,7 @@ def test_evidence_index_cannot_skip_a_condition_and_only_gets_accept_it():
 def test_evidence_version_and_unset_serialization(monkeypatch):
     from alertissimo.orchestration.ir import models
     workflow = evidence_workflow()
-    assert workflow.dsl_version == 49
+    assert workflow.dsl_version == 50
     assert "evidence_for" not in RetrieveMeasurementStep().model_dump()
     raw = v45_snapshot(workflow, 3)
     with pytest.raises(ValidationError, match="initial evidence requires dsl_version 4"):

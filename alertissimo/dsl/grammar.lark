@@ -22,7 +22,7 @@ start: script
 // clause without one.
 script: _NL* candidate_line (_NL script_item)* _NL*
 ?script_item: candidate_line | clause
-candidate_line: candidate_statement set_name? where_clause?
+candidate_line: candidate_statement set_name? (where_clause | within_clause where_clause?)?
 set_name: "as"i SET_NAME
 
 // A continuation is parsed independently from a complete script. It contains only
@@ -48,6 +48,12 @@ fragment: _NL* continuation_clause (_NL continuation_clause)* _NL*
                     | objects_lookup_statement
                     | alert_lookup_statement
                     | alerts_lookup_statement
+                    | event_lookup_statement
+                    | events_lookup_statement
+                    | event_search_statement
+event_lookup_statement: "event"i lookup_id_list "from"i origin_list candidate_via?
+events_lookup_statement: "events"i lookup_id_list "from"i origin_list candidate_via?
+event_search_statement: "events"i "from"i origin_list candidate_via?
 search_statement: "objects"i "from"i origin_list candidate_via?
 provider_search_statement: provider_source "from"i origin_list candidate_via?
 provider_source: PROVIDER_KIND via_clause? (ESCAPED_STRING | SINGLE_QUOTED_STRING)
@@ -106,9 +112,10 @@ scoped_where: "where"i predicate_text
 
 // Outside quoted strings, a predicate can span lines inside an open parenthesis.
 // Within a quoted token, newlines, parentheses and # are part of the text.
-predicate_text: (PREDICATE_CHUNK | predicate_group)+
-initial_predicate_text: (PREDICATE_CHUNK | predicate_group)+
+predicate_text: (PREDICATE_CHUNK | predicate_group | PREDICATE_JOIN)+
+initial_predicate_text: (PREDICATE_CHUNK | predicate_group | PREDICATE_JOIN)+
 predicate_group: "(" (PREDICATE_CHUNK | predicate_group | _NL)* ")"
+PREDICATE_JOIN.4: /\r?\n[ \t]*(?i:and|or)(?=[ \t(])/
 PREDICATE_CHUNK: /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^#()'"\r\n])+/
 
 requirement: PRODUCT from_clause? requirement_via?
@@ -138,7 +145,7 @@ order_clause: "order"i "by"i TEXT
 ranked_clause: "ranked"i "by"i TEXT
 
 monitor_clause: "monitor"i "live"i -> monitor_live
-              | "monitor"i "batch"i duration -> monitor_batch
+              | "monitor"i "batch"i "every"i? duration -> monitor_batch
 export_clause: "export"i "as"i NAME ("to"i ESCAPED_STRING)?
 notify_clause: "notify"i "email"i "to"i "me"i -> notify_me
              | "notify"i "email"i "to"i ESCAPED_STRING -> notify_address

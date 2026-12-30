@@ -13,7 +13,7 @@ from alertissimo.orchestration.ir.steps import filters_retrieved_population, is_
 from dataclasses import dataclass, replace
 
 from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor, EndpointPaginationError, ExecutionPolicyLimitError
-from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, load_execution_policy
+from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, charge_evidence_call, load_execution_policy, physical_evidence_budget
 from alertissimo.data_layer.execution.models import ExecutionResult
 from alertissimo.orchestration.binding.models import (
     BoundEndpointCall,
@@ -72,26 +72,24 @@ def execute_bound_call(
 
     plan = call.endpoint_plan
     if evidence_budget is not None:
-        if evidence_budget["calls"] >= evidence_budget["limit"]:
-            raise ExecutionPolicyLimitError(
-                "evidence calls would exceed execution-policy limit "
-                f"evidence_max_calls={evidence_budget['limit']}; narrow your search. "
-                f"Policy source: {evidence_budget['source']}"
-            )
-        # Failed attempts consume the budget too; a bound ID-list batch is one.
-        evidence_budget["calls"] += 1
-    return executor.execute(
-        broker=plan.broker,
-        origin=plan.origin,
-        endpoint=plan.endpoint,
-        params=call.params,
-    )
+        charge_evidence_call(evidence_budget)
+    token = physical_evidence_budget.set(evidence_budget)
+    try:
+        return executor.execute(
+            broker=plan.broker,
+            origin=plan.origin,
+            endpoint=plan.endpoint,
+            params=call.params,
+        )
+    finally:
+        physical_evidence_budget.reset(token)
 
 
 def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
     """Shared accounting hook for Gets, confirmation and discovery follow-ups."""
     return (plan.native_filter_text is not None or isinstance(step, (ConfirmStep, EnrichStep)) or getattr(step, "op", None) == "prune" and bool(step.native_query)
             or isinstance(step, MatchStep) and bool(retrieval_sources(step))
+            or isinstance(step, RetrievePopulationStep) and step.entity == "event"
             or plan.candidate_input_from_plan is not None)
 
 
@@ -349,6 +347,8 @@ def execute_workflow_run(
 
             if produced:
                 warnings.extend(message for message in call.endpoint_spec.output_warnings if message not in warnings)
+            for item in produced:
+                warnings.extend(message for message in item.warnings if message not in warnings)
             executions.extend(produced)
             execution_plan_indexes.extend([plan_index] * len(produced))
             if reference is None:

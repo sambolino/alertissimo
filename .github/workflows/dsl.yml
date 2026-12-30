@@ -78,12 +78,13 @@ jobs:
         run: >-
           python -m pip install --disable-pip-version-check
           pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
-          'setuptools>=69.5.1' wheel 'astropy>=6.1.4'
+          'setuptools>=69.5.1' wheel 'astropy>=6.1.4' 'astropy-healpix>=1.1,<2'
       - name: Run DSL and touched orchestration contracts
         if: steps.scope.outputs.run_backend == 'true'
         run: |
           PYTHONPATH=. pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
             tests/test_dsl_*.py \
+            tests/test_gcn_lvk_events.py \
             tests/test_api_continuation.py \
             tests/test_discovery_integration_acceptance.py \
             tests/test_discovery_time_bindings.py \

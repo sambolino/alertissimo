@@ -290,7 +290,8 @@ def _recipe_plans(
                         history=time_realization(recipe.latest_selection.history),
                         discovery_partition=recipe.latest_selection.discovery_partition,
                         evidence_partition=recipe.latest_selection.evidence_partition,
-                    ) if index == 0 and recipe.latest_selection is not None and getattr(step, "recency", None) is not None else None,
+                    ) if (index == 0 and recipe.latest_selection is not None and recipe.latest_selection.call_index > 0
+                          and getattr(step, "recency", None) is not None) else None,
                     "time_selection": time_realization(temporal) if index == 0 and temporal is not None else None}
         )
         for index, call in enumerate(recipe.calls)
@@ -1145,7 +1146,13 @@ def _plan_workflow_step(
         raise PlanningDeferredError("an unbounded population requires latest, monitor batch, or match")
     if isinstance(step, MatchStep):
         from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
+        from alertissimo.orchestration.matching.skymap import sky_probe, sky_probe_plans
+
         try:
+            if probe := sky_probe(step):
+                if len(workflow.match_probe_indices(len(earlier))) > 1:
+                    raise PlanningDeferredError("sky-map discovery needs a bounded event set")
+                return sky_probe_plans(step, probe, graph)
             if not step.pairwise or retrieval_sources(step):
                 _position_match_contract(step)
         except UnsupportedMatchError as error:
@@ -1241,6 +1248,9 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
                 # Ordered candidates can require separate batches. Unknown
                 # population cannot be advertised as one worst-case invocation.
                 calls = bound
+            if isinstance(step, RetrievePopulationStep) and step.entity == "event":
+                pins = any(plan.request_params.get(name) for name in ("map_versions", "map_times"))
+                calls = calls * 4 if is_lookup(step) and calls is not None and not pins else None
             if _is_evidence_plan(step, plan):
                 has_evidence = True
                 previous = report["evidence_calls_worst_case"]
@@ -1369,6 +1379,45 @@ def _topic_lookup_plan(step: Step) -> tuple[EndpointPlan, ...]:
     ),)
 
 
+def _attach_event_map_requests(workflow, steps, graph, previous_count):
+    """Send only map pins actually consumed by matches in this workflow."""
+    from alertissimo.orchestration.ir.operations import SkyMap
+    from alertissimo.orchestration.ir.predicates import SpatialRelation, predicate_children
+
+    def regions(predicate):
+        if isinstance(predicate, SpatialRelation) and isinstance(predicate.region, SkyMap):
+            yield predicate.region
+        for child in predicate_children(predicate):
+            yield from regions(child)
+
+    pins = {}
+    for step in workflow.steps:
+        if isinstance(step, MatchStep) and step.pairwise:
+            for region in regions(step.where):
+                pins.setdefault(region.of.set, []).append(region)
+    planned = []
+    for index, owner in enumerate(steps):
+        step = workflow.steps[index]
+        if index < previous_count or not isinstance(step, RetrievePopulationStep):
+            planned.append(owner)
+            continue
+        regions_for_set = pins.get(step.name, ())
+        versions = list(dict.fromkeys(region.version for region in regions_for_set if region.version))
+        times = list(dict.fromkeys(region.as_of.isoformat() for region in regions_for_set if region.as_of))
+        plans = []
+        for plan in owner.endpoint_plans:
+            endpoint = _capability_for_plan(graph, plan)
+            values = {
+                "map_versions": versions,
+                "map_times": times,
+                "latest_count": step.recency.count if step.recency and step.condition is None else None,
+            }
+            supplied = {key: value for key, value in values.items() if key in endpoint.params and value}
+            plans.append(plan.model_copy(update={"request_params": {**plan.request_params, **supplied}}) if supplied else plan)
+        planned.append(owner.model_copy(update={"endpoint_plans": tuple(plans)}))
+    return tuple(planned)
+
+
 def plan_workflow(
     workflow: WorkflowIR, graph: CapabilityGraph, *, policy: ExecutionPolicy | None = None,
     previous_run: WorkflowRun | None = None, topic_lookup: bool = False,
@@ -1450,6 +1499,7 @@ def plan_workflow(
                 plans[position] = plan.model_copy(update=updates)
             prefix.append(owner.model_copy(update={"endpoint_plans": tuple(plans)}))
         planned_steps = (*prefix, *planned_steps[previous_count:])
+    planned_steps = _attach_event_map_requests(workflow, planned_steps, graph, previous_count)
     expected_calls, plan_warnings = _estimate_calls(
         workflow, planned_steps, graph, policy or load_execution_policy(),
         previous_run=previous_run,

@@ -1,0 +1,70 @@
+broker: gcn
+origin: lvk
+baseurl: https://gracedb.ligo.org
+endpoints:
+  superevent:
+    citations: [gracedb]
+    path: /api/superevents/{id}/
+    transport:
+      kind: python_client
+      module: alertissimo.data_layer.execution.gracedb
+      client: GraceDB
+      method: superevent
+    description: Resolve a public LVK event and its versioned notice and sky-map evidence.
+    params:
+      superevent_id: {type: string, required: true, bind: target_id}
+      map_versions: {type: array, required: false}
+      map_times: {type: array, required: false}
+    output: {type: array, item: event}
+    operation_types: [object_lookup]
+  superevents:
+    citations: [gracedb]
+    path: /api/superevents/
+    transport:
+      kind: python_client
+      module: alertissimo.data_layer.execution.gracedb
+      client: GraceDB
+      method: superevents
+    description: Search public LVK superevents and follow their notice and sky-map evidence.
+    server_filters: [far_lt]
+    params:
+      latest_count: {type: integer, required: false}
+      far_lt: {type: number, required: false, role: filter}
+      map_versions: {type: array, required: false}
+      map_times: {type: array, required: false}
+      time_range:
+        type: array
+        required: false
+        bind: time_context
+        binding:
+          adapter: alertissimo.data_layer.transforms.temporal:time_bound
+          adapter_options: {bound: range, encoding: utc_iso}
+    output: {type: array, item: event}
+    operation_types: [object_search]
+  files:
+    citations: [gracedb]
+    path: /api/superevents/{id}/files/
+    description: List versioned files for a public LVK superevent.
+    transport:
+      kind: python_client
+      module: alertissimo.data_layer.execution.gracedb
+      client: GraceDB
+      method: files
+    params:
+      superevent_id: {type: string, required: true}
+    output: {type: object}
+    operation_types: []
+  file:
+    citations: [gracedb]
+    path: /api/superevents/{id}/files/{filename}
+    description: Read one public GraceDB notice, VOEvent, or versioned map.
+    transport:
+      kind: python_client
+      module: alertissimo.data_layer.execution.gracedb
+      client: GraceDB
+      method: file
+    params:
+      superevent_id: {type: string, required: true}
+      filename: {type: string, required: true}
+    output: {type: bytes}
+    operation_types: []

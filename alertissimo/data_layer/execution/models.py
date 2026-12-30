@@ -76,12 +76,15 @@ class TransportResult:
     content_type: str | None = None
     sanitized_headers: Mapping[str, str] | None = None
     raw_size_bytes: int | None = None
+    receipt_params: Mapping[str, Any] = field(default_factory=dict)
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class ExecutionResult:
     payload: Any
     execution_provenance: InternalExecutionProvenance
+    warnings: tuple[str, ...] = ()
 
     @property
     def internal_execution_id(self) -> InternalExecutionId:

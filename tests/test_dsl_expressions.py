@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
     assert result.workflow.steps[-1].condition.left.field_path == 'assessment.SNIa.probability'
     assert result.workflow.steps[-1].condition.left.qualified_record_type == 'classification@lc_classifier:alerce'
-    assert result.workflow.dsl_version == 49
+    assert result.workflow.dsl_version == 50
     from alertissimo.api import validate_dsl
     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
     validation = validate_dsl(lower, continue_from=result)
@@ -436,7 +436,7 @@ def test_unit_extrema_validate_and_serialize_the_authored_threshold(comparison, 
 
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 49
+    assert workflow.dsl_version == 50
     restored = WorkflowIR.model_validate_json(workflow.model_dump_json())
     condition = restored.steps[-1].condition.left.condition
     comparison = condition.operand if condition.kind == "not" else condition
@@ -476,6 +476,7 @@ def test_confirm_uses_its_own_authored_unit():
     ("not summary.position.ra / (1 - 1) > 2deg", None),
     ("summary.position.ra * 1e308 > 2deg", None),
     ("summary.time.last_mjd - summary.time.first_mjd <= 48h", True),
+    ("summary.time.last_mjd - 24h > summary.time.first_mjd", True),
 ])
 def test_arithmetic_evaluates_in_ontology_units(condition, expected):
     from dataclasses import replace
@@ -510,6 +511,8 @@ def test_missing_or_nonnumeric_arithmetic_operand_stays_unknown_under_not(fields
     ("summary.position.ra - 3deg > 1mag", "cannot combine arithmetic operands"),
     ("summary.time.last_mjd + summary.time.first_mjd > 2d", "MJD epochs"),
     ("summary.position.ra + 1e309deg > 1deg", "must be finite"),
+    ("summary.position.ra / 0 > 1deg", "division by zero"),
+    ("summary.position.ra / 0deg > 1", "division by zero"),
     ("summary.position.ra + 2rad > 1deg", "unsupported comparison unit"),
     ('summary.position.ra + "1" > 1deg', "requires finite numeric operands"),
     ("summary.position.ra + true > 1deg", "requires finite numeric operands"),

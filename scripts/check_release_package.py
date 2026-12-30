@@ -167,7 +167,7 @@ expected_sources = {
     for origin in ("lsst", "ztf")
 }
 recipe_sources = {(recipe.broker, recipe.origin) for recipe in graph.recipe_capabilities}
-if recipe_sources != expected_sources:
+if recipe_sources != expected_sources | {("gcn", "lvk")}:
     raise RuntimeError(f"unexpected packaged recipe providers: {sorted(recipe_sources)!r}")
 
 for broker, origin in sorted(expected_sources):
@@ -183,6 +183,10 @@ for broker, origin in sorted(expected_sources):
     plans = tuple(plan for step in run.steps for plan in step.endpoint_plans)
     if not plans or any(plan.parameter_sources is None for plan in plans):
         raise RuntimeError(f"installed-wheel cone did not produce recipe bindings for {broker}/{origin}")
+
+events = validate_dsl("event S250206dm from lvk via gcn", graph=graph, continue_from=None)
+if not events.is_runnable or events.plan.steps[0].endpoint_plans[0].endpoint != "superevent":
+    raise RuntimeError("installed-wheel LVK event lookup did not plan the GraceDB route")
 
 dsl = """objects from ztf via alerce
 inside (124.87996115142856, -6.0205001, 1arcsec)

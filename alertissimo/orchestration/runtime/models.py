@@ -156,6 +156,7 @@ class EndpointPlan(RuntimeModel):
     recency_time_scale: Literal["utc", "tai"] = "utc"
     request_params: dict[str, Any] = Field(default_factory=dict)
     native_filter_text: str | None = None
+    acquisition: Literal["sky_map", "sky_cone", "sky_spatial_cone", "sky_time", "sky_history"] | None = None
     # None retains legacy endpoint-role binding. A recipe supplies an authoritative
     # map from physical parameters to IR paths, named operands, or a runtime role.
     parameter_sources: dict[
@@ -172,6 +173,8 @@ class EndpointPlan(RuntimeModel):
         data = handler(self)
         if not self.discovery_evidence_from:
             data.pop("discovery_evidence_from", None)
+        if self.acquisition is None:
+            data.pop("acquisition", None)
         if self.native_filter_text is None:
             data.pop("native_filter_text", None)
         if self.recency_time_scale == "utc":
@@ -402,7 +405,9 @@ class WorkflowRun(RuntimeModel):
                 raise ValueError("external counterpart acquisition requires version 12; recompile from its DSL text")
             if isinstance(step, MatchStep) and retrieval_sources(step) and step_run.endpoint_plans:
                 from alertissimo.orchestration.matching.match import _position_match_contract
-                _position_match_contract(step)
+                from alertissimo.orchestration.matching.skymap import sky_probe
+                if sky_probe(step) is None:
+                    _position_match_contract(step)
                 if step_run.candidate_input_from is None or step_run.material_input_from is not None:
                     raise ValueError("external Match requires one candidate/material input on its StepRun")
                 for plan in step_run.endpoint_plans:

@@ -1618,6 +1618,12 @@ levels:
     description: "Version or label of the associated sky-localization product"
   [notice_type]:
     description: "Native notice or alert type, where reported"
+  [far]:
+    description: "False-alarm rate of a gravitational-wave alert"
+    unit: Hz
+  [significant]:
+    description: "Whether LVK issued the notice as significant"
+    type: boolean
   [{field}]:
     description: "Gravitational-wave-specific additional field"
 
@@ -1931,6 +1937,7 @@ levels:
 <summary>:
   level: L0
   description: "Object-level aggregate summaries. Cone discovery can add a summary@alertissimo:<broker> with the great-circle separation in arcseconds from that broker's summary position to the ICRS cone centre. Its derived_from edge identifies the position used. The separation describes geometry and can be interpreted with the originating position's uncertainty."
+  $ref: <gravitational_wave>
   $ref: <separation>
   $ref: <time>(L0)
   $ref: <identity>(L0)

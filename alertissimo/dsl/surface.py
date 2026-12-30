@@ -79,7 +79,7 @@ def _predicate_text(value: str, *, context: str) -> str:
 class CandidateSet(SurfaceModel):
     """Initial object population; these candidate origins remain fixed."""
 
-    kind: Literal["objects"] = "objects"
+    kind: Literal["objects", "events"] = "objects"
     origins: tuple[str, ...]
     broker: str | None = None
     brokers: tuple[str, ...] = ()
@@ -121,7 +121,7 @@ class LookupCandidateSet(CandidateSet):
     """Initial population named by explicit object or alert identifiers."""
 
     kind: Literal["lookup"] = "lookup"
-    target_kind: Literal["object", "alert"]
+    target_kind: Literal["object", "alert", "event"]
     ids: tuple[str, ...]
     singular: bool = False
 

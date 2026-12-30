@@ -144,7 +144,7 @@ def test_graph_builds_for_all_normalized_registries():
         (broker, origin)
         for broker in ("alerce", "antares", "fink", "lasair")
         for origin in ("lsst", "ztf")
-    }
+    } | {("gcn", "lvk")}
 
 
 def test_antares_cone_composite_binding_roles_are_visible_to_capabilities():

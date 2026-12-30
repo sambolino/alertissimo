@@ -278,7 +278,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
     assert [step.op for step in workflow.steps] == ["population", "get_classification", "confirm", "latest"]
-    assert workflow.dsl_version == 49
+    assert workflow.dsl_version == 50
     assert workflow.steps[0].recency.after == 2
     assert workflow.local_retrieval_condition(1) is not None and workflow.steps[2].condition is not None
     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]

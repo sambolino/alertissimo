@@ -134,7 +134,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
     assert validation.compilation.workflow.steps[1].required_components == ()
     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
     assert len(result.portfolios) == 1
-    assert result.workflow.dsl_version == 49
+    assert result.workflow.dsl_version == 50
     assert [s.op for s in result.workflow.steps] == ['population', 'get_lightcurve', 'lightcurve', 'prune']
     assert result.run.steps[2].state.value == 'succeeded'
     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
@@ -438,11 +438,11 @@ def test_version_12_run_loads_and_continues_unchanged_and_version_12_runtime_ref
         staged=staged, result=finalize_local_semantics(staged.normalized))
     calls = deepcopy(executor.calls)
     child = execute_dsl('filter count(lightcurve.points) >= 1', executor=executor, graph=graph, continue_from=previous)
-    assert child.workflow.dsl_version == 49 and executor.calls == calls
+    assert child.workflow.dsl_version == 50 and executor.calls == calls
     assert child.workflow.steps[:len(legacy.steps)] == legacy.steps
-    assert previous.workflow.dsl_version == 49
+    assert previous.workflow.dsl_version == 50
     addition = compile_surface_fragment(parse_surface_fragment(USING), legacy, graph=graph)
-    assert addition.workflow.dsl_version == 49 and addition.workflow.steps[:-1] == legacy.steps
+    assert addition.workflow.dsl_version == 50 and addition.workflow.steps[:-1] == legacy.steps
     current = execute_dsl(LOOKUP + GET + USING, executor=Executor(), graph=graph, continue_from=None)
     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 12)
     with pytest.raises(ValidationError, match='newer than supported version 12'):

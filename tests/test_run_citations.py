@@ -39,7 +39,8 @@ def test_citation_registry_covers_every_shipped_endpoint_and_producer():
             assert set(spec.citations) == subjects["services"] and spec.citations, (broker, origin, endpoint)
             used["services"].update(subjects["services"])
             catalogue_or_classifier.update(subjects["catalogues"], subjects["classifiers"])
-        assert {method["producer"] for method in load_policy(broker, origin)["classifiers"]} <= catalogue_or_classifier
+        if (path.parent / "classifiers.yaml").is_file():
+            assert {method["producer"] for method in load_policy(broker, origin)["classifiers"]} <= catalogue_or_classifier
         used["producers"].update(catalogue_or_classifier)
 
     used_references = set()

@@ -611,7 +611,7 @@ def _key(value):
 
 def validate_taxonomy(taxonomy: Mapping) -> None:
     """Reject ambiguous identifiers and malformed explicit ancestry on load."""
-    if not isinstance(taxonomy, Mapping) or set(taxonomy) != {
+    if not isinstance(taxonomy, Mapping) or set(taxonomy) - {"external_taxonomies"} != {
         "schema_version", "taxonomy_id", "nodes", "aliases",
     } or type(taxonomy["schema_version"]) is not int or taxonomy["schema_version"] != 1:
         raise HeadlinePolicyError("invalid taxonomy schema")
@@ -619,6 +619,17 @@ def validate_taxonomy(taxonomy: Mapping) -> None:
         raise HeadlinePolicyError("taxonomy requires an identifier")
     if not isinstance(taxonomy["nodes"], list) or not taxonomy["nodes"]:
         raise HeadlinePolicyError("taxonomy requires nodes")
+    external = taxonomy.get("external_taxonomies", {})
+    if not isinstance(external, Mapping):
+        raise HeadlinePolicyError("external_taxonomies must be a dictionary")
+    for name, namespace in external.items():
+        if not isinstance(name, str) or not name or not isinstance(namespace, Mapping) or set(namespace) != {"classes", "properties"}:
+            raise HeadlinePolicyError("external taxonomy requires named classes and properties")
+        for labels in namespace.values():
+            if (not isinstance(labels, list) or not labels
+                    or any(not isinstance(label, str) or not label for label in labels)
+                    or len(labels) != len(set(labels))):
+                raise HeadlinePolicyError("invalid external taxonomy labels")
     nodes = {}
     for node in taxonomy["nodes"]:
         if not isinstance(node, dict) or not {"code", "name", "parent", "origin"} <= node.keys() or set(node) - {

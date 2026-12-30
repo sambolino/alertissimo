@@ -700,14 +700,31 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
     proof = _mapping(raw, where)
     _keys(proof, {"call", "complete", "history"}, {"call", "complete"}, where)
     index = proof["call"]
-    if proof["complete"] is not True or type(index) is not int or not 0 < index < len(calls):
-        raise RecipeRegistryError(f"{where}: latest evidence requires complete finite discovery and a later call")
+    if proof["complete"] is not True or type(index) is not int or not 0 <= index < len(calls):
+        raise RecipeRegistryError(f"{where}: latest evidence requires a complete finite discovery or evidence call")
     root, evidence = calls[0], calls[index]
     if not root.required or not evidence.required:
         raise RecipeRegistryError(f"{where}: latest discovery and summary must be required")
     root_spec, spec = endpoint_defs[root.endpoint], endpoint_defs[evidence.endpoint]
     if any(p.get("role") in {"pagination", "result_limit"} for p in root_spec.get("params", {}).values()):
         raise RecipeRegistryError(f"{where}: material latest requires an uncapped finite discovery contract")
+    if index == 0:
+        if ("history" in proof or root_spec.get("output", {}).get("type") != "array"
+                or not (root_spec.get("transport") or {}).get("kind") == "python_client"):
+            raise RecipeRegistryError(f"{where}: same-call latest requires a complete client summary array")
+        def field(path):
+            fields = tuple(f for f in root.outputs
+                           if canonical_semantic_path(f.semantic_path) == path and f.payload_path == "[]"
+                           and f.semantic_record_type == f"summary@{f.origin}:{f.broker}")
+            if len(fields) != 1:
+                raise RecipeRegistryError(f"{where}: missing unique latest field {path}")
+            return fields[0]
+
+        identity = field("summary.identity.object_id")
+        recency = field("summary.time.last_mjd")
+        return LatestSelectionCapability(identity.broker, identity.origin, root.endpoint,
+                                         "summary.time.last_mjd", (), 0,
+                                         identity.raw_field, identity.raw_field, recency.raw_field)
     if "history" in proof:
         history = _mapping(proof["history"], f"{where}.history")
         _keys(history, {"payload", "time_scale", "detection_identity"},
@@ -835,7 +852,8 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
         or not any(canonical_semantic_path(item.semantic_path) == detection_identity for item in fields)
     ):
         raise RecipeRegistryError(f"{where}: detection_identity requires a mapped source identity in the detection evidence payload")
-    if noun == "measurement" and not any(
+    has_event_identity = any(item.relative_field_path == "gravitational_wave.superevent_id" for item in fields)
+    if noun == "measurement" and not has_event_identity and not any(
         canonical_semantic_path(item.semantic_path).startswith("measurement.photometry.")
         and item.relative_field_path.endswith((".mag", ".flux"))
         and "limit" not in item.relative_field_path.split(".") for item in fields

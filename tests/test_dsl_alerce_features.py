@@ -88,7 +88,7 @@ def test_feature_retrieval_uses_exact_version_and_replays_original_receipts(
         "fetch summary.color.g-r.feature via alerce",
         executor=executor, continue_from=None,
     )
-    assert result.workflow.dsl_version == 49
+    assert result.workflow.dsl_version == 50
     assert executor.calls == [
         (origin, "query_object", {"oid": oid}),
         (origin, "query_features", {"oid": oid, **({"version": "27.9.0"} if origin == "lsst" else {})}),
@@ -234,12 +234,12 @@ def test_v36_workflow_migrates_before_adding_a_summary_get():
     lookup = validate_dsl(f"object {ZTFOID} from ztf via alerce", continue_from=None)
     previous = WorkflowIR.model_validate(v45_snapshot(lookup.compilation.workflow, 36))
     filtered = compile_surface_fragment(parse_surface_fragment("filter summary.detection_count > 0"), previous)
-    assert filtered.workflow.dsl_version == 49
+    assert filtered.workflow.dsl_version == 50
     with_features = compile_surface_fragment(parse_surface_fragment("fetch summary.feature via alerce"), previous)
-    assert with_features.workflow.dsl_version == 49
+    assert with_features.workflow.dsl_version == 50
     assert with_features.workflow.steps[:-1] == previous.steps
     assert with_features.workflow.steps[-1].op == "get_summary"
-    assert previous.dsl_version == 49
+    assert previous.dsl_version == 50
 
 
 def test_rubin_feature_route_sends_the_real_rest_query_parameters(monkeypatch):

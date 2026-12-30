@@ -162,6 +162,7 @@ endpoints:
         required: true
         type: number
         bind: radius
+        max: 18000
         unit: arcsec
         description: Cone-search radius in arcseconds; maximum 18,000 arcsec / 5 degrees.
       n:

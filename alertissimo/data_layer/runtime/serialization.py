@@ -111,10 +111,25 @@ def portfolio_to_json(portfolio: Portfolio, *, indent: int = 2) -> str:
     return json.dumps(portfolio_to_dict(portfolio), indent=indent, ensure_ascii=False)
 
 
+def _omit_inline_skymaps(value):
+    if isinstance(value, dict):
+        semantic_type = value.get("semantic_type")
+        if isinstance(semantic_type, str) and semantic_type.startswith("data_product@"):
+            fields = value.get("fields", {})
+            if fields.get("type") == "skymap":
+                fields.pop("payload", None)
+        for item in value.values():
+            _omit_inline_skymaps(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _omit_inline_skymaps(item)
+    return value
+
+
 def _export_json(results, portfolios, batch):
     documents = []
     for result in results:
-        document = result.to_dict()
+        document = _omit_inline_skymaps(result.to_dict())
         receipts = (execution.execution_provenance for step in result.staged.execution.steps
                     for execution in step.executions)
         document["citations"] = json.loads(format_run_citations(receipts, format="json"))
@@ -132,7 +147,7 @@ def _export_json(results, portfolios, batch):
 
 
 def _export_jsonl(results, portfolios, batch):
-    return "".join(json.dumps(portfolio_to_dict(portfolio), ensure_ascii=False, allow_nan=False) + "\n"
+    return "".join(json.dumps(_omit_inline_skymaps(portfolio_to_dict(portfolio)), ensure_ascii=False, allow_nan=False) + "\n"
                    for portfolio in portfolios)
 
 

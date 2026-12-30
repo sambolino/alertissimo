@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from datetime import date, datetime, time, timedelta, timezone
 
-from alertissimo.orchestration.ir.operations import Bound, Cone, Instant, Quantity, Subject
+from alertissimo.orchestration.ir.operations import Bound, Cone, Instant, Quantity, SkyMap, Subject
 from alertissimo.orchestration.ir.predicates import (
     BooleanPredicate, SpatialRelation, TemporalRelation, and_predicates,
     ComparisonPredicate,
@@ -167,7 +167,13 @@ def _arithmetic_comparison(left, right, resolve_operand, collection, paths):
             left, left_unit = lower(node.operands[0])
             right, right_unit = lower(node.operands[1])
             operator = node.operator
+            if operator == "divide" and isinstance(right, PredicateLiteral) and right.value == 0:
+                raise ArithmeticOperandError("division by zero")
             if epoch in (left_unit, right_unit):
+                if operator == "minus" and left_unit == epoch and right_unit != epoch:
+                    if right_unit is None or not right_unit.is_equivalent(u.d):
+                        raise UnitLiteralError("an MJD epoch can only be shifted by a duration")
+                    return ArithmeticOperand(operator=operator, operands=(left, convert(right, right_unit, u.d))), epoch
                 if operator != "minus" or left_unit != right_unit:
                     raise UnitLiteralError("MJD epochs in arithmetic must be subtracted from one another")
                 return ArithmeticOperand(operator=operator, operands=(left, right), epoch_difference=True), u.d
@@ -248,7 +254,7 @@ def _lower_relation(node, bindings):
                 return Subject(grain="measurement")
             raise PredicateLoweringError(f"relation requires a named set or binding, got {name!r}")
         binding = bindings[name]
-        if not spatial and binding.grain != "measurement":
+        if not spatial and binding.grain not in {"measurement", "event"}:
             raise PredicateLoweringError(f"time relation requires time anchors; {name!r} has no measurement binding")
         expected = ("position",) if spatial else ("time", "mjd")
         if reference.path and reference.path != expected:
@@ -256,6 +262,21 @@ def _lower_relation(node, bindings):
         return Subject(set=name, grain=binding.grain, element=binding.element)
 
     distance = node.distance
+    if node.relation == "skymap":
+        left = subject(node.subject, spatial=True)
+        name = node.anchor.root.casefold()
+        binding = bindings.get(name)
+        if binding is None or binding.grain != "event" or node.anchor.path != ("skymap",):
+            raise PredicateLoweringError("a credible region requires an event set's .skymap")
+        if left.grain == "event":
+            raise PredicateLoweringError("a sky-map position must come from an object or measurement")
+        pin = time_anchor(node.skymap_as_of).at if node.skymap_as_of is not None else None
+        if node.skymap_as_of is not None and pin is None:
+            raise PredicateLoweringError("sky-map as of requires a fixed timestamp")
+        return SpatialRelation(subject=left, region=SkyMap(
+            of=Subject(set=name, grain="event"), level=node.credible_level,
+            version=node.skymap_version, as_of=pin,
+        ))
     if node.relation == "inside":
         left = subject(node.subject, spatial=True)
         right = subject(node.anchor, spatial=True)

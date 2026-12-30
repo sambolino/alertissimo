@@ -65,6 +65,7 @@
 <li><a href="#antaresztf">ANTARES/ZTF</a></li>
 <li><a href="#finkrubin">Fink/Rubin</a></li>
 <li><a href="#finkztf">Fink/ZTF</a></li>
+<li><a href="#gcnlvk">gcn/lvk</a></li>
 <li><a href="#lasairrubin">Lasair/Rubin</a></li>
 <li><a href="#lasairztf">Lasair/ZTF</a></li>
 </ul>
@@ -178,6 +179,15 @@
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">6</td>
 <td style="text-align: right;">92</td>
+</tr>
+<tr>
+<td>gcn/lvk</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr>
 <td>Lasair/Rubin</td>
@@ -689,6 +699,9 @@
 <li>HBase cell/row storage timing exposed by the API; not the observing-night semantic snapshot datetime. 1 field: <code>statistics#key:time</code>.</li>
 <li>ZTF internal pipeline/table extraction identifier is a storage implementation detail. 5 fields: <code>anomaly#i:tblid</code>, <code>conesearch#i:tblid</code>, <code>latests#i:tblid</code>, <code>objects#i:tblid</code>, <code>sso#i:tblid</code>.</li>
 </ul>
+<h3 id="gcnlvk">gcn/lvk<a class="headerlink" href="#gcnlvk" title="Link to this section">#</a></h3>
+<p><a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/gcn/lvk/unmapped_fields.yaml"><code>alertissimo/data_layer/providers/gcn/lvk/unmapped_fields.yaml</code></a>, 0 fields.</p>
+<p>Normalized adapter rows are mapped in full. Distance layers remain inside the FITS product.</p>
 <h3 id="lasairrubin">Lasair/Rubin<a class="headerlink" href="#lasairrubin" title="Link to this section">#</a></h3>
 <p><a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml"><code>alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml</code></a>, 171 fields.</p>
 <p>Reviewed Lasair native fields retained in the raw payload.</p>

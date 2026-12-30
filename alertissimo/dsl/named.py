@@ -11,7 +11,7 @@ from alertissimo.orchestration.ir.predicates import (
     PredicateLiteral, and_predicates, iter_semantic_references, predicate_children,
 )
 from alertissimo.orchestration.ir.steps import (
-    EnrichStep, MatchStep, PruneStep, RetrieveLightcurveStep, retrieval_sources,
+    EnrichStep, MatchStep, PruneStep, RetrieveLightcurveStep, RetrieveMeasurementStep, retrieval_sources,
 )
 from alertissimo.orchestration.results import ResultViewSpec
 
@@ -78,12 +78,21 @@ def match_predicate(clause, model, blocks):
     left, right = clause.bindings
     if left.set == right.set or any(binding.set not in blocks for binding in clause.bindings):
         raise PredicateLoweringError("match requires two distinct, previously declared sets")
+    def grain(item):
+        candidate = blocks[item.set].candidates
+        if candidate.kind == "events" or getattr(candidate, "target_kind", None) == "event":
+            if item.mode is not None:
+                raise PredicateLoweringError("bind an event directly; its measurement is unique")
+            return "event"
+        return "measurement" if item.mode else "object"
+
     bindings = tuple(Binding(
-        set=item.set, grain="measurement" if item.mode else "object", alias=item.alias,
+        set=item.set, grain=grain(item), alias=item.alias,
         element=item.mode if item.mode in {"first", "last"} else None,
         quantifier=item.mode if item.mode in {"any", "every"} else None,
     ) for item in clause.bindings)
-    scope = {binding.set: Binding(set=binding.set, grain="object") for binding in bindings}
+    scope = {binding.set: Binding(set=binding.set, grain="event" if binding.grain == "event" else "object")
+             for binding in bindings}
     for binding in bindings:
         if binding.alias:
             if binding.alias in blocks or binding.alias in model.record_types or binding.alias in {
@@ -179,7 +188,8 @@ def pair_context(workflow):
 
 
 def _pair_scope(step):
-    scope = {binding.set: Binding(set=binding.set, grain="object") for binding in step.bindings}
+    scope = {binding.set: Binding(set=binding.set, grain="event" if binding.grain == "event" else "object")
+             for binding in step.bindings}
     scope.update({binding.alias: binding for binding in step.bindings if binding.alias})
     return scope
 
@@ -300,6 +310,15 @@ def lower_named(surface, model, graph, name):
 
     try:
         blocks, tail = _parts(surface, model)
+        from alertissimo.orchestration.ir.operations import SkyMap
+        from alertissimo.orchestration.ir.predicates import SpatialRelation
+
+        sky_measurement_sets = set()
+        for clause in tail:
+            if isinstance(clause, MatchClause) and clause.bindings:
+                match, _ = match_predicate(clause, model, blocks)
+                if any(isinstance(node, SpatialRelation) and isinstance(node.region, SkyMap) for node in _nodes(match.where)):
+                    sky_measurement_sets.update(binding.set for binding in match.bindings if binding.grain == "measurement")
         steps = []
         populations = {}
         view = ResultViewSpec()
@@ -315,6 +334,9 @@ def lower_named(surface, model, graph, name):
                 if isinstance(step, EnrichStep) and step.evidence_for is not None:
                     step = step.model_copy(update={"evidence_for": offset + step.evidence_for})
                 steps.append(step)
+            if (set_name in sky_measurement_sets and population.target is not None
+                    and not any(isinstance(step, (RetrieveMeasurementStep, RetrieveLightcurveStep)) for step in following)):
+                steps.append(RetrieveMeasurementStep(sources=population.sources))
             view = compiled.view
         view = _tail(steps, tail, blocks, populations, model, graph, view=view)
         return SurfaceCompilation(workflow=WorkflowIR(steps=steps, name=name), view=view)

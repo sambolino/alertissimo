@@ -1,0 +1,33 @@
+broker: gcn
+origin: lvk
+predicate_bindings:
+  superevents:
+    - path: measurement.gravitational_wave.far
+      operator: "<"
+      parameter: far_lt
+      exact: false
+recipes:
+  lookup:
+    - target_kind: event
+      calls:
+        - endpoint: superevent
+          params:
+            superevent_id: {from: step.target.ids}
+  semantic_search:
+    - calls:
+        - endpoint: superevents
+    - latest_selection: {call: 0, complete: true}
+      calls:
+        - endpoint: superevents
+    - latest_selection: {call: 0, complete: true}
+      time_selection:
+        mode: detection
+        method: native
+        call: 0
+        payload: searched
+        complete: true
+        time_scale: utc
+      calls:
+        - endpoint: superevents
+          params:
+            time_range: {from: step.time_context}

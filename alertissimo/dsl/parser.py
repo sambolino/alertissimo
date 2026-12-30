@@ -304,6 +304,10 @@ class _SurfaceTransformer(Transformer):
         qualifiers = items[1] if len(items) > 1 else {}
         return self._remember_candidates(CandidateSet(origins=origins, **qualifiers))
 
+    def event_search_statement(self, items):
+        origins, *qualifiers = items
+        return self._remember_candidates(CandidateSet(kind="events", origins=origins, **(qualifiers[0] if qualifiers else {})))
+
     @v_args(meta=True)
     def provider_source(self, meta, _items):
         _, selection = parse_initial_where(self.source[meta.start_pos:meta.end_pos])
@@ -339,6 +343,12 @@ class _SurfaceTransformer(Transformer):
 
     def alerts_lookup_statement(self, items):
         return self._lookup_candidates(items, target_kind="alert", singular=False)
+
+    def event_lookup_statement(self, items):
+        return self._lookup_candidates(items, target_kind="event", singular=True)
+
+    def events_lookup_statement(self, items):
+        return self._lookup_candidates(items, target_kind="event", singular=False)
 
     def duration(self, items):
         return _parse_duration(str(items[0]))
@@ -574,20 +584,22 @@ def _preflight_structure(script: str) -> None:
     first_line, first = lines[0]
     first_lower = first.lower()
     lookup_prefix = re.match(
-        r"^(?:object|objects|alert|alerts)\s+\S.*\sfrom\s+\S", first_lower
+        r"^(?:object|objects|alert|alerts|event|events)\s+\S.*\sfrom\s+\S", first_lower
     )
-    if not first_lower.startswith(("objects from ", "native ", "topic ")) and lookup_prefix is None:
+    if not first_lower.startswith(("objects from ", "events from ", "native ", "topic ")) and lookup_prefix is None:
         raise DSLParseError(
             "first statement must be a search with 'objects from ...' or a lookup "
-            "'object(s)/alert(s) <id>[, <id> ...] from <origin> [via <broker>]'",
+            "'object(s)/alert(s)/event(s) <id>[, <id> ...] from <origin> [via <broker>]'",
             line=first_line,
         )
 
     for line_no, text in lines[1:]:
+        if text.lower().startswith(("and ", "or ")):
+            continue  # The predicate grammar owns Boolean continuations.
         _check_retrieval_verb(line_no, text)
         _reject_inline_where(line_no, text)
         lowered = text.lower()
-        if lowered.startswith(("object ", "objects ", "alert ", "alerts ", "native ", "topic ")):
+        if lowered.startswith(("object ", "objects ", "alert ", "alerts ", "event ", "events ", "native ", "topic ")):
             if re.search(r"\bas\s+[a-z][a-z0-9_-]*\b", lowered):
                 continue
             raise DSLParseError(

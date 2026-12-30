@@ -498,7 +498,12 @@ def execute_staged_workflow_run(
             if reference is None or reference.step_index not in candidate_views_by_step:
                 raise CandidateFlowError("external Match requires an earlier candidate/material view")
             source_view = candidate_views_by_step[reference.step_index]
-            if step.pairwise:
+            from alertissimo.orchestration.matching.skymap import sky_probe, sky_probe_inputs
+
+            probe = sky_probe(step)
+            if probe is not None:
+                positions = ()
+            elif step.pairwise:
                 from alertissimo.orchestration.matching.pairs import probe_positions
                 positions = tuple(probe_positions(step, source_view))
             else:
@@ -508,9 +513,34 @@ def execute_staged_workflow_run(
             warnings = list(original_step_run.warnings)
             by_plan = {}
             try:
+                discovered = {}
+                if probe is not None:
+                    event_owner = next(input_index for population_index, input_index in zip(
+                        run.workflow.match_population_indices(step_index), run.workflow.match_input_indices(step_index),
+                    ) if run.workflow.steps[population_index].name == probe.region.of.set)
+                    discovered = sky_probe_inputs(probe, candidate_views_by_step[event_owner].portfolios,
+                                                   original_step_run.endpoint_plans, registry, policy, evidence_budget, warnings)
                 for plan_index, plan in enumerate(original_step_run.endpoint_plans):
                     failed_ids = []
-                    if plan.candidate_input_from_plan is None:
+                    if plan.acquisition == "sky_history":
+                        from alertissimo.orchestration.ir.steps import RetrieveMeasurementStep
+                        from alertissimo.orchestration.ir.operations import Source, TargetSelector
+
+                        portfolios = tuple(portfolio for index, results_at_plan in by_plan.items()
+                                           if original_step_run.endpoint_plans[index].acquisition != "sky_history"
+                                           and original_step_run.endpoint_plans[index].broker == plan.broker
+                                           and original_step_run.endpoint_plans[index].origin == plan.origin
+                                           for result in results_at_plan
+                                           for portfolio in normalized_execution_cache[result.internal_execution_id.value])
+                        ids = _candidate_ids_by_origin_from_view(StepPortfolioResult(
+                            step_index=step_index, executions=(), materialized_portfolios=portfolios,
+                        )).get(plan.origin, ())
+                        context = RetrieveMeasurementStep(sources=[Source(broker=plan.broker, origin=plan.origin)],
+                            target=TargetSelector(kind="object", ids=list(ids))) if ids else None
+                        inputs = [(context, {"target_id": ids}, None)] if ids else []
+                    elif plan.acquisition is not None and plan.candidate_input_from_plan is None:
+                        inputs = discovered[plan_index]
+                    elif plan.candidate_input_from_plan is None:
                         inputs = []
                         centres = set()
                         for identity, position in positions:
@@ -534,7 +564,12 @@ def execute_staged_workflow_run(
                     attempts, acquired = 0, 0
                     by_plan[plan_index] = []
                     for cone, runtime, identity in inputs:
-                        for call in bind_endpoint_calls(cone, plan, registry, runtime_values=runtime):
+                        if plan.acquisition == "sky_map":
+                            bound_plan = plan.model_copy(update={"request_params": {**plan.request_params, **runtime}})
+                            runtime = {}
+                        else:
+                            bound_plan = plan
+                        for call in bind_endpoint_calls(cone, bound_plan, registry, runtime_values=runtime):
                             calls.append(call)
                             call_indexes.append(plan_index)
                             attempts += 1
@@ -1026,6 +1061,8 @@ def execute_staged_workflow_run(
 
                 if produced:
                     warnings.extend(message for message in call.endpoint_spec.output_warnings if message not in warnings)
+                for execution in produced:
+                    warnings.extend(message for message in execution.warnings if message not in warnings)
                 executions.extend(produced)
                 plan_executions.extend(produced)
                 execution_plan_indexes.extend([plan_index] * len(produced))

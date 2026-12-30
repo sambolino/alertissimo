@@ -345,6 +345,8 @@ class PythonClientTransport:
         target: Any = getattr(module, spec.client)() if spec.client else module
         method = getattr(target, spec.client_method or "")
         payload = method(**dict(params))
+        if isinstance(payload, TransportResult):
+            return payload
         # Exhaust lazy client work inside execution, retaining one replayable
         # snapshot. Iterator failures must fail this call, not normalization.
         if spec.output_type == "iterator":

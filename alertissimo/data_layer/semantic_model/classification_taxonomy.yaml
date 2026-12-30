@@ -14,6 +14,11 @@
 # The stored node 0 remains Meta; no nodes are reparented to implement the union.
 schema_version: 1
 taxonomy_id: elasticc-818ae71+alertissimo-ext-v2
+external_taxonomies:
+  lvk:
+    # These outputs are native to LVK. They have no ELAsTiCC code or ancestry.
+    classes: [BNS, NSBH, BBH, Terrestrial]
+    properties: [HasNS, HasRemnant, HasMassGap, HasSSM]
 nodes:
   - {"code": 0, "name": "Meta", "parent": null, "origin": "elasticc"}
   - {"code": 100, "name": "Meta/Other", "parent": 0, "origin": "elasticc", "used_for": "unused"}
