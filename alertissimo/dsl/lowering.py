@@ -673,7 +673,9 @@ def _candidate_operation(
         if target is None and not seen:
             sources = [query.source for query in selected]
         predicates.extend(selected)
-    return RetrievePopulationStep(sources=sources, target=target, where=and_predicates(predicates)), frozenset(consumed)
+    entity = "event" if candidate.kind == "events" or target is not None and target.kind == "event" else None
+    return RetrievePopulationStep(sources=sources, target=target, entity=entity,
+                                  where=and_predicates(predicates)), frozenset(consumed)
 
 
 def _replace_condition(step: RetrievePopulationStep, predicate: Predicate | None, *, keep_native: bool = True):

@@ -783,6 +783,13 @@ def _delivery_issues(surface: SurfaceScript):
         return SurfaceValidationIssue(severity=ValidationSeverity.ERROR, code=code,
                                       message=message, clause_index=index)
 
+    event_population = surface.candidates.kind == "events" or getattr(surface.candidates, "target_kind", None) == "event"
+    is_lvk = "lvk" in surface.candidates.origins
+    if event_population and (surface.candidates.origins != ("lvk",) or surface.candidates.effective_brokers != ("gcn",)):
+        yield issue("invalid_event_source", "events require from lvk via gcn")
+    if is_lvk and not event_population:
+        yield issue("event_noun_required", "use events for the LVK population")
+
     selection = surface.provider_selection
     if selection is not None:
         sources = tuple(Source(origin=origin, broker=broker) for origin in surface.candidates.origins
@@ -800,9 +807,11 @@ def _delivery_issues(surface: SurfaceScript):
         index, monitor = monitors[0]
         if len(monitors) > 1:
             yield issue("duplicate_monitor", "a program can have only one monitor clause", monitors[1][0])
-        if monitor.mode == "live" and (selection is None or selection.kind != "topic"):
+        if event_population and monitor.mode == "live":
+            yield issue("live_events_deferred", "monitor live on events requires GCN Kafka credentials and is deferred until after the freeze", index)
+        elif monitor.mode == "live" and (selection is None or selection.kind != "topic"):
             yield issue("live_requires_topic", "monitor live requires where topic", index)
-        if isinstance(surface.candidates, LookupCandidateSet) and surface.candidates.target_kind != "object":
+        if isinstance(surface.candidates, LookupCandidateSet) and surface.candidates.target_kind not in {"object", "event"}:
             yield issue("monitor_requires_objects", "monitor batch watches objects; supply object IDs", index)
         for position, clause in enumerate(surface.clauses):
             if isinstance(clause, LatestClause):

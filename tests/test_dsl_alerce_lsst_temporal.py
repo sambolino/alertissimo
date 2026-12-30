@@ -224,13 +224,13 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
     assert WorkflowRun.model_validate_json(parent.run.model_dump_json()) == parent.run
     calls = deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 49 and executor.calls == calls
+    assert child.workflow.dsl_version == 50 and executor.calls == calls
 
 
 def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
     from alertissimo.orchestration.ir import models
     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
-    assert current.workflow.dsl_version == 49
+    assert current.workflow.dsl_version == 50
     snapshot = current.run.model_dump_json()
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
     with pytest.raises(ValidationError, match="newer than supported version 14"):

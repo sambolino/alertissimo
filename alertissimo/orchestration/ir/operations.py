@@ -41,7 +41,7 @@ class Source(IRModel):
         return self
 
 
-TargetKind = Literal["object", "alert", "source", "detection"]
+TargetKind = Literal["object", "alert", "source", "detection", "event"]
 
 
 class TargetSelector(IRModel):
@@ -59,7 +59,7 @@ class TargetSelector(IRModel):
 
 
 
-Grain = Literal["object", "measurement"]
+Grain = Literal["object", "measurement", "event"]
 Element = Literal["first", "last"]
 
 
@@ -137,7 +137,7 @@ class SkyMap(IRModel):
 
     kind: Literal["skymap"] = "skymap"
     of: Subject
-    level: Annotated[float, Field(allow_inf_nan=False)]
+    level: Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)]
     version: NonEmptyStr | None = None
     as_of: datetime | None = None
 

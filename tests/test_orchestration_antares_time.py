@@ -506,7 +506,8 @@ def test_latest_continuation_replays_all_history_and_fetches_only_selected_ids(g
 
 @pytest.mark.parametrize("change,message", [
     (lambda r: r["latest_selection"].update(complete=False), "complete finite discovery"),
-    (lambda r: r["latest_selection"].update(call=0), "complete finite discovery"),
+    # call 0 is the same-call form; ANTARES's discovery is not a complete client summary array.
+    (lambda r: r["latest_selection"].update(call=0), "same-call latest requires a complete client summary array"),
     (lambda r: r["latest_selection"]["history"].update(detection_identity=None), "reduction requires"),
     (lambda r: r["latest_selection"]["history"].update(payload="locus"), "mapped time evidence"),
     (lambda r: r["latest_selection"]["history"].update(time_scale="tt"), "time_scale"),

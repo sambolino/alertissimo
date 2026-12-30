@@ -6,6 +6,9 @@ software:
     references:
     - vujcic2026alertissimo
 surveys:
+  lvk:
+    references:
+    - ligo_gracedb
   lsst:
     references:
     - rubin2026alerts
@@ -15,6 +18,9 @@ surveys:
     - graham2019ztf
     - masci2019ztf
 brokers:
+  gcn:
+    references:
+    - ligo_gracedb
   alerce:
     references:
     - forster2021alerce
@@ -67,6 +73,9 @@ services:
     references:
     - transient_name_server
 producers:
+  lvk:
+    references:
+    - ligo_gracedb
   2mass_ps1:
     references:
     - skrutskie2006twomass

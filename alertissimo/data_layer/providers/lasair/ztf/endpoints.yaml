@@ -153,6 +153,7 @@ endpoints:
         required: true
         type: number
         bind: radius
+        max: 1000
         unit: arcsec
         description: Angular cone radius in arcseconds; maximum 1000 arcseconds.
       requestType:

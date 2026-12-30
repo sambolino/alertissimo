@@ -273,7 +273,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
     executor = Executor()
     result = execute_dsl(source, executor=executor, continue_from=None)
     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
-    assert result.workflow.dsl_version == 49
+    assert result.workflow.dsl_version == 50
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
 
@@ -288,9 +288,9 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
         prefix = validate_dsl(start + 'fetch crossmatch via fink', continue_from=None).compilation.workflow.steps
     old = WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=prefix), 30))
     continued = compile_surface_fragment(parse_surface_fragment('filter ' + condition), old)
-    assert continued.workflow.dsl_version == 49
+    assert continued.workflow.dsl_version == 50
     assert continued.workflow.steps[:len(prefix)] == prefix
-    assert old.dsl_version == 49
+    assert old.dsl_version == 50
 
 
 @pytest.mark.parametrize('threshold,expected', [(0.0, 1), (0.5, 0)])
@@ -304,8 +304,8 @@ def test_every_contest_executes_and_upgrades_a_v31_continuation(threshold, expec
     prefix = validate_dsl(source, continue_from=None).compilation.workflow.steps
     old = WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=prefix), 31))
     continued = compile_surface_fragment(parse_surface_fragment(fragment), old)
-    assert continued.workflow.dsl_version == 49
-    assert continued.workflow.steps[:len(prefix)] == old.steps and old.dsl_version == 49
+    assert continued.workflow.dsl_version == 50
+    assert continued.workflow.steps[:len(prefix)] == old.steps and old.dsl_version == 50
 
 
 @pytest.mark.parametrize('path,new', [
@@ -342,10 +342,10 @@ def test_unaffected_version_25_workflow_and_newer_runtime_boundary(monkeypatch):
     raw = {'dsl_version':25,'steps':[{'op':'filter','predicate':{'kind':'comparison','operator':'=',
         'left':{'kind':'reference','semantic_type':'classification','field_path':'best.class','producer':'fink','channel':'fink'},
         'right':{'kind':'literal','value':'SN candidate'}}}]}
-    assert WorkflowIR.model_validate(raw).dsl_version == 49
+    assert WorkflowIR.model_validate(raw).dsl_version == 50
     current = WorkflowIR(steps=[], dsl_version=26).model_dump()
     monkeypatch.setattr(models,'CURRENT_DSL_VERSION',25)
-    with pytest.raises(ValidationError,match='DSL version 49 is newer than supported version 25'):
+    with pytest.raises(ValidationError,match='DSL version 50 is newer than supported version 25'):
         WorkflowIR.model_validate(current)
 
 
@@ -392,7 +392,7 @@ def test_legacy_unqualified_best_cannot_gain_cats_as_an_extra_assertion():
     # A survey-bounded ZTF request has no newly selected CATS best.
     raw['steps'].insert(0, {'op': 'lookup', 'target': {'ids': ['ZTF21abfmbix'], 'kind': 'object'},
                            'sources': [{'broker': 'fink', 'origin': 'ztf'}]})
-    assert WorkflowIR.model_validate(raw).dsl_version == 49
+    assert WorkflowIR.model_validate(raw).dsl_version == 50
 
 
 @pytest.mark.parametrize('field', ['best.taxon', 'best.status', 'best.source_method', 'best.native_probability'])
@@ -401,5 +401,5 @@ def test_legacy_headline_only_references_are_unaffected_by_native_producer_split
     raw = {'dsl_version': 25, 'steps': [{'op': 'filter', 'predicate': {
         'kind': 'exists', 'reference': {'semantic_type': 'classification',
                                      'field_path': field, 'channel': channel}}}]}
-    assert WorkflowIR.model_validate(raw).dsl_version == 49
-    assert WorkflowRun.model_validate({'workflow': raw, 'steps': [{'step_index': 0}]}).workflow.dsl_version == 49
+    assert WorkflowIR.model_validate(raw).dsl_version == 50
+    assert WorkflowRun.model_validate({'workflow': raw, 'steps': [{'step_index': 0}]}).workflow.dsl_version == 50

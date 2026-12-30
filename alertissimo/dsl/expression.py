@@ -95,9 +95,12 @@ class AggregateExpression(ExpressionModel):
 class RelationExpression(ExpressionModel):
     kind: Literal["relation"] = "relation"
     subject: ReferenceExpression
-    relation: Literal["inside", "before", "after", "of"]
+    relation: Literal["inside", "skymap", "before", "after", "of"]
     anchor: ReferenceExpression | str
     distance: UnitLiteralExpression | None = None
+    credible_level: float | None = None
+    skymap_version: str | None = None
+    skymap_as_of: str | None = None
 
 
 class ArithmeticExpression(ExpressionModel):
@@ -282,6 +285,19 @@ class _ExpressionTransformer(Transformer):
         subject, distance, anchor = items
         return RelationExpression(subject=subject, relation="inside", anchor=anchor,
                                   distance=self.unit_number([distance]))
+
+    def skymap_version(self, items):
+        return {"skymap_version": literal_eval(str(items[0]))}
+
+    def skymap_as_of(self, items):
+        timestamp = str(items[0])
+        return {"skymap_as_of": literal_eval(timestamp) if timestamp.startswith(('"', "'")) else timestamp}
+
+    def skymap_relation(self, items):
+        subject, anchor, *rest = items
+        pins = rest[0] if len(rest) == 2 else {}
+        return RelationExpression(subject=subject, relation="skymap", anchor=anchor,
+                                  credible_level=float(str(rest[-1])[:-1]) / 100, **pins)
 
     def timed_relation(self, items):
         subject, duration, direction, anchor = items

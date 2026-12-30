@@ -406,7 +406,7 @@ def _lookup_recipe_evidence(
     for recipe in declared:
         if recipe.target_kind != step.target.kind:
             continue
-        if recipe.target_kind != "object":
+        if recipe.target_kind not in {"object", "event"}:
             reasons.append("alert lookup recipe activation is deferred pending physical identity evidence")
             continue
         call = recipe.calls[0]

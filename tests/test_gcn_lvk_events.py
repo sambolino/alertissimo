@@ -1,0 +1,344 @@
+"""Offline GraceDB endpoint and named-match replay contracts for DSL v50."""
+
+import gzip
+import io
+import json
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+import pytest
+
+from alertissimo.api import execute_dsl, validate_dsl
+from alertissimo.data_layer.execution import gracedb
+from alertissimo.data_layer.transforms.skymap import credible_area, credible_level
+
+FIXTURES = Path(__file__).parent / "fixtures/gcn/lvk"
+EVENT = "S250206dm"
+PIN = "Bilby.multiorder.fits,1"
+
+
+def captured_notice(identifier, name):
+    return json.loads(gzip.decompress((FIXTURES / identifier / "notices" / f"{name}.gz").read_bytes()))
+
+
+@pytest.fixture
+def gracedb_replay(monkeypatch):
+    calls = []
+
+    def open_capture(request, *, timeout):
+        url = urlsplit(request.full_url)
+        assert url.netloc == "gracedb.ligo.org"
+        calls.append(request.full_url)
+        parts = unquote(url.path).strip("/").split("/")
+        assert parts[:2] == ["api", "superevents"]
+        directory = FIXTURES / parts[2]
+        if len(parts) == 3:
+            return io.BytesIO((directory / "superevent.json").read_bytes())
+        if len(parts) == 4:
+            return io.BytesIO((directory / "files.json").read_bytes())
+        name = parts[4].replace(",", "_v")
+        if name.endswith((".json_v0", ".json_v1", ".json_v2", ".json_v3")):
+            return io.BytesIO(gzip.decompress((directory / "notices" / f"{name}.gz").read_bytes()))
+        if ".xml_v" in name:
+            return io.BytesIO((directory / "voevents" / name).read_bytes())
+        listing = json.loads((directory / "files.json").read_bytes())
+        for _, notice_name, xml_name in gracedb.notice_pairs(parts[2], listing):
+            if xml_name and gracedb._map_name((directory / "voevents" / xml_name.replace(",", "_v")).read_bytes()) == parts[4]:
+                from base64 import b64decode
+
+                notice = json.loads(gzip.decompress((directory / "notices" / (notice_name.replace(",", "_v") + ".gz")).read_bytes()))
+                return io.BytesIO(b64decode(notice["event"]["skymap"]))
+        raise AssertionError(request.full_url)
+
+    monkeypatch.setattr(gracedb, "urlopen", open_capture)
+    return calls
+
+
+def test_lookup_yields_four_records_and_records_the_latest_map(gracedb_replay):
+    run = execute_dsl(f"event {EVENT} from lvk via gcn", continue_from=None)
+    portfolio, = run.portfolios
+    records = {row.semantic_type: row for row in portfolio.records}
+    assert set(records) == {"summary@lvk:gcn", "measurement@lvk:gcn", "classification@lvk:gcn", "data_product@lvk:gcn"}
+    assert records["summary@lvk:gcn"].get("identity.object_id") == EVENT
+    measurement = records["measurement@lvk:gcn"]
+    assert measurement.get("localization.skymap") == "Bilby.offline1.multiorder.fits,0"
+    assert measurement.get("localization.area_90") == pytest.approx(547, abs=.6)
+    from astropy.time import Time
+
+    assert measurement.get("time.mjd") == pytest.approx(Time(captured_notice(EVENT, "S250206dm-update.json_v3")["event"]["time"]).mjd, abs=1e-8)
+    sky = records["data_product@lvk:gcn"]
+    assert sky.get("checksum")
+    assert sky.get("current") is True
+    assert len(gracedb_replay) == 4
+    receipt, = portfolio.executions
+    assert [item["endpoint"] for item in receipt.params["gracedb_calls"]] == ["superevent", "files", "file", "file"]
+
+
+def test_retraction_leaves_empty_result_and_a_note(gracedb_replay):
+    result = execute_dsl("event S251017di from lvk via gcn", continue_from=None)
+    assert result.portfolios == ()
+    assert any("retracted" in warning for warning in result.run.steps[0].warnings)
+
+
+def test_latest_version_within_same_notice_type(gracedb_replay):
+    row, = gracedb.GraceDB().superevent("S251028cu").payload
+    assert row["skymap"] == "bayestar.multiorder.fits,1"
+
+
+@pytest.mark.parametrize(("notice", "area", "first", "second"), [
+    ("S250206dm-preliminary.json_v1", 1543, .922, .231),
+    ("S250206dm-update.json_v0", 1626, .851, .086),
+    ("S250206dm-update.json_v2", 910, .936, .308),
+    ("S250206dm-update.json_v3", 547, .976, .686),
+])
+def test_captured_localization_area_and_candidate_levels(notice, area, first, second):
+    encoded = captured_notice(EVENT, notice)["event"]["skymap"]
+    assert credible_area(encoded, .9) == pytest.approx(area, abs=.6)
+    assert credible_level(encoded, 34.86083333, 47.54716667) == pytest.approx(first, abs=.0006)
+    assert credible_level(encoded, 7.504875, 37.16835) == pytest.approx(second, abs=.0006)
+
+
+def test_event_search_and_monitor_contracts():
+    result = validate_dsl(
+        "events from lvk via gcn within 30d where measurement.gravitational_wave.significant = true",
+        continue_from=None,
+    )
+    assert result.is_runnable, result.lowering_error
+    result = validate_dsl("events from lvk via gcn\nlatest 2", continue_from=None)
+    assert result.is_runnable, result.lowering_error
+    deferred = validate_dsl("events from lvk via gcn\nmonitor live", continue_from=None)
+    assert not deferred.is_runnable
+    assert any("GCN Kafka credentials" in issue.message for issue in deferred.semantic.errors)
+
+
+class StubOptical:
+    """Synthetic measurements at the two published sky positions and times."""
+
+    def __init__(self):
+        from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
+
+        self.registry_executor = RegistryEndpointExecutor()
+        self.calls = []
+
+    def execute(self, broker, origin, endpoint, params=None, headers=None):
+        if broker == "gcn":
+            return self.registry_executor.execute(broker, origin, endpoint, params, headers)
+        from alertissimo.data_layer.execution.models import ExecutionResult
+        from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+
+        self.calls.append((endpoint, params))
+        assert (broker, origin) == ("alerce", "ztf")
+        ids = {
+            "ZTF25aaffzpx": (34.86083333, 47.54716667, 60714.159),
+            "ZTF25aaffyzc": (7.504875, 37.16835, 60714.138),
+        }
+        oid = params.get("oid")
+        if endpoint == "query_objects":
+            payload = {"items": [{"oid": key, "meanra": ra, "meandec": dec, "firstmjd": epoch, "lastmjd": epoch}
+                                 for key, (ra, dec, epoch) in ids.items()]}
+        elif endpoint == "query_object":
+            ra, dec, epoch = ids[oid]
+            payload = {"oid": oid, "meanra": ra, "meandec": dec, "firstmjd": epoch, "lastmjd": epoch}
+        elif endpoint == "query_lightcurve":
+            ra, dec, epoch = ids[oid]
+            payload = {"detections": [{"oid": oid, "candid": 42, "mjd": epoch, "fid": 1,
+                                       "ra": ra, "dec": dec, "magpsf": 18.5}], "non_detections": []}
+        else:
+            payload = []
+        return ExecutionResult(payload, InternalExecutionProvenance(InternalExecutionId(str(len(self.calls))),
+                               broker, origin, endpoint, params))
+
+
+@pytest.mark.parametrize(("pin", "optical"), [
+    ("", {"ZTF25aaffyzc"}),
+    (' "Bilby.multiorder.fits,1"', {"ZTF25aaffzpx", "ZTF25aaffyzc"}),
+    (" as of 2025-02-07T12:00Z", {"ZTF25aaffzpx", "ZTF25aaffyzc"}),
+])
+def test_match_pins_replay_the_selected_map(gracedb_replay, pin, optical):
+    program = (
+        "objects ZTF25aaffzpx, ZTF25aaffyzc from ztf via alerce as optical\n"
+        f"event {EVENT} from lvk via gcn as merger\n"
+        "match merger, first optical.measurement as a\n"
+        f"  where a inside merger.skymap{pin} at 95%\n"
+        "    and a within 2d after merger"
+    )
+    result = execute_dsl(program, executor=StubOptical(), continue_from=None)
+    assert {pair.members[1].portfolio.records_of_type("summary@ztf:alerce")[0].get("identity.object_id")
+            for pair in result.pairs} == optical
+    from alertissimo.orchestration.normalization import normalize_workflow_execution
+
+    replay = normalize_workflow_execution(result.staged.execution)
+    assert tuple(pair.receipt() for pair in replay.steps[-1].pairs) == tuple(pair.receipt() for pair in result.pairs)
+
+
+def test_event_relative_time_bounds_the_optical_fallback(gracedb_replay):
+    executor = StubOptical()
+    result = execute_dsl(
+        "objects from ztf via alerce as optical\n"
+        f"event {EVENT} from lvk via gcn as merger\n"
+        "match merger, first optical.measurement as a where a inside merger.skymap at 95% and a within 2d after merger",
+        executor=executor, continue_from=None,
+    )
+    pair, = result.pairs
+    assert pair.receipt()[1] == ("optical", "ztf", "ZTF25aaffyzc")
+    search, = [params for endpoint, params in executor.calls if endpoint == "query_objects"]
+    assert search["lastmjd"][0] == pytest.approx(60712.892713414)
+
+
+def test_search_follows_next_link_and_excludes_retracted_event(gracedb_replay, monkeypatch):
+    from urllib.parse import parse_qs
+
+    actual = gracedb.urlopen
+    epoch = "2025-10-17T00:00:00Z"
+    search_urls = []
+
+    def search_then_replay(request, *, timeout):
+        url = urlsplit(request.full_url)
+        if url.path == "/api/superevents/":
+            search_urls.append(request.full_url)
+            args = parse_qs(url.query)
+            if args.get("page") == ["2"]:
+                detail = json.loads((FIXTURES / "S251028cu" / "superevent.json").read_text())
+                page = {"superevents": [detail], "links": {"next": None}}
+            else:
+                assert "t_0:" in args["query"][0] and "far <" in args["query"][0]
+                detail = json.loads((FIXTURES / "S251017di" / "superevent.json").read_text())
+                page = {"superevents": [detail], "links": {"next": request.full_url + "&page=2"}}
+            return io.BytesIO(json.dumps(page).encode())
+        return actual(request, timeout=timeout)
+
+    monkeypatch.setattr(gracedb, "urlopen", search_then_replay)
+    result = execute_dsl(
+        f"events from lvk via gcn within {epoch}, 2025-10-29T00:00:00Z "
+        "where measurement.gravitational_wave.far < 1Hz",
+        continue_from=None,
+    )
+    assert len(search_urls) == 2
+    assert [p.records_of_type("summary@lvk:gcn")[0].get("identity.object_id") for p in result.portfolios] == ["S251028cu"]
+    assert any("S251017di: retracted" in warning for warning in result.run.steps[0].warnings)
+
+
+def test_fink_skymap_search_still_checks_captured_map_locally(gracedb_replay):
+    from astropy.time import Time
+    from alertissimo.data_layer.execution.models import ExecutionResult
+    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+
+    rows = [
+        {"r:diaObjectId": oid, "r:diaSourceId": int(oid), "r:ra": ra, "r:dec": dec, "r:band": "g",
+         "r:midpointMjdTai": float(Time(60714.14, format="mjd", scale="utc").tai.mjd), "r:psfFlux": 1200.0,
+         "credible_level": .8}
+        for oid, ra, dec in [("313936986529333309", 34.86083333, 47.54716667),
+                             ("313936986529333310", 7.504875, 37.16835)]
+    ]
+    calls = []
+
+    class Optical(StubOptical):
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            if broker == "gcn":
+                return super().execute(broker, origin, endpoint, params, headers)
+            assert (broker, origin) == ("fink", "lsst")
+            calls.append((endpoint, params))
+            if endpoint == "skymap":
+                assert (params["event_name"], params["credible_level"], params["n_day_before"], params["n_day_after"]) == (
+                    EVENT, .95, 0.0, 2.0,
+                )
+                payload = rows
+            elif endpoint == "sources":
+                payload = [row for row in rows if row["r:diaObjectId"] in params["diaObjectId"].split(",")]
+            else:
+                assert endpoint == "fp"
+                payload = []
+            return ExecutionResult(payload, InternalExecutionProvenance(
+                InternalExecutionId(f"fink:{len(calls)}"), broker, origin, endpoint, params,
+            ))
+
+    result = execute_dsl(
+        "objects from lsst via fink as optical\n"
+        f"event {EVENT} from lvk via gcn as merger\n"
+        "match merger, first optical.measurement as a where a inside merger.skymap at 95% and a within 2d after merger",
+        executor=Optical(), continue_from=None,
+    )
+    pair, = result.pairs
+    assert pair.receipt()[1] == ("optical", "lsst", "313936986529333310")
+    assert [endpoint for endpoint, _ in calls] == ["skymap", "sources", "fp"]
+    assert any("did not report a map version" in warning for warning in result.run.steps[-1].warnings)
+
+
+def test_inclusive_mass_tie_break_and_capped_cone_cover():
+    from base64 import b64encode
+    from astropy.io import fits
+    from astropy_healpix import healpix_to_lonlat
+    import numpy as np
+    from alertissimo.data_layer.transforms.skymap import cone_cover
+
+    hdu = fits.BinTableHDU.from_columns([
+        fits.Column(name="UNIQ", format="K", array=np.arange(15, 3, -1)),
+        fits.Column(name="PROBDENSITY", format="D", array=np.full(12, 1 / (4 * np.pi))),
+    ])
+    hdu.header["ORDERING"] = "NUNIQ"
+    hdu.header["COORDSYS"] = "C"
+    buffer = io.BytesIO()
+    hdu.writeto(buffer)
+    encoded = b64encode(buffer.getvalue()).decode("ascii")
+    ra, dec = healpix_to_lonlat([5, 6], nside=1, order="nested")
+    assert credible_level(encoded, ra.degree[0], dec.degree[0]) == pytest.approx(.5)
+    assert credible_level(encoded, ra.degree[1], dec.degree[1]) == pytest.approx(7 / 12)
+    real_map = captured_notice(EVENT, "S250206dm-update.json_v3")["event"]["skymap"]
+    assert cone_cover(real_map, .90, 18000, 50) == (231, ())
+    assert cone_cover(real_map, .90, 1000, 50) == (41696, ())
+    count, centres = cone_cover(encoded, .09, 18000, 1024)
+    assert count == len(centres) != 0
+
+
+def test_event_json_exports_metadata_without_inline_map(gracedb_replay):
+    from alertissimo.data_layer.runtime.serialization import render_export
+
+    result = execute_dsl(f"event {EVENT} from lvk via gcn", continue_from=None)
+    document = render_export("json", (result,), result.portfolios)
+    sky_map, = [record for record in json.loads(document)["portfolios"][0]["records"]
+                if record["semantic_type"] == "data_product@lvk:gcn"]
+    assert sky_map["fields"]["archive_id"] == "Bilby.offline1.multiorder.fits,0"
+    assert "payload" not in sky_map["fields"]
+
+
+def test_batch_monitor_binds_gracedb_search_window(gracedb_replay, monkeypatch, tmp_path):
+    from contextlib import closing
+    from datetime import datetime, timezone
+    from urllib.parse import parse_qs
+
+    import alertissimo.api as api
+
+    now = datetime(2025, 2, 6, 22, tzinfo=timezone.utc)
+    monkeypatch.setattr(api, "_monitor_now", lambda: now)
+    source_open = gracedb.urlopen
+    windows = []
+
+    def capture_search(request, *, timeout):
+        parts = urlsplit(request.full_url)
+        if parts.path != "/api/superevents/":
+            return source_open(request, timeout=timeout)
+        query, = parse_qs(parts.query)["query"]
+        windows.append(query)
+        detail = json.loads((FIXTURES / EVENT / "superevent.json").read_text())
+        return io.BytesIO(json.dumps({"superevents": [detail], "links": {"next": None}}).encode())
+
+    monkeypatch.setattr(gracedb, "urlopen", capture_search)
+    availability = tmp_path / "availability.json"
+    availability.write_text("{}")
+    with closing(api.monitor_dsl("events from lvk via gcn\nmonitor batch every 1h",
+                                 state_path=tmp_path / "state.json", availability_path=availability)) as monitor:
+        batch = next(monitor)
+    assert len(windows) == 1 and "t_0:" in windows[0]
+    assert [item.records_of_type("summary@lvk:gcn")[0].get("identity.object_id") for item in batch.portfolios] == [EVENT]
+
+
+
+def test_skymap_as_of_requires_a_fixed_timestamp():
+    program = (
+        "object ZTF25aaffyzc from ztf via alerce as optical\n"
+        f"event {EVENT} from lvk via gcn as merger\n"
+        'match merger, optical where optical inside merger.skymap as of "now" at 90%'
+    )
+    result = validate_dsl(program, continue_from=None)
+    assert not result.is_runnable
+    assert any("requires a fixed timestamp" in issue.message for issue in result.semantic.errors)

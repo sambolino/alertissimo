@@ -428,10 +428,13 @@ def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
         if source.internal_execution_id.value not in evidence_ids or source.payload_key != proof.payload:
             continue
         if noun == "measurement":
+            is_event = record.get("gravitational_wave.superevent_id") == record.get("identity.object_id")
             ordinary = [value for key, value in record.fields.items()
                         if key.startswith("photometry.") and key.endswith((".mag", ".flux"))
                         and "limit" not in key.split(".") and value is not None]
-            if not any(type(value) in (int, float) and math.isfinite(value) for value in ordinary):
+            if not (is_event and record.get("identity.object_id")) and not any(
+                type(value) in (int, float) and math.isfinite(value) for value in ordinary
+            ):
                 # Mixed history arrays retain upper limits as records.
                 # A limit-only row is not a positive detection witness.
                 limits = [value for key, value in record.fields.items()

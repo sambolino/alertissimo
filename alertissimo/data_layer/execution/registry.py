@@ -119,7 +119,8 @@ def endpoint_citation_subjects(broker: str, origin: str, *, root: Path = PROVIDE
 
     endpoints = read("endpoints.yaml")["endpoints"]
     mapping = read("mappings.yaml")
-    methods = read("classifiers.yaml")["classifiers"]
+    # A source without a classifier policy, such as GraceDB, has no classifiers.
+    methods = read("classifiers.yaml")["classifiers"] if (pair / "classifiers.yaml").is_file() else []
     payload_routes = {payload: declaration.get("endpoint", payload)
                       for payload, declaration in mapping["payloads"].items()}
     result = {endpoint: {

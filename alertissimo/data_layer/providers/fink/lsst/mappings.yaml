@@ -50,6 +50,7 @@ payloads:
   skymap:
     endpoint: skymap
     path: "[]"
+    object_partition: {mode: field, field: "r:diaObjectId"}
   statistics:
     endpoint: statistics
     path: "[]"
@@ -63,6 +64,7 @@ mappings:
   - sources#f:xm_milliquas_type
   - conesearch#f:xm_milliquas_type
   summary@lsst:fink.identity.object_id:
+  - skymap#r:diaObjectId
   - objects#r:diaObjectId
   - conesearch#r:diaObjectId
   summary@lsst:fink.identity.latest_source_id:
@@ -290,11 +292,13 @@ mappings:
   - objects#r:y_scienceFluxMeanErr
   - conesearch#r:y_scienceFluxMeanErr
   measurement@lsst:fink.identity.source_id:
+  - skymap#r:diaSourceId
   - sources#r:diaSourceId
   - conesearch#r:diaSourceId
   - sso#r:diaSourceId
   - fp#r:diaForcedSourceId
   measurement@lsst:fink.identity.object_id:
+  - skymap#r:diaObjectId
   - sources#r:diaObjectId
   - conesearch#r:diaObjectId
   - sso#r:diaObjectId
@@ -312,6 +316,7 @@ mappings:
   - sso#r:detector
   - fp#r:detector
   measurement@lsst:fink.time.mjd:
+  - skymap#r:midpointMjdTai
   - sources#r:midpointMjdTai
   - conesearch#r:midpointMjdTai
   - sso#r:midpointMjdTai
@@ -327,11 +332,13 @@ mappings:
   - sso#r:timeWithdrawnMjdTai
   - fp#r:timeWithdrawnMjdTai
   measurement@lsst:fink.position.ra:
+  - skymap#r:ra
   - sources#r:ra
   - conesearch#r:ra
   - sso#r:ra
   - fp#r:ra
   measurement@lsst:fink.position.dec:
+  - skymap#r:dec
   - sources#r:dec
   - conesearch#r:dec
   - sso#r:dec

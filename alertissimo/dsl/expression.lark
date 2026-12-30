@@ -29,8 +29,12 @@ exists_expr: EXISTS reference                   -> exists_prefix
 
 comparison: operand COMP_OP operand
 relation: reference "inside"i UNIT_NUMBER "of"i reference -> spatial_relation
+        | reference "inside"i reference skymap_pin? "at"i PERCENT -> skymap_relation
         | reference "within"i UNIT_NUMBER time_direction time_anchor -> timed_relation
         | reference time_limit time_anchor -> one_sided_relation
+skymap_pin: STRING -> skymap_version
+          | "as"i "of"i (ISO_TIME | STRING) -> skymap_as_of
+PERCENT: /(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%/
 time_direction: time_limit
               | "of"i -> of_direction
 time_limit: "before"i -> before_direction

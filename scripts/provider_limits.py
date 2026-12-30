@@ -218,7 +218,8 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
         "",
     ]
     routes = list(declared_limits(providers))
-    pairs = sorted((path.parent.parent.name, path.parent.name) for path in providers.glob("*/*/endpoints.yaml"))
+    # A source that declares no limits (GraceDB) gets no section.
+    pairs = sorted({(route.broker, route.survey) for route in routes})
     for broker, survey in pairs:
         lines.extend([
             f"## {broker} / {survey.upper()}", "",

@@ -10,7 +10,7 @@ from math import isfinite
 
 from alertissimo.data_layer.representations import InternalPortfolioId, Portfolio
 from alertissimo.data_layer.transforms.temporal import mjd_to_utc
-from alertissimo.orchestration.ir.operations import Cone
+from alertissimo.orchestration.ir.operations import Cone, SkyMap
 from alertissimo.orchestration.ir.predicates import SpatialRelation, TemporalRelation
 from alertissimo.orchestration.normalization.models import (
     StepPortfolioResult, consolidate_portfolios, summary_object_identity,
@@ -59,7 +59,7 @@ def _time(record, portfolio):
 
 
 def _bound_measurements(binding, portfolio):
-    if binding.grain == "object":
+    if binding.grain != "measurement":
         return (portfolio,)
     records = [record for record in portfolio.records if record.semantic_type.startswith("measurement@")]
     if binding.element:
@@ -129,6 +129,21 @@ def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
         return mjd_to_utc(value, "tai" if origin == "lsst" else "utc")
 
     def relation(node):
+        if isinstance(node, SpatialRelation) and isinstance(node.region, SkyMap):
+            from alertissimo.data_layer.transforms.skymap import credible_level
+
+            region = node.region
+            position = _position(scopes[node.subject.set])
+            if position is None:
+                return None
+
+            from .skymap import selected_map
+
+            product = selected_map(scopes[region.of.set], region)
+            if product is None or not isinstance(encoded := product.get("payload"), str):
+                return None
+            level = credible_level(encoded, *position)
+            return None if level is None else level <= region.level
         if isinstance(node, SpatialRelation) and isinstance(node.region, Cone):
             left, right = _position(scopes[node.subject.set]), _position(scopes[node.region.center.set])
             if left is None or right is None:

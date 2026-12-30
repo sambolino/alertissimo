@@ -24,6 +24,7 @@ Every native field that a broker returns is either mapped to the ontology or lis
 | ANTARES/ZTF | 414 | 420 | 472 | 34 | 76 | 1,416 |
 | Fink/Rubin | 24 | 6 | 0 | 0 | 8 | 38 |
 | Fink/ZTF | 15 | 71 | 0 | 0 | 6 | 92 |
+| gcn/lvk | 0 | 0 | 0 | 0 | 0 | 0 |
 | Lasair/Rubin | 22 | 116 | 0 | 10 | 23 | 171 |
 | Lasair/ZTF | 17 | 92 | 0 | 23 | 36 | 168 |
 
@@ -536,6 +537,12 @@ Explicit debt after the corrective semantic pass; mapped and debt references are
 
 - HBase cell/row storage timing exposed by the API; not the observing-night semantic snapshot datetime. 1 field: `statistics#key:time`.
 - ZTF internal pipeline/table extraction identifier is a storage implementation detail. 5 fields: `anomaly#i:tblid`, `conesearch#i:tblid`, `latests#i:tblid`, `objects#i:tblid`, `sso#i:tblid`.
+
+### gcn/lvk
+
+[`alertissimo/data_layer/providers/gcn/lvk/unmapped_fields.yaml`](../alertissimo/data_layer/providers/gcn/lvk/unmapped_fields.yaml), 0 fields.
+
+Normalized adapter rows are mapped in full. Distance layers remain inside the FITS product.
 
 ### Lasair/Rubin
 

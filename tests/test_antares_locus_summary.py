@@ -264,7 +264,7 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
     snapshot = first.to_dict()
     child = execute_dsl(f"filter {NEW} > 0.1", executor=executor, continue_from=first)
     assert len(child.portfolios) == 1
-    assert child.workflow.dsl_version == 49
+    assert child.workflow.dsl_version == 50
     assert calls == [("antares", "lsst", "cone_search")]
     assert first.to_dict() == snapshot
     assert not validate_dsl(f"filter {OLD} > 0.1", continue_from=first).is_valid
@@ -279,8 +279,8 @@ def test_v32_continuation_checks_old_prefix_before_upgrading_to_v33():
     previous = WorkflowIR.model_validate(v45_snapshot(base, 32))
     fragment = parse_surface_fragment(f"filter {NEW} > 0.1")
     continued = compile_surface_fragment(fragment, previous).workflow
-    assert continued.dsl_version == 49 and continued.steps[:-1] == previous.steps
-    assert previous.dsl_version == 49
+    assert continued.dsl_version == 50 and continued.steps[:-1] == previous.steps
+    assert previous.dsl_version == 50
 
     # Load the retired reference through the stored-workflow boundary.
     reference = SemanticReference(

@@ -29,3 +29,6 @@ monitor_min_batch_seconds: 900
 monitor_max_watched_objects: 100
 # Polling overlap when no declared cadence or successful audit sample is available.
 monitor_default_delay_seconds: 3600
+
+# Bound the number of cone requests per broker for one matched event.
+skymap_max_cones: 50

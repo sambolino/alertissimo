@@ -26,6 +26,7 @@ from alertissimo.dsl_block_canvas import render_dsl_block_canvas
 from alertissimo.dsl import (
     DSLParseError,
     SurfaceCapabilityStatus,
+    SurfaceCapabilityValidationError,
     SurfaceLoweringError,
     compile_surface,
     parse_surface_script,
@@ -410,7 +411,11 @@ def load_block_capability_graph() -> CapabilityGraph:
 def block_discovery_brokers(
     graph: CapabilityGraph, origins: tuple[str, ...]
 ) -> tuple[str, ...]:
-    """Return only brokers that can run a spatial summary search for every origin."""
+    """Return only brokers that can run a spatial summary search for every origin.
+
+    The editor composes object searches, so an origin the language refuses for
+    objects (LVK takes events) offers no broker.
+    """
     brokers = sorted({endpoint.broker for endpoint in graph.endpoint_capabilities})
     supported = []
     for broker in brokers:
@@ -424,7 +429,11 @@ def block_discovery_brokers(
                 radius_unit="arcsec",
             )
         )
-        if validate_surface_capabilities(surface, graph=graph).status is SurfaceCapabilityStatus.SUPPORTED:
+        try:
+            report = validate_surface_capabilities(surface, graph=graph)
+        except SurfaceCapabilityValidationError:
+            continue
+        if report.status is SurfaceCapabilityStatus.SUPPORTED:
             supported.append(broker)
     return tuple(supported)
 
@@ -460,10 +469,12 @@ def render_dsl_block_input(*, key: str, filter_only: bool = False) -> tuple[str,
     text_state_key = f"{key}_block_dsl"
     submit_state_key = f"{key}_block_last_submit"
     graph = load_block_capability_graph()
-    origins = sorted({endpoint.origin for endpoint in graph.endpoint_capabilities})
     brokers_by_origin = {
-        origin: block_discovery_brokers(graph, (origin,)) for origin in origins
+        origin: brokers
+        for origin in sorted({endpoint.origin for endpoint in graph.endpoint_capabilities})
+        if (brokers := block_discovery_brokers(graph, (origin,)))
     }
+    origins = list(brokers_by_origin)
     products = sorted(
         {
             record.semantic_record_type.partition("@")[0]

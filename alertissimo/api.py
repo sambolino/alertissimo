@@ -236,6 +236,8 @@ def _is_complete_program(source: str) -> bool:
                 "objects",
                 "alert",
                 "alerts",
+                "event",
+                "events",
                 "native",
                 "topic",
             }

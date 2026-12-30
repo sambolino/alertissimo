@@ -58,7 +58,7 @@ class Step(IRModel):
         bindings = {binding.alias or binding.set: binding for binding in getattr(self, "bindings", ())}
         if getattr(self, "pairwise", False):
             for binding in self.bindings:
-                bindings.setdefault(binding.set, Subject(set=binding.set, grain="object"))
+                bindings.setdefault(binding.set, Subject(set=binding.set, grain="event" if binding.grain == "event" else "object"))
 
         def validate_subject(subject: Subject, quantified: tuple[Subject, ...]):
             binding = bindings.get(subject.set)
@@ -111,9 +111,17 @@ class RecencyPlacement(NamedTuple):
 class RetrievePopulationStep(RetrieveStep):
     _recency: RecencyPlacement | None = PrivateAttr(default=None)
     op: Literal["population"] = "population"
+    entity: Literal["event"] | None = None
     name: NonEmptyStr | None = None
     target: TargetSelector | None = None
     where: Predicate | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_default_entity(self, handler):
+        data = handler(self)
+        if self.entity is None:
+            data.pop("entity", None)
+        return data
 
     @property
     def recency(self) -> RecencyPlacement | None:
@@ -138,8 +146,8 @@ class RetrievePopulationStep(RetrieveStep):
 
     @model_validator(mode="after")
     def validate_population(self) -> RetrievePopulationStep:
-        if self.target is not None and self.target.kind not in {"object", "alert"}:
-            raise ValueError("population target kind must be 'object' or 'alert'")
+        if self.target is not None and self.target.kind not in {"object", "alert", "event"}:
+            raise ValueError("population target kind must be 'object', 'alert' or 'event'")
         if not self.sources and self.target is None and self.where is None:
             raise ValueError("population requires at least one of sources, target and where")
         return self
