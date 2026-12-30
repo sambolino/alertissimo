@@ -1,4 +1,8 @@
-"""Credible regions of equatorial multi-order HEALPix probability maps."""
+"""Credible regions of equatorial multi-order HEALPix probability maps.
+
+numpy, astropy and astropy-healpix are imported inside the functions, so
+planning a match that involves no sky map works without them.
+"""
 
 from __future__ import annotations
 
@@ -6,12 +10,12 @@ from base64 import b64decode
 from functools import lru_cache
 from io import BytesIO
 
-import numpy as np
-
 
 @lru_cache(maxsize=8)
 def read_skymap(encoded: str):
     """Read immutable map bytes and index tiles on the order-29 NESTED grid."""
+    import numpy as np  # loaded only when a sky map is read
+
     from astropy.io import fits
     from astropy_healpix import uniq_to_level_ipix
 
@@ -46,6 +50,8 @@ def read_skymap(encoded: str):
 
 def credible_area(encoded: str, level: float) -> float:
     """Total area of the tiles whose inclusive credible level is at most level."""
+    import numpy as np  # loaded only when a sky map is read
+
     _, _, _, area, cumulative = read_skymap(encoded)
     index = np.searchsorted(cumulative, level, side="right")
     return float(area[index - 1]) if index else 0.0
@@ -53,6 +59,8 @@ def credible_area(encoded: str, level: float) -> float:
 
 def credible_level(encoded: str, ra: float, dec: float) -> float | None:
     """Return the inclusive mass for the tile containing an ICRS position."""
+    import numpy as np  # loaded only when a sky map is read
+
     from astropy import units as u
     from astropy_healpix import lonlat_to_healpix
 
@@ -69,6 +77,8 @@ def cone_cover(encoded: str, level: float, radius_arcsec: float, cap: int):
     tile contributes its entire parent or all its child cells on that grid.
     Return the exact cell count even if it exceeds the requested cap.
     """
+    import numpy as np  # loaded only when a sky map is read
+
     from math import ceil, log2, radians
     from astropy_healpix import healpix_to_lonlat
 
