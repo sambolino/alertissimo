@@ -41,7 +41,7 @@ from alertissimo.api import validate_dsl, execute_dsl
 source = """objects from ztf via alerce
 inside (124.87996115142856, -6.0205001, 1arcsec)
 latest 1
-with lightcurve via fink
+fetch lightcurve via fink
 """
 
 validation = validate_dsl(source)   # no provider API calls

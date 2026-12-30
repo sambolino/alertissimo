@@ -119,40 +119,48 @@ The two explicitly different producers in the example may use different native
 assertions. Two conditions on the same SNN producer still need one SNN assertion;
 the model split does not allow borrowing values from different rows of that model.
 
-## Material requirements
+## Products: fetch and derive
 
-The lexical form is:
+A product either comes from a broker or is computed by Alertissimo, and the two
+have different clauses:
 
 ```text
-with PRODUCT [from PRODUCER] [via BROKER] [using METHOD]
+fetch PRODUCT[.COMPONENT] [from PRODUCER] [via BROKER, ...] [where CONDITION]
+derive PRODUCT [using METHOD] [within WINDOW]
 ```
 
-Products must be Portfolio record nouns or admitted family members. Typical
-retrieval nouns are classification, crossmatch, lightcurve and data_product.
-Recognition alone is not retrieval support. `with measurement` has no current
-retrieval lowering; `with forced_photometry` and `with cutout` fail the current
-Portfolio noun gate, despite programmatic IR operations. A cutout is a data_product
-type, not a new request noun. Spectrum requires an actual admitted retrieval.
+`fetch` takes Portfolio record nouns or admitted family members. Typical nouns are
+summary, measurement, classification, crossmatch, lightcurve and data_product.
+Recognition alone is not retrieval support: `fetch forced_photometry` and
+`fetch cutout` are refused, because forced photometry is a component of a
+measurement or a light curve (`fetch measurement.forced_photometry`) and a cutout
+is a data_product type. Spectrum requires an actual admitted retrieval. `using`
+belongs to `derive`; on a `fetch` line it is refused.
 
-`with enrichment` expands to supported concrete Gets using the supplied graph;
-unsupported/deferred members do not become enabled. Family-wide predicates and
-producer/method restrictions are rejected rather than copied onto unlike children.
-See [architecture](../../ARCHITECTURE.md) for family and required-call rules.
+`fetch enrichment` expands to supported concrete retrievals using the supplied
+graph; unsupported or deferred members do not become enabled. Family-wide
+predicates and producer/method restrictions are rejected rather than copied onto
+unlike children. See [architecture](../../ARCHITECTURE.md) for family and
+required-call rules.
 
-`from` in a requirement is contextual: classifier for classification, catalogue
-for crossmatch. It never changes the candidate survey. Therefore
-`with lightcurve from ztf via fink` does not select ZTF candidates.
+`from` in a `fetch` line is contextual: classifier for classification, catalogue
+for crossmatch. It never changes the candidate survey, so
+`fetch lightcurve from ztf via fink` does not select ZTF candidates.
 
-A scoped condition follows its requirement inline or on the next line:
+A scoped condition follows its `fetch` line inline or on the next line:
 
 ```text
 object ZTF23aaklqou from ztf via alerce
 fetch classification from lc_classifier where best.class = "SN" and best.probability >= 0.5
 ```
 
-Use `where` without a colon. It attaches to the preceding search, `with`,
-`latest`, or `confirm`. Use `filter` for a separate stage. Request each
-non-summary product before using it in a condition.
+Use `where` without a colon. It attaches to the clause it follows: the search,
+`fetch`, `latest` or `confirm`. Use `filter` for a separate stage. A condition
+may test a product that no earlier line fetched, and Alertissimo then fetches it;
+the interface and the program generator nevertheless write the `fetch` line
+before the condition, so that every program shows where its values come from and
+keeps its meaning if that convenience changes. A condition on a derived product
+(`<product>@<method>:alertissimo`) needs its `derive` line before it.
 
 Every retrieval product accepts a broker list drawn from the candidate's brokers.
 
@@ -172,7 +180,7 @@ A `from` model applies to every listed broker; it does not define model aliases.
 
 `ranked by` is retained in grammar and code as an unscoped mechanism for possible
 future custom ranking, outside the beta DSL. Validation rejects it. Beta ranking
-uses two existing clauses: `with <product> using <method>` derives a separate
+uses two existing clauses: `derive <product> using <method>` derives a separate
 `@alertissimo` product, then `order by <attribute path> asc|desc` sorts by one of
 its attributes. This requires a registered, executable derivation method; it does
 not admit arbitrary method names. Keeping only the best N by score is post-beta.

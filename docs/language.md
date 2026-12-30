@@ -4,6 +4,8 @@ An Alertissimo program is a short text that says which objects to look at, what 
 
 Every program on this page is checked against the current code when the documentation is built.
 
+The examples are written in full. When a condition reads a product, such as a light curve or a classification, a `fetch` line before it says where that product comes from. Alertissimo can fetch a missing product by itself (section 4), but the full form shows the reader where each value comes from, and its meaning does not depend on that convenience.
+
 ## 1. The shape of a program
 
 The first line selects candidates. Each further clause goes on its own line:
@@ -40,6 +42,14 @@ The surveys are `ztf` and `lsst` (Rubin). The brokers are `alerce`, `antares`, `
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr from ztf via alerce, lasair
 ```
 
+A search can also ask for objects of a certain class, for example the newest supernovae. Reading the classification of every object would be slow, so Alertissimo passes the class to a broker's own search, but only where that search selects on the same classification that Alertissimo reads for the broker. It then reads each object it finds and keeps only those that meet the condition, so the broker's search affects which objects are found, not which ones are kept. ALeRCE and Lasair offer such a search on both surveys; Fink and ANTARES do not, and the [classification policy](classification_headline_policy.md) explains why for each. A broker on the first line that cannot run the search is left out of it. The result then carries a note giving the reason, for example "fink/lsst: no search by Fink's classification; …; objects found through alerce, lasair". Such a broker still takes part in `confirm` (section 6).
+
+```dsl
+objects from lsst via alerce, fink, lasair
+fetch classification where classification.best.taxon = "supernova"
+latest 100
+```
+
 ## 3. Space and time
 
 **`inside (<ra>, <dec>, <radius>)`** searches a circle. Right ascension and declination are ICRS degrees. The radius takes a unit: `arcsec`, `arcmin` or `deg`. Each object found gets its distance from the centre, per broker, at `summary@alertissimo:<broker>.separation.total` ([Distance from the cone centre](cone_distance.md)).
@@ -50,21 +60,23 @@ objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr from ztf via alerce, lasair
 - `within <start>, <end>`: at least one valid detection between two times, given as ISO 8601 times with a time zone (`2026-12-01T00:00:00Z`) or as MJD values. The pair may also be written in square brackets with quoted times.
 - `first within …` and `last within …`: the first or the last detection falls in the window.
 
+A window whose start is after its end is refused with "the window starts after it ends".
+
 ```dsl
 objects from ztf via alerce
 inside (120, -6, 5arcsec)
 first within 2026-12-01T00:00:00Z, 2026-12-10T00:00:00Z
 ```
 
-**`latest <N>`** keeps the N objects with the most recent activity at that point in the program.
+**`latest <N>`** keeps the N objects with the most recent activity at that point in the program. Because clauses apply in the order written, its place matters. In the program at the end of section 2 the class condition comes first, so `latest 100` keeps the 100 newest supernovae. With `latest 100` written above the class condition, the program would take the 100 newest objects of any kind and keep the supernovae among them, often only a few.
 
 Each broker and survey admits only the temporal forms it can prove; where it can't, the program is refused instead of guessed. The [discovery reference](discovery_integration.md#eight-providersurvey-support-matrix) lists which pairs admit which forms, and [Light, time and completeness](diversity/measurement.md) explains why.
 
 ## 4. Conditions: `where` and `filter`
 
-**`where`** attaches to the search, `latest`, `confirm` or `fetch` on the same line or the next line. Alertissimo fetches missing broker material needed by a condition when a route can supply it. A condition on an Alertissimo-derived product requires its preceding `derive` clause.
+**`where`** attaches to the clause it follows, on the same line or the next: the search, `latest`, `fetch` or `confirm`. **`filter`** is a stage of its own and selects from the objects at that point in the program. `latest 10 where P` selects the ten newest objects satisfying P, while `latest 10` followed by `filter P` can leave fewer.
 
-**`filter`** selects from the objects at that point in the program. `latest 10 where P` selects the ten newest objects satisfying P. `latest 10` followed by `filter P` can leave fewer.
+A condition may test any product that a broker in scope delivers. When no earlier line fetched that product, Alertissimo fetches it for the objects it tests, counts those calls against the program's budget and records them in the receipt, so the program below means the same without its `fetch` line. The examples on this page keep the `fetch` line. A condition on a product that Alertissimo derives itself needs its `derive` line before it (section 5).
 
 ```dsl
 objects from ztf via alerce
@@ -143,7 +155,7 @@ filter any lightcurve@ztf:alerce.points: (photometry.g.psf.mag < 16mag and quali
 
 `any … < 16mag and any … > 0.9` written as two separate comparisons could be satisfied by two different points; the parentheses require one point to satisfy both.
 
-An unqualified path combines records from every producer and broker in scope. With `with lightcurve via alerce, lasair`, `count(lightcurve.points where …)` counts the points of both light curves, and a detection delivered by both brokers is counted twice; `lightcurve@*:alerce.points` restricts the count to ALeRCE.
+An unqualified path combines records from every producer and broker in scope. With `fetch lightcurve via alerce, lasair`, `count(lightcurve.points where …)` counts the points of both light curves, and a detection delivered by both brokers is counted twice; `lightcurve@*:alerce.points` restricts the count to ALeRCE.
 
 `for any` and `for every` bind a parameter. `{band}` ranges over the survey's bands (ZTF g, r, i; Rubin u, g, r, i, z, y) or over a list given with `in [ … ]`, and `{output}` over a classifier's outputs:
 
@@ -182,19 +194,24 @@ objects ZTF23aaklqou from ztf via alerce
 fetch lightcurve via fink where count(points) >= 10
 ```
 
-`derive lightcurve` uses `photometry_v1` by default. It computes rates, colours and SNR on the composite curve. Use `derive lightcurve using composite` for the merged and unit-normalized points. Available broker light curves are reused, and `derive` retrieves the required light curves when they have not already been fetched. An explicit `fetch lightcurve via <broker>` selects a single broker's curve as input. Use `within` on the derivation to limit its input points to a closed interval.
+`derive` computes a product from broker data inside Alertissimo. `derive lightcurve` uses the method `photometry_v1` by default, which adds rates, colours and signal-to-noise ratios to the points. `derive lightcurve using composite` merges the light curves of all brokers in scope into one curve with common units. `derive` reuses the light curves already fetched and fetches the ones it still needs. Listing the brokers in a `fetch lightcurve` line before it decides which curves are merged, and `within` on the derivation limits the input to the points in that window.
 
 ```dsl
 objects ZTF26aaonmha from ztf via alerce, fink
+fetch lightcurve via alerce, fink
 derive lightcurve using composite within 7d
 filter any lightcurve@composite:alertissimo.points.photometry.g.psf.mag < 19mag
 ```
 
-The composite treats detections with the same survey, band and epoch within one second as duplicates across brokers. The order of `via` chooses the primary values. Later brokers fill gaps. Each point gives its survey and primary broker in `provenance.origin` and `provenance.broker`. When later brokers supply missing values, `provenance.filled_from` lists those brokers in `via` order. Flux in nJy and AB magnitude are related by m = 31.4 − 2.5 log₁₀(f / nJy). Magnitude error is 1.0857 times flux error divided by positive flux. Nonpositive flux has unknown magnitude. Converted fields are marked in point provenance.
+The composite follows these rules:
 
-A Rubin forced point below 5σ supplies a derived upper limit with flux 5 times the reported flux error and the corresponding AB magnitude. The measured forced flux stays available on the point. A detection takes precedence over a coincident forced point. Broker records retain their original values.
+- Two points from different brokers are the same detection when their survey and band agree and their times differ by at most one second. Points from different surveys are never merged.
+- The order of the brokers in `via` decides whose values a merged point keeps; a later broker only fills values the earlier ones lack. Each point names its survey and its primary broker in `provenance.origin` and `provenance.broker`, and `provenance.filled_from` lists the brokers that filled values, in `via` order.
+- Every point carries both flux and magnitude. Flux density in nJy and AB magnitude are related by m = 31.4 − 2.5 log₁₀(f / nJy), and the magnitude error is 1.0857 times the flux error divided by the flux. A point with zero or negative flux has no magnitude. Values computed this way are marked in the point's provenance.
+- Rubin sends forced photometry at the object's position instead of upper limits. In the composite, a Rubin forced point with signal-to-noise below 5 becomes an upper limit with flux 5 times its flux error and the corresponding magnitude, and its measured flux stays on the point. The 5σ level matches the depth at which Rubin detects sources and the limiting magnitude ZTF reports, so a Rubin limit means the same as a ZTF one. A detection takes precedence over a forced point from the same visit.
+- The broker records themselves are not changed; the composite is a separate record.
 
-Derived records use `<product>@<method>:alertissimo`. Use `@*:alertissimo` to select local products by channel. The nearest-time colour forms are `derive color-magnitude <colour> vs <field>` and `derive color-color <colour> vs <colour>`, optionally followed by `within`. Local classifier syntax is `derive classification using <method>`. Validation refuses an unregistered method.
+Derived records are named `<product>@<method>:alertissimo`, such as `lightcurve@composite:alertissimo`, and `@*:alertissimo` selects every derived record. Colours at the nearest time in two bands are derived with `derive color-magnitude <colour> vs <field>` and `derive color-color <colour> vs <colour>`, optionally followed by `within`. A local classifier is applied with `derive classification using <method>`; a method that is not registered is refused.
 
 ## 6. Agreement between brokers: `confirm` and `match`
 
@@ -212,6 +229,8 @@ Without a `where` condition, `confirm` asks about existence: a voice supports an
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr from ztf via alerce, fink, lasair
 confirm by 3
 ```
+
+Every broker receives the full ZTF and Rubin alert streams, so a vote on existence mostly shows that a broker has ingested the object and can serve it. To ask whether brokers agree on what an object is, give the condition, as in the first example.
 
 **`match [from <survey> [via <broker>]] on position inside <radius>`** finds each object's counterpart in the other survey and links the pair:
 
@@ -268,6 +287,11 @@ filter min(lightcurve@ztf:fink.points.photometry.g.psf.mag) < 16mag
 
 ## 10. Versions
 
-Every compiled program records the language version it was written for; the current version is 47. When a version renames a record path, programs and saved workflows that use the old path are refused with a message to recompile, so an old program never runs silently with a different meaning. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`. Version 43 added units in comparisons (section 4) and renamed no path, so programs written for version 42 keep their meaning. Version 44 added the value quantifiers `any` and `every`, extended the implicit `any` from records to the elements of a record, allowed a count to combine products, added the channel-only qualifier `@*:<channel>`, removed `min` and `max`, and renamed the band parameter from `{filter}` to `{band}`. Programs that use `min`, `max` or `{filter}` are refused with a message giving the new form; Version 46 stores conditions on the steps that use them and represents `latest` as a step. Loading a saved workflow upgrades compatible intent to this representation.
+Every compiled program records the language version it was written for; the current version is 47. When a version changes the meaning of a clause or renames a record path, programs and saved workflows that depend on the old meaning are refused with a message to recompile, so an old program never runs silently with a different meaning. A saved workflow whose meaning is unchanged is upgraded when it is loaded, and continuing an older run then works in the current version. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. The recent versions:
 
-Version 47 replaces `with` with `fetch` for broker retrieval and `derive` for local computation. Saved workflows that use the previous derived-product names or operations require recompilation.
+- Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`.
+- Version 43 added units in comparisons (section 4) and renamed no path.
+- Version 44 added the value quantifiers `any` and `every`, extended the implicit `any` from records to the elements of a record, allowed a count to combine products, added the channel-only qualifier `@*:<channel>`, removed `min` and `max`, and renamed the band parameter from `{filter}` to `{band}`. Programs that use `min`, `max` or `{filter}` are refused with a message giving the new form.
+- Version 45 attached each `where` to the clause it follows and made `filter` a stage of its own (section 4).
+- Version 46 stores each condition on the step that uses it and represents `latest` as a step of its own. Since then a condition fetches the products it tests.
+- Version 47 replaced `with` by `fetch` for products from brokers and `derive` for products Alertissimo computes, added the composite light curve, and named derived products `<product>@<method>:alertissimo` (section 5). Saved workflows that use earlier derived-product names or operations must be recompiled.

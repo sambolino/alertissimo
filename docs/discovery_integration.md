@@ -151,7 +151,7 @@ Important provider limits:
   ```text
   objects from ztf via fink
   within 3d
-  with classification from anomaly_detection where assessment.anomaly.flag = true
+  fetch classification from anomaly_detection where assessment.anomaly.flag = true
   ```
 
 - ANTARES semantic coordinates are numeric summary RA/Dec conditions, not arbitrary

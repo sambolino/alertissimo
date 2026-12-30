@@ -57,6 +57,7 @@
 <ul>
 <li><a href="#product-and-deployment">Product and deployment</a></li>
 <li><a href="#canonical-execution">Canonical execution</a><ul>
+<li><a href="#workflow-ir-versions-46-and-47">Workflow IR (versions 46 and 47)</a></li>
 <li><a href="#distance-from-the-cone-centre">Distance from the cone centre</a></li>
 <li><a href="#declarations-are-complementary">Declarations are complementary</a></li>
 </ul>
@@ -122,6 +123,213 @@ legacy single-key views remain readable. <code>orchestration.results.apply_resul
 is a pure presentation helper used by UI and JSON export. Execution preserves
 its scientific result order. An <code>order by</code> clause never selects candidates or
 refills latest slots.</p>
+<h3 id="workflow-ir-versions-46-and-47">Workflow IR (versions 46 and 47)<a class="headerlink" href="#workflow-ir-versions-46-and-47" title="Link to this section">#</a></h3>
+<p>A compiled program is a <code>WorkflowIR</code>: a list of steps that the planner schedules
+in order. The IR has two layers. <em>Operations</em> are value types that carry meaning
+(conditions, relations in time and space, native queries, regions, instants,
+sources and targets); each is defined once in <code>orchestration/ir/operations.py</code> or
+<code>orchestration/ir/predicates.py</code> and validates itself, and lowering is the only
+code that creates them. <em>Steps</em> (<code>orchestration/ir/steps.py</code>) are the units the
+planner schedules; each names one kind of thing the workflow does and holds the
+operations that belong to it.</p>
+<p>There are no search subclasses. A search by class, by cone, by native text or by
+identifiers is one <code>RetrievePopulationStep</code>, and its <code>where</code> says which; the planner
+reads that <code>where</code> to choose endpoints and parameters. <code>within</code> is always a
+<code>TemporalRelation</code> condition, except on a derivation, where it limits the input
+points. <code>first</code> and <code>last</code> select one measurement through <code>Subject.element</code>.
+<code>Binding</code>, <code>SkyMap</code>, <code>Expression</code> and <code>Instant</code> of kind <code>of</code> exist for the
+languages of later versions (named sets, sky maps, arithmetic, relative times).</p>
+<pre class="mermaid">classDiagram
+  direction LR
+  class Predicate {
+    &lt;&lt;union&gt;&gt;
+  }
+  Predicate &lt;|-- ComparisonPredicate
+  Predicate &lt;|-- BooleanPredicate
+  Predicate &lt;|-- NotPredicate
+  Predicate &lt;|-- ExistsPredicate
+  Predicate &lt;|-- QuantifierPredicate
+  Predicate &lt;|-- TemporalRelation
+  Predicate &lt;|-- SpatialRelation
+  Predicate &lt;|-- NativeQuery
+  class ComparisonPredicate {
+    operator: = != &lt; &lt;= &gt; &gt;=
+    left: operand
+    right: operand
+  }
+  class QuantifierPredicate {
+    quantifier: any, every
+    parameter: band, output, optional
+    subject: Subject, optional
+  }
+  class TemporalRelation {
+    subject: Subject
+    start: Bound, optional
+    end: Bound, optional
+  }
+  class SpatialRelation {
+    subject: Subject
+    region: Region
+  }
+  class NativeQuery {
+    form: query, topic
+    text: str
+    source: Source
+  }
+  class Subject {
+    set: str, optional
+    grain: object, measurement
+    element: first, last, optional
+  }
+  class Binding {
+    set: str
+    quantifier: any, every, optional
+    alias: str, optional
+  }
+  class Bound {
+    anchor: Instant
+    offset: timedelta
+  }
+  class Instant {
+    kind: now, at, of, previous_run
+    at: datetime, optional
+    of: Subject, optional
+  }
+  class Region {
+    &lt;&lt;union&gt;&gt;
+  }
+  Region &lt;|-- Cone
+  Region &lt;|-- SkyMap
+  class Cone {
+    center: Position or Subject
+    radius: Quantity
+  }
+  class SkyMap {
+    of: Subject
+    level: float
+    version: str, optional
+    as_of: datetime, optional
+  }
+  class Expression {
+    operator: plus, minus, times, divide
+    operands: list
+  }
+  class Source {
+    origin: str, optional
+    broker: str, optional
+    producer: str, optional
+  }
+  Subject &lt;|-- Binding
+  TemporalRelation --&gt; Subject
+  TemporalRelation --&gt; Bound
+  Bound --&gt; Instant
+  SpatialRelation --&gt; Subject
+  SpatialRelation --&gt; Region
+  NativeQuery --&gt; Source
+  ComparisonPredicate --&gt; Expression
+</pre>
+<pre class="mermaid">classDiagram
+  direction TB
+  class Step {
+    &lt;&lt;abstract&gt;&gt;
+  }
+  class RetrieveStep {
+    &lt;&lt;abstract&gt;&gt;
+    sources: list of Source
+  }
+  class RetrievePopulationStep {
+    name: str, optional
+    target: TargetSelector, optional
+    where: Predicate, optional
+  }
+  class EnrichStep {
+    &lt;&lt;abstract&gt;&gt;
+    target: TargetSelector, optional
+    required_components
+    evidence_for: int, optional
+    where: Predicate, optional
+  }
+  class MonitorStep {
+    mode: live, batch
+    interval: timedelta, optional
+  }
+  class PruneStep {
+    where: Predicate
+  }
+  class ConfirmStep {
+    voices: list of Source
+    where: Predicate, optional
+    required_agreement: int
+  }
+  class RecencyStep {
+    count: int
+  }
+  class MatchStep {
+    bindings: list of Binding
+    where: Predicate
+  }
+  class DeriveStep {
+    &lt;&lt;abstract&gt;&gt;
+    method: str
+    window: TemporalRelation, optional
+  }
+  class AnalyzeStep {
+    &lt;&lt;abstract&gt;&gt;
+  }
+  class ActionStep {
+    &lt;&lt;abstract&gt;&gt;
+  }
+  Step &lt;|-- RetrieveStep
+  RetrieveStep &lt;|-- RetrievePopulationStep
+  RetrieveStep &lt;|-- EnrichStep
+  RetrieveStep &lt;|-- MonitorStep
+  EnrichStep &lt;|-- RetrieveSummaryStep
+  EnrichStep &lt;|-- RetrieveMeasurementStep
+  EnrichStep &lt;|-- RetrieveLightcurveStep
+  EnrichStep &lt;|-- RetrieveCrossmatchStep
+  EnrichStep &lt;|-- RetrieveCutoutStep
+  EnrichStep &lt;|-- RetrieveForcedPhotometryStep
+  EnrichStep &lt;|-- RetrieveClassificationStep
+  EnrichStep &lt;|-- RetrieveSpectrumStep
+  EnrichStep &lt;|-- RetrieveDataProductStep
+  Step &lt;|-- PruneStep
+  Step &lt;|-- ConfirmStep
+  Step &lt;|-- RecencyStep
+  Step &lt;|-- MatchStep
+  Step &lt;|-- DeriveStep
+  DeriveStep &lt;|-- DeriveLightcurveStep
+  DeriveStep &lt;|-- DeriveColorMagnitudeStep
+  DeriveStep &lt;|-- DeriveColorColorStep
+  Step &lt;|-- AnalyzeStep
+  AnalyzeStep &lt;|-- MethodAnalysisStep
+  AnalyzeStep &lt;|-- ClassifyStep
+  AnalyzeStep &lt;|-- AggregateStep
+  AnalyzeStep &lt;|-- CompareStep
+  AnalyzeStep &lt;|-- UtilityScoreStep
+  Step &lt;|-- ActionStep
+  ActionStep &lt;|-- NotifyStep
+  ActionStep &lt;|-- ExportStep
+  ActionStep &lt;|-- FollowupRequestStep
+</pre>
+<p>Lowering produces one canonical IR, so equivalent programs compile to the same
+steps. Adjacent prunes fold into one conjunction. A prune directly after a
+retrieval folds into that retrieval's <code>where</code>, conjunct by conjunct: a conjunct
+moves only when the retrieval can evaluate it, and a native query of a broker
+outside the retrieval's sources stays behind as a prune, because a native query is
+run by its own broker. A <code>where</code> on an enrichment directly after the population
+moves to the population, where the planner can send it to a broker's search.
+Conditions are kept in a normal form with sorted operands. A prune never folds
+into a confirmation, match, derivation or analysis.</p>
+<p>A condition may test a product that no earlier step retrieved; lowering then adds
+the retrieval, marked with <code>evidence_for</code>, and its calls count against the
+evidence budget and appear in the receipt. A headline class condition reaches a
+broker's search only on a route the provider's classifier policy declares <code>exact</code>;
+a broker that cannot run the population's search is left out of it with a note in
+the result and still votes in <code>ConfirmStep</code>
+(<a href="classification-policy.html">classification policy</a>). Version 47 adds
+the derivation steps; their records are named <code>&lt;product&gt;@&lt;method&gt;:alertissimo</code>,
+and the composite light curve's rules are given in the
+<a href="language.html#5-products-and-computation">language reference</a>.</p>
 <h3 id="distance-from-the-cone-centre">Distance from the cone centre<a class="headerlink" href="#distance-from-the-cone-centre" title="Link to this section">#</a></h3>
 <p>An <code>inside</code> search derives <code>summary@alertissimo:&lt;broker&gt;.separation.total</code>
 in arcseconds from that broker's normalized summary position to the ICRS cone
@@ -1056,6 +1264,7 @@ copyable commands and reviewable bundles rather than mutating GitHub through too
     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/ARCHITECTURE.md"><code>ARCHITECTURE.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
   </main>
 </div>
-
+<script src="vendor/mermaid-12.4.1.min.js"></script>
+<script>mermaid.initialize({startOnLoad: true, securityLevel: 'strict', theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default'});</script>
 </body>
 </html>

@@ -265,7 +265,7 @@ ALeRCE/LSST measurements can have a `forced_photometry.<filter>` branch without 
 ordinary `photometry.<filter>` branch. These are forced-only epochs. A detection
 can also carry its own-epoch forced values. Neither case merges measurements with
 `lightcurve.forced_photometry_points`, and neither creates two observations merely
-because two branches exist. `with measurement.forced_photometry` requests the
+because two branches exist. `fetch measurement.forced_photometry` requests the
 eligible calls; a predicate separately requires supplied values for selection.
 
 The [audited Rubin schema snapshot](https://github.com/lsst/alert_packet/tree/eb8d19e65416c3fb378f00d350f388fe8cb2df42/python/lsst/alert/packet/schema)
@@ -309,7 +309,7 @@ explicitly in a new retrieval if the prefix did not guarantee it; identical earl
 required calls may be reused, while an earlier optional call is not a guarantee.
 
 The same rule applies to other ontology components, including
-`with measurement.forced_photometry` on ALeRCE/LSST. Every matching producer call in
+`fetch measurement.forced_photometry` on ALeRCE/LSST. Every matching producer call in
 that Get's own recipe becomes required. Another product's recipe cannot supply a
 missing route. Unknown paths and no-route brokers are rejected. Plain requests
 retain their recipe policy, including optional supplements and cardinality guards.

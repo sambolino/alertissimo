@@ -1524,7 +1524,7 @@ in the 3C 273 response and stays in the receipt.
 
 ### ALeRCE catsHTM associations
 
-`with crossmatch via alerce` uses one `catshtm_crossmatch` call **per candidate**
+`fetch crossmatch via alerce` uses one `catshtm_crossmatch` call **per candidate**
 at `candidate.summary.position.ra/dec`, through the position owner also used by
 external counterpart matching. The recipe radius is **10 arcsec**. This requests
 the nearest source per catalogue within that radius; users filter the recorded
@@ -1618,8 +1618,8 @@ for this object is claimed here.
 ## ALeRCE photometric statistics
 
 Request these statistics through the existing summary recipes, for example
-`with summary.photometry.g.psf.mag` on ZTF or
-`with summary.photometry.g.psf.flux` on Rubin. The endpoint is bound to each
+`fetch summary.photometry.g.psf.mag` on ZTF or
+`fetch summary.photometry.g.psf.flux` on Rubin. The endpoint is bound to each
 candidate. Ordinary object lookups keep their existing route. A request for
 both statistics and features acquires both receipts.
 
@@ -2075,7 +2075,7 @@ science package version is relabelled as a model checkpoint. Summary features
 retain the native extractor package version in channel.science_version. Versions and values in
 raw receipts are untouched. Same-row internal sources retain alert attribution.
 
-Named retrieval (for example `with classification from cats via fink`) uses the
+Named retrieval (for example `fetch classification from cats via fink`) uses the
 existing classification recipe and all its required target-bound calls. An
 explicit producer must occur in that required output union; unknown names and
 unproved dynamic producers are rejected. Generic retrieval keeps complementary
