@@ -95,7 +95,7 @@
       "vocabulary": [
         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
         {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
-        {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
+        {"label": "VS", "codes": [2231, 2233, 2234, 2320, 2331], "scope": "candidate", "status": "candidate"},
         {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
         {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
       ],
@@ -117,7 +117,7 @@
       "vocabulary": [
         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
         {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
-        {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
+        {"label": "VS", "codes": [2231, 2233, 2234, 2320, 2331], "scope": "candidate", "status": "candidate"},
         {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
         {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
       ],

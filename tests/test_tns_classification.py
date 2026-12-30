@@ -28,7 +28,7 @@ PAIRS = [(broker, origin) for broker in ("fink", "lasair") for origin in ("ztf",
 IDS = {"ztf": "ZTF20acpwljl", "lsst": "3069424811013379278"}
 TNS_REVIEW = [
     ("SN IIb", (2224,), "IIb"), ("CV", (2234, 2231), None), ("Nova", (2231,), None),
-    ("Varstar", (2320, 2233, 2234, 2331), None), ("M dwarf", (2233,), None),
+    ("Varstar", (2231, 2233, 2234, 2320, 2331), None), ("M dwarf", (2233,), None),
     ("SN I", (2222, 2223), None),
 ]
 TNS_UNREVIEWED = ("Afterglow", "FRB", "Galaxy", "Light-Echo", "Other", "ILRT", "LRN", "LBV",

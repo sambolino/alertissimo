@@ -188,4 +188,4 @@ aliases:
   - {"alias": "moving", "codes": [9000]}
   - {"alias": "supernova", "codes": [2220, 2242, 2246], "note": "ELAsTiCC places SLSN and PISN under Long"}
   - {"alias": "cataclysmic_variable", "codes": [2234, 2231], "note": "Dwarf novae plus classical novae"}
-  - {"alias": "variable_star", "codes": [2320, 2233, 2234, 2331], "note": "Reviewed choice; membership remains an open review item"}
+  - {"alias": "variable_star", "codes": [2231, 2233, 2234, 2320, 2331], "note": "Reviewed choice (decision D12, 28 December 2026): other periodic variables, M-dwarf flares, dwarf novae, young stellar objects and classical novae, so that cataclysmic_variable lies inside it"}

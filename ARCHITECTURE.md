@@ -910,7 +910,7 @@ meaning, versions and headline precedence are never changed automatically.
 Unknown-kind classifiers remain issue-only, with three-label headline suggestions
 marked for kind review and carried forward even when later probes omit them.
 No kind is guessed and no PR auto-merges. The classifier policy guide owns the
-[credentials, probe coverage and review procedure](docs/classification_headline_policy.md#drift-checks-weekly-audit-and-review).
+[credentials, probe coverage and review procedure](docs/classification_headline_policy.md#10-drift-checks-weekly-audit-and-review).
 
 - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
   reviewed local extension. Explicit ancestry gives support/opposition/unknown;
