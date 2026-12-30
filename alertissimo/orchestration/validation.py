@@ -235,6 +235,9 @@ def _search_recipe_evidence(
     raw = list(legacy)
     discovery = "cone" if is_cone(step) else "SQL" if is_sql_search(step) else "semantic search"
     for recipe in declared:
+        if (recipe.target_kind or "object") != (step.entity or "object"):
+            reasons.append("recipe target kind does not match the population")
+            continue
         matching_calls = tuple(
             call for call in recipe.calls if call.required and any(
                 semantic_record_noun_matches(output.semantic_record_type, step.semantic_type)

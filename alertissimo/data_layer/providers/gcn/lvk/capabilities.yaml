@@ -14,12 +14,15 @@ recipes:
           params:
             superevent_id: {from: step.target.ids}
   semantic_search:
-    - calls:
-        - endpoint: superevents
-    - latest_selection: {call: 0, complete: true}
+    - target_kind: event
       calls:
         - endpoint: superevents
-    - latest_selection: {call: 0, complete: true}
+    - target_kind: event
+      latest_selection: {call: 0, complete: true}
+      calls:
+        - endpoint: superevents
+    - target_kind: event
+      latest_selection: {call: 0, complete: true}
       time_selection:
         mode: detection
         method: native

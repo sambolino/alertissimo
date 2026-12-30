@@ -174,7 +174,8 @@ def sky_probe_inputs(probe, portfolios, endpoint_plans, registry, policy, budget
                     remaining = budget["limit"] - budget["calls"] if budget else policy.skymap_max_cones
                     count, centres = cone_cover(product.get("payload"), probe.region.level, radius,
                                                 min(policy.skymap_max_cones, remaining))
-                    warnings.append(f"{broker}/{origin} sky-map cone cover for {identity[1]}: {count} cones")
+                    cover = f"{count} cones" if count is not None else "radius below the order-7 cell bound"
+                    warnings.append(f"{broker}/{origin} sky-map cone cover for {identity[1]}: {cover}")
                     if centres:
                         for ra, dec in centres:
                             search = cone_population(sources=[route], ra=ra, dec=dec, radius=radius)

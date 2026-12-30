@@ -293,6 +293,25 @@ def test_another_execution_or_broker_cannot_supply_the_witness(tmp_path, broker)
     assert not selected.portfolios
 
 
+def test_superevent_field_does_not_make_an_optical_measurement_a_time_witness(tmp_path):
+    result, _, _, _, _ = run(tmp_path, executor=FixtureExecutor(rows=ROWS[:1]))
+    view = result.result.steps[0]
+    original, = view.portfolios
+    records = tuple(
+        replace(record, fields={
+            "time.mjd": record.get("time.mjd"),
+            "identity.object_id": IDS[0],
+            "identity.source_id": record.get("identity.source_id"),
+            "gravitational_wave.superevent_id": IDS[0],
+        }) if record.semantic_type == "measurement@ztf:alerce" else record
+        for record in original.records
+    )
+    candidate = replace(original, records=records)
+    with pytest.raises(TimeSelectionError, match="insufficient temporal evidence"):
+        apply_time_selection(result.workflow.steps[0], result.run.steps[0],
+                             replace(view, materialized_portfolios=(candidate,)))
+
+
 def test_mapping_possibility_cannot_replace_a_requested_projection(tmp_path):
     root, dest = contract(tmp_path, mode="first")
     def endpoints(doc):

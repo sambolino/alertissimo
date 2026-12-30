@@ -441,10 +441,11 @@ map. A named match can use the latest map, a file-version pin, or an as-of pin.
 Alertissimo evaluates credible levels locally on the retained bytes. Event-relative
 discovery uses declared broker sky-map or cone routes when feasible and otherwise
 a time-bounded recipe. Nested GraceDB HTTP calls consume the workflow evidence
-budget. Batch event monitoring reuses the polling runner. The 50-cone cap
-rejects full covers of the captured S250206dm 90% region at both surveyed
-limits (231 cones at 5° and 41,696 cones at 1,000 arcsec). Those routes retain
-their time-bounded fallback.
+budget. Batch event monitoring reuses the polling runner. At a 5° radius,
+the greedy order-7 cover of S250206dm's 90% region takes 23 cones for the
+offline map, 38 for Bilby,1, and 57–90 for the earlier maps. The 50-cone cap
+admits the two later covers. The earlier maps and the 1,000-arcsec radius,
+which is below the order-7 cell bound, use the time-bounded fallback.
 
 Nested aggregates and arithmetic functions remain outside the beta DSL. Quantifiers
 may nest with distinct ontology parameters; sibling aggregates and existing

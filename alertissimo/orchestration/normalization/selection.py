@@ -8,7 +8,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import replace
 
-from alertissimo.orchestration.ir.steps import RetrievePopulationStep, RetrievePopulationStep, Step
+from alertissimo.orchestration.ir.steps import RetrievePopulationStep, Step
 from alertissimo.orchestration.ir.models import WorkflowIR
 from alertissimo.orchestration.runtime.models import StepRun
 
@@ -413,8 +413,8 @@ def validate_time_selection_payloads(step_run: StepRun, result, *, graph=None) -
                 raise TimeSelectionError(f"missing or malformed temporal evidence payload {proof.payload!r}: {error}") from error
 
 
-def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
-    """Read only mapped, source-aligned ordinary detections (or native summaries)."""
+def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field, *, target_kind=None):
+    """Read mapped, source-aligned detections, event epochs, or native summaries."""
     values, invalid = [], False
     for record in portfolio.records:
         if record.semantic_type != f"{noun}@{plan.origin}:{plan.broker}":
@@ -427,12 +427,11 @@ def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
             continue
         if source.internal_execution_id.value not in evidence_ids or source.payload_key != proof.payload:
             continue
-        if noun == "measurement":
-            is_event = record.get("gravitational_wave.superevent_id") == record.get("identity.object_id")
+        if noun == "measurement" and target_kind != "event":
             ordinary = [value for key, value in record.fields.items()
                         if key.startswith("photometry.") and key.endswith((".mag", ".flux"))
                         and "limit" not in key.split(".") and value is not None]
-            if not (is_event and record.get("identity.object_id")) and not any(
+            if not any(
                 type(value) in (int, float) and math.isfinite(value) for value in ordinary
             ):
                 # Mixed history arrays retain upper limits as records.
@@ -444,13 +443,12 @@ def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
                     type(value) in (int, float) and math.isfinite(value) for value in limits
                 )
                 continue
-            if proof.detection_identity is not None:
-                identifier = record.get(proof.detection_identity.removeprefix("measurement."))
-                if type(identifier) not in (str, int) or str(identifier) == "":
-                    # Photometry alone cannot establish this survey's
-                    # witness in a broker's potentially mixed history.
-                    invalid = True
-                    continue
+        if noun == "measurement" and proof.detection_identity is not None:
+            identifier = record.get(proof.detection_identity.removeprefix("measurement."))
+            if type(identifier) not in (str, int) or str(identifier) == "":
+                # A measurement without a required identity cannot prove membership.
+                invalid = True
+                continue
         value = record.get(field)
         if type(value) not in (int, float) or not math.isfinite(value):
             invalid = True
@@ -549,7 +547,8 @@ def apply_time_selection(step: Step, step_run: StepRun, view: StepPortfolioResul
                 continue
             noun = "measurement" if context["mode"] == "detection" or proof.reduction else "summary"
             field = "time.mjd" if noun == "measurement" else f"time.{context['mode']}_mjd"
-            values, invalid = _temporal_values(portfolio, plan, proof, evidence_ids, noun, field)
+            values, invalid = _temporal_values(portfolio, plan, proof, evidence_ids, noun, field,
+                                               target_kind=step.entity)
             if context["mode"] == "detection":
                 if any(start <= value <= end for value in values):
                     outcomes.append(True)

@@ -283,11 +283,28 @@ def test_inclusive_mass_tie_break_and_capped_cone_cover():
     ra, dec = healpix_to_lonlat([5, 6], nside=1, order="nested")
     assert credible_level(encoded, ra.degree[0], dec.degree[0]) == pytest.approx(.5)
     assert credible_level(encoded, ra.degree[1], dec.degree[1]) == pytest.approx(7 / 12)
-    real_map = captured_notice(EVENT, "S250206dm-update.json_v3")["event"]["skymap"]
-    assert cone_cover(real_map, .90, 18000, 50) == (231, ())
-    assert cone_cover(real_map, .90, 1000, 50) == (41696, ())
     count, centres = cone_cover(encoded, .09, 18000, 1024)
     assert count == len(centres) != 0
+
+
+@pytest.mark.parametrize(("notice", "count"), [
+    ("S250206dm-preliminary.json_v0", 90),
+    ("S250206dm-preliminary.json_v1", 57),
+    ("S250206dm-initial.json_v0", 57),
+    ("S250206dm-update.json_v0", 65),
+    ("S250206dm-update.json_v1", 65),
+    ("S250206dm-update.json_v2", 38),
+    ("S250206dm-update.json_v3", 23),
+])
+def test_greedy_cone_counts_on_captured_maps(notice, count):
+    from alertissimo.data_layer.transforms.skymap import cone_cover
+
+    encoded = captured_notice(EVENT, notice)["event"]["skymap"]
+    measured, centres = cone_cover(encoded, .90, 18000, 50)
+    assert measured == count
+    assert len(centres) == (count if count <= 50 else 0)
+    assert cone_cover(encoded, .90, 1000, 50) == (None, ())
+
 
 
 def test_event_json_exports_metadata_without_inline_map(gracedb_replay):
