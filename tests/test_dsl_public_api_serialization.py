@@ -74,5 +74,5 @@ def test_v46_definition_load_does_not_reindex_the_public_receipt():
     upgraded = WorkflowIRV46.model_validate(result.to_dict()["workflow"])
     assert [step.op for step in upgraded.steps] == ["population", "latest"]
     assert result.to_json() == before
-    assert result.to_dict()["workflow"]["dsl_version"] == 48
+    assert result.to_dict()["workflow"]["dsl_version"] == 49
     assert [step["step_index"] for step in result.to_dict()["run"]["steps"]] == [0, 1]

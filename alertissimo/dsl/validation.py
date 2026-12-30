@@ -244,6 +244,9 @@ def resolve_expression_references(
     def resolve_node(node: ExpressionModel, *, element: ReferenceExpression | None = None) -> ExpressionModel:
         from .expression import (
             AggregateExpression,
+            ArithmeticExpression,
+            LiteralExpression,
+            UnitLiteralExpression,
             QuantifierExpression,
             ValueQuantifierExpression,
             BooleanExpression,
@@ -273,19 +276,16 @@ def resolve_expression_references(
             })
         if isinstance(node, QuantifierExpression):
             return node.model_copy(update={"operand": resolve_node(node.operand, element=element)})
+        if isinstance(node, ReferenceExpression):
+            return resolve_reference(node, allow_bare_record=False, element=element)
+        if isinstance(node, (LiteralExpression, UnitLiteralExpression)):
+            return node
         if isinstance(node, ComparisonExpression):
-            left = (
-                resolve_reference(node.left, allow_bare_record=False, element=element)
-                if isinstance(node.left, ReferenceExpression)
-                else resolve_node(node.left, element=element) if isinstance(node.left, AggregateExpression) else node.left
-            )
-            right = (
-                resolve_reference(node.right, allow_bare_record=False, element=element)
-                if isinstance(node.right, ReferenceExpression)
-                else resolve_node(node.right, element=element) if isinstance(node.right, AggregateExpression) else node.right
-            )
-            return node.model_copy(update={"left": left, "right": right})
-        if isinstance(node, BooleanExpression):
+            return node.model_copy(update={
+                "left": resolve_node(node.left, element=element),
+                "right": resolve_node(node.right, element=element),
+            })
+        if isinstance(node, (BooleanExpression, ArithmeticExpression)):
             return node.model_copy(
                 update={
                     "operands": tuple(resolve_node(item, element=element) for item in node.operands)
@@ -638,8 +638,8 @@ def _validate_expression_paths(
     scoped_brokers: tuple[str, ...] = (),
     delivery=None,
 ) -> list[SurfaceValidationIssue]:
-    from .expression import contains_collection_expression, contains_unit_literal_expression
-    from .predicate_lowering import UnitLiteralError, lower_expression_predicate
+    from .expression import contains_collection_expression, contains_quantity_expression
+    from .predicate_lowering import ArithmeticOperandError, UnitLiteralError, lower_expression_predicate
 
     try:
         resolved = resolve_expression_references(
@@ -650,7 +650,7 @@ def _validate_expression_paths(
             scoped_channel=scoped_channel,
             semantic_paths=model,
         )
-        if contains_collection_expression(resolved) or contains_unit_literal_expression(resolved):
+        if contains_collection_expression(resolved) or contains_quantity_expression(resolved):
             lower_expression_predicate(
                 resolved, model.record_types, semantic_paths=model, origins=origins,
                 scoped_noun=scoped_noun, scoped_producer=scoped_producer,
@@ -662,6 +662,7 @@ def _validate_expression_paths(
                 severity=ValidationSeverity.ERROR,
                 code=("invalid_expression_syntax" if isinstance(exc, ExpressionParseError)
                       else "invalid_unit_literal" if isinstance(exc, UnitLiteralError)
+                      else "invalid_arithmetic" if isinstance(exc, ArithmeticOperandError)
                       else "invalid_collection_expression"),
                 message=str(exc),
                 clause_index=clause_index,

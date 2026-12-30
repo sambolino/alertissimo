@@ -1,6 +1,6 @@
 # Language reference
 
-An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 48. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
+An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 49. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
 
 Every program on this page is checked against the current code when the documentation is built.
 
@@ -137,6 +137,25 @@ filter crossmatch.separation.total < 19mag
 ```
 
 The compiled workflow keeps both the converted number, which planning and evaluation use, and the literal as written, which appears in the workflow receipt.
+
+**Arithmetic in conditions.** Either side of a comparison can use numeric literals and field references with `+`, `-` (or `−`), `*`, `/` and parentheses. Multiplication and division bind before addition and subtraction. Operators of equal precedence group left to right. Put spaces around subtraction next to a field name, since field names can contain hyphens. A native feature name containing a slash, such as ALeRCE’s `Power_rate_1/2`, uses its DSL spelling `Power_rate_1_2`.
+
+```dsl
+objects ZTF23aaklqou from ztf via alerce
+filter summary.photometry.g.psf.mag.mean - summary.photometry.r.psf.mag.mean > 0.5mag
+```
+
+Arithmetic on MJD epochs is subtraction of one epoch from another, which gives a duration. Alertissimo aligns Rubin and ZTF epochs to UTC for the subtraction. In this pair match the left epoch can be at most two days later than the right:
+
+```dsl
+object ZTF18acurdih from ztf via fink as optical
+fetch measurement
+object 313936986529333309 from lsst via fink as rubin
+fetch measurement
+match first optical.measurement as a, any rubin.measurement as b where a.time.mjd - b.time.mjd <= 2d
+```
+
+Addition, subtraction and comparison convert compatible units. A bare number in these operations takes the other operand's unit. Multiplication and division combine units and treat bare numbers as dimensionless. In arithmetic, magnitude and flux density are different quantities. An unavailable operand or division by zero makes the expression unknown. Alertissimo evaluates the expression locally, and natural-language translation copies the user's arithmetic into DSL for Alertissimo to evaluate.
 
 **Several values.** A path can reach more than one value. An object has several crossmatch records, measurements and classifications, and a light curve has many points. A path denotes every value it reaches, whether the values come from several records, from the elements of one record, or from both, and a condition on it is quantified:
 
@@ -302,8 +321,8 @@ ranked by classification@headline:alerce.best.probability desc
 
 - `ranked by`, a custom score ranking; derive a product with `using` and sort with `order by` instead.
 - `match … within <duration>`, matching in time, and matching across messengers.
-- Named element bindings, general arithmetic and nested aggregates in conditions.
-- `min` and `max`, which are reserved for arithmetic. A program using them is refused with the equivalent quantified form: `min(x) < c` is `any x < c`, and `min(x) > c` is `every x > c`.
+- Nested aggregates and arithmetic functions such as `abs` and `log` in conditions.
+- The old aggregate forms `min` and `max`. A program using them is refused with the equivalent quantified form: `min(x) < c` is `any x < c`, and `min(x) > c` is `every x > c`.
 
 <!-- dsl-check: expect-error "min/max are retired" -->
 ```dsl
@@ -314,7 +333,7 @@ filter min(lightcurve@ztf:fink.points.photometry.g.psf.mag) < 16mag
 
 ## 10. Versions
 
-Every compiled program records the language version it was written for; the current version is 48. When a version changes the meaning of a clause or renames a record path, programs and saved workflows that depend on the old meaning are refused with a message to recompile, so an old program never runs silently with a different meaning. A saved workflow whose meaning is unchanged is upgraded when it is loaded, and continuing an older run then works in the current version. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. The recent versions:
+Every compiled program records the language version it was written for; the current version is 49. When a version changes the meaning of a clause or renames a record path, programs and saved workflows that depend on the old meaning are refused with a message to recompile, so an old program never runs silently with a different meaning. A saved workflow whose meaning is unchanged is upgraded when it is loaded, and continuing an older run then works in the current version. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. The recent versions:
 
 - Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`.
 - Version 43 added units in comparisons (section 4) and renamed no path.
@@ -322,4 +341,5 @@ Every compiled program records the language version it was written for; the curr
 - Version 45 attached each `where` to the clause it follows and made `filter` a stage of its own (section 4).
 - Version 46 stores each condition on the step that uses it and represents `latest` as a step of its own. Since then a condition fetches the products it tests.
 - Version 47 replaced `with` by `fetch` for products from brokers and `derive` for products Alertissimo computes, added the composite light curve, and named derived products `<product>@<method>:alertissimo` (section 5). Saved workflows that use earlier derived-product names or operations must be recompiled.
+- Version 49 adds arithmetic in comparison operands.
 - Version 48 added named populations, pair matches, directional temporal relations, and survey-qualified composite points.

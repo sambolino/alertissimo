@@ -11,6 +11,7 @@ from .capability_validation import (
 )
 from .expression import (
     AggregateExpression,
+    ArithmeticExpression,
     QuantifierExpression,
     BooleanExpression,
     ComparisonExpression,
@@ -74,6 +75,7 @@ from .validation import (
 
 __all__ = (
     "AngularRadius",
+    "ArithmeticExpression",
     "BooleanExpression",
     "CandidateSet",
     "ComparisonExpression",

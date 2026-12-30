@@ -98,9 +98,9 @@ def test_new_retrieval_list_upgrades_a_v37_continuation_and_keeps_the_prefix(gra
     old = WorkflowIR.model_validate(v45_snapshot(lower(LOOKUP), 37))
     fragment = parse_surface_fragment("fetch crossmatch via alerce, fink")
     result = compile_surface_fragment(fragment, old, graph=graph).workflow
-    assert result.dsl_version == 48
+    assert result.dsl_version == 49
     assert result.steps[:len(old.steps)] == old.steps
-    assert old.dsl_version == 48
+    assert old.dsl_version == 49
     with pytest.raises(ValueError, match="must name candidate brokers"):
         compile_surface_fragment(parse_surface_fragment("fetch crossmatch via alerce, lasair"), old, graph=graph)
 

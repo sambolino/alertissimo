@@ -10,6 +10,7 @@ from alertissimo.orchestration.ir.predicates import (
     BooleanPredicate, SpatialRelation, TemporalRelation, and_predicates,
     ComparisonPredicate,
     ExistsPredicate,
+    Expression as ArithmeticOperand,
     NotPredicate,
     Predicate,
     PredicateLiteral,
@@ -24,6 +25,7 @@ from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_pa
 
 from .expression import (
     AggregateExpression,
+    ArithmeticExpression,
     QuantifierExpression,
     BooleanExpression,
     ComparisonExpression,
@@ -33,6 +35,7 @@ from .expression import (
     NotExpression,
     ReferenceExpression, RelationExpression, parse_expression, map_references, _reference as parse_reference,
     UnitLiteralExpression,
+    iter_references,
     ValueQuantifierExpression,
 )
 from .validation import resolve_expression_references
@@ -55,6 +58,10 @@ class ValueQuantifierDeferred(PredicateLoweringError):
 
 class UnitLiteralError(PredicateLoweringError):
     """A threshold could not be converted to the field's declared unit."""
+
+
+class ArithmeticOperandError(PredicateLoweringError):
+    """An arithmetic operand is not a numeric literal or scalar reference."""
 
 
 def _reference(reference: ReferenceExpression) -> SemanticReference:
@@ -98,14 +105,10 @@ def _unit_literal(literal: UnitLiteralExpression, other, collection, semantic_pa
         raise UnitLiteralError(f"count has no declared unit for {literal.text!r}")
     if isinstance(other, AggregateOperand):
         other = other.reference
-    if isinstance(other, SemanticReference):
-        path = other.qualified_record_type + "." + other.field_path
-    elif isinstance(other, ElementReference):
-        path = collection.qualified_record_type + "." + collection.field_path
-        path = path.rstrip(".") + "." + other.field_path
-    else:
+    if not isinstance(other, (SemanticReference, ElementReference)):
         raise UnitLiteralError(f"unit literal {literal.text!r} requires a comparison with an ontology field")
 
+    path = _operand_path(other, collection)
     paths = semantic_paths if callable(getattr(semantic_paths, "field_unit", None)) else _collection_paths()
     target = paths.field_unit(path)
     if target is None:
@@ -125,6 +128,93 @@ def _unit_literal(literal: UnitLiteralExpression, other, collection, semantic_pa
     if not math.isfinite(value):
         raise UnitLiteralError(f"unit literal {literal.text!r} is not finite after conversion to {target!r}")
     return PredicateLiteral(value=value, authored_literal=literal.text)
+
+
+def _operand_path(reference, collection):
+    if isinstance(reference, ElementReference):
+        head = collection.qualified_record_type
+        return ".".join(part for part in (head, collection.field_path, reference.field_path) if part)
+    return reference.qualified_record_type + "." + reference.field_path
+
+
+def _arithmetic_comparison(left, right, resolve_operand, collection, paths):
+    """Infer result units and convert operands before emitting a local comparison."""
+    from astropy import units as u
+
+    dimensionless = u.dimensionless_unscaled
+    aliases = {"days": u.d, "sec": u.s, "dimensionless": dimensionless}
+    epoch = "mjd"
+
+    def convert(value, source, target):
+        if source is None or target is None or source == target:
+            return value
+        if epoch in (source, target) or not source.is_equivalent(target):
+            raise UnitLiteralError(f"cannot combine arithmetic operands in {str(source) or 'dimensionless'} "
+                                   f"and {str(target) or 'dimensionless'}")
+        factor = float(source.to(target))
+        if isinstance(value, PredicateLiteral):
+            try:
+                converted = value.value * factor
+            except OverflowError:
+                converted = math.inf
+            if not math.isfinite(converted):
+                raise UnitLiteralError("arithmetic unit literal is not finite after conversion")
+            return value.model_copy(update={"value": converted})
+        return ArithmeticOperand(operator="times", operands=(value, PredicateLiteral(value=factor)))
+
+    def lower(node):
+        if isinstance(node, ArithmeticExpression):
+            left, left_unit = lower(node.operands[0])
+            right, right_unit = lower(node.operands[1])
+            operator = node.operator
+            if epoch in (left_unit, right_unit):
+                if operator != "minus" or left_unit != right_unit:
+                    raise UnitLiteralError("MJD epochs in arithmetic must be subtracted from one another")
+                return ArithmeticOperand(operator=operator, operands=(left, right), epoch_difference=True), u.d
+            if operator in {"plus", "minus"}:
+                unit = left_unit if left_unit is not None else right_unit
+                right = convert(right, right_unit, unit)
+            elif left_unit is None and right_unit is None:
+                unit = None
+            else:
+                lhs = left_unit if left_unit is not None else dimensionless
+                rhs = right_unit if right_unit is not None else dimensionless
+                unit = lhs * rhs if operator == "times" else lhs / rhs
+            result = ArithmeticOperand(operator=operator, operands=(left, right))
+            if unit is not None and unit.is_equivalent(dimensionless):
+                return convert(result, unit, dimensionless), dimensionless
+            return result, unit
+        if isinstance(node, UnitLiteralExpression):
+            if node.unit not in _COMPARISON_UNITS:
+                raise UnitLiteralError(f"unsupported comparison unit {node.unit!r} in {node.text!r}")
+            if not math.isfinite(node.value):
+                raise UnitLiteralError(f"unit literal {node.text!r} must be finite")
+            return PredicateLiteral(value=node.value, authored_literal=node.text), u.Unit(node.unit)
+        if isinstance(node, LiteralExpression):
+            if type(node.value) not in (int, float) or (
+                type(node.value) is float and not math.isfinite(node.value)
+            ):
+                raise ArithmeticOperandError("arithmetic requires finite numeric operands")
+            return PredicateLiteral(value=node.value), None
+        if not isinstance(node, ReferenceExpression):
+            raise ArithmeticOperandError("arithmetic takes field references and numeric literals")
+        reference = resolve_operand(node, collection=collection)
+        path = _operand_path(reference, collection)
+        if not paths.is_scalar_path(path):
+            raise ArithmeticOperandError(f"arithmetic requires a scalar field: {path!r}")
+        unit = paths.field_unit(path)
+        if unit in {None, epoch}:
+            return reference, epoch if unit == epoch else dimensionless
+        try:
+            return reference, aliases[unit] if unit in aliases else u.Unit(unit)
+        except ValueError as error:
+            raise UnitLiteralError(f"field {path!r} has no usable arithmetic unit ({unit})") from error
+
+    lhs, lhs_unit = lower(left)
+    rhs, rhs_unit = lower(right)
+    if isinstance(lhs, PredicateLiteral):
+        return convert(lhs, lhs_unit, rhs_unit), rhs
+    return lhs, convert(rhs, rhs_unit, lhs_unit)
 
 
 def time_anchor(text: str) -> Instant:
@@ -259,9 +349,19 @@ def lower_expression_predicate(
             right=PredicateLiteral(value=0 if every else 1),
         )
 
+    def arithmetic_point_scope(references):
+        point_origins = {ref.element_origin for ref in references if ref.element_origin is not None}
+        point_brokers = {ref.element_broker for ref in references if ref.element_broker is not None}
+        if len(point_origins) > 1 or len(point_brokers) > 1:
+            raise ArithmeticOperandError("arithmetic paths in a collection must refer to the same survey and broker")
+        return _point_scope(references[0].model_copy(update={
+            "element_origin": next(iter(point_origins), None),
+            "element_broker": next(iter(point_brokers), None),
+        }))
+
     def value_projection(node, *, explicit):
         operands = (node.left, node.right) if isinstance(node, ComparisonExpression) else (node.operand,)
-        references = [value for value in operands if isinstance(value, ReferenceExpression)]
+        references = [ref for value in operands for ref in iter_references(value, include_collections=False)]
         scopes = []
         for ref in references:
             absolute = SemanticReference(
@@ -275,6 +375,8 @@ def lower_expression_predicate(
             field = next((item.partition(".")[2] for item in reversed(boundaries)
                           if item != absolute.ontology_path), "")
             scopes.append(absolute.model_copy(update={"field_path": field}))
+        if explicit and not scopes:
+            raise PredicateLoweringError("value quantification requires an ontology path")
         if not scopes or (not explicit and not any(scope.field_path for scope in scopes)):
             return None
         if len(scopes) != len(references) or any(scope != scopes[0] for scope in scopes):
@@ -295,11 +397,10 @@ def lower_expression_predicate(
             condition = (lower(node.model_copy(update={"operand": relative(node.operand)}), collection=collection)
                          if node.operand.field_path else None)
         else:
-            condition = lower(node.model_copy(update={
-                name: relative(value) for name, value in (("left", node.left), ("right", node.right))
-                if isinstance(value, ReferenceExpression)
-            }), collection=collection)
-        return collection, condition, _point_scope(references[0])
+            condition = lower(map_references(node, relative), collection=collection)
+        arithmetic = any(isinstance(value, ArithmeticExpression) for value in operands)
+        scope = arithmetic_point_scope(references) if arithmetic else _point_scope(references[0])
+        return collection, condition, scope
 
     def operand(value, *, collection=None):
         if isinstance(value, AggregateExpression):
@@ -335,7 +436,9 @@ def lower_expression_predicate(
             return QuantifierPredicate(quantifier=node.quantifier, parameter=node.parameter,
                                        values=node.values, operand=lower(node.operand, collection=collection))
         if isinstance(node, ComparisonExpression):
-            if isinstance(node.left, UnitLiteralExpression):
+            if isinstance(node.left, ArithmeticExpression) or isinstance(node.right, ArithmeticExpression):
+                left, right = _arithmetic_comparison(node.left, node.right, operand, collection, paths)
+            elif isinstance(node.left, UnitLiteralExpression):
                 right = None if isinstance(node.right, UnitLiteralExpression) else operand(node.right, collection=collection)
                 left = _unit_literal(node.left, right, collection, semantic_paths)
             elif isinstance(node.right, UnitLiteralExpression):

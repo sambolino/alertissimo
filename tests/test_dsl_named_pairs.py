@@ -28,7 +28,8 @@ BAND = "lightcurve@composite:alertissimo.points@ztf.photometry.g.psf.mag < 19mag
 
 
 class CapturedPair:
-    def __init__(self):
+    def __init__(self, *, oldest_rows=None):
+        self.oldest_rows = oldest_rows
         self.calls = []
         self.sequence = count()
 
@@ -36,6 +37,8 @@ class CapturedPair:
         assert broker == "fink"
         self.calls.append((origin, endpoint, params))
         payload = json.loads((CAPTURE / f"{origin}_{endpoint}.json").read_text())
+        if self.oldest_rows is not None:
+            payload = payload[-self.oldest_rows:]
         return ExecutionResult(payload, InternalExecutionProvenance(
             InternalExecutionId(f"pair-replay:{next(self.sequence)}"), broker, origin, endpoint, params,
         ))
@@ -195,3 +198,38 @@ def test_version_47_loads_without_changing_legacy_match_shape(graph):
     prior = WorkflowIR.model_validate({**raw, "dsl_version": 47})
     assert prior == workflow and not prior.steps[-1].pairwise
     assert "pairwise" not in raw["steps"][-1]
+
+
+def test_named_measurement_arithmetic_replays_the_captured_pair(graph):
+    source = (
+        BLOCKS.replace("as optical\n", "as optical\nfetch measurement\n")
+        .replace("as rubin\n", "as rubin\nfetch measurement\n")
+        + "match first optical.measurement as a, first rubin.measurement as b "
+        "where a.time.mjd - b.time.mjd < 0d"
+    )
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error or validation.semantic
+    where = validation.compilation.workflow.steps[-1].where
+    assert where.left.epoch_difference
+    assert tuple(ref.set_name for ref in where.left.operands) == ("a", "b")
+
+    run = execute_dsl(source, executor=CapturedPair(oldest_rows=3), graph=graph, continue_from=None)
+    assert [pair.receipt() for pair in run.pairs] == [(("optical", "ztf", ZTF), ("rubin", "lsst", RUBIN))]
+    replay = normalize_workflow_execution(run.staged.execution, graph=graph)
+    assert tuple(pair.receipt() for pair in replay.steps[-1].pairs) == tuple(pair.receipt() for pair in run.pairs)
+    inverse = source.replace("< 0d", "> 0d")
+    assert not execute_dsl(inverse, executor=CapturedPair(oldest_rows=3), graph=graph, continue_from=None).pairs
+
+
+
+def test_arithmetic_refuses_conflicting_point_qualifiers(graph):
+    points = "lightcurve@composite:alertissimo.points@"
+    magnitude = ".photometry.g.psf.mag"
+    program = BLOCKS + MATCH + COMPOSITE + (
+        f"filter {points}ztf{magnitude} - {points}lsst{magnitude} > 0.5mag"
+    )
+    result = validate_dsl(program, graph=graph, continue_from=None)
+    assert not result.is_runnable
+    assert any("same survey and broker" in issue.message for issue in result.semantic.errors)
+    compatible = validate_dsl(program.replace("points@lsst", "points@ztf"), graph=graph, continue_from=None)
+    assert compatible.is_runnable, compatible.lowering_error or compatible.semantic

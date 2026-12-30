@@ -110,7 +110,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
     other = "lsst" if origin == "ztf" else "ztf"
     assert [step.op for step in result.workflow.steps] == ["population", "population", "match"]
     assert result.workflow.steps[1].where is None
-    assert result.workflow.dsl_version == 48
+    assert result.workflow.dsl_version == 49
     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
@@ -227,7 +227,7 @@ def test_version_11_local_run_still_loads_and_continues_while_version_12_refuses
         staged=staged, result=finalized)
     calls = deepcopy(executor.calls)
     child = execute_dsl('filter exists summary.identity.object_id', graph=graph, executor=executor, continue_from=previous)
-    assert child.workflow.dsl_version == 48 and executor.calls == calls
+    assert child.workflow.dsl_version == 49 and executor.calls == calls
     current = execute_dsl(program(), graph=graph, executor=Executor(), continue_from=None)
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 11)
     with pytest.raises(ValidationError, match="newer than supported version 11"):

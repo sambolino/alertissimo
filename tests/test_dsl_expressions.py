@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
     assert result.workflow.steps[-1].condition.left.field_path == 'assessment.SNIa.probability'
     assert result.workflow.steps[-1].condition.left.qualified_record_type == 'classification@lc_classifier:alerce'
-    assert result.workflow.dsl_version == 48
+    assert result.workflow.dsl_version == 49
     from alertissimo.api import validate_dsl
     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
     validation = validate_dsl(lower, continue_from=result)
@@ -436,7 +436,7 @@ def test_unit_extrema_validate_and_serialize_the_authored_threshold(comparison, 
 
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 48
+    assert workflow.dsl_version == 49
     restored = WorkflowIR.model_validate_json(workflow.model_dump_json())
     condition = restored.steps[-1].condition.left.condition
     comparison = condition.operand if condition.kind == "not" else condition
@@ -461,3 +461,120 @@ def test_confirm_uses_its_own_authored_unit():
     assert predicate.left.channel == "alerce"
     assert predicate.right.value == pytest.approx(1)
     assert predicate.right.authored_literal == "60arcmin"
+
+
+@pytest.mark.parametrize(("condition", "expected"), [
+    ("summary.position.ra - 1deg + 30arcmin * 2 = 2deg", True),
+    ("(summary.position.ra - 1deg + 30arcmin) * 2 = 3deg", True),
+    ("summary.position.ra / 2 / 2 = 30arcmin", True),
+    ("summary.position.ra − summary.position.dec < 1deg + 30arcmin", True),
+    ("summary.position.ra / 1arcmin > 119", True),
+    ("summary.position.ra / 1arcmin = 2", False),
+    ("summary.photometry.g.psf.mag.mean - summary.photometry.r.psf.mag.mean > 0.5mag", True),
+    ("summary.position.ra - summary.position.dec > 2deg", False),
+    ("summary.position.ra / (1 - 1) > 2deg", None),
+    ("not summary.position.ra / (1 - 1) > 2deg", None),
+    ("summary.position.ra * 1e308 > 2deg", None),
+    ("summary.time.last_mjd - summary.time.first_mjd <= 48h", True),
+])
+def test_arithmetic_evaluates_in_ontology_units(condition, expected):
+    from dataclasses import replace
+    from test_orchestration_predicate_evidence import predicate, portfolio
+    from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
+
+    candidate = portfolio(("summary@ztf:alerce", {
+        "position.ra": 2, "position.dec": 0.75,
+        "time.first_mjd": 60000, "time.last_mjd": 60001.75,
+        "photometry.g.psf.mag.mean": 18.0, "photometry.r.psf.mag.mean": 17.3,
+    }))
+    candidate = replace(candidate, records=candidate.records[1:])
+    assert evaluate_portfolio_predicate_truth(candidate, predicate(condition)) is expected
+
+
+@pytest.mark.parametrize("fields", [
+    {"position.ra": 2},
+    {"position.ra": 2, "position.dec": None},
+    {"position.ra": 2, "position.dec": "1"},
+    {"position.ra": 2, "position.dec": float("nan")},
+])
+def test_missing_or_nonnumeric_arithmetic_operand_stays_unknown_under_not(fields):
+    from test_orchestration_predicate_evidence import predicate, portfolio
+    from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
+
+    expression = predicate("not summary.position.ra - summary.position.dec > 0.5deg")
+    assert evaluate_portfolio_predicate_truth(portfolio(("summary@ztf:alerce", fields)), expression) is None
+
+
+@pytest.mark.parametrize(("condition", "message"), [
+    ("summary.position.ra - 3d > 1deg", "cannot combine arithmetic operands"),
+    ("summary.position.ra - 3deg > 1mag", "cannot combine arithmetic operands"),
+    ("summary.time.last_mjd + summary.time.first_mjd > 2d", "MJD epochs"),
+    ("summary.position.ra + 1e309deg > 1deg", "must be finite"),
+    ("summary.position.ra + 2rad > 1deg", "unsupported comparison unit"),
+    ('summary.position.ra + "1" > 1deg', "requires finite numeric operands"),
+    ("summary.position.ra + true > 1deg", "requires finite numeric operands"),
+    ("summary.position + 1 > 2", "requires a scalar field"),
+    ("count(lightcurve.points) + 1 > 2", "takes field references and numeric literals"),
+])
+def test_invalid_arithmetic_is_refused_in_validation(condition, message):
+    from alertissimo.api import validate_dsl
+
+    result = validate_dsl("object ZTF23aaklqou from ztf via alerce\nfilter " + condition, continue_from=None)
+    assert not result.is_runnable
+    assert any(message in issue.message for issue in result.semantic.errors)
+
+
+def test_arithmetic_keeps_its_tree_and_authored_units_in_the_receipt():
+    from alertissimo.api import validate_dsl
+    from alertissimo.orchestration.ir import WorkflowIR
+    from alertissimo.orchestration.ir.predicates import Expression, iter_semantic_references
+
+    result = validate_dsl(
+        "object ZTF23aaklqou from ztf via alerce\n"
+        "filter (summary.position.ra + 30arcmin) / 2 > 75deg",
+        continue_from=None,
+    )
+    assert result.is_runnable, result.semantic
+    workflow = result.compilation.workflow
+    where = workflow.steps[-1].where
+    assert isinstance(where.left, Expression)
+    assert where.left.operator == "divide"
+    added = where.left.operands[0]
+    assert added.operator == "plus"
+    assert added.operands[1].value == pytest.approx(0.5)
+    assert added.operands[1].authored_literal == "30arcmin"
+    assert tuple(ref.field_path for ref in iter_semantic_references(where)) == ("position.ra",)
+    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+
+
+@pytest.mark.parametrize("condition", [
+    "lightcurve.points.photometry.g.psf.mag + 0.5mag < 19mag",
+    "any lightcurve.points.photometry.g.psf.mag + 0.5mag < 19mag",
+    "count(lightcurve.points where photometry.g.psf.mag + 0.5mag < 19mag) >= 1",
+])
+def test_arithmetic_uses_the_same_lightcurve_point_as_its_collection(condition):
+    from test_orchestration_predicate_evidence import predicate, portfolio
+    from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
+
+    expression = predicate(condition)
+    point = {"photometry.g.psf.mag": 17.5, "photometry.g.upper_limit": False, "time.mjd": 60000}
+    limit = {"photometry.g.limit.mag": 17, "photometry.g.upper_limit": True, "time.mjd": 60001}
+    lightcurve = "lightcurve@photometry_v1:alertissimo"
+    assert evaluate_portfolio_predicate_truth(portfolio((lightcurve, {"points": [point, limit]})), expression) is True
+    proof = {("candidate:1", "points"): (True, frozenset({"g"}))}
+    result = evaluate_portfolio_predicate_truth(
+        portfolio((lightcurve, {"points": [limit]})), expression, collection_evidence=proof,
+    )
+    assert result is (False if condition.startswith("count") else None)
+
+
+def test_epoch_arithmetic_aligns_rubin_tai_and_ztf_utc():
+    from test_orchestration_predicate_evidence import predicate, portfolio
+    from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
+
+    candidate = portfolio(
+        ("measurement@ztf:alerce", {"time.mjd": 60676.0}),
+        ("measurement@lsst:alerce", {"time.mjd": 60676.0 + 37 / 86400}),
+    )
+    expression = predicate("measurement@lsst:alerce.time.mjd - measurement@ztf:alerce.time.mjd < 1s")
+    assert evaluate_portfolio_predicate_truth(candidate, expression) is True
