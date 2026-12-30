@@ -1,0 +1,117 @@
+diff --git a/alertissimo/app_search.py b/alertissimo/app_search.py
+index 2e0e59e..3874782 100644
+--- a/alertissimo/app_search.py
++++ b/alertissimo/app_search.py
+@@ -411,7 +411,11 @@ def block_discovery_brokers(
+     graph: CapabilityGraph, origins: tuple[str, ...]
+ ) -> tuple[str, ...]:
+     """Return only brokers that can run a spatial summary search for every origin."""
+-    brokers = sorted({endpoint.broker for endpoint in graph.endpoint_capabilities})
++    if not origins:
++        return ()
++    broker_sets = [{recipe.broker for recipe in graph.query_recipes(origin=origin, op="cone_search")}
++                   for origin in origins]
++    brokers = sorted(set.intersection(*broker_sets))
+     supported = []
+     for broker in brokers:
+         surface = parse_surface_script(
+@@ -460,7 +464,7 @@ def render_dsl_block_input(*, key: str, filter_only: bool = False) -> tuple[str,
+     text_state_key = f"{key}_block_dsl"
+     submit_state_key = f"{key}_block_last_submit"
+     graph = load_block_capability_graph()
+-    origins = sorted({endpoint.origin for endpoint in graph.endpoint_capabilities})
++    origins = sorted({recipe.origin for recipe in graph.query_recipes(op="cone_search")})
+     brokers_by_origin = {
+         origin: block_discovery_brokers(graph, (origin,)) for origin in origins
+     }
+@@ -471,7 +475,7 @@ def render_dsl_block_input(*, key: str, filter_only: bool = False) -> tuple[str,
+             if record.semantic_record_type.partition("@")[0] != "summary"
+         }
+     )
+-    brokers = sorted({endpoint.broker for endpoint in graph.endpoint_capabilities})
++    brokers = sorted({endpoint.broker for endpoint in graph.endpoint_capabilities if endpoint.origin in origins})
+     event = render_dsl_block_canvas(
+         key=f"{key}_block_canvas_component",
+         dsl_text=str(st.session_state.get(text_state_key, "")),
+diff --git a/alertissimo/data_layer/providers/gcn/lvk/classifiers.yaml b/alertissimo/data_layer/providers/gcn/lvk/classifiers.yaml
+index e75f677..8b107b9 100644
+--- a/alertissimo/data_layer/providers/gcn/lvk/classifiers.yaml
++++ b/alertissimo/data_layer/providers/gcn/lvk/classifiers.yaml
+@@ -7,4 +7,10 @@ sources:
+ - tests/fixtures/gcn/lvk/README.md
+ note: LVK source-class probabilities and properties are kept as native outputs with no optical headline or taxon mapping.
+ headline: []
++discovery:
++  status: none
++  reason: GraceDB has no optical headline-class discovery route.
++audit:
++  listing: null
++  probes: []
+ classifiers: []
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index 51872c9..87e56bd 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -700,8 +700,9 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
+     proof = _mapping(raw, where)
+     _keys(proof, {"call", "complete", "history"}, {"call", "complete"}, where)
+     index = proof["call"]
+-    if proof["complete"] is not True or type(index) is not int or not 0 <= index < len(calls):
+-        raise RecipeRegistryError(f"{where}: latest evidence requires a complete finite discovery or evidence call")
++    if (proof["complete"] is not True or type(index) is not int or not 0 <= index < len(calls)
++            or index == 0 and "history" in proof):
++        raise RecipeRegistryError(f"{where}: latest evidence requires complete finite discovery and a later call for history")
+     root, evidence = calls[0], calls[index]
+     if not root.required or not evidence.required:
+         raise RecipeRegistryError(f"{where}: latest discovery and summary must be required")
+@@ -709,8 +710,8 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
+     if any(p.get("role") in {"pagination", "result_limit"} for p in root_spec.get("params", {}).values()):
+         raise RecipeRegistryError(f"{where}: material latest requires an uncapped finite discovery contract")
+     if index == 0:
+-        if ("history" in proof or root_spec.get("output", {}).get("type") != "array"
+-                or not (root_spec.get("transport") or {}).get("kind") == "python_client"):
++        if (root_spec.get("output", {}).get("type") != "array"
++                or (root_spec.get("transport") or {}).get("kind") != "python_client"):
+             raise RecipeRegistryError(f"{where}: same-call latest requires a complete client summary array")
+         def field(path):
+             fields = tuple(f for f in root.outputs
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 52d4b4a..9882d1e 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -911,6 +911,8 @@ def main(argv=None):
+     results, changes = {}, {}
+     for path in sorted(PROVIDERS_ROOT.glob("*/*/classifiers.yaml")):
+         policy = load_policy(path.parent.parent.name, path.parent.name)
++        if not policy["audit"]["listing"] and not policy["audit"]["probes"]:
++            continue  # A native taxonomy without an optical classifier has no audit sources.
+         pair = f"{policy['broker']}/{policy['origin']}"
+         result, updated = collect(policy, **({"pending": pending[pair]} if pair in pending else {}))
+         results[pair] = result
+diff --git a/tests/test_app_search_portfolios.py b/tests/test_app_search_portfolios.py
+index be4f477..f1f43af 100644
+--- a/tests/test_app_search_portfolios.py
++++ b/tests/test_app_search_portfolios.py
+@@ -329,6 +329,7 @@ def test_block_builder_options_are_capability_supported():
+     graph = load_block_capability_graph()
+     discovery_brokers = block_discovery_brokers(graph, ("ztf",))
+ 
++    assert block_discovery_brokers(graph, ("lvk",)) == ()
+     assert discovery_brokers
+     for broker in discovery_brokers:
+         assert block_requirement_brokers(
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index cf67503..66eb28b 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -311,7 +311,9 @@ def test_all_audit_probe_ids_have_existing_fixture_evidence():
+     for path in audit.PROVIDERS_ROOT.glob("*/*/classifiers.yaml"):
+         policy = load_policy(path.parent.parent.name,path.parent.name)
+         contents = "\n".join(p.read_text() for p in (ROOT/"tests/fixtures"/policy["broker"]/policy["origin"]).rglob("*.json"))
+-        assert policy["audit"]["probes"]
++        if not policy["audit"]["probes"]:
++            assert not policy["classifiers"]
++            assert policy["audit"]["listing"] is None
+         assert all(object_id in contents for object_id in policy["audit"]["probes"])
+         assert policy["audit"]["listing"] is None or (policy["broker"],policy["origin"]) in {("alerce","ztf"),("fink","ztf")}
+ 
