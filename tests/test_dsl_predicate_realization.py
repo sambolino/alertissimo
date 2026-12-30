@@ -359,3 +359,35 @@ def test_lowering_resolves_codes_without_changing_surface_words():
     assert "sniaa" in str(error.value)
     with pytest.raises(PredicateLoweringError, match="requires = or !="):
         lower_expression_predicate('classification.best.taxon < 3', frozenset({"classification"}))
+
+
+def test_arithmetic_is_residual_even_with_a_matching_provider_binding():
+    from alertissimo.orchestration.ir.predicates import Expression
+
+    endpoint = _endpoint()
+    graph = CapabilityGraph(
+        endpoint_capabilities=(endpoint,),
+        payload_capabilities=(),
+        field_mapping_capabilities=(),
+        transform_capabilities=(),
+        semantic_record_capabilities=(),
+        request_constraint_capabilities=(
+            RequestConstraintCapability(
+                broker=endpoint.broker,
+                origin=endpoint.origin,
+                endpoint=endpoint.endpoint,
+                parameter="score",
+                semantic_path="summary.score",
+                operator=">=",
+            ),
+        ),
+    )
+    simple = _comparison("score", ">=", 0.8)
+    assert realize_predicate(simple, endpoint=endpoint, graph=graph).pushdown == simple
+    predicate = simple.model_copy(update={
+        "left": Expression(operator="plus", operands=(simple.left, PredicateLiteral(value=0.1))),
+    })
+    realized = realize_predicate(predicate, endpoint=endpoint, graph=graph)
+    assert realized.residual == predicate
+    assert realized.pushdown is None
+    assert not realized.params

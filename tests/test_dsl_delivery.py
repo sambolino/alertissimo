@@ -54,7 +54,7 @@ def test_opaque_candidate_source_and_local_remainder_round_trip(graph, origin, b
         assert "where topic requires monitor batch or monitor live" in str(result.lowering_error)
     workflow = result.compilation.workflow
     discovery = workflow.steps[0]
-    assert workflow.dsl_version == 48
+    assert workflow.dsl_version == 49
     assert discovery.native_query.form == ("query" if kind == "native" else "topic")
     assert discovery.native_query.text == text
     assert (discovery.native_query.source.broker, discovery.native_query.source.origin) == (broker, origin)

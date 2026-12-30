@@ -10,6 +10,7 @@ from __future__ import annotations
 from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
 
 from collections.abc import Mapping
+from functools import reduce
 import math
 import operator
 import re
@@ -24,6 +25,8 @@ from alertissimo.orchestration.ir.predicates import (
     BooleanPredicate,
     ComparisonPredicate,
     ExistsPredicate,
+    Expression,
+    predicate_children,
     NotPredicate,
     Predicate,
     PredicateLiteral,
@@ -40,7 +43,17 @@ _COMPARATORS = {
     ">": operator.gt,
     ">=": operator.ge,
 }
+_ARITHMETIC = {
+    "plus": operator.add,
+    "minus": operator.sub,
+    "times": operator.mul,
+    "divide": operator.truediv,
+}
 _MISSING = object()
+
+
+def _finite_number(value):
+    return type(value) is int or type(value) is float and math.isfinite(value)
 
 
 def _record_parts(semantic_type: str) -> tuple[str, str | None, str | None]:
@@ -243,17 +256,13 @@ def _compare_interval(
 def _scalar_references(node):
     # Aggregates bind whole products/record collections independently of scalar
     # witness search; their references must never become a first-match choice.
-    if isinstance(node, ComparisonPredicate):
-        for operand in (node.left, node.right):
-            if isinstance(operand, SemanticReference):
-                yield operand
+    if isinstance(node, SemanticReference):
+        yield node
     elif isinstance(node, ExistsPredicate) and isinstance(node.reference, SemanticReference):
         yield node.reference
-    elif isinstance(node, (NotPredicate, QuantifierPredicate)):
-        yield from _scalar_references(node.operand)
-    elif isinstance(node, BooleanPredicate):
-        for operand in node.operands:
-            yield from _scalar_references(operand)
+    elif not isinstance(node, AggregateOperand):
+        for child in predicate_children(node):
+            yield from _scalar_references(child)
 
 
 def _element_paths(node, filter_domain=None):
@@ -263,10 +272,8 @@ def _element_paths(node, filter_domain=None):
     otherwise NOT inside an inner quantifier could admit another band's point.
     Nested aggregates bind their own elements and deliberately contribute no path.
     """
-    if isinstance(node, ComparisonPredicate):
-        for operand in (node.left, node.right):
-            if isinstance(operand, ElementReference):
-                yield operand.field_path
+    if isinstance(node, ElementReference):
+        yield node.field_path
     elif isinstance(node, ExistsPredicate) and isinstance(node.reference, ElementReference):
         yield node.reference.field_path
     elif isinstance(node, QuantifierPredicate) and node.parameter in {"band", "filter"}:
@@ -277,11 +284,9 @@ def _element_paths(node, filter_domain=None):
                     yield path.replace("{band}", value).replace("{filter}", value)
             else:
                 yield path  # Unresolved domain must remain unavailable.
-    elif isinstance(node, (NotPredicate, QuantifierPredicate)):
-        yield from _element_paths(node.operand, filter_domain)
-    elif isinstance(node, BooleanPredicate):
-        for operand in node.operands:
-            yield from _element_paths(operand, filter_domain)
+    elif not isinstance(node, AggregateOperand):
+        for child in predicate_children(node):
+            yield from _element_paths(child, filter_domain)
 
 
 def evaluate_portfolio_predicate_truth(
@@ -449,6 +454,8 @@ def evaluate_portfolio_predicate_truth(
         return all(any(not path or _branch_present(item, path) for path in alternatives) for alternatives in groups)
 
     def absent_parameter_branch(operand, element, collection):
+        if isinstance(operand, Expression):
+            return any(absent_parameter_branch(child, element, collection) for child in operand.operands)
         if not isinstance(operand, ElementReference) or collection is None:
             return False
         groups, _ = branch_requirements(collection, (operand.field_path,), leaf_membership=False)
@@ -665,15 +672,42 @@ def evaluate_portfolio_predicate_truth(
         aggregate_cache[cache_key] = result
         return result
 
+    def arithmetic_epoch(operand, value):
+        from alertissimo.data_layer.transforms.temporal import mjd_to_utc
+
+        record = bound.get(_selector(operand))
+        origin = _record_parts(record.semantic_type)[1]
+        if origin not in {"ztf", "lsst"} and record.internal_source is not None:
+            execution = portfolio.execution(record.internal_source.internal_execution_id)
+            if execution is not None:
+                origin = execution.origin
+        return mjd_to_utc(value, "tai" if origin == "lsst" else "utc")
+
     def operand_value(operand, element, *, taxon_collection=None):
         if isinstance(operand, PredicateLiteral):
             return operand.value
+        if isinstance(operand, Expression):
+            values = tuple(operand_value(child, element, taxon_collection=taxon_collection)
+                           for child in operand.operands)
+            if not all(_finite_number(value) for value in values):
+                return _MISSING
+            try:
+                if operand.epoch_difference and isinstance(operand.operands[0], SemanticReference):
+                    # Element-relative epochs share a time scale within one row.
+                    values = tuple(arithmetic_epoch(child, value)
+                                   for child, value in zip(operand.operands, values))
+                result = reduce(_ARITHMETIC[operand.operator], values)
+            except (ArithmeticError, ValueError):
+                return _MISSING
+            return result if _finite_number(result) else _MISSING
         if isinstance(operand, ElementReference):
             path = substitute(operand.field_path)
             if (path == "best.taxon" and isinstance(element, SemanticRecord)
                     and taxon_collection is not None and taxon_collection.ontology_path == "classification"):
                 return _record_value(element, taxon_collection.model_copy(update={"field_path": path}), portfolio)
             return _lookup(element, path) if element is not None and path is not None else _MISSING
+        if not isinstance(operand, SemanticReference):
+            return _MISSING
         record = bound.get(_selector(operand))
         if record is None:
             return _MISSING

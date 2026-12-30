@@ -137,8 +137,9 @@ identifiers is one <code>RetrievePopulationStep</code>, and its <code>where</cod
 reads that <code>where</code> to choose endpoints and parameters. <code>within</code> is always a
 <code>TemporalRelation</code> condition, except on a derivation, where it limits the input
 points. <code>first</code> and <code>last</code> select one measurement through <code>Subject.element</code>.
-<code>Binding</code>, <code>SkyMap</code>, <code>Expression</code> and <code>Instant</code> of kind <code>of</code> exist for the
-languages of later versions (named sets, sky maps, arithmetic, relative times).</p>
+<code>Binding</code> names a population or measurement in pair conditions. <code>Instant</code> of
+kind <code>of</code> anchors a relative time condition to a binding. <code>Expression</code> carries
+arithmetic inside comparisons, and <code>SkyMap</code> represents sky-map regions.</p>
 <pre class="mermaid">classDiagram
   direction LR
   class Predicate {
@@ -481,8 +482,11 @@ into a separate <code>@alertissimo</code> product) and ordinary <code>order by</
 attribute. <code>ranked by</code> remains in grammar/code as retained, unscoped future custom
 ranking intent, but validation rejects it as outside the beta DSL and NLP generation
 must never emit it. Top-N selection by score is post-beta.</p>
-<p>The beta DSL also excludes named element bindings, general expression arithmetic,
-nested aggregates, temporal matching and multi-messenger matching. Quantifiers
+<p>DSL version 49 lowers comparison arithmetic to Expression operands. Lowering
+resolves units against the ontology and retains the authored quantities.
+Planning schedules the referenced material, and the local predicate evaluator
+applies arithmetic to normalized values with unknown propagation.</p>
+<p>Nested aggregates and arithmetic functions remain outside the beta DSL. Quantifiers
 may nest with distinct ontology parameters; sibling aggregates and existing
 field-versus-field comparisons remain admitted. Nested aggregate representation
 is retained, but DSL validation/lowering rejects it before execution. This is an

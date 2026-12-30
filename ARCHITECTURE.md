@@ -58,8 +58,9 @@ identifiers is one `RetrievePopulationStep`, and its `where` says which; the pla
 reads that `where` to choose endpoints and parameters. `within` is always a
 `TemporalRelation` condition, except on a derivation, where it limits the input
 points. `first` and `last` select one measurement through `Subject.element`.
-`Binding`, `SkyMap`, `Expression` and `Instant` of kind `of` exist for the
-languages of later versions (named sets, sky maps, arithmetic, relative times).
+`Binding` names a population or measurement in pair conditions. `Instant` of
+kind `of` anchors a relative time condition to a binding. `Expression` carries
+arithmetic inside comparisons, and `SkyMap` represents sky-map regions.
 
 ```mermaid
 classDiagram
@@ -429,8 +430,12 @@ attribute. `ranked by` remains in grammar/code as retained, unscoped future cust
 ranking intent, but validation rejects it as outside the beta DSL and NLP generation
 must never emit it. Top-N selection by score is post-beta.
 
-The beta DSL also excludes named element bindings, general expression arithmetic,
-nested aggregates, temporal matching and multi-messenger matching. Quantifiers
+DSL version 49 lowers comparison arithmetic to Expression operands. Lowering
+resolves units against the ontology and retains the authored quantities.
+Planning schedules the referenced material, and the local predicate evaluator
+applies arithmetic to normalized values with unknown propagation.
+
+Nested aggregates and arithmetic functions remain outside the beta DSL. Quantifiers
 may nest with distinct ontology parameters; sibling aggregates and existing
 field-versus-field comparisons remain admitted. Nested aggregate representation
 is retained, but DSL validation/lowering rejects it before execution. This is an

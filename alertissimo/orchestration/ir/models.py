@@ -22,7 +22,7 @@ VALUE_QUANTIFICATION_VERSION = 44
 CLAUSE_CONDITION_VERSION = 45
 IR_OPERATIONS_VERSION = 46
 FETCH_DERIVE_VERSION = 47
-CURRENT_DSL_VERSION = 48
+CURRENT_DSL_VERSION = 49
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -67,7 +67,7 @@ class WorkflowIR(_VersionedWorkflow):
             raise ValueError(f"DSL version {version} is newer than supported version {CURRENT_DSL_VERSION}")
         if version == CURRENT_DSL_VERSION:
             return value
-        if version == FETCH_DERIVE_VERSION:
+        if version >= FETCH_DERIVE_VERSION:
             return {**value, "dsl_version": CURRENT_DSL_VERSION}
         from .migration import migrate_workflow, refuse_old_derivations
 

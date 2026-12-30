@@ -88,7 +88,7 @@ def test_latest_and_confirm_follow_authored_order(graph, clauses, boundary, expe
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
-    assert workflow.dsl_version == 48
+    assert workflow.dsl_version == 49
     recency, = (i for i, step in enumerate(workflow.steps) if step.op == "latest")
     if clauses.endswith("latest 1\n"):
         assert workflow.steps[recency - 1].op == "confirm"
@@ -147,7 +147,7 @@ def test_version_4_workflows_without_combined_confirm_latest_keep_execution_and_
     validation = validate_dsl(source, graph=graph, continue_from=None)
     raw = v45_snapshot(validation.compilation.workflow, 4)
     legacy = WorkflowIR.model_validate_json(json.dumps(raw))
-    assert legacy.dsl_version == 48
+    assert legacy.dsl_version == 49
     executor = Executor()
     staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
     finalized = finalize_local_semantics(staged.normalized)
@@ -160,7 +160,7 @@ def test_version_4_workflows_without_combined_confirm_latest_keep_execution_and_
     saved, calls = parent.to_dict(), deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id\n", graph=graph,
                         executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 48 and ids(child.portfolios) == expected
+    assert child.workflow.dsl_version == 49 and ids(child.portfolios) == expected
     assert child.workflow.steps[:len(legacy.steps)] == legacy.steps
     assert executor.calls == calls and parent.to_dict() == saved
 
@@ -169,7 +169,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
     from alertissimo.orchestration.ir import models
     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
                             continue_from=None).compilation.workflow
-    assert workflow.dsl_version == 48
+    assert workflow.dsl_version == 49
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
     with pytest.raises(ValidationError, match="newer than supported"):
         WorkflowIR.model_validate_json(workflow.model_dump_json())

@@ -168,6 +168,17 @@ class Expression(PredicateModel):
     kind: Literal["expression"] = "expression"
     operator: Literal["plus", "minus", "times", "divide"]
     operands: Annotated[tuple["PredicateOperand", ...], Field(min_length=2)]
+    epoch_difference: bool = False
+
+    @model_validator(mode="after")
+    def validate_epoch_difference(self):
+        if self.epoch_difference and (
+            self.operator != "minus" or len(self.operands) != 2
+            or not all(isinstance(operand, SemanticReference) for operand in self.operands)
+            and not all(isinstance(operand, ElementReference) for operand in self.operands)
+        ):
+            raise ValueError("an epoch difference subtracts two epoch references")
+        return self
 
 
 PredicateOperand: TypeAlias = Annotated[
