@@ -74,6 +74,14 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
     Raw normalization and prior Step snapshots remain immutable; a missing model
     yields no classification records for that source, rather than another model.
     """
+    if view.pairs is not None:
+        def selected(member):
+            branch = StepPortfolioResult(view.step_index, (), materialized_portfolios=(member.portfolio,))
+            portfolio, = apply_classification_selection(step, branch).portfolios
+            return replace(member, portfolio=portfolio)
+
+        return replace(view, pairs=tuple(replace(pair, members=tuple(selected(member) for member in pair.members))
+                                         for pair in view.pairs))
     if isinstance(step, PruneStep):
         return view  # Filtering retains the stored interpretation of its input.
     if not isinstance(step, RetrieveClassificationStep) or step.classifier is None:
@@ -208,6 +216,13 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
         return frozenset(), ()
     candidates = {identity for portfolio in source.portfolios
                   for identity in (summary_object_identity(portfolio),) if identity is not None}
+    from alertissimo.orchestration.matching.pairs import pair_route_identities
+
+    def population_for(origin, broker):
+        if source.pairs is not None:
+            return pair_route_identities(source, origin, broker)
+        return {identity for identity in candidates if identity[0] == origin}
+
     failed_by_route = {}
     position_owners = _candidate_position_owners(step_run, executions, source)
     positional_routes = set()
@@ -220,7 +235,7 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
         if any(isinstance(path, tuple) and path[:1] == ("candidate",)
                for path in (plan.parameter_sources or {}).values()):
             positional_routes.add(route)
-        population = {identity for identity in candidates if identity[0] == plan.origin}
+        population = population_for(*route)
         if step.op == "get_summary" and graph is not None:
             requested = summary_completion_ids(step, plan, source, graph)
             population = {identity for identity in population if identity[1] in requested}
@@ -245,7 +260,7 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
     for (origin, broker), missing in sorted(failed_by_route.items()):
         if not missing:
             continue
-        population = {identity for identity in candidates if identity[0] == origin}
+        population = population_for(origin, broker)
         sample = [oid for _, oid in sorted(missing)[:10]]
         if run is not None and run.workflow.steps[step.evidence_for].op in {
             "lightcurve", "color_magnitude", "color_color", "classify",
@@ -313,6 +328,10 @@ def summary_completion_execution_ids(workflow, results, before_step):
 def _prune_unavailable_evidence(view, unavailable):
     if not unavailable:
         return view
+    if view.pairs is not None:
+        return replace(view, pairs=tuple(pair for pair in view.pairs if all(
+            summary_object_identity(member.portfolio) not in unavailable for member in pair.members
+        )))
     selected = []
     for portfolio in view.portfolios:
         identity = summary_object_identity(portfolio)
@@ -481,6 +500,9 @@ def filter_material_view(step, view, run, results, *, graph, registry, cache, di
     predicate = run.workflow.local_retrieval_condition(view.step_index)
     if predicate is None:
         return view
+    if view.pairs is not None:
+        from alertissimo.orchestration.matching.pairs import filter_pairs
+        return filter_pairs(view, view.step_index, predicate, diagnostics=diagnostics, graph=graph)
     boundary = view.step_index + int(isinstance(step, EnrichStep))
     evidence = _component_empty_evidence(run, results, view.portfolios, boundary, graph, registry)
     evidence.update(_detection_collection_evidence(run, results, view.portfolios,
@@ -625,6 +647,9 @@ def _materialize_enrichment_view(
             f"provider step_index {step_run.step_index} material input must reference "
             "an earlier Step"
         )
+    if source.pairs is not None:
+        from alertissimo.orchestration.matching.pairs import enrich_pairs
+        return enrich_pairs(source, own)
     # Enrichment extends the selected population, whether calls are fresh or reused.
     # Keep the unscoped physical response in executions for audit purposes.
     survivors = {summary_object_identity(portfolio) for portfolio in source.portfolios} - {None}
@@ -1059,6 +1084,11 @@ def _filter_candidate_view(
             f"candidate Step {reference.step_index}"
         ) from error
 
+    if source.pairs is not None:
+        from alertissimo.orchestration.matching.pairs import filter_pairs
+        return filter_pairs(source, step_run.step_index, step.where, reference_time=step_run.time_reference,
+                            diagnostics=diagnostics, graph=graph, collection_evidence=collection_evidence,
+                            record_execution_ids=record_execution_ids)
     if step.condition is None:
         executions = source.executions
         materialized = source.portfolios
@@ -1181,10 +1211,11 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
             continue
 
         if isinstance(step, MatchStep) and not retrieval_sources(step):
-            if step_run.state is not StepRunState.PLANNED:
+            expected_state = StepRunState.SUCCEEDED if step.pairwise else StepRunState.PLANNED
+            if step_run.state is not expected_state:
                 raise WorkflowNormalizationAlignmentError(
                     f"match step_index {step_run.step_index} is {step_run.state.value}; "
-                    "it must remain planned until post-normalization matching"
+                    f"expected {expected_state.value} for local matching"
                 )
             reference = step_run.candidate_input_from
             if reference is None or reference.step_index >= step_run.step_index:
@@ -1419,10 +1450,22 @@ def normalize_workflow_execution(
             continue
         step = result.run.step_at(step_run.step_index)
         if isinstance(step, RecencyStep) or step_run.step_index in result.run.workflow.counterpart_populations():
-            source = normalized_steps[step_run.material_input_from.step_index]
+            source = (normalized_steps[step_run.material_input_from.step_index]
+                      if step_run.material_input_from is not None else None)
             normalized_steps.append(StepPortfolioResult(
-                step_index=step_run.step_index, executions=(), materialized_portfolios=source.portfolios,
+                step_index=step_run.step_index, executions=(), materialized_portfolios=source.portfolios if source else (),
             ))
+            continue
+        if isinstance(step, MatchStep) and step.pairwise:
+            from alertissimo.orchestration.matching.pairs import match_named_portfolios
+
+            own = (normalize_step_execution(step_result, validate_semantic_model=validate_semantic_model)
+                   if retrieval_sources(step) else None)
+            view = match_named_portfolios(result.run.workflow, step_run.step_index, normalized_steps,
+                                          probed=own, reference_time=step_run.time_reference)
+            if step_run.pair_members is not None and tuple(pair.receipt() for pair in view.pairs) != step_run.pair_members:
+                raise WorkflowNormalizationAlignmentError("named match pairs do not match the recorded membership")
+            normalized_steps.append(view)
             continue
         if isinstance(step, MatchStep) and retrieval_sources(step):
             from alertissimo.orchestration.matching import match_step_portfolios

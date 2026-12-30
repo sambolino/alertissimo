@@ -447,6 +447,16 @@ only participants. Local-only Match remains execution-free. Failed acquisition i
 unknown with a bounded warning; systemic failures and page/budget limits fail.
 Replay uses stored receipts and continuation never retries a completed Match.
 
+DSL v48 adds independently planned named populations. A named Match uses the
+final material of each bound block. An unbounded counterpart remains a
+declaration and its Match owns the cone calls around the other member's
+positions. Named matches store member identities together in their receipts.
+Provider enrichments preserve the pair view and route IDs through the owning
+member's declared sources. Pair conditions resolve fields against the named
+member or measurement binding. Pair composites group photometry by survey
+before epoch matching, and composite band conditions restrict elements by
+their survey provenance.
+
 The initial population follows discovery, required per-candidate evidence,
 local evaluation of the whole `where`, initial confirmation, then global `latest`.
 Native temporal membership is rechecked locally before evidence acquisition or a

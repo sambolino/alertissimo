@@ -190,9 +190,9 @@ def _within(clause: WithinClause, *, clause_index: int) -> TemporalRelation:
     subject = Subject(grain="measurement", element=None if clause.mode == "detection" else clause.mode)
     try:
         if clause.duration is not None:
-            now = Instant(kind="now")
-            return TemporalRelation(subject=subject, start=Bound(anchor=now, offset=-_duration(clause.duration)),
-                                    end=Bound(anchor=now))
+            from .predicate_lowering import directional_interval, time_anchor
+            return directional_interval(subject, time_anchor(clause.relative_to),
+                                        clause.direction, _duration(clause.duration))
 
         start, end = _within_bounds(clause)
     except (ValueError, OverflowError) as exc:
@@ -1227,6 +1227,9 @@ def lower_surface(
         graph = build_capability_graph()
     semantic_model = semantic_paths or _semantic_path_model()
     _validate_semantics(surface, semantic_model, graph=graph)
+    from .named import is_named_program, lower_named
+    if is_named_program(surface):
+        return lower_named(surface, semantic_model, graph, name)
     return _lower_surface_intent(
         surface, record_types=semantic_model.record_types, name=name,
         semantic_paths=semantic_model, graph=graph,
@@ -1739,6 +1742,9 @@ def compile_surface_fragment(
 
         graph = build_capability_graph()
     semantic_model = semantic_paths or _semantic_path_model()
+    from .named import lower_pair_fragment, pair_context
+    if pair_context(base_workflow) is not None:
+        return lower_pair_fragment(fragment, base_workflow, semantic_model, graph, name)
     try:
         context = fragment_surface_context(fragment, base_workflow)
     except ValueError as error:

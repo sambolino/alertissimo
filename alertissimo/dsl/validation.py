@@ -177,6 +177,20 @@ def resolve_expression_references(
         element: ReferenceExpression | None = None,
     ) -> ReferenceExpression:
         root = _normalize_noun(reference.root)
+        for index, part in enumerate(reference.path):
+            field, marker, scope = part.partition("@")
+            if not marker:
+                continue
+            from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
+            if (index != 0 or field not in LIGHTCURVE_DERIVATION_ARRAYS or root != "lightcurve"
+                    or reference.channel != "alertissimo" or reference.producer not in (None, "composite", "photometry_v1")):
+                raise ValueError("element qualifiers are only allowed on derived composite lightcurve points")
+            origin, _, broker = scope.lower().partition(":")
+            if origin not in {"ztf", "lsst"}:
+                raise ValueError("a composite point qualifier must name its survey (ztf or lsst)")
+            reference = reference.model_copy(update={
+                "path": (field, *reference.path[1:]), "element_origin": origin, "element_broker": broker or None,
+            })
         if element:
             if reference.producer is not None or reference.channel is not None:
                 raise ValueError("count conditions require paths relative to the current element")
@@ -236,8 +250,11 @@ def resolve_expression_references(
             ComparisonExpression,
             ExistsExpression,
             NotExpression,
+            RelationExpression,
         )
 
+        if isinstance(node, RelationExpression):
+            return node
         if isinstance(node, AggregateExpression):
             collection = resolve_reference(node.reference, allow_bare_record=True)
             return node.model_copy(update={
@@ -339,6 +356,8 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
 
     key = ResultOrderSpec(expression=expression)
     reference = key.reference
+    if reference.set_name is not None:
+        raise ValueError("set-qualified ordering requires a named population or pair")
     if reference.channel is not None and reference.producer is None:
         _validate_fixed_bands(semantic_paths, key.expression, surface.candidates.origins)
         return key.expression  # Preserve the authored channel-only selector.
@@ -835,6 +854,9 @@ def validate_surface_semantics(
     """
 
     model = semantic_paths or _semantic_path_model()
+    from .named import is_named_program, validate_named
+    if is_named_program(surface):
+        return validate_named(surface, model, graph)
     issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
     delivery = _condition_delivery(surface, base_workflow, model, graph)
 
@@ -973,6 +995,16 @@ def validate_surface_fragment_semantics(
 ) -> SurfaceValidationReport:
     """Validate fragment ontology references using context derived only from IR."""
 
+    from .named import lower_pair_fragment, pair_context
+    if pair_context(base_workflow) is not None:
+        from .lowering import SurfaceLoweringError
+        try:
+            lower_pair_fragment(fragment, base_workflow, semantic_paths or _semantic_path_model(), graph)
+        except SurfaceLoweringError as error:
+            return SurfaceValidationReport(issues=(SurfaceValidationIssue(
+                severity=ValidationSeverity.ERROR, code=error.code, message=error.message,
+            ),))
+        return SurfaceValidationReport()
     return validate_surface_semantics(
         fragment_surface_context(fragment, base_workflow),
         semantic_paths=semantic_paths, base_workflow=base_workflow, graph=graph,

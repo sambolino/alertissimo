@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from alertissimo.orchestration.matching.pairs import PortfolioPair
+
 from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cached_property
@@ -280,11 +285,14 @@ class StepPortfolioResult:
     materialized_portfolios: tuple[Portfolio, ...] | None = None
     # Column discovery can use delivered types even when selection removes all rows.
     record_types_before_filter: frozenset[str] = frozenset()
+    pairs: tuple[PortfolioPair, ...] | None = None
 
     @cached_property
     def portfolios(self) -> tuple[Portfolio, ...]:
         """Return the cached per-object semantic view for this Step occurrence."""
 
+        if self.pairs is not None:
+            return consolidate_portfolios(tuple(member.portfolio for pair in self.pairs for member in pair.members))
         if self.materialized_portfolios is not None:
             return consolidate_portfolios(self.materialized_portfolios)
         return _consolidate_step_portfolios(self.executions)

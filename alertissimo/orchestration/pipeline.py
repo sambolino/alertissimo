@@ -207,6 +207,9 @@ def _candidate_view_from_step(
     )
     if material_source is None:
         return own
+    if material_source.pairs is not None:
+        from alertissimo.orchestration.matching.pairs import enrich_pairs
+        return enrich_pairs(material_source, own)
     if any(isinstance(path, tuple) and path[:1] == ("candidate",)
            for plan in step_run.endpoint_plans for path in (plan.parameter_sources or {}).values()):
         from alertissimo.orchestration.normalization.normalize import _materialize_enrichment_view
@@ -287,8 +290,13 @@ def _filter_view(
     step_index: int,
     source: StepPortfolioResult,
     *, diagnostics: list[str] | None = None,
-    collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(),
+    collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(), reference_time=None,
 ) -> StepPortfolioResult:
+    if source.pairs is not None:
+        from alertissimo.orchestration.matching.pairs import filter_pairs
+        return filter_pairs(source, step_index, step.where, reference_time=reference_time,
+                            diagnostics=diagnostics, graph=graph, collection_evidence=collection_evidence,
+                            record_execution_ids=record_execution_ids)
     if step.condition is None:
         executions = source.executions
         materialized = source.portfolios
@@ -324,6 +332,9 @@ def _candidate_source_indices(run: WorkflowRun) -> frozenset[int]:
     )
     indices.update(index for index, step in enumerate(run.workflow.steps)
                    if isinstance(step, EnrichStep) and run.workflow.local_retrieval_condition(index) is not None)
+    indices.update(owner for index, step in enumerate(run.workflow.steps)
+                   if isinstance(step, MatchStep) and step.pairwise
+                   for owner in run.workflow.match_input_indices(index))
     return frozenset(indices)
 
 
@@ -438,18 +449,21 @@ def execute_staged_workflow_run(
                 execution_cache.setdefault((0, index), []).append(execution)
             continue
         step_reference = None
-        if endpoint_time_context(step) is not None:
+        pair_prune = (isinstance(step, PruneStep) and original_step_run.candidate_input_from is not None
+                      and (source := candidate_views_by_step.get(original_step_run.candidate_input_from.step_index)) is not None
+                      and source.pairs is not None)
+        if endpoint_time_context(step) is not None or isinstance(step, MatchStep) and step.pairwise or pair_prune:
             step_reference = (_reference_times or {}).get(step_index, reference_time)
             if step_reference is None:
                 step_reference = datetime.now(timezone.utc)
 
         if isinstance(step, RecencyStep) or step_index in run.workflow.counterpart_populations():
             reference = original_step_run.material_input_from
-            if reference is None:
+            if reference is None and step_index not in run.workflow.counterpart_populations():
                 raise CandidateFlowError(f"{step.op} requires earlier material")
-            source_view = candidate_views_by_step[reference.step_index]
+            source_view = candidate_views_by_step[reference.step_index] if reference is not None else None
             view = StepPortfolioResult(
-                step_index=step_index, executions=(), materialized_portfolios=source_view.portfolios,
+                step_index=step_index, executions=(), materialized_portfolios=source_view.portfolios if source_view else (),
             )
             candidate_views_by_step[step_index] = view
             candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
@@ -484,8 +498,12 @@ def execute_staged_workflow_run(
             if reference is None or reference.step_index not in candidate_views_by_step:
                 raise CandidateFlowError("external Match requires an earlier candidate/material view")
             source_view = candidate_views_by_step[reference.step_index]
-            groups = tuple(group for group in _groups(source_view)
-                           if group.identity[0] in step._candidate_origins)
+            if step.pairwise:
+                from alertissimo.orchestration.matching.pairs import probe_positions
+                positions = tuple(probe_positions(step, source_view))
+            else:
+                positions = tuple((group.identity, group.position) for group in _groups(source_view)
+                                  if group.identity[0] in step._candidate_origins)
             calls, call_indexes, executions, execution_indexes, vacuous = [], [], [], [], []
             warnings = list(original_step_run.warnings)
             by_plan = {}
@@ -495,12 +513,12 @@ def execute_staged_workflow_run(
                     if plan.candidate_input_from_plan is None:
                         inputs = []
                         centres = set()
-                        for group in groups:
-                            if group.position is None:
-                                failed_ids.append(group.identity)
-                            elif group.position not in centres:
-                                centres.add(group.position)
-                                inputs.append((_counterpart_cone(step, ra=group.position[0], dec=group.position[1]), {}, group.identity))
+                        for identity, position in positions:
+                            if position is None:
+                                failed_ids.append(identity)
+                            elif position not in centres:
+                                centres.add(position)
+                                inputs.append((_counterpart_cone(step, ra=position[0], dec=position[1]), {}, identity))
                     else:
                         parent = by_plan.get(plan.candidate_input_from_plan.plan_index, ())
                         portfolios = tuple(portfolio for result in parent
@@ -560,14 +578,21 @@ def execute_staged_workflow_run(
                     "execution_ids": tuple(item.internal_execution_id.value for item in executions),
                     "execution_plan_indexes": tuple(execution_indexes),
                     "vacuous_plan_indexes": tuple(vacuous), "warnings": tuple(warnings),
+                    "time_reference": step_reference,
                 })
-                updated_run = _updated_run(updated_run, receipt)
                 own = StepPortfolioResult(step_index=step_index, executions=tuple(
                     ExecutionPortfolioResult(item.internal_execution_id.value,
                         normalized_execution_cache[item.internal_execution_id.value]) for item in executions
                 ))
-                view = (_prior_steps[step_index] if step_index < len(_prior_steps)
-                        else match_step_portfolios(step, source_view, step_index=step_index, counterparts=own))
+                if step.pairwise:
+                    from alertissimo.orchestration.matching.pairs import match_named_portfolios
+                    view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
+                                                  probed=own, reference_time=step_reference)
+                    receipt = receipt.model_copy(update={"pair_members": tuple(pair.receipt() for pair in view.pairs)})
+                else:
+                    view = (_prior_steps[step_index] if step_index < len(_prior_steps)
+                            else match_step_portfolios(step, source_view, step_index=step_index, counterparts=own))
+                updated_run = _updated_run(updated_run, receipt)
                 bindings.append(StepBindingResult(step_index=step_index, bound_calls=tuple(calls), plan_indexes=tuple(call_indexes)))
                 step_results.append(StepExecutionResult(step_index=step_index, executions=tuple(executions)))
                 candidate_views_by_step[step_index] = view
@@ -580,6 +605,19 @@ def execute_staged_workflow_run(
                     f"step_index {step_index} execution failed: {_error_description(error)}",
                     workflow_run=_updated_run(updated_run, failed), completed_steps=tuple(step_results),
                 ) from error
+            continue
+
+        if isinstance(step, MatchStep) and step.pairwise:
+            from alertissimo.orchestration.matching.pairs import match_named_portfolios
+            view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step, reference_time=step_reference)
+            candidate_views_by_step[step_index] = view
+            candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
+            bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
+            step_results.append(StepExecutionResult(step_index=step_index, executions=()))
+            updated_run = _updated_run(updated_run, original_step_run.model_copy(update={
+                "state": StepRunState.SUCCEEDED, "time_reference": step_reference,
+                "pair_members": tuple(pair.receipt() for pair in view.pairs),
+            }))
             continue
 
         if isinstance(step, MatchStep):
@@ -653,7 +691,7 @@ def execute_staged_workflow_run(
                         updated_run, step_results, source_view.portfolios, step_index, graph, registry,
                         normalized_execution_cache,
                     ))
-                    view = _filter_view(step, step_index, source_view, diagnostics=diagnostics,
+                    view = _filter_view(step, step_index, source_view, diagnostics=diagnostics, reference_time=step_reference,
                                         collection_evidence=evidence, graph=graph,
                                         summary_evidence=summary_completion_execution_ids(run.workflow, step_results, step_index),
                                         record_execution_ids=(_record_execution_ids(normalized_execution_cache)
@@ -682,7 +720,7 @@ def execute_staged_workflow_run(
 
             succeeded = original_step_run.model_copy(
                 update={
-                    "state": StepRunState.SUCCEEDED,
+                    "state": StepRunState.SUCCEEDED, "time_reference": step_reference,
                     "execution_ids": (),
                     "error": None,
                     "warnings": original_step_run.warnings + tuple(
@@ -784,6 +822,11 @@ def execute_staged_workflow_run(
                         f"{reference.step_index} for step_index {step_index}"
                     ) from error
                 candidate_ids = candidate_ids_by_origin.get(plan.origin, ())
+                candidate_view = candidate_views_by_step[reference.step_index]
+                if candidate_view.pairs is not None:
+                    from alertissimo.orchestration.matching.pairs import pair_route_identities
+                    allowed = pair_route_identities(candidate_view, plan.origin, plan.broker)
+                    candidate_ids = tuple(oid for oid in candidate_ids if (plan.origin, oid) in allowed)
                 if (getattr(step, "op", None) == "get_summary" and step.evidence_for is not None and graph is not None
                     and plan.native_filter_text is None):
                     material = candidate_views_by_step[original_step_run.material_input_from.step_index]

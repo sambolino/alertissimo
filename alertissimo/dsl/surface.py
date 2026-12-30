@@ -83,6 +83,14 @@ class CandidateSet(SurfaceModel):
     origins: tuple[str, ...]
     broker: str | None = None
     brokers: tuple[str, ...] = ()
+    name: str | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_candidates(self, handler):
+        data = handler(self)
+        if self.name is None:
+            data.pop("name", None)
+        return data
 
     @model_validator(mode="after")
     def validate_broker_list(self) -> "CandidateSet":
@@ -177,7 +185,15 @@ class WithinClause(SurfaceModel):
     duration: Duration | None = None
     start: str | None = None
     end: str | None = None
-    relative_to: Literal["now"] | None = None
+    relative_to: str | None = None
+    direction: Literal["before", "after", "of"] = "before"
+
+    @model_serializer(mode="wrap")
+    def serialize_window(self, handler):
+        data = handler(self)
+        if self.direction == "before":
+            data.pop("direction", None)
+        return data
 
     @model_validator(mode="after")
     def require_one_window_form(self) -> "WithinClause":
@@ -187,8 +203,8 @@ class WithinClause(SurfaceModel):
             raise ValueError(
                 "within must be either a duration or an explicit start/end window"
             )
-        if relative and self.relative_to != "now":
-            raise ValueError("single-value within is relative to now")
+        if relative and self.relative_to is None:
+            raise ValueError("a relative within needs a time anchor")
         if explicit and (self.start is None or self.end is None):
             raise ValueError("explicit within requires both start and end")
         if explicit and self.relative_to is not None:
@@ -326,6 +342,12 @@ class ConfirmClause(SurfaceModel):
         return self
 
 
+class MatchBinding(SurfaceModel):
+    set: str
+    mode: Literal["any", "every", "first", "last"] | None = None
+    alias: str | None = None
+
+
 class MatchClause(SurfaceModel):
     """Association request; counterpart origins never mutate candidate origins."""
 
@@ -334,10 +356,20 @@ class MatchClause(SurfaceModel):
     via: str | None = None
     within: Duration | None = None
     on: str | None = None
+    bindings: tuple[MatchBinding, ...] = ()
+    condition: str | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_match(self, handler):
+        data = handler(self)
+        if not self.bindings:
+            data.pop("bindings", None)
+            data.pop("condition", None)
+        return data
 
     @model_validator(mode="after")
     def require_counterpart_or_predicate(self) -> "MatchClause":
-        if self.counterpart_origin is None and self.on is None:
+        if self.counterpart_origin is None and self.on is None and not self.bindings:
             raise ValueError("match requires a counterpart origin or an 'on' predicate")
         return self
 
@@ -424,12 +456,15 @@ class SurfaceScript(SurfaceModel):
     candidates: LookupCandidateSet | CandidateSet
     clauses: tuple[SurfaceClause, ...] = ()
     provider_selection: ProviderSelection | None = None
+    additional_populations: tuple[SurfaceScript, ...] = ()
 
     @model_serializer(mode="wrap")
     def serialize_script(self, handler):
         data = handler(self)
         if self.provider_selection is None:
             data.pop("provider_selection", None)
+        if not self.additional_populations:
+            data.pop("additional_populations", None)
         return data
 
     @model_validator(mode="after")

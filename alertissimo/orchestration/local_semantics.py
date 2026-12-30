@@ -217,10 +217,14 @@ def finalize_local_semantics(
             reference = step_run.material_input_from
             if reference is None or reference.step_index >= step_index:
                 raise LocalSemanticExecutionError(f"{step.op} step_index {step_index} requires earlier material")
+            source = steps[reference.step_index]
             steps[step_index] = StepPortfolioResult(
-                step_index=step_index, executions=(), materialized_portfolios=steps[reference.step_index].portfolios,
+                step_index=step_index, executions=(), materialized_portfolios=source.portfolios, pairs=source.pairs,
             )
             continue
+
+        if steps[step_index].pairs is not None:
+            continue  # The receipt-aware stage has already materialized named pairs.
 
         if isinstance(step, MatchStep) and retrieval_sources(step) and steps[step_index].materialized_portfolios is not None:
             continue  # Receipt-aware normalization resolves this before downstream Filters.

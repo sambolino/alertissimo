@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
     assert result.workflow.steps[-1].condition.left.field_path == 'assessment.SNIa.probability'
     assert result.workflow.steps[-1].condition.left.qualified_record_type == 'classification@lc_classifier:alerce'
-    assert result.workflow.dsl_version == 47
+    assert result.workflow.dsl_version == 48
     from alertissimo.api import validate_dsl
     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
     validation = validate_dsl(lower, continue_from=result)
@@ -436,7 +436,7 @@ def test_unit_extrema_validate_and_serialize_the_authored_threshold(comparison, 
 
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 47
+    assert workflow.dsl_version == 48
     restored = WorkflowIR.model_validate_json(workflow.model_dump_json())
     condition = restored.steps[-1].condition.left.condition
     comparison = condition.operand if condition.kind == "not" else condition

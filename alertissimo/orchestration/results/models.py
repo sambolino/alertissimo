@@ -34,8 +34,15 @@ class ResultOrderSpec(ResultViewModel):
         from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
 
         paths = _collection_paths()
+        raw = value.strip()
+        prefix, _, remaining = raw.partition(".")
+        record = prefix.partition("@")[0].lower().replace("-", "_")
+        nested = remaining.partition(".")[0].partition("@")[0].lower().replace("-", "_")
+        scope = None
+        if record not in paths.record_types and nested in paths.record_types and prefix.isidentifier():
+            scope, raw = prefix.lower(), remaining
         expression = resolve_expression_references(
-            parse_expression(f"exists {value.strip()}"), paths.record_types,
+            parse_expression(f"exists {raw}"), paths.record_types,
         )
         if not isinstance(expression, ExistsExpression) or not isinstance(expression.operand, ReferenceExpression):
             raise ValueError("order by requires one ontology scalar reference")
@@ -51,17 +58,21 @@ class ResultOrderSpec(ResultViewModel):
             or not paths.is_scalar_path(text) or paths.array_boundaries(text)
             or "{" in text or "}" in text):
             raise ValueError("order by requires one ontology scalar reference")
-        return text
+        return f"{scope}.{text}" if scope is not None else text
 
     @property
     def reference(self):
-        from alertissimo.orchestration.ir.predicates import SemanticReference
+        from alertissimo.orchestration.ir.predicates import SemanticReference, _collection_paths
         root, _, field_path = self.expression.partition(".")
+        scope = None
+        if root.partition("@")[0] not in _collection_paths().record_types:
+            scope = root
+            root, _, field_path = field_path.partition(".")
         noun, at, qualifier = root.partition("@")
         producer, colon, channel = qualifier.partition(":")
         return SemanticReference(semantic_type=noun, field_path=field_path,
                                  producer=producer if at and producer != "*" else None,
-                                 channel=channel if colon else None)
+                                 channel=channel if colon else None, set_name=scope)
 
 
 class ResultViewSpec(ResultViewModel):

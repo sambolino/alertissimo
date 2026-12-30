@@ -56,6 +56,9 @@ class Step(IRModel):
 
         sources = getattr(self, "sources", getattr(self, "voices", ()))
         bindings = {binding.alias or binding.set: binding for binding in getattr(self, "bindings", ())}
+        if getattr(self, "pairwise", False):
+            for binding in self.bindings:
+                bindings.setdefault(binding.set, Subject(set=binding.set, grain="object"))
 
         def validate_subject(subject: Subject, quantified: tuple[Subject, ...]):
             binding = bindings.get(subject.set)
@@ -251,6 +254,15 @@ class MatchStep(Step):
     name: NonEmptyStr | None = None
     bindings: Annotated[list[Binding], Field(min_length=2)]
     where: Predicate
+
+    pairwise: bool = False
+
+    @model_serializer(mode="wrap")
+    def serialize_match(self, handler):
+        data = handler(self)
+        if not self.pairwise:
+            data.pop("pairwise", None)
+        return data
 
     @field_validator("bindings")
     @classmethod

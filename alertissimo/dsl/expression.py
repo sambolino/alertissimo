@@ -53,6 +53,9 @@ class ReferenceExpression(ExpressionModel):
     channel: str | None = None
     record_type: str | None = None
     resolution: Literal["unresolved", "absolute", "scoped"] = "unresolved"
+    set_name: str | None = None
+    element_origin: str | None = None
+    element_broker: str | None = None
 
     @property
     def field_path(self) -> str:
@@ -87,6 +90,14 @@ class AggregateExpression(ExpressionModel):
     function: Literal["count"]
     reference: ReferenceExpression
     condition: "Expression | None" = None
+
+
+class RelationExpression(ExpressionModel):
+    kind: Literal["relation"] = "relation"
+    subject: ReferenceExpression
+    relation: Literal["inside", "before", "after", "of"]
+    anchor: ReferenceExpression | str
+    distance: UnitLiteralExpression | None = None
 
 
 OperandExpression: TypeAlias = Annotated[
@@ -165,7 +176,7 @@ class ValueQuantifierExpression(ExpressionModel):
 
 
 Expression: TypeAlias = Annotated[
-    ComparisonExpression | BooleanExpression | NotExpression | ExistsExpression | QuantifierExpression | ValueQuantifierExpression,
+    ComparisonExpression | BooleanExpression | NotExpression | ExistsExpression | QuantifierExpression | ValueQuantifierExpression | RelationExpression,
     Field(discriminator="kind"),
 ]
 
@@ -241,6 +252,38 @@ class _ExpressionTransformer(Transformer):
 
     def false(self, _items):
         return LiteralExpression(value=False)
+
+    def before_direction(self, _items):
+        return "before"
+
+    def after_direction(self, _items):
+        return "after"
+
+    def of_direction(self, _items):
+        return "of"
+
+    def time_direction(self, items):
+        return items[0]
+
+    def quoted_time_anchor(self, items):
+        return literal_eval(str(items[0]))
+
+    def bare_time_anchor(self, items):
+        return str(items[0])
+
+    def spatial_relation(self, items):
+        subject, distance, anchor = items
+        return RelationExpression(subject=subject, relation="inside", anchor=anchor,
+                                  distance=self.unit_number([distance]))
+
+    def timed_relation(self, items):
+        subject, duration, direction, anchor = items
+        return RelationExpression(subject=subject, relation=direction, anchor=anchor,
+                                  distance=self.unit_number([duration]))
+
+    def one_sided_relation(self, items):
+        subject, direction, anchor = items
+        return RelationExpression(subject=subject, relation=direction, anchor=anchor)
 
     def comparison(self, items):
         return ComparisonExpression(
@@ -359,7 +402,7 @@ def _parse_predicate_tree(tree: Tree) -> Expression:
 
     if not isinstance(
         result,
-        (ComparisonExpression, BooleanExpression, NotExpression, ExistsExpression, QuantifierExpression, ValueQuantifierExpression),
+        (ComparisonExpression, BooleanExpression, NotExpression, ExistsExpression, QuantifierExpression, ValueQuantifierExpression, RelationExpression),
     ):
         raise ExpressionParseError("parser did not produce a predicate expression")
     return result
@@ -477,7 +520,7 @@ def map_references(expression: ExpressionModel, mapper):
     """Map every syntactic reference, preserving aggregate and quantifier scope."""
     if isinstance(expression, ReferenceExpression):
         return mapper(expression)
-    if isinstance(expression, (LiteralExpression, UnitLiteralExpression)):
+    if isinstance(expression, (LiteralExpression, UnitLiteralExpression, RelationExpression)):
         return expression
     if isinstance(expression, AggregateExpression):
         return expression.model_copy(update={

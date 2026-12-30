@@ -382,7 +382,7 @@ def test_renamed_qualifiers_in_old_workflows_require_recompilation(producer, bro
 def test_unchanged_catalogue_names_keep_loading_old_workflows():
     for producer, broker, origin in [("gaia_dr1", "fink", "ztf"), ("milliquas", "antares", "lsst")]:
         step = RetrieveCrossmatchStep(catalog=producer, sources=[Source(broker=broker, origin=origin)])
-        assert WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=[step]), 13)).dsl_version == 47
+        assert WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=[step]), 13)).dsl_version == 48
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
@@ -865,7 +865,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
     execution = validate_dsl(base + f"\nfetch crossmatch from {new} via alerce",
                              graph=graph, continue_from=None)
     assert execution.is_runnable
-    assert execution.compilation.workflow.dsl_version == 47
+    assert execution.compilation.workflow.dsl_version == 48
     raw = v45_snapshot(execution.compilation.workflow, 35)
     raw["steps"][-1]["catalog"] = old
     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):

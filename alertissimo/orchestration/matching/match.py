@@ -16,7 +16,7 @@ from alertissimo.data_layer.representations import (
     SemanticEdge,
 )
 from alertissimo.data_layer.semantic_model import validate_portfolio_against_semantic_model
-from alertissimo.orchestration.ir.operations import Cone, Subject
+from alertissimo.orchestration.ir.operations import Binding, Cone, Subject
 from alertissimo.orchestration.ir.predicates import SpatialRelation
 from alertissimo.orchestration.ir.steps import MatchStep, cone_population, retrieval_sources
 from alertissimo.orchestration.normalization.models import (
@@ -205,7 +205,31 @@ def position_match_radius(predicate: Any) -> float | None:
     return threshold if threshold > 0.0 else None
 
 
+def _named_probe_cone(step):
+    from alertissimo.orchestration.ir.predicates import conjuncts
+
+    probe = step._counterpart.name
+    scopes = {binding.set: Binding(set=binding.set, grain="object") for binding in step.bindings}
+    scopes.update({binding.alias: binding for binding in step.bindings if binding.alias})
+    for relation in conjuncts(step.where):
+        if not (isinstance(relation, SpatialRelation) and isinstance(relation.region, Cone)
+                and isinstance(relation.region.center, Subject)):
+            continue
+        left = scopes.get(relation.subject.set)
+        right = scopes.get(relation.region.center.set)
+        if left is None or right is None or left.set == right.set:
+            continue
+        if left.set == probe and left.grain == "object":
+            return relation.region, right
+        if right.set == probe and right.grain == "object":
+            return relation.region, left
+    raise UnsupportedMatchError("an unbounded set needs an 'inside <radius> of' cone around the other set")
+
+
 def _position_match_contract(step: MatchStep) -> tuple[tuple[str, ...], float]:
+    if step.pairwise:
+        region, _ = _named_probe_cone(step)
+        return step._candidate_origins, region.radius.value * _ANGLE_TO_ARCSEC[region.radius.unit]
     relation = step.where
     if not isinstance(relation, SpatialRelation) or not isinstance(relation.region, Cone) or not isinstance(relation.region.center, Subject):
         raise UnsupportedMatchError("positional Match requires a cone centered on another binding")

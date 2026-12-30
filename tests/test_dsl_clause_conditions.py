@@ -50,7 +50,7 @@ class Replay:
 def test_lookup_latest_has_an_ordered_boundary(suffix, expected, topups):
     executor = Replay()
     result = execute_dsl(LOOKUP + "alerce\n" + suffix, executor=executor, continue_from=None)
-    assert result.workflow.dsl_version == 47
+    assert result.workflow.dsl_version == 48
     assert tuple(summary_object_identity(p)[1] for p in result.portfolios) == expected
     assert tuple(params["oid"] for _, endpoint, params in executor.calls if endpoint == "query_magstats") == topups
 
@@ -175,7 +175,7 @@ def test_older_saved_run_continues_only_when_its_meaning_is_unchanged():
                      compilation=result.compilation.model_copy(update={"workflow": loaded.workflow}))
     calls = list(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id", executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 47
+    assert child.workflow.dsl_version == 48
     assert child.workflow.steps[:len(loaded.workflow.steps)] == loaded.workflow.steps
     assert {summary_object_identity(p) for p in child.portfolios} == {("ztf", oid) for oid in IDS}
     assert executor.calls == calls

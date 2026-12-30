@@ -767,6 +767,9 @@ def _validate_surface_capabilities(
             + (f" ({codes})" if codes else "")
         )
 
+    from .named import is_named_program
+    if is_named_program(surface):
+        return SurfaceCapabilityReport()  # Each named occurrence is admitted by the canonical planner.
     capability_graph = graph or build_capability_graph()
     checks: list[SurfaceCapabilityCheck] = (
         list(_candidate_checks(surface, capability_graph, record_types=semantic_model.record_types, semantic_paths=semantic_model))
@@ -879,6 +882,9 @@ def validate_surface_fragment_capabilities(
 ) -> SurfaceCapabilityReport:
     """Validate only newly requested capabilities against canonical IR context."""
 
+    from .named import pair_context
+    if pair_context(base_workflow) is not None:
+        return SurfaceCapabilityReport()
     context = fragment_surface_context(fragment, base_workflow)
     report = _validate_surface_capabilities(
         context,

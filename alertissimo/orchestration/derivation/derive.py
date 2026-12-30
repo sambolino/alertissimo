@@ -697,6 +697,10 @@ def derive_step_portfolios(
     material, while the Derive occurrence itself owns zero physical executions.
     """
 
+    if source.pairs is not None:
+        from alertissimo.orchestration.matching.pairs import derive_pairs
+        return derive_pairs(step, source, step_index=step_index, reference_time=reference_time, broker_order=broker_order)
+
     return StepPortfolioResult(
         step_index=step_index,
         executions=(),
