@@ -71,21 +71,22 @@ def credible_level(encoded: str, ra: float, dec: float) -> float | None:
 
 
 def cone_cover(encoded: str, level: float, radius_arcsec: float, cap: int):
-    """Cover the credible tiles with cones on one NESTED grid.
+    """Greedily cover the region on the order-7 NESTED grid.
 
-    Use a conservative angular bound of 2/nside radians per cell. A selected
-    tile contributes its entire parent or all its child cells on that grid.
-    Return the exact cell count even if it exceeds the requested cap.
+    Return the measured count and centres if the cover fits the cap. A None
+    count means the radius cannot certify a full cell on this grid.
     """
-    import numpy as np  # loaded only when a sky map is read
+    from heapq import heapify, heappop, heappush
+    from math import acos, cos, isfinite, pi, radians, sin, sqrt
 
-    from math import ceil, log2, radians
-    from astropy_healpix import healpix_to_lonlat
+    import numpy as np
+    from astropy_healpix import healpix_to_lonlat, healpix_to_xyz
 
-    order = max(0, ceil(log2(2 / radians(radius_arcsec / 3600))))
-    if order > 29:
-        raise ValueError("cone radius is below the supported HEALPix resolution")
-    shift = 2 * (29 - order)
+    if not isfinite(radius_arcsec) or radius_arcsec <= 0:
+        raise ValueError("cone radius must be finite and positive")
+
+    nside = 128
+    shift = 2 * (29 - 7)
     start, ends, levels, _, _ = read_skymap(encoded)
     selected = levels <= level
     spans = []
@@ -95,9 +96,56 @@ def cone_cover(encoded: str, level: float, radius_arcsec: float, cap: int):
             spans[-1] = (spans[-1][0], max(right, spans[-1][1]))
         else:
             spans.append((left, right))
-    count = sum(end - begin for begin, end in spans)
-    if count > cap or not count:
-        return count, ()
-    cells = np.concatenate([np.arange(begin, end, dtype=np.int64) for begin, end in spans])
-    ra, dec = healpix_to_lonlat(cells, 2**order, order="nested")
-    return count, tuple(zip(ra.degree.tolist(), dec.degree.tolist()))
+    if not spans:
+        return 0, ()
+
+    # The furthest HEALPix corner lies at the polar/equatorial transition.
+    # z values are the sine of the centre and corner latitudes.
+    z_centre = 2 / 3
+    z_corner = 1 - (1 - 1 / nside) ** 2 / 3
+    cell_radius = acos(z_centre * z_corner + cos(pi / (4 * nside))
+                       * sqrt((1 - z_centre**2) * (1 - z_corner**2)))
+    margin = radians(radius_arcsec / 3600) - cell_radius
+    if margin < 0:
+        return None, ()
+
+    cells = np.concatenate([np.arange(begin, end) for begin, end in spans])
+    lon, lat = healpix_to_lonlat(cells, nside, order="nested")
+    ra, dec = lon.degree, lat.degree
+    if margin >= pi:
+        return 1, ((float(ra[0]), float(dec[0])),) if cap >= 1 else ()
+    xyz = np.column_stack(healpix_to_xyz(cells, nside, order="nested"))
+    # Two centres within the usable angular radius differ along every
+    # Cartesian axis by at most its chord length. Search the widest axis
+    # first, then test exact chord distance to build each neighbour list.
+    chord = 2 * sin(margin / 2)
+    axis = xyz[:, np.argmax(np.ptp(xyz, axis=0))]
+    order = np.argsort(axis).astype(np.int32)
+    sorted_axis = axis[order]
+    lower = np.searchsorted(sorted_axis, axis - chord)
+    upper = np.searchsorted(sorted_axis, axis + chord, side="right")
+    neighbours = []
+    for vector, first, last in zip(xyz, lower, upper):
+        candidates = order[first:last]
+        offsets = xyz[candidates] - vector
+        squared = np.einsum("ij,ij->i", offsets, offsets)
+        neighbours.append(candidates[squared <= chord**2])
+
+    # Marginal coverage only decreases. Stale heap entries are upper bounds,
+    # and local indices preserve the order of the NESTED cell IDs.
+    queue = [(-len(candidates), index) for index, candidates in enumerate(neighbours)]
+    heapify(queue)
+    uncovered = np.ones(len(cells), dtype=bool)
+    remaining = len(cells)
+    centres = []
+    while remaining:
+        previous, index = heappop(queue)
+        candidates = neighbours[index]
+        active = candidates[uncovered[candidates]]
+        if len(active) != -previous:
+            heappush(queue, (-len(active), index))
+            continue
+        uncovered[active] = False
+        remaining -= len(active)
+        centres.append((float(ra[index]), float(dec[index])))
+    return len(centres), tuple(centres) if len(centres) <= cap else ()

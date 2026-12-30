@@ -382,3 +382,25 @@ def test_qualified_constants_cannot_override_a_conflicting_recipe_rank(tmp_path)
                               graph=build_capability_graph(root), continue_from=None)
     assert not validation.is_runnable
     assert "conflicting planned parameter" in str(validation.lowering_error)
+
+
+def test_temporal_event_evidence_depends_on_the_search_target_kind(tmp_path):
+    root, destination = provider(tmp_path, "gcn", "lvk")
+    declarations = yaml.safe_load((PROVIDERS_ROOT / "gcn/lvk/capabilities.yaml").read_text())
+    temporal, = [recipe for recipe in declarations["recipes"]["semantic_search"]
+                 if "time_selection" in recipe]
+    temporal.pop("target_kind")
+    write_recipes(destination, declarations["recipes"])
+    with pytest.raises(CapabilityGraphError, match="detection evidence must map ordinary photometry"):
+        build_capability_graph(root)
+
+    temporal["target_kind"] = "event"
+    write_recipes(destination, declarations["recipes"])
+    path = destination / "mappings.yaml"
+    mappings = yaml.safe_load(path.read_text())
+    del mappings["mappings"]["measurement@lvk:gcn.gravitational_wave.superevent_id"]
+    path.write_text(yaml.safe_dump(mappings, sort_keys=False))
+    graph = build_capability_graph(root)
+    declared, = [recipe for recipe in graph.query_recipes(op="semantic_search")
+                 if recipe.time_selection is not None]
+    assert declared.target_kind == "event"

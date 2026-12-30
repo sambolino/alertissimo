@@ -803,7 +803,10 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
                                      time_scale=selection.time_scale if selection is not None else "utc")
 
 
-def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any], graph: CapabilityGraph, where: str) -> TimeSelectionCapability:
+def _time_selection(
+    raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any],
+    graph: CapabilityGraph, where: str, *, target_kind: str | None = None,
+) -> TimeSelectionCapability:
     """Compile evidence in the existing recipe; mapping possibility is not coverage."""
     from .capability_graph import canonical_semantic_path
 
@@ -852,8 +855,7 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
         or not any(canonical_semantic_path(item.semantic_path) == detection_identity for item in fields)
     ):
         raise RecipeRegistryError(f"{where}: detection_identity requires a mapped source identity in the detection evidence payload")
-    has_event_identity = any(item.relative_field_path == "gravitational_wave.superevent_id" for item in fields)
-    if noun == "measurement" and not has_event_identity and not any(
+    if noun == "measurement" and target_kind != "event" and not any(
         canonical_semantic_path(item.semantic_path).startswith("measurement.photometry.")
         and item.relative_field_path.endswith((".mag", ".flux"))
         and "limit" not in item.relative_field_path.split(".") for item in fields
@@ -1017,6 +1019,8 @@ def load_provider_capabilities(
                 targeted = op in {"lookup", "get_cutout", "get_data_product", "get_summary"}
                 required_keys = {"calls", "target_kind"} if targeted else {"calls"}
                 keys = required_keys | ({"time_selection", "latest_selection"} if op in {"cone_search", "semantic_search", "sql_query"} else set())
+                if op == "semantic_search":
+                    keys.add("target_kind")
                 _keys(recipe, keys, required_keys, where)
                 raw_temporal = _mapping(recipe["time_selection"], where) if "time_selection" in recipe else {}
                 target_kind = None
@@ -1034,6 +1038,10 @@ def load_provider_capabilities(
                         raise RecipeRegistryError(
                             f"{where}: target_kind must be an explicit {models[op].__name__} target kind"
                         )
+                elif "target_kind" in recipe:
+                    target_kind = recipe["target_kind"]
+                    if target_kind not in ("object", "event"):
+                        raise RecipeRegistryError(f"{where}: semantic search target_kind must be 'object' or 'event'")
                 raw_calls = recipe["calls"]
                 if not isinstance(raw_calls, list) or not raw_calls:
                     raise RecipeRegistryError(f"{where}: calls must be a non-empty list")
@@ -1226,7 +1234,8 @@ def load_provider_capabilities(
                     ))
                 if not any(call.required for call in calls):
                     raise RecipeRegistryError(f"{where}: recipe must contain a required call")
-                temporal = _time_selection(recipe["time_selection"], calls, endpoint_defs, graph, where) if "time_selection" in recipe else None
+                temporal = (_time_selection(recipe["time_selection"], calls, endpoint_defs, graph, where,
+                                            target_kind=target_kind) if "time_selection" in recipe else None)
                 if temporal is None and any(
                     any(isinstance(source, StepValueSource) and source.path == ("time_context",)
                         for source in (tuple(value for _, value in item.source.inputs)
