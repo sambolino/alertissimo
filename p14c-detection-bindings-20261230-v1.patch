@@ -1,0 +1,527 @@
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index e5e650d..252084a 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -465,7 +465,7 @@ def _execute_compilation(source, surface, compilation, graph, registry, executor
+                          topic_lookup=False):
+     """Execute one compiled occurrence, including optional continuation replay."""
+     from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+-    from alertissimo.orchestration.ir.steps import RecencyStep
++    from alertissimo.orchestration.ir.steps import MatchStep, RecencyStep
+ 
+     if run is None:
+         run = _plan_compilation(compilation, graph, executor, previous, topic_lookup=topic_lookup)
+@@ -474,6 +474,7 @@ def _execute_compilation(source, surface, compilation, graph, registry, executor
+     # Selection claims must come from the same graph used for planning.
+     options = {"validate_semantic_model": validate_semantic_model}
+     if any(isinstance(step, RecencyStep) or getattr(step, "required_components", ())
++           or (isinstance(step, MatchStep) and step.binds_measurement_extremum)
+            or contains_collection_predicate(step.condition)
+            for step in getattr(compilation.workflow, "steps", ())):
+         options["graph"] = graph
+diff --git a/alertissimo/dsl/named.py b/alertissimo/dsl/named.py
+index d323ef5..bf53c6e 100644
+--- a/alertissimo/dsl/named.py
++++ b/alertissimo/dsl/named.py
+@@ -89,6 +89,7 @@ def match_predicate(clause, model, blocks):
+     bindings = tuple(Binding(
+         set=item.set, grain=grain(item), alias=item.alias,
+         element=item.mode if item.mode in {"first", "last"} else None,
++        element_domain="detections" if item.mode in {"first", "last"} else None,
+         quantifier=item.mode if item.mode in {"any", "every"} else None,
+     ) for item in clause.bindings)
+     scope = {binding.set: Binding(set=binding.set, grain="event" if binding.grain == "event" else "object")
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+index 95028ab..b69bdc6 100644
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -175,6 +175,8 @@ def _require_extension_prefix(
+     extended_run: WorkflowRun,
+ ) -> None:
+     previous_run = previous.run
++    if reason := previous_run.workflow.continuation_refusal():
++        raise IncrementalExecutionError(reason)
+     previous_count = len(previous_run.workflow.steps)
+     if len(extended_run.workflow.steps) < previous_count:
+         raise IncrementalExecutionError(
+@@ -214,6 +216,9 @@ def _require_extension_prefix(
+                     ((isinstance(previous_steps[index], EnrichStep) and previous_steps[index].evidence_for is not None)
+                      or isinstance(previous_steps[index], MatchStep) and bool(retrieval_sources(previous_steps[index])))
+                     and warning.startswith("evidence_unavailable:") or
++                    (isinstance(previous_steps[index], MatchStep)
++                     and previous_steps[index].binds_measurement_extremum
++                     and warning.startswith(("first counts detections as ", "last counts detections as "))) or
+                     any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
+                     and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):
+             # Fixed caveats and abstention preserve the explicitly returned prefix.
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index dabb0e8..65603fd 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -81,6 +81,18 @@ class WorkflowIR(_VersionedWorkflow):
+         data.setdefault("dsl_version", CURRENT_DSL_VERSION)
+         super().__init__(**data)
+ 
++    def continuation_refusal(self) -> str | None:
++        if any(
++            binding.element is not None and binding.element_domain is None
++            for step in self.steps if isinstance(step, MatchStep) and step.binds_measurement_extremum
++            for binding in step.bindings
++        ):
++            return (
++                "this workflow's first or last measurement binding has changed meaning; "
++                "recompile from its DSL text"
++            )
++        return None
++
+     @model_validator(mode="after")
+     def evidence_contract(self) -> WorkflowIR:
+         population = None
+diff --git a/alertissimo/orchestration/ir/operations.py b/alertissimo/orchestration/ir/operations.py
+index 45cf237..9708f4e 100644
+--- a/alertissimo/orchestration/ir/operations.py
++++ b/alertissimo/orchestration/ir/operations.py
+@@ -79,11 +79,21 @@ class Binding(Subject):
+     set: NonEmptyStr
+     quantifier: Literal["any", "every"] | None = None
+     alias: NonEmptyStr | None = None
++    element_domain: Literal["detections"] | None = None
++
++    @model_serializer(mode="wrap")
++    def serialize_binding(self, handler):
++        data = handler(self)
++        if self.element_domain is None:
++            data.pop("element_domain", None)
++        return data
+ 
+     @model_validator(mode="after")
+     def validate_quantifier(self) -> Binding:
+         if self.element is not None and self.quantifier is not None:
+             raise ValueError("a binding cannot select both one element and a quantifier")
++        if self.element_domain is not None and self.element is None:
++            raise ValueError("Binding.element_domain requires a first or last element")
+         return self
+ 
+ 
+diff --git a/alertissimo/orchestration/ir/steps.py b/alertissimo/orchestration/ir/steps.py
+index ec35f42..bcd7ad0 100644
+--- a/alertissimo/orchestration/ir/steps.py
++++ b/alertissimo/orchestration/ir/steps.py
+@@ -265,6 +265,10 @@ class MatchStep(Step):
+ 
+     pairwise: bool = False
+ 
++    @property
++    def binds_measurement_extremum(self) -> bool:
++        return self.pairwise and any(binding.element is not None for binding in self.bindings)
++
+     @model_serializer(mode="wrap")
+     def serialize_match(self, handler):
+         data = handler(self)
+diff --git a/alertissimo/orchestration/matching/pairs.py b/alertissimo/orchestration/matching/pairs.py
+index 6984e15..fb33f72 100644
+--- a/alertissimo/orchestration/matching/pairs.py
++++ b/alertissimo/orchestration/matching/pairs.py
+@@ -13,7 +13,7 @@ from alertissimo.data_layer.transforms.temporal import mjd_to_utc
+ from alertissimo.orchestration.ir.operations import Cone, SkyMap
+ from alertissimo.orchestration.ir.predicates import SpatialRelation, TemporalRelation
+ from alertissimo.orchestration.normalization.models import (
+-    StepPortfolioResult, consolidate_portfolios, summary_object_identity,
++    StepPortfolioResult, consolidate_portfolios, qualified_record_type, summary_object_identity,
+ )
+ from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
+ 
+@@ -58,13 +58,54 @@ def _time(record, portfolio):
+     return mjd_to_utc(value, "tai" if origin == "lsst" else "utc")
+ 
+ 
+-def _bound_measurements(binding, portfolio):
++def forced_measurement_payloads(graph):
++    """Identify standalone forced rows from their declared measurement mappings."""
++    forced, ordinary = set(), set()
++    for field in graph.field_mapping_capabilities:
++        if field.semantic_record_type.startswith("measurement@"):
++            key = (field.semantic_record_type, field.payload_key)
++            path = field.relative_field_path.split(".")
++            if path[0] == "photometry":
++                ordinary.add(key)
++            elif "forced_photometry" in path:
++                forced.add(key)
++    return forced - ordinary
++
++
++def _detections(records, binding, portfolio, forced_payloads, skipped_limits):
++    for record in records:
++        photometry = [path for path in record.fields if path.startswith("photometry.")]
++        if any(path.endswith(".upper_limit") and record.get(path) is True for path in photometry):
++            if skipped_limits is not None:
++                _, _, broker = qualified_record_type(record, portfolio).partition(":")
++                skipped_limits.setdefault((binding.element, broker), set()).add(record.internal_record_id)
++            continue
++        source = record.internal_source
++        if source is not None:
++            key = (qualified_record_type(record, portfolio), source.payload_key)
++            if key in forced_payloads:
++                continue
++        elif not photometry and any("forced_photometry" in path.split(".") for path in record.fields):
++            continue
++        yield record
++
++
++def skipped_limit_notes(skipped_limits):
++    return tuple(
++        f"{element} counts detections as {broker} reports them; "
++        f"{len(records)} upper {'limit' if len(records) == 1 else 'limits'} skipped"
++        for (element, broker), records in sorted(skipped_limits.items())
++    )
++
++
++def _bound_measurements(binding, portfolio, forced_payloads, skipped_limits):
+     if binding.grain != "measurement":
+         return (portfolio,)
+     records = [record for record in portfolio.records if record.semantic_type.startswith("measurement@")]
+     if binding.element:
++        detections = _detections(records, binding, portfolio, forced_payloads, skipped_limits)
+         dated = [(epoch, str(record.get("identity.source_id") or ""), index, record)
+-                 for index, record in enumerate(records)
++                 for index, record in enumerate(detections)
+                  if (epoch := _time(record, portfolio)) is not None]
+         if not dated:
+             return ()
+@@ -92,7 +133,7 @@ def _union(pair):
+     )
+ 
+ 
+-def probe_positions(step, source):
++def probe_positions(step, source, *, forced_payloads, skipped_limits=None):
+     from .match import _named_probe_cone
+ 
+     _, binding = _named_probe_cone(step)
+@@ -101,7 +142,8 @@ def probe_positions(step, source):
+         if identity is None:
+             continue
+         positions = tuple(dict.fromkeys(
+-            position for item in _bound_measurements(binding, portfolio) if (position := _position(item)) is not None
++            position for item in _bound_measurements(binding, portfolio, forced_payloads, skipped_limits)
++            if (position := _position(item)) is not None
+         ))
+         yield from ((identity, position) for position in positions or (None,))
+ 
+@@ -179,7 +221,9 @@ def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
+     )
+ 
+ 
+-def match_named_portfolios(workflow, index, views, *, probed=None, reference_time=None):
++def match_named_portfolios(
++    workflow, index, views, *, forced_payloads, probed=None, reference_time=None, skipped_limits=None,
++):
+     step = workflow.steps[index]
+     owners = workflow.match_population_indices(index)
+     inputs = workflow.match_input_indices(index)
+@@ -190,7 +234,8 @@ def match_named_portfolios(workflow, index, views, *, probed=None, reference_tim
+         populations.append(tuple(PairMember(binding.set, portfolio, brokers)
+                                  for portfolio in source.portfolios if summary_object_identity(portfolio) is not None))
+     domains_by_member = [
+-        {member.portfolio.internal_portfolio_id: _bound_measurements(binding, member.portfolio) for member in population}
++        {member.portfolio.internal_portfolio_id: _bound_measurements(binding, member.portfolio, forced_payloads, skipped_limits)
++         for member in population}
+         for binding, population in zip(step.bindings, populations)
+     ]
+     pairs = []
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 23e7ebe..f450ea7 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -1425,11 +1425,14 @@ def normalize_workflow_execution(
+     """
+ 
+     from alertissimo.orchestration.derivation.derive import apply_cone_separation
++    from alertissimo.orchestration.matching.pairs import forced_measurement_payloads
+ 
+     _validate_workflow_alignment(result, allow_partial_evidence=_allow_partial_evidence)
+     # Graph-backed evidence helpers also need the registry for raw payload and
+     # identity declarations, including scalar headline replay without components.
+-    if graph is not None or any(plan.time_selection is not None or plan.latest_selection is not None
++    binds_extrema = any(isinstance(step, MatchStep) and step.binds_measurement_extremum
++                        for step in result.run.workflow.steps)
++    if graph is not None or binds_extrema or any(plan.time_selection is not None or plan.latest_selection is not None
+                                for step_run in result.run.steps for plan in step_run.endpoint_plans) or any((isinstance(step, EnrichStep) and step.required_components)
+                                or contains_collection_predicate(step.condition)
+                                for step in result.run.workflow.steps):
+@@ -1437,6 +1440,7 @@ def normalize_workflow_execution(
+         if graph is None:
+             from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+             graph = build_capability_graph(registry.root)
++    forced_payloads = forced_measurement_payloads(graph) if binds_extrema else frozenset()
+     normalized_by_execution_id = (
+         normalized_execution_cache
+         if normalized_execution_cache is not None
+@@ -1462,7 +1466,8 @@ def normalize_workflow_execution(
+             own = (normalize_step_execution(step_result, validate_semantic_model=validate_semantic_model)
+                    if retrieval_sources(step) else None)
+             view = match_named_portfolios(result.run.workflow, step_run.step_index, normalized_steps,
+-                                          probed=own, reference_time=step_run.time_reference)
++                                          forced_payloads=forced_payloads, probed=own,
++                                          reference_time=step_run.time_reference)
+             if step_run.pair_members is not None and tuple(pair.receipt() for pair in view.pairs) != step_run.pair_members:
+                 raise WorkflowNormalizationAlignmentError("named match pairs do not match the recorded membership")
+             normalized_steps.append(view)
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 0db4a33..6bc5456 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -392,8 +392,10 @@ def execute_staged_workflow_run(
+         raise CandidateFlowError("staged execution requires a fully planned WorkflowRun")
+     if reference_time is not None:
+         reference_time = utc_instant(reference_time)
+-    if graph is None and any((isinstance(step, EnrichStep) and step.required_components)
+-                             or contains_collection_predicate(step.condition) for step in run.workflow.steps):
++    binds_extrema = any(isinstance(step, MatchStep) and step.binds_measurement_extremum
++                        for step in run.workflow.steps)
++    if graph is None and (binds_extrema or any((isinstance(step, EnrichStep) and step.required_components)
++                          or contains_collection_predicate(step.condition) for step in run.workflow.steps)):
+         from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+         graph = build_capability_graph(registry.root)
+ 
+@@ -404,6 +406,9 @@ def execute_staged_workflow_run(
+         if graph is not None and _walk_eligible(run, graph):
+             return _execute_latest_walk(run, registry, executor, graph,
+                 validate_semantic_model=validate_semantic_model, reference_time=reference_time)
++    from alertissimo.orchestration.matching.pairs import forced_measurement_payloads
++
++    forced_payloads = forced_measurement_payloads(graph) if binds_extrema else frozenset()
+     updated_run = run
+     bindings: list[StepBindingResult] = []
+     step_results: list[StepExecutionResult] = []
+@@ -501,11 +506,13 @@ def execute_staged_workflow_run(
+             from alertissimo.orchestration.matching.skymap import sky_probe, sky_probe_inputs
+ 
+             probe = sky_probe(step)
++            skipped_limits = {}
+             if probe is not None:
+                 positions = ()
+             elif step.pairwise:
+                 from alertissimo.orchestration.matching.pairs import probe_positions
+-                positions = tuple(probe_positions(step, source_view))
++                positions = tuple(probe_positions(step, source_view, forced_payloads=forced_payloads,
++                                                  skipped_limits=skipped_limits))
+             else:
+                 positions = tuple((group.identity, group.position) for group in _groups(source_view)
+                                   if group.identity[0] in step._candidate_origins)
+@@ -620,10 +627,14 @@ def execute_staged_workflow_run(
+                         normalized_execution_cache[item.internal_execution_id.value]) for item in executions
+                 ))
+                 if step.pairwise:
+-                    from alertissimo.orchestration.matching.pairs import match_named_portfolios
++                    from alertissimo.orchestration.matching.pairs import match_named_portfolios, skipped_limit_notes
+                     view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
+-                                                  probed=own, reference_time=step_reference)
+-                    receipt = receipt.model_copy(update={"pair_members": tuple(pair.receipt() for pair in view.pairs)})
++                                                  forced_payloads=forced_payloads, probed=own,
++                                                  reference_time=step_reference, skipped_limits=skipped_limits)
++                    receipt = receipt.model_copy(update={
++                        "pair_members": tuple(pair.receipt() for pair in view.pairs),
++                        "warnings": tuple(dict.fromkeys(receipt.warnings + skipped_limit_notes(skipped_limits))),
++                    })
+                 else:
+                     view = (_prior_steps[step_index] if step_index < len(_prior_steps)
+                             else match_step_portfolios(step, source_view, step_index=step_index, counterparts=own))
+@@ -643,8 +654,11 @@ def execute_staged_workflow_run(
+             continue
+ 
+         if isinstance(step, MatchStep) and step.pairwise:
+-            from alertissimo.orchestration.matching.pairs import match_named_portfolios
+-            view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step, reference_time=step_reference)
++            from alertissimo.orchestration.matching.pairs import match_named_portfolios, skipped_limit_notes
++            skipped_limits = {}
++            view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
++                                          forced_payloads=forced_payloads, reference_time=step_reference,
++                                          skipped_limits=skipped_limits)
+             candidate_views_by_step[step_index] = view
+             candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
+             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
+@@ -652,6 +666,7 @@ def execute_staged_workflow_run(
+             updated_run = _updated_run(updated_run, original_step_run.model_copy(update={
+                 "state": StepRunState.SUCCEEDED, "time_reference": step_reference,
+                 "pair_members": tuple(pair.receipt() for pair in view.pairs),
++                "warnings": tuple(dict.fromkeys(original_step_run.warnings + skipped_limit_notes(skipped_limits))),
+             }))
+             continue
+ 
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 40c6db0..9251091 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -1425,6 +1425,8 @@ def plan_workflow(
+     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
+ 
+     previous_count = len(previous_run.workflow.steps) if previous_run is not None else 0
++    if previous_run is not None and (reason := previous_run.workflow.continuation_refusal()):
++        raise PlanningError(reason)
+     if previous_run is not None and workflow.steps[:previous_count] != previous_run.workflow.steps:
+         raise PlanningError("continuation changes the previously executed semantic workflow prefix")
+     _check_delivery_execution(workflow, policy, continuation=previous_run is not None)
+diff --git a/tests/test_dsl_named_pairs.py b/tests/test_dsl_named_pairs.py
+index 4681b62..e707200 100644
+--- a/tests/test_dsl_named_pairs.py
++++ b/tests/test_dsl_named_pairs.py
+@@ -1,5 +1,6 @@
+ """Named populations, temporal admission, and pair material from captured broker rows."""
+ 
++from dataclasses import replace
+ from itertools import count
+ import json
+ from pathlib import Path
+@@ -12,6 +13,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+ from alertissimo.orchestration.ir import WorkflowIR
+ from alertissimo.orchestration.normalization import normalize_workflow_execution
++from alertissimo.orchestration.planner.planner import PlanningError
+ from alertissimo.orchestration.runtime import WorkflowRun
+ 
+ CAPTURE = Path(__file__).parent / "fixtures/ui/sources/fink_pair"
+@@ -75,6 +77,28 @@ def test_named_pair_fetches_both_surveys_and_qualifies_composite_points(graph):
+     assert executor.calls == before
+ 
+ 
++@pytest.mark.parametrize("version", [48, 49, 50])
++def test_continuation_refuses_stored_measurement_extrema_from_before_d18(graph, version):
++    executor = CapturedPair()
++    result = execute_dsl(BLOCKS + MEASUREMENT_MATCH, executor=executor, graph=graph, continue_from=None)
++    stored = json.loads(result.run.model_dump_json())
++    stored["workflow"]["dsl_version"] = version
++    binding = stored["workflow"]["steps"][-1]["bindings"][0]
++    assert binding.pop("element_domain") == "detections"
++    old_run = WorkflowRun.model_validate_json(json.dumps(stored))
++    previous = replace(result, staged=replace(result.staged, execution=replace(result.staged.execution, run=old_run)))
++
++    fragment = "order by optical.summary.identity.object_id"
++    before = list(executor.calls)
++    message = "recompile from its DSL text"
++    validation = validate_dsl(fragment, graph=graph, continue_from=previous)
++    assert not validation.is_runnable
++    assert message in str(validation.lowering_error)
++    with pytest.raises(PlanningError, match=message):
++        execute_dsl(fragment, executor=executor, graph=graph, continue_from=previous)
++    assert executor.calls == before
++
++
+ def test_derive_acquires_the_other_members_curve_through_its_own_broker(graph):
+     class MixedCapture(CapturedPair):
+         def execute(self, broker, origin, endpoint, params=None, headers=None):
+@@ -144,6 +168,44 @@ def test_named_unbounded_population_is_only_probed_inside_match(graph):
+         assert len(result.staged.execution.steps[2].executions) == 2
+ 
+ 
++def test_named_detection_probe_preserves_one_skip_note_in_continuation(graph):
++    from test_dsl_counterpart_match import Executor, IDS
++
++    class WithLimits(Executor):
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if (broker, origin, endpoint) != ("alerce", "ztf", "query_lightcurve"):
++                return super().execute(broker, origin, endpoint, params, headers)
++            self.calls.append((broker, origin, endpoint, params))
++            oid = params["oid"]
++            payload = {
++                "detections": [{"oid": oid, "candid": 123, "mjd": 59002.0, "fid": 1,
++                                "ra": 120.0 + IDS.index(oid), "dec": -6.0, "magpsf": 19.0}],
++                "non_detections": [{"oid": oid, "mjd": 58999.0, "fid": 1, "diffmaglim": 21.0}],
++            }
++            return ExecutionResult(payload, InternalExecutionProvenance(
++                InternalExecutionId(f"limits:{next(self.serial)}"), broker, origin, endpoint, params,
++            ))
++
++    source = (f"objects {IDS[0]}, {IDS[1]} from ztf via alerce as optical\n"
++              "fetch lightcurve\nobjects from lsst via alerce as rubin\n"
++              + MEASUREMENT_MATCH)
++    executor = WithLimits()
++    result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
++    expected = [(("optical", "ztf", IDS[0]), ("rubin", "lsst", IDS[0]))]
++    assert [pair.receipt() for pair in result.pairs] == expected
++    note = "first counts detections as alerce reports them; 2 upper limits skipped"
++    match_index = len(result.run.steps) - 1
++    assert result.run.steps[match_index].warnings.count(note) == 1
++    calls = list(executor.calls)
++    assert sum(origin == "lsst" for _, origin, _, _ in calls) == 2
++
++    continued = execute_dsl("order by optical.summary.identity.object_id",
++                            graph=graph, executor=executor, continue_from=result)
++    assert [pair.receipt() for pair in continued.pairs] == expected
++    assert continued.run.steps[match_index].warnings.count(note) == 1
++    assert executor.calls == calls
++
++
+ def test_named_measurement_bindings_can_compare_relative_time(graph):
+     source = (BLOCKS.replace("as optical\n", "as optical\nfetch measurement\n")
+               .replace("as rubin\n", "as rubin\nfetch measurement\n")
+diff --git a/tests/test_gcn_lvk_events.py b/tests/test_gcn_lvk_events.py
+index 4ac57ef..95cb9e9 100644
+--- a/tests/test_gcn_lvk_events.py
++++ b/tests/test_gcn_lvk_events.py
+@@ -141,8 +141,12 @@ class StubOptical:
+             payload = {"oid": oid, "meanra": ra, "meandec": dec, "firstmjd": epoch, "lastmjd": epoch}
+         elif endpoint == "query_lightcurve":
+             ra, dec, epoch = ids[oid]
+-            payload = {"detections": [{"oid": oid, "candid": 42, "mjd": epoch, "fid": 1,
+-                                       "ra": ra, "dec": dec, "magpsf": 18.5}], "non_detections": []}
++            payload = {
++                "detections": [{"oid": oid, "candid": 42, "mjd": epoch, "fid": 1,
++                                "ra": ra, "dec": dec, "magpsf": 18.5}],
++                "non_detections": [{"oid": oid, "mjd": date, "fid": 1, "diffmaglim": 21.0}
++                                   for date in (60712.5, epoch + 0.1)],
++            }
+         else:
+             payload = []
+         return ExecutionResult(payload, InternalExecutionProvenance(InternalExecutionId(str(len(self.calls))),
+@@ -154,20 +158,24 @@ class StubOptical:
+     (' "Bilby.multiorder.fits,1"', {"ZTF25aaffzpx", "ZTF25aaffyzc"}),
+     (" as of 2025-02-07T12:00Z", {"ZTF25aaffzpx", "ZTF25aaffyzc"}),
+ ])
+-def test_match_pins_replay_the_selected_map(gracedb_replay, pin, optical):
++@pytest.mark.parametrize("element", ["first", "last"])
++def test_match_pins_replay_the_selected_map(gracedb_replay, pin, optical, element):
+     program = (
+         "objects ZTF25aaffzpx, ZTF25aaffyzc from ztf via alerce as optical\n"
+         f"event {EVENT} from lvk via gcn as merger\n"
+-        "match merger, first optical.measurement as a\n"
++        f"match merger, {element} optical.measurement as a\n"
+         f"  where a inside merger.skymap{pin} at 95%\n"
+         "    and a within 2d after merger"
+     )
+     result = execute_dsl(program, executor=StubOptical(), continue_from=None)
+     assert {pair.members[1].portfolio.records_of_type("summary@ztf:alerce")[0].get("identity.object_id")
+             for pair in result.pairs} == optical
++    note = f"{element} counts detections as alerce reports them; 4 upper limits skipped"
++    assert note in result.run.steps[-1].warnings
+     from alertissimo.orchestration.normalization import normalize_workflow_execution
+ 
+     replay = normalize_workflow_execution(result.staged.execution)
++    assert note in replay.run.steps[-1].warnings
+     assert tuple(pair.receipt() for pair in replay.steps[-1].pairs) == tuple(pair.receipt() for pair in result.pairs)
+ 
+ 
+@@ -247,7 +255,12 @@ def test_fink_skymap_search_still_checks_captured_map_locally(gracedb_replay):
+                 payload = [row for row in rows if row["r:diaObjectId"] in params["diaObjectId"].split(",")]
+             else:
+                 assert endpoint == "fp"
+-                payload = []
++                oid = "313936986529333310"
++                payload = [{"r:diaObjectId": oid, "r:diaForcedSourceId": 130,
++                            "r:midpointMjdTai": float(Time(60712.5, format="mjd", scale="utc").tai.mjd),
++                            "r:band": "g", "r:psfFlux": 1200.0},
++                           {"r:diaObjectId": oid, "r:diaForcedSourceId": 131,
++                            "r:midpointMjdTai": float(Time(60712.6, format="mjd", scale="utc").tai.mjd)}]
+             return ExecutionResult(payload, InternalExecutionProvenance(
+                 InternalExecutionId(f"fink:{len(calls)}"), broker, origin, endpoint, params,
+             ))
+@@ -261,6 +274,10 @@ def test_fink_skymap_search_still_checks_captured_map_locally(gracedb_replay):
+     pair, = result.pairs
+     assert pair.receipt()[1] == ("optical", "lsst", "313936986529333310")
+     assert [endpoint for endpoint, _ in calls] == ["skymap", "sources", "fp"]
++    records = pair.members[1].portfolio.records_of_type("measurement@lsst:fink")
++    assert any(record.get("forced_photometry.g.psf.flux") == 1200.0 for record in records)
++    assert any(str(record.get("identity.source_id")) == "131" for record in records)
++    assert not any("upper limit" in warning for warning in result.run.steps[-1].warnings)
+     assert any("did not report a map version" in warning for warning in result.run.steps[-1].warnings)
+ 
+ 
