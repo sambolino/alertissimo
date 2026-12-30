@@ -1,0 +1,41 @@
+diff --git a/tests/test_dsl_capability_validation.py b/tests/test_dsl_capability_validation.py
+index d007061..5bce401 100644
+--- a/tests/test_dsl_capability_validation.py
++++ b/tests/test_dsl_capability_validation.py
+@@ -417,7 +417,7 @@ def test_retained_ranked_by_is_outside_beta_and_explains_derive_then_order(direc
+ 
+ @pytest.mark.parametrize('tail,stage,reason', [
+     ('filter count(lightcurve.points as p where p.photometry.g.psf.mag < 19) >= 1', 'parse', 'expression syntax'),
+-    ('filter count(lightcurve.points where photometry.g.psf.flux > 5 * photometry.g.psf.flux.error) >= 1',
++    ('filter count(lightcurve.points where abs(photometry.g.psf.mag) < 19mag) >= 1',
+      'parse', 'expression syntax'),
+     ('filter count(lightcurve.points where any lightcurve.points.time.mjd > 60000) >= 1',
+      'semantic', 'value quantifiers require an absolute collection'),
+@@ -444,3 +444,27 @@ def test_post_beta_boundary_never_reaches_provider_execution(tail, stage, reason
+     assert reason in str(error)
+     with pytest.raises((DSLParseError, SurfaceLoweringError)):
+         execute_dsl(source, executor=NoCalls(), continue_from=None)
++
++
++
++def test_collection_arithmetic_requires_both_fields_on_the_lightcurve_route():
++    from alertissimo.api import validate_dsl
++
++    base = 'objects ZTF18abbuksn from ztf via alerce\nfetch lightcurve via alerce\n'
++    supported = validate_dsl(
++        base + 'filter count(lightcurve.points where photometry.g.psf.mag < 20mag - 1mag) >= 1',
++        continue_from=None,
++    )
++    assert supported.is_runnable, supported.lowering_error
++
++    missing_flux = validate_dsl(
++        base + 'filter count(lightcurve.points where photometry.g.psf.flux > 5 * photometry.g.psf.flux.error) >= 1',
++        continue_from=None,
++    )
++    assert missing_flux.parse_error is None
++    assert not missing_flux.semantic.errors
++    assert not missing_flux.is_runnable
++    check, = missing_flux.capabilities.checks
++    assert check.status == SurfaceCapabilityStatus.DEFERRED
++    assert "'ztf: lightcurve@*:alerce.points.photometry.g.psf.flux'" in check.reason
++    assert 'lightcurve@*:alerce.points.photometry.g.psf.flux.error' in check.reason
