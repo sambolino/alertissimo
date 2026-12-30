@@ -167,6 +167,11 @@ class DSLExecutionResult:
 
         return self.result.steps[-1].portfolios if self.result.steps else ()
 
+    @property
+    def pairs(self):
+        """Final pair working set, when a named match produced one."""
+        return getattr(self.result.steps[-1], "pairs", None) if self.result.steps else None
+
     def found_by(self, portfolio: Portfolio) -> tuple[str, ...]:
         """Return discovery brokers from the original occurrence, without new wire fields."""
         return self.result.found_by(portfolio)
@@ -182,7 +187,7 @@ class DSLExecutionResult:
         exported.
         """
 
-        return {
+        data = {
             "source": self.source,
             "surface": self.surface.model_dump(mode="json"),
             "workflow": self.workflow.model_dump(mode="json"),
@@ -193,6 +198,16 @@ class DSLExecutionResult:
                 portfolio_to_dict(portfolio) for portfolio in apply_result_view(self.portfolios, self.view)
             ],
         }
+
+        if self.pairs is not None:
+            from alertissimo.orchestration.matching.pairs import order_pairs
+
+            data["pairs"] = [{
+                "pair_id": pair.pair_id,
+                "members": {member.name: portfolio_to_dict(member.portfolio) for member in pair.members},
+                "material": portfolio_to_dict(pair.material),
+            } for pair in order_pairs(self.pairs, self.view)]
+        return data
 
     def to_json(self, *, indent: int = 2) -> str:
         """Serialize the final DSL result as deterministic browser-friendly JSON."""

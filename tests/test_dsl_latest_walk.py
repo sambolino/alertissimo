@@ -117,7 +117,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
     assert walk.cutoff.object_id == expected[-1]
     assert walk.cutoff.mjd == executor.recency[expected[-1]]
-    assert result.workflow.dsl_version == 47
+    assert result.workflow.dsl_version == 48
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
     def forbidden(*args, **kwargs):
@@ -346,7 +346,7 @@ def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):
     assert WorkflowRun.model_validate_json(parent.run.model_dump_json()) == parent.run
     calls = deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 47 and executor.calls == calls
+    assert child.workflow.dsl_version == 48 and executor.calls == calls
     current = execute_dsl(COUNT_DSL, graph=graph, executor=Executor(size=30), continue_from=None)
     from alertissimo.orchestration.ir import models
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 9)

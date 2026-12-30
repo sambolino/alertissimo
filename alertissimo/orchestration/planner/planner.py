@@ -582,6 +582,8 @@ def _mark_candidate_dependencies(
 
     companion_indices = workflow.counterpart_populations()
     for step_index, step in enumerate(workflow.steps):
+        if step_index in companion_indices and workflow.steps[companion_indices[step_index]].pairwise:
+            continue  # The Match owns this population's cones, including when it is declared first.
         if isinstance(step, RecencyStep) or step_index in companion_indices:
             if current_material_index is None:
                 raise PlanningNotApplicableError(f"{step.op} requires earlier material")
@@ -618,6 +620,14 @@ def _mark_candidate_dependencies(
             continue
 
         if isinstance(step, MatchStep):
+            if step.pairwise:
+                owners = workflow.match_population_indices(step_index)
+                inputs = workflow.match_input_indices(step_index)
+                bound_members = [(owner, input_index) for owner, input_index in zip(owners, inputs)
+                                 if owner not in workflow.match_probe_indices(step_index)]
+                if not bound_members:
+                    raise PlanningDeferredError("match requires at least one bounded population")
+                active_search_index, current_material_index = bound_members[0]
             if active_search_index is None or current_material_index is None:
                 raise PlanningNotApplicableError(
                     f"match step_index {step_index} requires an earlier materialized "
@@ -1102,16 +1112,18 @@ def _counterpart_plans(step, graph):
 
     try:
         plans = list(plan_step(_counterpart_cone(step), graph))
-        if not any(provides_position(plan) for plan in plans):
-            # This is physical realization inside Match, not a hidden workflow
-            # lookup. Bound IDs come from the cone's own normalized receipts.
-            lookup = RetrievePopulationStep(sources=retrieval_sources(step),
+        roots = {(plan.broker, plan.origin): index for index, plan in enumerate(plans)
+                 if plan.candidate_input_from_plan is None}
+        for (broker, origin), root_index in roots.items():
+            if any((plan.broker, plan.origin) == (broker, origin) and provides_position(plan) for plan in plans):
+                continue
+            lookup = RetrievePopulationStep(sources=[Source(broker=broker, origin=origin)],
                 target=TargetSelector(kind="object", ids=["0"]))
             supplements = list(plan_step(lookup, graph, plan_offset=len(plans)))
             if not any(provides_position(plan) for plan in supplements):
                 raise PlanningDeferredError("no declared object-level summary position; measurement positions cannot substitute")
             supplements[0] = supplements[0].model_copy(update={
-                "candidate_input_from_plan": PlanCandidateInputRef(plan_index=0),
+                "candidate_input_from_plan": PlanCandidateInputRef(plan_index=root_index),
             })
             plans.extend(supplements)
         return tuple(plan.model_copy(update={"required": True}) if provides_position(plan) else plan
@@ -1134,9 +1146,12 @@ def _plan_workflow_step(
     if isinstance(step, MatchStep):
         from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
         try:
-            _position_match_contract(step)
+            if not step.pairwise or retrieval_sources(step):
+                _position_match_contract(step)
         except UnsupportedMatchError as error:
             raise PlanningDeferredError(str(error)) from error
+        if step.pairwise and len(workflow.match_probe_indices(len(earlier))) > 1:
+            raise PlanningDeferredError("match requires at least one bounded population")
         if retrieval_sources(step):
             if workflow.dsl_version < 12:
                 raise PlanningDeferredError("external counterpart acquisition requires version 12; recompile from its DSL text")
@@ -1364,11 +1379,6 @@ def plan_workflow(
     if previous_run is not None and workflow.steps[:previous_count] != previous_run.workflow.steps:
         raise PlanningError("continuation changes the previously executed semantic workflow prefix")
     _check_delivery_execution(workflow, policy, continuation=previous_run is not None)
-    used_sets = {binding.set for step in workflow.steps if isinstance(step, MatchStep)
-                 for binding in step.bindings}
-    for step in workflow.steps:
-        if isinstance(step, (RetrievePopulationStep, MatchStep)) and step.name and step.name not in used_sets:
-            raise PlanningDeferredError(f"set {step.name!r} is declared but never used")
     if previous_run is not None and workflow.dsl_version != previous_run.workflow.dsl_version:
         if not previous_run.workflow.dsl_version < workflow.dsl_version == VALUE_QUANTIFICATION_VERSION:
             raise PlanningError("continuation changes the previously executed semantic workflow prefix")

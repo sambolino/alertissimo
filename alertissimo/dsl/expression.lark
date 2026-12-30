@@ -15,6 +15,7 @@ start: expression
      | provider_selection
      | exists_expr
      | comparison
+     | relation
      | quantifier
      | value_quantifier
 
@@ -27,6 +28,18 @@ exists_expr: EXISTS reference                   -> exists_prefix
            | reference EXISTS                   -> exists_suffix
 
 comparison: operand COMP_OP operand
+relation: reference "inside"i UNIT_NUMBER "of"i reference -> spatial_relation
+        | reference "within"i UNIT_NUMBER time_direction time_anchor -> timed_relation
+        | reference time_limit time_anchor -> one_sided_relation
+time_direction: time_limit
+              | "of"i -> of_direction
+time_limit: "before"i -> before_direction
+          | "after"i -> after_direction
+?time_anchor: reference
+            | STRING -> quoted_time_anchor
+            | ISO_TIME -> bare_time_anchor
+ISO_TIME.4: /\d{4}-\d{2}-\d{2}(?:T[0-9:.]+(?:Z|[+-]\d{2}:\d{2})?)?/
+
 
 ?operand: reference
         | literal
@@ -69,7 +82,8 @@ COMP_OP: ">=" | "<=" | "!=" | "=" | ">" | "<"
 // Scope digit-leading names to the first qualifier; roots/channels stay unchanged.
 PRODUCER_NAME: /(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9_-]*/
 CHANNEL_NAME: /[A-Za-z][A-Za-z0-9_-]*/
-REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" (PRODUCER_NAME (":" CHANNEL_NAME)? | "*" ":" CHANNEL_NAME))? /(?:\.[A-Za-z0-9_{}-]+)*/
+QUALIFIER: "@" (PRODUCER_NAME (":" CHANNEL_NAME)? | "*" ":" CHANNEL_NAME)
+REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ QUALIFIER? (/\.[A-Za-z0-9_{}-]+/ QUALIFIER?)*
 STRING: /"(?:\\.|[^"\\])*"/ | SINGLE_QUOTED_STRING
 SINGLE_QUOTED_STRING: /'(?:\\.|[^'\\])*'/
 

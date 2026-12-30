@@ -1,6 +1,6 @@
 # Language reference
 
-An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 47. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
+An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 48. The formal grammar is [`alertissimo/dsl/grammar.lark`](../alertissimo/dsl/grammar.lark); the chapters linked from each section give the details and worked examples.
 
 Every program on this page is checked against the current code when the documentation is built.
 
@@ -239,6 +239,33 @@ objects ZTF26aaonmha, ZTF26abbrrpr from ztf via lasair
 match from lsst via lasair on position inside 1arcsec
 ```
 
+### Named populations and pairs
+
+Use `as <name>` to name a population and `match <set>, <set> where <condition>`
+to build pairs. Inside a population block, a path such as `summary.position.ra`
+reads that block. In a pair, `optical.summary.position.ra` reads the named member.
+
+```dsl
+object ZTF18acurdih from ztf via fink as optical
+object 313936986529333309 from lsst via fink as rubin
+match first optical.measurement as detection, rubin where detection inside 1arcsec of rubin
+fetch lightcurve
+derive lightcurve using composite
+filter lightcurve@composite:alertissimo.points@ztf.photometry.g.psf.mag < 19mag
+```
+
+Use `any optical.measurement as a`, `every optical.measurement as a`,
+`first optical.measurement as a` or `last optical.measurement as a` to bind
+measurements. A temporal condition can say `a within 7d before b`,
+`a within 7d after b`, `a within 7d of b`, or `a after b`. The anchor can
+also be `now` or an absolute time. Time relations require a measurement anchor.
+
+A fetch after matching retrieves data for both members through their own brokers.
+An unbounded member is queried in a cone around each object in the bounded set.
+The pair composite preserves survey provenance. Band conditions on a cross-survey
+composite specify the survey with `points@ztf` or `points@lsst`. Add a broker
+with `points@lsst:fink`. Time-only conditions can use both surveys together.
+
 ## 7. Output: `order by`, `export` and `notify`
 
 **`order by <path> [asc|desc][, …]`** orders the result as it is shown and exported. It doesn't select: `latest N` still chooses by recency.
@@ -287,7 +314,7 @@ filter min(lightcurve@ztf:fink.points.photometry.g.psf.mag) < 16mag
 
 ## 10. Versions
 
-Every compiled program records the language version it was written for; the current version is 47. When a version changes the meaning of a clause or renames a record path, programs and saved workflows that depend on the old meaning are refused with a message to recompile, so an old program never runs silently with a different meaning. A saved workflow whose meaning is unchanged is upgraded when it is loaded, and continuing an older run then works in the current version. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. The recent versions:
+Every compiled program records the language version it was written for; the current version is 48. When a version changes the meaning of a clause or renames a record path, programs and saved workflows that depend on the old meaning are refused with a message to recompile, so an old program never runs silently with a different meaning. A saved workflow whose meaning is unchanged is upgraded when it is loaded, and continuing an older run then works in the current version. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. The recent versions:
 
 - Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to `crossmatch@legacy_survey_dr8:fink.redshift.photometric`.
 - Version 43 added units in comparisons (section 4) and renamed no path.
@@ -295,3 +322,4 @@ Every compiled program records the language version it was written for; the curr
 - Version 45 attached each `where` to the clause it follows and made `filter` a stage of its own (section 4).
 - Version 46 stores each condition on the step that uses it and represents `latest` as a step of its own. Since then a condition fetches the products it tests.
 - Version 47 replaced `with` by `fetch` for products from brokers and `derive` for products Alertissimo computes, added the composite light curve, and named derived products `<product>@<method>:alertissimo` (section 5). Saved workflows that use earlier derived-product names or operations must be recompiled.
+- Version 48 added named populations, pair matches, directional temporal relations, and survey-qualified composite points.

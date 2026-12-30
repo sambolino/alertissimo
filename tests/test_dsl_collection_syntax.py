@@ -75,9 +75,9 @@ def test_extended_counts_upgrade_only_the_new_continuation(requirement, conditio
     initial = validate_dsl(source, continue_from=None).compilation.workflow
     old = WorkflowIR.model_validate(v45_snapshot(initial, 37))
     compiled = compile_surface_fragment(parse_surface_fragment("filter " + condition), old).workflow
-    assert compiled.dsl_version == 47
+    assert compiled.dsl_version == 48
     assert compiled.steps[:-1] == old.steps
-    assert old.dsl_version == 47
+    assert old.dsl_version == 48
     assert WorkflowIR.model_validate_json(compiled.model_dump_json()) == compiled
     with pytest.raises(ValidationError, match="value quantification requires dsl_version 44"):
         WorkflowIR.model_validate(v45_snapshot(compiled, 37))
@@ -343,7 +343,7 @@ def test_nested_representation_remains_loadable_without_adding_a_model_admission
     raw = {'dsl_version': version, 'steps': [{'op': 'filter', 'predicate': nested}]}
     workflow = WorkflowIR.model_validate(raw)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert workflow.dsl_version == 47
+    assert workflow.dsl_version == 48
 
 
 @pytest.mark.parametrize("clause", [

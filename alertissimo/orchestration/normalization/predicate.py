@@ -27,7 +27,7 @@ from alertissimo.orchestration.ir.predicates import (
     NotPredicate,
     Predicate,
     PredicateLiteral,
-    SemanticReference,
+    SemanticReference, SpatialRelation, TemporalRelation,
     iter_semantic_references,
 )
 
@@ -51,8 +51,8 @@ def _record_parts(semantic_type: str) -> tuple[str, str | None, str | None]:
     return noun, producer or None, (channel or None) if colon else None
 
 
-def _selector(reference: SemanticReference) -> tuple[str, str | None, str | None]:
-    return reference.semantic_type, reference.producer, reference.channel
+def _selector(reference: SemanticReference) -> tuple[str, str | None, str | None, str | None]:
+    return reference.semantic_type, reference.producer, reference.channel, reference.set_name
 
 
 def _record_matches(record: SemanticRecord, reference: SemanticReference, portfolio: Portfolio) -> bool:
@@ -136,7 +136,7 @@ def _compare(left: Any, operator_name: str, right: Any) -> bool | None:
 
 def _matching_records(
     portfolio: Portfolio,
-    selector: tuple[str, str | None, str | None],
+    selector: tuple[str, str | None, str | None, str | None],
 ) -> tuple[SemanticRecord, ...]:
     probe = SemanticReference(
         semantic_type=selector[0],
@@ -289,6 +289,7 @@ def evaluate_portfolio_predicate_truth(
     collection_evidence: Mapping[tuple[str, ...], tuple[bool, frozenset[str]]] | None = None,
     graph=None,
     record_execution_ids: Mapping[str, frozenset[str]] | None = None,
+    scoped_portfolios=None, unqualified_portfolio=None, evaluate_relation=None,
 ) -> bool | None:
     """Evaluate one predicate in the existing scalar witness search using Kleene logic.
 
@@ -307,11 +308,13 @@ def evaluate_portfolio_predicate_truth(
     selectors = tuple(dict.fromkeys(_selector(ref) for ref in _scalar_references(predicate)))
     references = tuple(iter_semantic_references(predicate))
     all_selectors = tuple(dict.fromkeys(_selector(ref) for ref in references))
-    records = {key: _matching_records(portfolio, key) for key in all_selectors}
+    scopes = scoped_portfolios or {}
+    default = unqualified_portfolio or portfolio
+    records = {key: _matching_records(scopes.get(key[3], default), key) for key in all_selectors}
     for key in all_selectors:
         derived = key[1] == "headline" or any(headline_reference(ref) for ref in references if _selector(ref) == key)
         records[key] = tuple(r for r in records[key] if is_headline_record(r) == derived)
-    bound: dict[tuple[str, str | None, str | None], SemanticRecord | None] = {}
+    bound: dict[tuple[str, str | None, str | None, str | None], SemanticRecord | None] = {}
     parameters: dict[str, str] = {}
     aggregate_cache: dict[tuple, tuple[int | float, int | float] | None] = {}
     branch_cache = {}
@@ -627,6 +630,9 @@ def evaluate_portfolio_predicate_truth(
             result = (0, math.inf) if node.function == "count" else (-math.inf, math.inf)
         else:
             items = tuple(item for item in items if member(item, groups))
+            if node.member_scope is not None:
+                items = tuple(item for item in items if evaluate(node.member_scope, element=item,
+                              collection=collection, combining=node.combine) is True)
             if node.require_members and complete and not items:
                 result = None
             elif node.function == "count":
@@ -826,6 +832,8 @@ def evaluate_portfolio_predicate_truth(
                     value = False
                 else:
                     value = None if combining and not _available(field) else _available(field)
+        elif evaluate_relation is not None and isinstance(node, (TemporalRelation, SpatialRelation)):
+            value = evaluate_relation(node)
         elif isinstance(node, BooleanPredicate):
             conjunction = (node.operator == "and") != negate
             unknown = False

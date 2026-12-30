@@ -134,7 +134,13 @@ def validate_time_context(context: Mapping) -> None:
         raise ValueError("time offset and sampling have no declared window translation")
     window = context.get("window")
     start, end = context.get("start_time"), context.get("end_time")
-    if window is not None:
+    offsets = context.get("now_offsets")
+    if offsets is not None:
+        if (not isinstance(offsets, tuple) or len(offsets) != 2 or any(not isinstance(x, timedelta) for x in offsets)
+                or offsets[0] >= offsets[1] or start is not None or end is not None or window is not None
+                or context.get("relative_to") != "now"):
+            raise ValueError("relative time requires an increasing interval around now")
+    elif window is not None:
         if not isinstance(window, timedelta) or window <= timedelta(0):
             raise ValueError("relative time window must be positive")
         if start is not None or end is not None or context.get("relative_to") != "now":
@@ -148,7 +154,10 @@ def validate_time_context(context: Mapping) -> None:
 
 def resolve_time_context(context: Mapping, reference_time: datetime | None) -> dict[str, datetime | str]:
     validate_time_context(context)
-    if context.get("window") is not None:
+    if (offsets := context.get("now_offsets")) is not None:
+        now = utc_instant(reference_time)
+        bounds = {"start": now + offsets[0], "end": now + offsets[1]}
+    elif context.get("window") is not None:
         end = utc_instant(reference_time)
         bounds = {"start": end - context["window"], "end": end}
     else:
@@ -213,9 +222,9 @@ def interval_context(interval):
     start, end = interval.start, interval.end
     context = {"mode": interval.subject.element or "detection"}
     if start is not None and end is not None and start.anchor.kind == end.anchor.kind == "now":
-        if end.offset != timedelta(0) or start.offset >= end.offset:
-            raise ValueError("relative endpoint time requires a positive window ending at now")
-        return {**context, "window": -start.offset, "relative_to": "now"}
+        if end.offset == timedelta(0) and start.offset < end.offset:
+            return {**context, "window": -start.offset, "relative_to": "now"}
+        return {**context, "now_offsets": (start.offset, end.offset), "relative_to": "now"}
     for key, bound in (("start_time", start), ("end_time", end)):
         if bound is not None:
             if bound.anchor.kind != "at":

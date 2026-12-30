@@ -21,7 +21,8 @@ UNIT_LITERAL_VERSION = 43
 VALUE_QUANTIFICATION_VERSION = 44
 CLAUSE_CONDITION_VERSION = 45
 IR_OPERATIONS_VERSION = 46
-CURRENT_DSL_VERSION = 47
+FETCH_DERIVE_VERSION = 47
+CURRENT_DSL_VERSION = 48
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -66,6 +67,8 @@ class WorkflowIR(_VersionedWorkflow):
             raise ValueError(f"DSL version {version} is newer than supported version {CURRENT_DSL_VERSION}")
         if version == CURRENT_DSL_VERSION:
             return value
+        if version == FETCH_DERIVE_VERSION:
+            return {**value, "dsl_version": CURRENT_DSL_VERSION}
         from .migration import migrate_workflow, refuse_old_derivations
 
         refuse_old_derivations(value)
@@ -128,7 +131,14 @@ class WorkflowIR(_VersionedWorkflow):
             elif isinstance(original, MatchStep):
                 step = original.model_copy()
                 step._candidate_origins = origins
-                step._counterpart = named.get(step.bindings[1].set) if counterparts.get(index - 1) == index else None
+                probe = (next(iter(self.match_probe_indices(index)), None) if step.pairwise
+                         else next((owner for owner, match in counterparts.items() if match == index), None))
+                step._counterpart = steps[probe] if probe is not None else None
+                if step.pairwise:
+                    owners = self.match_population_indices(index)
+                    step._candidate_origins = tuple(dict.fromkeys(
+                        source.origin for owner in owners for source in steps[owner].sources if source.origin
+                    ))
             else:
                 step = original
                 if isinstance(step, PruneStep) and any(query.source not in active_sources for query in step.native_queries):
@@ -163,25 +173,52 @@ class WorkflowIR(_VersionedWorkflow):
         companions = self.counterpart_populations()
         for index in range(population + 1, len(self.steps)):
             step = self.steps[index]
-            if isinstance(step, RetrievePopulationStep) and index not in companions:
+            if (isinstance(step, RetrievePopulationStep) and index not in companions
+                    or isinstance(step, MatchStep) and step.pairwise):
                 return None
             if isinstance(step, RecencyStep):
                 return index, step
         return None
 
+    def match_population_indices(self, index: int) -> tuple[int, int]:
+        step = self.steps[index]
+        named = {item.name: owner for owner, item in enumerate(self.steps[:index])
+                 if isinstance(item, RetrievePopulationStep) and item.name}
+        try:
+            left, right = (named[binding.set] for binding in step.bindings)
+        except (KeyError, ValueError) as error:
+            raise ValueError("match requires two previously declared populations") from error
+        if left == right:
+            raise ValueError("named match requires two distinct populations")
+        return left, right
+
+    def population_block_end(self, owner: int, limit: int) -> int:
+        return next((index - 1 for index in range(owner + 1, limit)
+                     if isinstance(self.steps[index], (RetrievePopulationStep, MatchStep))), limit - 1)
+
+    def match_input_indices(self, index: int) -> tuple[int, int]:
+        return tuple(self.population_block_end(owner, index) for owner in self.match_population_indices(index))
+
+    def match_probe_indices(self, index: int) -> tuple[int, ...]:
+        return tuple(owner for owner in self.match_population_indices(index)
+                     if self.steps[owner].target is None and self.steps[owner].where is None
+                     and self.population_block_end(owner, index) == owner)
+
     def counterpart_populations(self) -> dict[int, int]:
-        """Map a generated population to the match whose cone bounds it."""
         named = {}
         counterparts = {}
         for index, step in enumerate(self.steps):
-            if isinstance(step, MatchStep) and step.bindings[0].set != step.bindings[1].set:
-                population = named.get(step.bindings[1].set)
-                if population is not None and population == index - 1:
-                    candidate = self.steps[population]
-                    if isinstance(candidate, RetrievePopulationStep) and candidate.target is None and candidate.where is None:
-                        counterparts[population] = index
-            if name := getattr(step, "name", None):
-                named[name] = index
+            if isinstance(step, MatchStep) and step.pairwise:
+                for owner in self.match_probe_indices(index):
+                    counterparts[owner] = index
+            elif isinstance(step, MatchStep) and step.bindings[0].set != step.bindings[1].set:
+                owner = named.get(step.bindings[1].set)
+                if owner is not None and owner == index - 1:
+                    candidate = self.steps[owner]
+                    if candidate.target is None and candidate.where is None:
+                        counterparts[owner] = index
+            if isinstance(step, RetrievePopulationStep) and step.name:
+                named[step.name] = index
         return counterparts
 
 

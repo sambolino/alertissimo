@@ -20,8 +20,10 @@
 start: script
 // A trailing newline is optional: text areas and APIs commonly submit the last
 // clause without one.
-script: _NL* candidate_line (_NL clause)* _NL*
-candidate_line: candidate_statement where_clause?
+script: _NL* candidate_line (_NL script_item)* _NL*
+?script_item: candidate_line | clause
+candidate_line: candidate_statement set_name? where_clause?
+set_name: "as"i SET_NAME
 
 // A continuation is parsed independently from a complete script. It contains only
 // operations over an already-materialized workflow; initial candidate constraints
@@ -79,8 +81,11 @@ candidate_via: "via"i broker_list
 inside_clause: "inside"i "(" NUMBER "," NUMBER "," ANGLE ")"
 search_constraint: (inside_clause | within_clause) where_clause?
 
-within_clause: within_mode? "within"i duration -> within_relative
+within_clause: within_mode? "within"i duration relative_bound? -> within_relative
              | within_mode? "within"i window_bound "," window_bound -> within_explicit
+relative_bound: TIME_DIRECTION window_bound
+TIME_DIRECTION: "before"i | "after"i | "of"i
+
 within_mode: "first"i -> first_within_mode
            | "last"i  -> last_within_mode
 ?window_bound: ESCAPED_STRING -> quoted_window_bound
@@ -116,6 +121,15 @@ via_clause: "via"i NAME
 using_clause: "using"i METHOD
 
 match_clause: "match"i match_from? via_clause? match_within? match_on?
+            | "match"i match_binding "," match_binding scoped_where? -> named_match
+match_binding: SET_NAME -> object_binding
+             | binding_mode BINDING_PATH "as"i SET_NAME -> measurement_binding
+binding_mode: "any"i -> binding_any
+            | "every"i -> binding_every
+            | "first"i -> binding_first
+            | "last"i -> binding_last
+BINDING_PATH: /[A-Za-z][A-Za-z0-9_-]*\.measurement/i
+SET_NAME: /[A-Za-z][A-Za-z0-9_-]*/
 match_from: "from"i NAME
 match_within: "within"i duration
 match_on: "on"i TEXT

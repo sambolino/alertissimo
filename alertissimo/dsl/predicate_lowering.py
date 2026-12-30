@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import math
+from datetime import date, datetime, time, timedelta, timezone
 
+from alertissimo.orchestration.ir.operations import Bound, Cone, Instant, Quantity, Subject
 from alertissimo.orchestration.ir.predicates import (
-    BooleanPredicate,
+    BooleanPredicate, SpatialRelation, TemporalRelation, and_predicates,
     ComparisonPredicate,
     ExistsPredicate,
     NotPredicate,
@@ -29,7 +31,7 @@ from .expression import (
     Expression,
     LiteralExpression,
     NotExpression,
-    ReferenceExpression,
+    ReferenceExpression, RelationExpression, parse_expression, map_references, _reference as parse_reference,
     UnitLiteralExpression,
     ValueQuantifierExpression,
 )
@@ -65,6 +67,7 @@ def _reference(reference: ReferenceExpression) -> SemanticReference:
         field_path=reference.field_path,
         producer=reference.producer,
         channel=reference.channel,
+        set_name=reference.set_name,
     )
     from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
     reject_renamed_output_path(result.qualified_record_type + "." + result.field_path)
@@ -124,6 +127,77 @@ def _unit_literal(literal: UnitLiteralExpression, other, collection, semantic_pa
     return PredicateLiteral(value=value, authored_literal=literal.text)
 
 
+def time_anchor(text: str) -> Instant:
+    if text.casefold() == "now":
+        return Instant(kind="now")
+    try:
+        instant = (datetime.combine(date.fromisoformat(text), time.min, timezone.utc)
+                   if len(text) == 10 else datetime.fromisoformat(text))
+        return Instant(kind="at", at=instant)
+    except ValueError as error:
+        raise PredicateLoweringError(f"invalid time anchor {text!r}; use now or a timezone-aware time") from error
+
+
+def directional_interval(subject, anchor, direction, duration=None):
+    if duration is None:
+        bound = Bound(anchor=anchor)
+        return TemporalRelation(subject=subject, start=bound if direction == "after" else None,
+                                end=bound if direction == "before" else None)
+    offsets = {"before": (-duration, timedelta()), "after": (timedelta(), duration),
+               "of": (-duration, duration)}
+    start, end = offsets[direction]
+    return TemporalRelation(subject=subject, start=Bound(anchor=anchor, offset=start),
+                            end=Bound(anchor=anchor, offset=end))
+
+
+def _lower_relation(node, bindings):
+    def subject(reference, *, spatial=False):
+        name = reference.root.casefold()
+        if name not in bindings:
+            if not bindings and not spatial and name in {"measurement", "time"}:
+                return Subject(grain="measurement")
+            raise PredicateLoweringError(f"relation requires a named set or binding, got {name!r}")
+        binding = bindings[name]
+        if not spatial and binding.grain != "measurement":
+            raise PredicateLoweringError(f"time relation requires time anchors; {name!r} has no measurement binding")
+        expected = ("position",) if spatial else ("time", "mjd")
+        if reference.path and reference.path != expected:
+            raise PredicateLoweringError(f"use {name}.{'.'.join(expected)} in this relation")
+        return Subject(set=name, grain=binding.grain, element=binding.element)
+
+    distance = node.distance
+    if node.relation == "inside":
+        left = subject(node.subject, spatial=True)
+        right = subject(node.anchor, spatial=True)
+        if left.set == right.set or distance.unit.lower() not in {"arcsec", "arcmin", "deg"} or distance.value <= 0:
+            raise PredicateLoweringError("inside requires distinct subjects and a positive angular radius")
+        return SpatialRelation(subject=left, region=Cone(center=right,
+            radius=Quantity(value=distance.value, unit=distance.unit.lower())))
+    anchor = node.anchor
+    if isinstance(anchor, ReferenceExpression) and anchor.root.casefold() != "now":
+        anchor = Instant(kind="of", of=subject(anchor))
+    else:
+        anchor = time_anchor(anchor if isinstance(anchor, str) else anchor.root)
+    duration = None
+    if distance is not None:
+        seconds = {"s": 1, "min": 60, "h": 3600, "d": 86400, "w": 604800}
+        if distance.unit.lower() not in seconds or distance.value <= 0:
+            raise PredicateLoweringError("within requires a positive time duration")
+        duration = timedelta(seconds=distance.value * seconds[distance.unit.lower()])
+    relation = directional_interval(subject(node.subject), anchor, node.relation, duration)
+    if not bindings:
+        from alertissimo.orchestration.ir.predicates import measurement_interval
+        return measurement_interval(relation)
+    return relation
+
+
+def _point_scope(reference):
+    return and_predicates(ComparisonPredicate(operator="=", left=ElementReference(field_path=f"provenance.{key}"),
+                                             right=PredicateLiteral(value=value))
+                          for key, value in (("origin", reference.element_origin), ("broker", reference.element_broker))
+                          if value is not None)
+
+
 def lower_expression_predicate(
     expression: Expression | str,
     record_types: frozenset[str],
@@ -134,9 +208,28 @@ def lower_expression_predicate(
     semantic_paths=None,
     origins: tuple[str, ...] = (),
     before_latest: bool = False,
+    bindings=None,
+    require_subjects=False,
 ) -> Predicate:
     """Resolve semantic scope and lower one DSL expression into canonical IR."""
 
+    bindings = bindings or {}
+    if bindings:
+        def qualify(ref):
+            name = ref.root.casefold()
+            if name not in bindings:
+                if require_subjects and ref.root in record_types:
+                    raise PredicateLoweringError("match conditions must name a set or binding")
+                return ref
+            if not ref.path:
+                raise PredicateLoweringError(f"{name!r} requires a field path")
+            path = ".".join(ref.path)
+            if bindings[name].grain == "measurement" and not path.startswith("measurement."):
+                path = "measurement." + path
+            return parse_reference(path).model_copy(update={"set_name": name})
+
+        parsed = parse_expression(expression) if isinstance(expression, str) else expression
+        expression = map_references(parsed, qualify)
     resolved = resolve_expression_references(
         expression,
         record_types,
@@ -149,7 +242,7 @@ def lower_expression_predicate(
     from alertissimo.orchestration.ir.predicates import _collection_paths
     paths = semantic_paths if hasattr(semantic_paths, "array_boundaries") else _collection_paths()
 
-    def value_count(quantifier, reference, condition):
+    def value_count(quantifier, reference, condition, scope=None):
         if before_latest:
             raise ValueQuantifierDeferred("initial value quantification with latest requires complete selection scheduling")
         every = quantifier == "every"
@@ -159,7 +252,9 @@ def lower_expression_predicate(
             )
         return ComparisonPredicate(
             operator="=" if every else ">=",
-            left=AggregateOperand(function="count", reference=reference, condition=condition,
+            left=AggregateOperand(function="count", reference=reference,
+                                  condition=and_predicates((scope, condition)),
+                                  member_scope=scope if every else None,
                                   combine=True, require_members=True),
             right=PredicateLiteral(value=0 if every else 1),
         )
@@ -170,7 +265,7 @@ def lower_expression_predicate(
         scopes = []
         for ref in references:
             absolute = SemanticReference(
-                semantic_type=ref.record_type, field_path=ref.field_path, producer=ref.producer, channel=ref.channel,
+                semantic_type=ref.record_type, field_path=ref.field_path, producer=ref.producer, channel=ref.channel, set_name=ref.set_name,
             ) if ref.record_type is not None else None
             if absolute is None:
                 if explicit:
@@ -204,7 +299,7 @@ def lower_expression_predicate(
                 name: relative(value) for name, value in (("left", node.left), ("right", node.right))
                 if isinstance(value, ReferenceExpression)
             }), collection=collection)
-        return collection, condition
+        return collection, condition, _point_scope(references[0])
 
     def operand(value, *, collection=None):
         if isinstance(value, AggregateExpression):
@@ -212,22 +307,26 @@ def lower_expression_predicate(
                 raise PredicateLoweringError("nested aggregates are not part of the beta DSL")
             reference = _reference(value.reference)
             return AggregateOperand(function=value.function, reference=reference, combine=True,
-                                    condition=(lower(value.condition, collection=reference)
-                                               if value.condition is not None else None))
+                                    condition=and_predicates((_point_scope(value.reference),
+                                               lower(value.condition, collection=reference)
+                                               if value.condition is not None else None)))
         if collection is not None and isinstance(value, ReferenceExpression):
             return ElementReference(field_path=".".join((value.root, *value.path)))
         return _operand(value)
 
     def lower(node, *, collection=None) -> Predicate:
+        if isinstance(node, RelationExpression):
+            return _lower_relation(node, bindings)
         if isinstance(node, ValueQuantifierExpression):
             if collection is not None:
                 raise PredicateLoweringError("value quantifiers require an absolute collection outside an element scope")
             if node.collection is not None:
                 reference = _reference(node.collection)
                 condition = lower(node.operand, collection=reference)
+                scope = _point_scope(node.collection)
             else:
-                reference, condition = value_projection(node.operand, explicit=True)
-            return value_count(node.quantifier, reference, condition)
+                reference, condition, scope = value_projection(node.operand, explicit=True)
+            return value_count(node.quantifier, reference, condition, scope)
         if collection is None and isinstance(node, (ComparisonExpression, ExistsExpression)):
             projection = value_projection(node, explicit=False)
             if projection is not None:

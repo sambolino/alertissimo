@@ -124,14 +124,14 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
     executor = Executor("lsst")
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == ["object"]
-    assert result.workflow.dsl_version == 47
+    assert result.workflow.dsl_version == 48
     with pytest.raises(ValidationError, match="version 30; recompile"):
         WorkflowIR.model_validate(v45_snapshot(result.workflow, 29))
     legacy_lookup = WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=result.workflow.steps[:1]), 29))
     continuation = compile_surface_fragment(
         parse_surface_fragment("fetch classification from r0b_lvra via lasair"), legacy_lookup, graph=graph,
     )
-    assert continuation.workflow.dsl_version == 47
+    assert continuation.workflow.dsl_version == 48
     assert continuation.workflow.steps[:1] == legacy_lookup.steps
     portfolio, = result.portfolios
     edge, = portfolio.edges
@@ -154,7 +154,7 @@ def test_stored_classification_count_only_changes_for_lsst_lasair(graph, origin)
         with pytest.raises(ValidationError, match="version 30; recompile"):
             WorkflowIR.model_validate(old)
     else:
-        assert WorkflowIR.model_validate(old).dsl_version == 47
+        assert WorkflowIR.model_validate(old).dsl_version == 48
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])

@@ -60,7 +60,10 @@
 <li><a href="#3-space-and-time">3. Space and time</a></li>
 <li><a href="#4-conditions-where-and-filter">4. Conditions: where and filter</a></li>
 <li><a href="#5-products-and-computation">5. Products and computation</a></li>
-<li><a href="#6-agreement-between-brokers-confirm-and-match">6. Agreement between brokers: confirm and match</a></li>
+<li><a href="#6-agreement-between-brokers-confirm-and-match">6. Agreement between brokers: confirm and match</a><ul>
+<li><a href="#named-populations-and-pairs">Named populations and pairs</a></li>
+</ul>
+</li>
 <li><a href="#7-output-order-by-export-and-notify">7. Output: order by, export and notify</a></li>
 <li><a href="#8-monitoring">8. Monitoring</a></li>
 <li><a href="#9-outside-the-beta-language">9. Outside the beta language</a></li>
@@ -73,7 +76,7 @@
   <main class="content">
     <article>
 <h1 id="language-reference">Language reference<a class="headerlink" href="#language-reference" title="Link to this section">#</a></h1>
-<p>An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 47. The formal grammar is <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/dsl/grammar.lark"><code>alertissimo/dsl/grammar.lark</code></a>; the chapters linked from each section give the details and worked examples.</p>
+<p>An Alertissimo program is a short text that says which objects to look at, what to fetch about them from which brokers, which conditions they must meet and what to do with the result. This page describes every clause of the language at version 48. The formal grammar is <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/dsl/grammar.lark"><code>alertissimo/dsl/grammar.lark</code></a>; the chapters linked from each section give the details and worked examples.</p>
 <p>Every program on this page is checked against the current code when the documentation is built.</p>
 <p>The examples are written in full. When a condition reads a product, such as a light curve or a classification, a <code>fetch</code> line before it says where that product comes from. Alertissimo can fetch a missing product by itself (section 4), but the full form shows the reader where each value comes from, and its meaning does not depend on that convenience.</p>
 <h2 id="1-the-shape-of-a-program">1. The shape of a program<a class="headerlink" href="#1-the-shape-of-a-program" title="Link to this section">#</a></h2>
@@ -306,6 +309,28 @@
 <span class="k">match</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span><span class="w"> </span><span class="k">on</span><span class="w"> </span><span class="n">position</span><span class="w"> </span><span class="k">inside</span><span class="w"> </span><span class="m">1arcsec</span>
 </code></pre></div>
 </div>
+<h3 id="named-populations-and-pairs">Named populations and pairs<a class="headerlink" href="#named-populations-and-pairs" title="Link to this section">#</a></h3>
+<p>Use <code>as &lt;name&gt;</code> to name a population and <code>match &lt;set&gt;, &lt;set&gt; where &lt;condition&gt;</code>
+to build pairs. Inside a population block, a path such as <code>summary.position.ra</code>
+reads that block. In a pair, <code>optical.summary.position.ra</code> reads the named member.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">object</span><span class="w"> </span><span class="n">ZTF18acurdih</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">optical</span>
+<span class="k">object</span><span class="w"> </span><span class="m">313936986529333309</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">rubin</span>
+<span class="k">match</span><span class="w"> </span><span class="k">first</span><span class="w"> </span><span class="n">optical.measurement</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">detection</span><span class="p">,</span><span class="w"> </span><span class="n">rubin</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">detection</span><span class="w"> </span><span class="k">inside</span><span class="w"> </span><span class="m">1arcsec</span><span class="w"> </span><span class="n">of</span><span class="w"> </span><span class="n">rubin</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">lightcurve</span>
+<span class="n">derive</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">composite</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">lightcurve</span><span class="nd">@composite:alertissimo</span>.<span class="nb">points</span><span class="nd">@ztf</span>.<span class="n">photometry.g.psf.mag</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">19</span><span class="n">mag</span>
+</code></pre></div>
+</div>
+<p>Use <code>any optical.measurement as a</code>, <code>every optical.measurement as a</code>,
+<code>first optical.measurement as a</code> or <code>last optical.measurement as a</code> to bind
+measurements. A temporal condition can say <code>a within 7d before b</code>,
+<code>a within 7d after b</code>, <code>a within 7d of b</code>, or <code>a after b</code>. The anchor can
+also be <code>now</code> or an absolute time. Time relations require a measurement anchor.</p>
+<p>A fetch after matching retrieves data for both members through their own brokers.
+An unbounded member is queried in a cone around each object in the bounded set.
+The pair composite preserves survey provenance. Band conditions on a cross-survey
+composite specify the survey with <code>points@ztf</code> or <code>points@lsst</code>. Add a broker
+with <code>points@lsst:fink</code>. Time-only conditions can use both surveys together.</p>
 <h2 id="7-output-order-by-export-and-notify">7. Output: <code>order by</code>, <code>export</code> and <code>notify</code><a class="headerlink" href="#7-output-order-by-export-and-notify" title="Link to this section">#</a></h2>
 <p><strong><code>order by &lt;path&gt; [asc|desc][, …]</code></strong> orders the result as it is shown and exported. It doesn't select: <code>latest N</code> still chooses by recency.</p>
 <p><strong><code>export as &lt;format&gt; [to "&lt;path&gt;"]</code></strong> writes the result to a file: <code>json</code>, <code>jsonl</code>, <code>csv</code>, <code>ecsv</code> or <code>watchlist-csv</code>. <strong><code>notify email to me</code></strong> or <strong><code>notify email to "&lt;address&gt;"</code></strong> sends the result by email. Both are described in <a href="monitoring.html#5-export">Monitoring, native queries and delivery</a>.</p>
@@ -345,7 +370,7 @@
 </code></pre></div>
 </div>
 <h2 id="10-versions">10. Versions<a class="headerlink" href="#10-versions" title="Link to this section">#</a></h2>
-<p>Every compiled program records the language version it was written for; the current version is 47. When a version changes the meaning of a clause or renames a record path, programs and saved workflows that depend on the old meaning are refused with a message to recompile, so an old program never runs silently with a different meaning. A saved workflow whose meaning is unchanged is upgraded when it is loaded, and continuing an older run then works in the current version. Each change is described in the <a href="architecture.html">architecture notes</a>, under the version that introduced it. The recent versions:</p>
+<p>Every compiled program records the language version it was written for; the current version is 48. When a version changes the meaning of a clause or renames a record path, programs and saved workflows that depend on the old meaning are refused with a message to recompile, so an old program never runs silently with a different meaning. A saved workflow whose meaning is unchanged is upgraded when it is loaded, and continuing an older run then works in the current version. Each change is described in the <a href="architecture.html">architecture notes</a>, under the version that introduced it. The recent versions:</p>
 <ul>
 <li>Version 42 moved Fink's Legacy Survey DR8 redshift on Rubin to <code>crossmatch@legacy_survey_dr8:fink.redshift.photometric</code>.</li>
 <li>Version 43 added units in comparisons (section 4) and renamed no path.</li>
@@ -353,6 +378,7 @@
 <li>Version 45 attached each <code>where</code> to the clause it follows and made <code>filter</code> a stage of its own (section 4).</li>
 <li>Version 46 stores each condition on the step that uses it and represents <code>latest</code> as a step of its own. Since then a condition fetches the products it tests.</li>
 <li>Version 47 replaced <code>with</code> by <code>fetch</code> for products from brokers and <code>derive</code> for products Alertissimo computes, added the composite light curve, and named derived products <code>&lt;product&gt;@&lt;method&gt;:alertissimo</code> (section 5). Saved workflows that use earlier derived-product names or operations must be recompiled.</li>
+<li>Version 48 added named populations, pair matches, directional temporal relations, and survey-qualified composite points.</li>
 </ul>
     </article>
     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/language.md"><code>docs/language.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>

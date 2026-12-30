@@ -616,6 +616,12 @@ def render_dsl_entry(
         if not execution.portfolios:
             st.info("The live query completed successfully but returned no objects.")
             return
+        if getattr(execution, "pairs", None) is not None:
+            from alertissimo.orchestration.matching.pairs import order_pairs
+
+            for pair in order_pairs(execution.pairs, execution.view):
+                members = " · ".join(f"{name} · {survey}/{object_id}" for name, survey, object_id in pair.receipt())
+                st.text(members)
         displays = []
         for portfolio in apply_result_view(execution.portfolios, execution.view):
             display = load_lightcurve_document(portfolio_to_dict(portfolio))

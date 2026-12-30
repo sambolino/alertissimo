@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 47
+    assert workflow.dsl_version == 48
     assert [step.op for step in workflow.steps] == ["population", "get_measurement"]
     assert isinstance(workflow.steps[-1], RetrieveMeasurementStep)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
@@ -342,7 +342,7 @@ def test_old_versions_refuse_new_operation_and_migrated_intent_can_continue(grap
     }]})
     assert WorkflowIR.model_validate_json(legacy.model_dump_json()) == legacy
     child = compile_surface_fragment(parse_surface_fragment("fetch measurement"), legacy, graph=graph).workflow
-    assert child.dsl_version == 47 and child.steps[0] == legacy.steps[0]
+    assert child.dsl_version == 48 and child.steps[0] == legacy.steps[0]
     assert child.steps[-1].op == "get_measurement"
 
 

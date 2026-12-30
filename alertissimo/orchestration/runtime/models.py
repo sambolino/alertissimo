@@ -283,12 +283,15 @@ class StepRun(RuntimeModel):
     warnings: tuple[str, ...] = ()
     error: str | None = None
     latest_walk: LatestWalkReceipt | None = None
+    pair_members: tuple[tuple[tuple[str, str, str], tuple[str, str, str]], ...] | None = None
 
     @model_serializer(mode="wrap")
     def omit_unset_latest_walk(self, handler):
         data = handler(self)
         if self.latest_walk is None:
             data.pop("latest_walk", None)
+        if self.pair_members is None:
+            data.pop("pair_members", None)
         return data
 
     @property
@@ -403,8 +406,8 @@ class WorkflowRun(RuntimeModel):
                 if step_run.candidate_input_from is None or step_run.material_input_from is not None:
                     raise ValueError("external Match requires one candidate/material input on its StepRun")
                 for plan in step_run.endpoint_plans:
-                    source = retrieval_sources(step)[0]
-                    if (plan.broker, plan.origin) != (source.broker, source.origin):
+                    if not any(source.origin in (None, plan.origin) and source.broker in (None, plan.broker)
+                               for source in retrieval_sources(step)):
                         raise ValueError("counterpart endpoint plans must belong to the declared source pair")
                     if plan.execution_reuse_from is not None or plan.discovery_evidence_from:
                         raise ValueError("external Match cones cannot reuse discovery or ID-targeted executions")

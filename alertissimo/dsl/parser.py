@@ -26,7 +26,7 @@ from .surface import (
     InsideClause,
     LatestClause,
     LookupCandidateSet,
-    MatchClause,
+    MatchBinding, MatchClause,
     MonitorClause,
     NotifyClause,
     OrderByClause,
@@ -198,19 +198,35 @@ class _SurfaceTransformer(Transformer):
         return items[0]
 
     def script(self, items):
-        candidates, *attached = items[0]
-        clauses, provider_selection = self._attach_where([*attached, *items[1:]], search=True)
-        return SurfaceScript(candidates=candidates, clauses=clauses, provider_selection=provider_selection)
+        blocks = []
+        for item in items:
+            if isinstance(item, tuple) and isinstance(item[0], CandidateSet):
+                blocks.append([item])
+            else:
+                blocks[-1].append(item)
+        populations = []
+        for (candidates, first_selection, *attached), *clauses in blocks:
+            clauses, provider_selection = self._attach_where(
+                [*attached, *clauses], search=True, first_selection=first_selection,
+            )
+            populations.append(SurfaceScript(candidates=candidates, clauses=clauses,
+                                             provider_selection=provider_selection))
+        return populations[0].model_copy(update={"additional_populations": tuple(populations[1:])})
 
-    def _attach_where(self, items, *, search=False):
+    def _attach_where(self, items, *, search=False, first_selection=None):
         clauses = []
-        provider_selection = self.first_selection
+        provider_selection = first_selection
         for item in (entry for group in items for entry in (group if isinstance(group, list) else [group])):
             if not isinstance(item, tuple):
                 clauses.append(item)
                 continue
             condition, selection, line = item
             owner = clauses[-1] if clauses else None
+            if isinstance(owner, MatchClause) and owner.bindings:
+                if selection is not None or owner.condition is not None:
+                    raise DSLParseError("a named match takes one semantic where", line=line)
+                clauses[-1] = owner.model_copy(update={"condition": condition})
+                continue
             if isinstance(owner, (LatestClause, ConfirmClause, RequirementClause)):
                 if isinstance(owner, RequirementClause):
                     if owner.predicates or owner.provider_selection is not None:
@@ -241,8 +257,15 @@ class _SurfaceTransformer(Transformer):
         clauses, _ = self._attach_where(items)
         return SurfaceFragment(clauses=clauses)
 
+    def set_name(self, items):
+        return str(items[0]).lower()
+
     def candidate_line(self, items):
-        return items
+        candidates, *rest = items
+        if rest and isinstance(rest[0], str):
+            candidates = candidates.model_copy(update={"name": rest.pop(0)})
+        selection, self.first_selection = self.first_selection, None
+        return candidates, selection, *rest
 
     def search_constraint(self, items):
         return items
@@ -336,9 +359,14 @@ class _SurfaceTransformer(Transformer):
     def quoted_window_bound(self, items):
         return json.loads(str(items[0]))
 
+    def relative_bound(self, items):
+        return str(items[0]).lower(), str(items[1])
+
     def within_relative(self, items):
-        mode, duration = ("detection", items[0]) if len(items) == 1 else items
-        return WithinClause(mode=mode, duration=duration, relative_to="now")
+        mode = items.pop(0) if isinstance(items[0], str) else "detection"
+        duration, *bound = items
+        direction, anchor = bound[0] if bound else ("before", "now")
+        return WithinClause(mode=mode, duration=duration, relative_to=anchor, direction=direction)
 
     def within_explicit(self, items):
         mode, start, end = ("detection", *items) if len(items) == 2 else items
@@ -407,6 +435,28 @@ class _SurfaceTransformer(Transformer):
         if selection is not None and selection.kind == "topic":
             raise DSLParseError("topic is only allowed in a search")
         return _with_predicates(requirement, (condition,) if condition is not None else (), selection)
+
+    def object_binding(self, items):
+        return MatchBinding(set=str(items[0]).lower())
+
+    def binding_any(self, _items):
+        return "any"
+
+    def binding_every(self, _items):
+        return "every"
+
+    def binding_first(self, _items):
+        return "first"
+
+    def binding_last(self, _items):
+        return "last"
+
+    def measurement_binding(self, items):
+        mode, path, alias = items
+        return MatchBinding(set=str(path).partition(".")[0].lower(), mode=mode, alias=str(alias).lower())
+
+    def named_match(self, items):
+        return MatchClause(bindings=tuple(items[:2]), condition=items[2] if len(items) > 2 else None)
 
     def match_from(self, items):
         return "from", str(items[0]).lower()
@@ -489,6 +539,8 @@ def _meaningful_lines(script: str) -> list[tuple[int, str]]:
 
 
 def _reject_inline_where(line_no: int, text: str):
+    if re.match(r"match\s+(?!from\b|via\b|on\b|within\b)[^#]+,", text, re.I):
+        return
     if text.split(None, 1)[0].lower() not in {"filter", "order", "ranked", "match", "export", "notify", "monitor"}:
         return
     depth = 0
@@ -535,7 +587,9 @@ def _preflight_structure(script: str) -> None:
         _check_retrieval_verb(line_no, text)
         _reject_inline_where(line_no, text)
         lowered = text.lower()
-        if lowered.startswith(("object ", "objects ", "alert ", "alerts ")):
+        if lowered.startswith(("object ", "objects ", "alert ", "alerts ", "native ", "topic ")):
+            if re.search(r"\bas\s+[a-z][a-z0-9_-]*\b", lowered):
+                continue
             raise DSLParseError(
                 "candidate origins are fixed by the first candidate population statement",
                 line=line_no,

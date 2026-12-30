@@ -41,6 +41,15 @@ class SemanticReference(PredicateModel):
     producer: NonEmptyStr | None = None
     channel: NonEmptyStr | None = None
 
+    set_name: NonEmptyStr | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_reference(self, handler):
+        data = handler(self)
+        if self.set_name is None:
+            data.pop("set_name", None)
+        return data
+
     @field_validator("field_path")
     @classmethod
     def normalize_field_path(cls, value: str) -> str:
@@ -125,6 +134,7 @@ class AggregateOperand(PredicateModel):
     combine: bool = False
     # Set by value quantifiers so a proven empty member set has no truth value.
     require_members: bool = False
+    member_scope: Predicate | None = None
 
     @model_serializer(mode="wrap")
     def serialize_aggregate(self, handler):
@@ -133,6 +143,8 @@ class AggregateOperand(PredicateModel):
             data.pop("combine", None)
         if not self.require_members:
             data.pop("require_members", None)
+        if self.member_scope is None:
+            data.pop("member_scope", None)
         return data
 
     @model_validator(mode="after")
