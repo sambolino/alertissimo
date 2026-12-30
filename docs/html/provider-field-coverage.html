@@ -2648,7 +2648,7 @@ properties of the reviewed rows, including X-ray photometry and diagnostics,
 are accounted for in the per-survey ledgers. A Chandra detection also appears
 in the 3C 273 response and stays in the receipt.</p>
 <h3 id="alerce-catshtm-associations">ALeRCE catsHTM associations<a class="headerlink" href="#alerce-catshtm-associations" title="Link to this section">#</a></h3>
-<p><code>with crossmatch via alerce</code> uses one <code>catshtm_crossmatch</code> call <strong>per candidate</strong>
+<p><code>fetch crossmatch via alerce</code> uses one <code>catshtm_crossmatch</code> call <strong>per candidate</strong>
 at <code>candidate.summary.position.ra/dec</code>, through the position owner also used by
 external counterpart matching. The recipe radius is <strong>10 arcsec</strong>. This requests
 the nearest source per catalogue within that radius; users filter the recorded
@@ -2776,8 +2776,8 @@ filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probabilit
 for this object is claimed here.</p>
 <h2 id="alerce-photometric-statistics">ALeRCE photometric statistics<a class="headerlink" href="#alerce-photometric-statistics" title="Link to this section">#</a></h2>
 <p>Request these statistics through the existing summary recipes, for example
-<code>with summary.photometry.g.psf.mag</code> on ZTF or
-<code>with summary.photometry.g.psf.flux</code> on Rubin. The endpoint is bound to each
+<code>fetch summary.photometry.g.psf.mag</code> on ZTF or
+<code>fetch summary.photometry.g.psf.flux</code> on Rubin. The endpoint is bound to each
 candidate. Ordinary object lookups keep their existing route. A request for
 both statistics and features acquires both receipts.</p>
 <ul>
@@ -3461,7 +3461,7 @@ measurement channel provenance, linked by the exact internal source row. No
 science package version is relabelled as a model checkpoint. Summary features
 retain the native extractor package version in channel.science_version. Versions and values in
 raw receipts are untouched. Same-row internal sources retain alert attribution.</p>
-<p>Named retrieval (for example <code>with classification from cats via fink</code>) uses the
+<p>Named retrieval (for example <code>fetch classification from cats via fink</code>) uses the
 existing classification recipe and all its required target-bound calls. An
 explicit producer must occur in that required output union; unknown names and
 unproved dynamic producers are rejected. Generic retrieval keeps complementary

@@ -67,7 +67,7 @@ object ZTF20aaaaaaa from ztf via alerce
 fetch classification where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
 ```
 
-The `with classification` clause supplies material for its condition.
+The `fetch classification` clause supplies material for its condition.
 A later `filter` can use the same material. Native taxon and status fields
 are derived locally.
 No new acquisition route or native taxon discovery is admitted by C3.

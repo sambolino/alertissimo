@@ -380,13 +380,14 @@ def test_comparison_units_use_the_ontology_conversion(path, literal, expected):
     ("summary.position.ra > 2s", "not convertible"),
     ("summary.position.ra > 2rad", "unsupported comparison unit"),
     ("summary.position.ra > 2DEG", "unsupported comparison unit"),
-    ("summary.time.last_mjd > 2d", "cannot compare"),
+    ("summary.time.last_mjd > 2d", "is an epoch (MJD)"),
     ("summary.position.ra > 1e309deg", "must be finite"),
     ("crossmatch.separation.total > 1e308deg", "not finite after conversion"),
     ("any lightcurve.points.photometry.g.psf.mag < 2nJy", "catalogue magnitude"),
     ("count(lightcurve.points) > 2s", "count has no declared unit"),
     ("2s > 1", "requires a comparison with an ontology field"),
     ("2s > 1s", "requires a comparison with an ontology field"),
+    ("summary@ztf:alerce.time.first_mjd > 2d", "is an epoch (MJD) and takes a plain MJD number"),
 ])
 def test_invalid_unit_comparison_has_a_specific_diagnostic(expression, reason):
     from alertissimo.api import validate_dsl

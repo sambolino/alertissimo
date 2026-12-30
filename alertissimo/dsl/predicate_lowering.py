@@ -107,6 +107,12 @@ def _unit_literal(literal: UnitLiteralExpression, other, collection, semantic_pa
     target = paths.field_unit(path)
     if target is None:
         raise UnitLiteralError(f"field {path!r} has no declared unit for {literal.text!r}")
+    if target == "mjd":
+        # An epoch is a point in time; a duration or any other unit is not one.
+        raise UnitLiteralError(
+            f"{path!r} is an epoch (MJD) and takes a plain MJD number, not {literal.text!r}; "
+            "to select by time, use within"
+        )
     try:
         value = convert_comparison_quantity(literal.value, literal.unit, target)
     except ValueError as error:

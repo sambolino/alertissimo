@@ -42,6 +42,222 @@ is a pure presentation helper used by UI and JSON export. Execution preserves
 its scientific result order. An `order by` clause never selects candidates or
 refills latest slots.
 
+### Workflow IR (versions 46 and 47)
+
+A compiled program is a `WorkflowIR`: a list of steps that the planner schedules
+in order. The IR has two layers. *Operations* are value types that carry meaning
+(conditions, relations in time and space, native queries, regions, instants,
+sources and targets); each is defined once in `orchestration/ir/operations.py` or
+`orchestration/ir/predicates.py` and validates itself, and lowering is the only
+code that creates them. *Steps* (`orchestration/ir/steps.py`) are the units the
+planner schedules; each names one kind of thing the workflow does and holds the
+operations that belong to it.
+
+There are no search subclasses. A search by class, by cone, by native text or by
+identifiers is one `RetrievePopulationStep`, and its `where` says which; the planner
+reads that `where` to choose endpoints and parameters. `within` is always a
+`TemporalRelation` condition, except on a derivation, where it limits the input
+points. `first` and `last` select one measurement through `Subject.element`.
+`Binding`, `SkyMap`, `Expression` and `Instant` of kind `of` exist for the
+languages of later versions (named sets, sky maps, arithmetic, relative times).
+
+```mermaid
+classDiagram
+  direction LR
+  class Predicate {
+    <<union>>
+  }
+  Predicate <|-- ComparisonPredicate
+  Predicate <|-- BooleanPredicate
+  Predicate <|-- NotPredicate
+  Predicate <|-- ExistsPredicate
+  Predicate <|-- QuantifierPredicate
+  Predicate <|-- TemporalRelation
+  Predicate <|-- SpatialRelation
+  Predicate <|-- NativeQuery
+  class ComparisonPredicate {
+    operator: = != < <= > >=
+    left: operand
+    right: operand
+  }
+  class QuantifierPredicate {
+    quantifier: any, every
+    parameter: band, output, optional
+    subject: Subject, optional
+  }
+  class TemporalRelation {
+    subject: Subject
+    start: Bound, optional
+    end: Bound, optional
+  }
+  class SpatialRelation {
+    subject: Subject
+    region: Region
+  }
+  class NativeQuery {
+    form: query, topic
+    text: str
+    source: Source
+  }
+  class Subject {
+    set: str, optional
+    grain: object, measurement
+    element: first, last, optional
+  }
+  class Binding {
+    set: str
+    quantifier: any, every, optional
+    alias: str, optional
+  }
+  class Bound {
+    anchor: Instant
+    offset: timedelta
+  }
+  class Instant {
+    kind: now, at, of, previous_run
+    at: datetime, optional
+    of: Subject, optional
+  }
+  class Region {
+    <<union>>
+  }
+  Region <|-- Cone
+  Region <|-- SkyMap
+  class Cone {
+    center: Position or Subject
+    radius: Quantity
+  }
+  class SkyMap {
+    of: Subject
+    level: float
+    version: str, optional
+    as_of: datetime, optional
+  }
+  class Expression {
+    operator: plus, minus, times, divide
+    operands: list
+  }
+  class Source {
+    origin: str, optional
+    broker: str, optional
+    producer: str, optional
+  }
+  Subject <|-- Binding
+  TemporalRelation --> Subject
+  TemporalRelation --> Bound
+  Bound --> Instant
+  SpatialRelation --> Subject
+  SpatialRelation --> Region
+  NativeQuery --> Source
+  ComparisonPredicate --> Expression
+```
+
+```mermaid
+classDiagram
+  direction TB
+  class Step {
+    <<abstract>>
+  }
+  class RetrieveStep {
+    <<abstract>>
+    sources: list of Source
+  }
+  class RetrievePopulationStep {
+    name: str, optional
+    target: TargetSelector, optional
+    where: Predicate, optional
+  }
+  class EnrichStep {
+    <<abstract>>
+    target: TargetSelector, optional
+    required_components
+    evidence_for: int, optional
+    where: Predicate, optional
+  }
+  class MonitorStep {
+    mode: live, batch
+    interval: timedelta, optional
+  }
+  class PruneStep {
+    where: Predicate
+  }
+  class ConfirmStep {
+    voices: list of Source
+    where: Predicate, optional
+    required_agreement: int
+  }
+  class RecencyStep {
+    count: int
+  }
+  class MatchStep {
+    bindings: list of Binding
+    where: Predicate
+  }
+  class DeriveStep {
+    <<abstract>>
+    method: str
+    window: TemporalRelation, optional
+  }
+  class AnalyzeStep {
+    <<abstract>>
+  }
+  class ActionStep {
+    <<abstract>>
+  }
+  Step <|-- RetrieveStep
+  RetrieveStep <|-- RetrievePopulationStep
+  RetrieveStep <|-- EnrichStep
+  RetrieveStep <|-- MonitorStep
+  EnrichStep <|-- RetrieveSummaryStep
+  EnrichStep <|-- RetrieveMeasurementStep
+  EnrichStep <|-- RetrieveLightcurveStep
+  EnrichStep <|-- RetrieveCrossmatchStep
+  EnrichStep <|-- RetrieveCutoutStep
+  EnrichStep <|-- RetrieveForcedPhotometryStep
+  EnrichStep <|-- RetrieveClassificationStep
+  EnrichStep <|-- RetrieveSpectrumStep
+  EnrichStep <|-- RetrieveDataProductStep
+  Step <|-- PruneStep
+  Step <|-- ConfirmStep
+  Step <|-- RecencyStep
+  Step <|-- MatchStep
+  Step <|-- DeriveStep
+  DeriveStep <|-- DeriveLightcurveStep
+  DeriveStep <|-- DeriveColorMagnitudeStep
+  DeriveStep <|-- DeriveColorColorStep
+  Step <|-- AnalyzeStep
+  AnalyzeStep <|-- MethodAnalysisStep
+  AnalyzeStep <|-- ClassifyStep
+  AnalyzeStep <|-- AggregateStep
+  AnalyzeStep <|-- CompareStep
+  AnalyzeStep <|-- UtilityScoreStep
+  Step <|-- ActionStep
+  ActionStep <|-- NotifyStep
+  ActionStep <|-- ExportStep
+  ActionStep <|-- FollowupRequestStep
+```
+
+Lowering produces one canonical IR, so equivalent programs compile to the same
+steps. Adjacent prunes fold into one conjunction. A prune directly after a
+retrieval folds into that retrieval's `where`, conjunct by conjunct: a conjunct
+moves only when the retrieval can evaluate it, and a native query of a broker
+outside the retrieval's sources stays behind as a prune, because a native query is
+run by its own broker. A `where` on an enrichment directly after the population
+moves to the population, where the planner can send it to a broker's search.
+Conditions are kept in a normal form with sorted operands. A prune never folds
+into a confirmation, match, derivation or analysis.
+
+A condition may test a product that no earlier step retrieved; lowering then adds
+the retrieval, marked with `evidence_for`, and its calls count against the
+evidence budget and appear in the receipt. A headline class condition reaches a
+broker's search only on a route the provider's classifier policy declares `exact`;
+a broker that cannot run the population's search is left out of it with a note in
+the result and still votes in `ConfirmStep`
+([classification policy](docs/classification_headline_policy.md)). Version 47 adds
+the derivation steps; their records are named `<product>@<method>:alertissimo`,
+and the composite light curve's rules are given in the
+[language reference](docs/language.md#5-products-and-computation).
+
 ### Distance from the cone centre
 
 An `inside` search derives `summary@alertissimo:<broker>.separation.total`

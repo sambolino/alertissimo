@@ -84,7 +84,7 @@ consumer choices; they are not a new installed Alertissimo API.</p>
 
 <span class="n">result</span> <span class="o">=</span> <span class="n">execute_dsl</span><span class="p">(</span>
     <span class="s2">"objects ZTF21abfmbix, ZTF20acpwljl from ztf via fink</span><span class="se">\n</span><span class="s2">"</span>
-    <span class="s2">"with lightcurve via fink</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"fetch lightcurve via fink</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
     <span class="n">continue_from</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">portfolios</span><span class="p">:</span>
@@ -188,7 +188,7 @@ this example retains them all. It does not sum them, replace them with loaded
 counts, or infer newest from payload order or largest count. A plotting table can
 have several quantities per measurement, so even its length is not an observation
 count. Candidate selection retains every measurement of each survivor.</p>
-<p><code>with enrichment</code> uses the current abstract family and expands to admitted concrete
+<p><code>fetch enrichment</code> uses the current abstract family and expands to admitted concrete
 Gets. It is not a guarantee that every conceivable supplement runs. In particular,
 the inherited-target ALeRCE lightcurve Get omits optional singular forced photometry
 under the existing cardinality policy; an explicitly targeted singleton IR Get can

@@ -314,7 +314,7 @@ introduces no automatic significance threshold.</p>
 ordinary <code>photometry.&lt;filter&gt;</code> branch. These are forced-only epochs. A detection
 can also carry its own-epoch forced values. Neither case merges measurements with
 <code>lightcurve.forced_photometry_points</code>, and neither creates two observations merely
-because two branches exist. <code>with measurement.forced_photometry</code> requests the
+because two branches exist. <code>fetch measurement.forced_photometry</code> requests the
 eligible calls; a predicate separately requires supplied values for selection.</p>
 <p>The <a href="https://github.com/lsst/alert_packet/tree/eb8d19e65416c3fb378f00d350f388fe8cb2df42/python/lsst/alert/packet/schema">audited Rubin schema snapshot</a>
 (v8.0 through v11.2) has <code>prvDiaSources</code> and <code>prvDiaForcedSources</code>, with no separate
@@ -349,7 +349,7 @@ continuation prefix is never strengthened retroactively. Request the component
 explicitly in a new retrieval if the prefix did not guarantee it; identical earlier
 required calls may be reused, while an earlier optional call is not a guarantee.</p>
 <p>The same rule applies to other ontology components, including
-<code>with measurement.forced_photometry</code> on ALeRCE/LSST. Every matching producer call in
+<code>fetch measurement.forced_photometry</code> on ALeRCE/LSST. Every matching producer call in
 that Get's own recipe becomes required. Another product's recipe cannot supply a
 missing route. Unknown paths and no-route brokers are rejected. Plain requests
 retain their recipe policy, including optional supplements and cardinality guards.</p>
