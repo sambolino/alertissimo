@@ -1062,6 +1062,7 @@ def _filter_candidate_view(
     normalized_steps: list[StepPortfolioResult],
     *, diagnostics: list[str] | None = None,
     collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(),
+    skymap_computations=None,
 ) -> StepPortfolioResult:
     """Apply one local PruneStep to an earlier normalized semantic view.
 
@@ -1088,7 +1089,7 @@ def _filter_candidate_view(
         from alertissimo.orchestration.matching.pairs import filter_pairs
         return filter_pairs(source, step_run.step_index, step.where, reference_time=step_run.time_reference,
                             diagnostics=diagnostics, graph=graph, collection_evidence=collection_evidence,
-                            record_execution_ids=record_execution_ids)
+                            record_execution_ids=record_execution_ids, skymap_computations=skymap_computations)
     if step.condition is None:
         executions = source.executions
         materialized = source.portfolios
@@ -1465,9 +1466,14 @@ def normalize_workflow_execution(
 
             own = (normalize_step_execution(step_result, validate_semantic_model=validate_semantic_model)
                    if retrieval_sources(step) else None)
+            computations = dict.fromkeys(step_run.skymap_computations)
             view = match_named_portfolios(result.run.workflow, step_run.step_index, normalized_steps,
                                           forced_payloads=forced_payloads, probed=own,
-                                          reference_time=step_run.time_reference)
+                                          reference_time=step_run.time_reference, skymap_computations=computations)
+            if computations:
+                updated_steps[step_run.step_index] = step_run.model_copy(update={
+                    "skymap_computations": tuple(computations),
+                })
             if step_run.pair_members is not None and tuple(pair.receipt() for pair in view.pairs) != step_run.pair_members:
                 raise WorkflowNormalizationAlignmentError("named match pairs do not match the recorded membership")
             normalized_steps.append(view)
@@ -1508,14 +1514,17 @@ def normalize_workflow_execution(
                 result.run, result.steps, source.portfolios, step_run.step_index, graph, registry,
                 normalized_by_execution_id,
             ))
+            computations = dict.fromkeys(step_run.skymap_computations)
             view = _filter_candidate_view(step, step_run, normalized_steps, diagnostics=diagnostics,
                                           collection_evidence=evidence, graph=graph,
+                                          skymap_computations=computations,
                                           summary_evidence=summary_completion_execution_ids(
                                               result.run.workflow, result.steps, step_run.step_index),
                                           record_execution_ids=(_record_execution_ids(normalized_by_execution_id)
                                               if contains_collection_predicate(step.condition) else None))
-            if diagnostics:
+            if diagnostics or computations:
                 updated_steps[step_run.step_index] = step_run.model_copy(update={
+                    "skymap_computations": tuple(computations),
                     "warnings": step_run.warnings + tuple(
                         message for message in diagnostics if message not in step_run.warnings),
                 })

@@ -113,3 +113,11 @@ with an event search.
 events from lvk via gcn within 30d
 where measurement.gravitational_wave.significant = true
 ```
+
+## How to cite
+
+Open **Cite this run** below the result to read its credits or download them as
+BibTeX or JSON. The list covers answered calls, including those that returned
+no objects, and the run's recorded sky-map computations. For LVK runs it also
+credits the collaboration and the detectors named in the notices Alertissimo
+read. A match or cone cover credits the producer of the map it used.

@@ -45,6 +45,7 @@ from alertissimo.ui_workflow_results import (
     render_composite_curve,
     render_events,
     render_named_pairs,
+    render_run_citations,
     render_step_notes,
 )
 from alertissimo.ui_portfolios import (
@@ -508,6 +509,41 @@ def render_dsl_block_input(*, key: str, filter_only: bool = False) -> tuple[str,
     return dsl_text, False
 
 
+def _render_dsl_result(execution, *, key: str, selection_state_key: str) -> bool:
+    """Render the current result and report whether to offer continuation."""
+    render_step_notes(execution.run)
+    if getattr(execution, "pairs", None) is not None:
+        if render_named_pairs(execution, key=key):
+            return False
+        if is_event_workflow(execution):
+            render_events(execution, key=key)
+        if not execution.pairs:
+            return False
+    elif is_event_workflow(execution):
+        render_events(execution, key=key)
+        if not execution.portfolios:
+            return False
+    else:
+        if not execution.portfolios:
+            st.info("The live query completed successfully but returned no objects.")
+            return False
+        portfolios = apply_result_view(execution.portfolios, execution.view)
+        displays = []
+        for portfolio in portfolios:
+            display = load_lightcurve_document(portfolio_to_dict(portfolio))
+            display["evidenceLabel"] = "live broker execution"
+            displays.append(display)
+        selected = st.session_state.get(selection_state_key)
+        if selected is not None:
+            selected = int(selected)
+            render_live_portfolio_page(displays, selected, selection_state_key=selection_state_key, key=key)
+            if 0 <= selected < len(portfolios):
+                render_composite_curve(portfolios[selected], key=f"{key}_live_composite")
+            return False
+        render_live_portfolio_cards(displays, selection_state_key=selection_state_key)
+    return True
+
+
 def render_dsl_entry(
     candidates: list[dict[str, Any]],
     *,
@@ -628,36 +664,10 @@ def render_dsl_entry(
             "Results are normalized through the provider mappings. Raw broker payloads "
             "are not displayed."
         )
-        render_step_notes(execution.run)
-        if getattr(execution, "pairs", None) is not None:
-            if render_named_pairs(execution, key=key):
-                return
-            if is_event_workflow(execution):
-                render_events(execution, key=key)
-            if not execution.pairs:
-                return
-        elif is_event_workflow(execution):
-            render_events(execution, key=key)
-            if not execution.portfolios:
-                return
-        else:
-            if not execution.portfolios:
-                st.info("The live query completed successfully but returned no objects.")
-                return
-            portfolios = apply_result_view(execution.portfolios, execution.view)
-            displays = []
-            for portfolio in portfolios:
-                display = load_lightcurve_document(portfolio_to_dict(portfolio))
-                display["evidenceLabel"] = "live broker execution"
-                displays.append(display)
-            selected = st.session_state.get(live_selection_state_key)
-            if selected is not None:
-                selected = int(selected)
-                render_live_portfolio_page(displays, selected, selection_state_key=live_selection_state_key, key=key)
-                if 0 <= selected < len(portfolios):
-                    render_composite_curve(portfolios[selected], key=f"{key}_live_composite")
-                return
-            render_live_portfolio_cards(displays, selection_state_key=live_selection_state_key)
+        can_continue = _render_dsl_result(execution, key=key, selection_state_key=live_selection_state_key)
+        render_run_citations(execution, key=key)
+        if not can_continue:
+            return
         st.divider()
         render_dsl_entry(
             candidates,

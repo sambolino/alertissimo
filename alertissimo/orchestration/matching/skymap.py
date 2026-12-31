@@ -135,7 +135,9 @@ def selected_map(portfolio, region):
     return candidates[0]
 
 
-def sky_probe_inputs(probe, portfolios, endpoint_plans, registry, policy, budget, warnings):
+def sky_probe_inputs(probe, portfolios, endpoint_plans, registry, policy, budget, warnings, *,
+                     skymap_computations=None):
+    from alertissimo.data_layer.execution.models import SkyMapComputation
     from alertissimo.orchestration.normalization.models import summary_object_identity
 
     inputs = {index: [] for index in range(len(endpoint_plans))}
@@ -174,6 +176,9 @@ def sky_probe_inputs(probe, portfolios, endpoint_plans, registry, policy, budget
                     remaining = budget["limit"] - budget["calls"] if budget else policy.skymap_max_cones
                     count, centres = cone_cover(product.get("payload"), probe.region.level, radius,
                                                 min(policy.skymap_max_cones, remaining))
+                    if skymap_computations is not None:
+                        computation = SkyMapComputation("cone_cover", product.get("archive_id"), product.get("checksum"))
+                        skymap_computations[computation] = None
                     cover = f"{count} cones" if count is not None else "radius below the order-7 cell bound"
                     warnings.append(f"{broker}/{origin} sky-map cone cover for {identity[1]}: {cover}")
                     if centres:

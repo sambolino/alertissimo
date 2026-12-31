@@ -291,12 +291,13 @@ def _filter_view(
     source: StepPortfolioResult,
     *, diagnostics: list[str] | None = None,
     collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(), reference_time=None,
+    skymap_computations=None,
 ) -> StepPortfolioResult:
     if source.pairs is not None:
         from alertissimo.orchestration.matching.pairs import filter_pairs
         return filter_pairs(source, step_index, step.where, reference_time=reference_time,
                             diagnostics=diagnostics, graph=graph, collection_evidence=collection_evidence,
-                            record_execution_ids=record_execution_ids)
+                            record_execution_ids=record_execution_ids, skymap_computations=skymap_computations)
     if step.condition is None:
         executions = source.executions
         materialized = source.portfolios
@@ -518,6 +519,7 @@ def execute_staged_workflow_run(
                                   if group.identity[0] in step._candidate_origins)
             calls, call_indexes, executions, execution_indexes, vacuous = [], [], [], [], []
             warnings = list(original_step_run.warnings)
+            skymap_computations = dict.fromkeys(original_step_run.skymap_computations)
             by_plan = {}
             try:
                 discovered = {}
@@ -526,7 +528,8 @@ def execute_staged_workflow_run(
                         run.workflow.match_population_indices(step_index), run.workflow.match_input_indices(step_index),
                     ) if run.workflow.steps[population_index].name == probe.region.of.set)
                     discovered = sky_probe_inputs(probe, candidate_views_by_step[event_owner].portfolios,
-                                                   original_step_run.endpoint_plans, registry, policy, evidence_budget, warnings)
+                                                   original_step_run.endpoint_plans, registry, policy, evidence_budget, warnings,
+                                                   skymap_computations=skymap_computations)
                 for plan_index, plan in enumerate(original_step_run.endpoint_plans):
                     failed_ids = []
                     if plan.acquisition == "sky_history":
@@ -630,9 +633,11 @@ def execute_staged_workflow_run(
                     from alertissimo.orchestration.matching.pairs import match_named_portfolios, skipped_limit_notes
                     view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
                                                   forced_payloads=forced_payloads, probed=own,
-                                                  reference_time=step_reference, skipped_limits=skipped_limits)
+                                                  reference_time=step_reference, skipped_limits=skipped_limits,
+                                                  skymap_computations=skymap_computations)
                     receipt = receipt.model_copy(update={
                         "pair_members": tuple(pair.receipt() for pair in view.pairs),
+                        "skymap_computations": tuple(skymap_computations),
                         "warnings": tuple(dict.fromkeys(receipt.warnings + skipped_limit_notes(skipped_limits))),
                     })
                 else:
@@ -656,9 +661,10 @@ def execute_staged_workflow_run(
         if isinstance(step, MatchStep) and step.pairwise:
             from alertissimo.orchestration.matching.pairs import match_named_portfolios, skipped_limit_notes
             skipped_limits = {}
+            skymap_computations = dict.fromkeys(original_step_run.skymap_computations)
             view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
                                           forced_payloads=forced_payloads, reference_time=step_reference,
-                                          skipped_limits=skipped_limits)
+                                          skipped_limits=skipped_limits, skymap_computations=skymap_computations)
             candidate_views_by_step[step_index] = view
             candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
@@ -666,6 +672,7 @@ def execute_staged_workflow_run(
             updated_run = _updated_run(updated_run, original_step_run.model_copy(update={
                 "state": StepRunState.SUCCEEDED, "time_reference": step_reference,
                 "pair_members": tuple(pair.receipt() for pair in view.pairs),
+                "skymap_computations": tuple(skymap_computations),
                 "warnings": tuple(dict.fromkeys(original_step_run.warnings + skipped_limit_notes(skipped_limits))),
             }))
             continue
@@ -715,6 +722,7 @@ def execute_staged_workflow_run(
 
         if isinstance(step, PruneStep) and step.native_query is None:
             diagnostics: list[str] = []
+            skymap_computations = dict.fromkeys(original_step_run.skymap_computations)
             binding = StepBindingResult(step_index=step_index, bound_calls=())
             bindings.append(binding)
             result = StepExecutionResult(step_index=step_index, executions=())
@@ -742,7 +750,7 @@ def execute_staged_workflow_run(
                         normalized_execution_cache,
                     ))
                     view = _filter_view(step, step_index, source_view, diagnostics=diagnostics, reference_time=step_reference,
-                                        collection_evidence=evidence, graph=graph,
+                                        collection_evidence=evidence, graph=graph, skymap_computations=skymap_computations,
                                         summary_evidence=summary_completion_execution_ids(run.workflow, step_results, step_index),
                                         record_execution_ids=(_record_execution_ids(normalized_execution_cache)
                                             if contains_collection_predicate(step.condition) else None))
@@ -773,6 +781,7 @@ def execute_staged_workflow_run(
                     "state": StepRunState.SUCCEEDED, "time_reference": step_reference,
                     "execution_ids": (),
                     "error": None,
+                    "skymap_computations": tuple(skymap_computations),
                     "warnings": original_step_run.warnings + tuple(
                         message for message in diagnostics if message not in original_step_run.warnings),
                 }

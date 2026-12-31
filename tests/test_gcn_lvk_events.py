@@ -223,7 +223,21 @@ def test_match_pins_replay_the_selected_map(gracedb_replay, pin, optical, elemen
     assert tuple(pair.receipt() for pair in replay.steps[-1].pairs) == tuple(pair.receipt() for pair in result.pairs)
 
 
-def test_event_relative_time_bounds_the_optical_fallback(gracedb_replay):
+@pytest.mark.parametrize("radius_cap", [None, 1000])
+def test_event_relative_time_bounds_the_optical_fallback(gracedb_replay, monkeypatch, radius_cap):
+    if radius_cap is not None:
+        from dataclasses import replace
+        from alertissimo.data_layer.execution import EndpointRegistry
+
+        resolve = EndpointRegistry.resolve
+
+        def with_cap(self, broker, origin, endpoint):
+            spec = resolve(self, broker, origin, endpoint)
+            if (broker, origin, endpoint) == ("alerce", "ztf", "query_objects"):
+                return replace(spec, params={**spec.params, "radius": {**spec.params["radius"], "max": radius_cap}})
+            return spec
+
+        monkeypatch.setattr(EndpointRegistry, "resolve", with_cap)
     executor = StubOptical()
     result = execute_dsl(
         "objects from ztf via alerce as optical\n"
@@ -235,6 +249,10 @@ def test_event_relative_time_bounds_the_optical_fallback(gracedb_replay):
     assert pair.receipt()[1] == ("optical", "ztf", "ZTF25aaffyzc")
     search, = [params for endpoint, params in executor.calls if endpoint == "query_objects"]
     assert search["lastmjd"][0] == pytest.approx(60712.892713414)
+    computations = result.run.steps[-1].skymap_computations
+    expected = {"credible_level"} if radius_cap is None else {"credible_level", "cone_cover"}
+    assert {item.operation for item in computations} == expected
+    assert {item.map_name for item in computations} == {"Bilby.offline1.multiorder.fits,0"}
 
 
 def test_search_follows_next_link_and_excludes_retracted_event(gracedb_replay, monkeypatch):
@@ -373,10 +391,14 @@ def test_event_json_exports_metadata_without_inline_map(gracedb_replay):
 
     result = execute_dsl(f"event {EVENT} from lvk via gcn", continue_from=None)
     document = render_export("json", (result,), result.portfolios)
-    sky_map, = [record for record in json.loads(document)["portfolios"][0]["records"]
+    exported = json.loads(document)
+    sky_map, = [record for record in exported["portfolios"][0]["records"]
                 if record["semantic_type"] == "data_product@lvk:gcn"]
     assert sky_map["fields"]["archive_id"] == "Bilby.offline1.multiorder.fits,0"
     assert "payload" not in sky_map["fields"]
+    assert "lvk_alerts" in exported["citations"]["references"]
+    assert exported["citations"]["groups"]["skymap_producers"] == {}
+    assert "astropy2022" in exported["citations"]["references"]
 
 
 def test_batch_monitor_binds_gracedb_search_window(gracedb_replay, monkeypatch, tmp_path):

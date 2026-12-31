@@ -1,4 +1,4 @@
-# Credit for answered endpoint calls. Unverified references are printed as such.
+# Credit for answered endpoint calls and recorded local computations. Unverified references are printed as such.
 # Alertissimo itself is credited first in every run: the paper is the preferred citation;
 # the archived software release (Zenodo) is added after it once its DOI exists.
 software:
@@ -8,7 +8,7 @@ software:
 surveys:
   lvk:
     references:
-    - ligo_gracedb
+    - lvk_alerts
   lsst:
     references:
     - rubin2026alerts
@@ -34,6 +34,11 @@ brokers:
     references:
     - williams2024lasair
 services:
+  astropy_healpix:
+    references:
+    - astropy2013
+    - astropy2018
+    - astropy2022
   catshtm_matlab:
     references:
     - ofek2014maat
@@ -49,6 +54,9 @@ services:
   gracedb:
     references:
     - ligo_gracedb
+  healpix:
+    references:
+    - gorski2005healpix
   miriade:
     references:
     - imcce_miriade
@@ -72,10 +80,30 @@ services:
   tns:
     references:
     - transient_name_server
+detectors:
+  H1:
+    references:
+    - aasi2015advancedligo
+  L1:
+    references:
+    - aasi2015advancedligo
+  V1:
+    references:
+    - acernese2015advancedvirgo
+  K1:
+    references:
+    - akutsu2021kagra
+skymap_producers:
+  bayestar:
+    references:
+    - singer2016bayestar
+  bilby:
+    references:
+    - ashton2019bilby
 producers:
   lvk:
     references:
-    - ligo_gracedb
+    - lvk_alerts
   2mass_ps1:
     references:
     - skrutskie2006twomass
@@ -1629,3 +1657,143 @@ references:
       journal: Astronomy & Astrophysics
       volume: '604'
       pages: A134
+  lvk_alerts:
+    text: LIGO-Virgo-KAGRA Collaboration. Public gravitational-wave alerts (LIGO-M2100070).
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://dcc.ligo.org/LIGO-M2100070/public
+    bibtex:
+      entry_type: misc
+      title: Public gravitational-wave alerts
+      author: LIGO-Virgo-KAGRA Collaboration
+      corporate_author: true
+      note: Collaboration credit per LIGO-M2100070
+  aasi2015advancedligo:
+    text: Aasi et al. (2015). Advanced LIGO. Class. Quantum Grav. 32, 074001.
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://dcc.ligo.org/LIGO-M2200155/public
+    identifiers: {doi: 10.1088/0264-9381/32/7/074001, arxiv: '1411.4547'}
+    bibtex:
+      entry_type: article
+      title: Advanced LIGO
+      author: Aasi, J. and others
+      journal: Classical and Quantum Gravity
+      year: 2015
+      volume: 32
+      pages: '074001'
+  acernese2015advancedvirgo:
+    text: Acernese et al. (2015). Advanced Virgo. Class. Quantum Grav. 32, 024001.
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://dcc.ligo.org/LIGO-M2200155/public
+    identifiers: {doi: 10.1088/0264-9381/32/2/024001, arxiv: '1408.3978'}
+    bibtex:
+      entry_type: article
+      title: 'Advanced Virgo: a second-generation interferometric gravitational wave detector'
+      author: Acernese, F. and others
+      journal: Classical and Quantum Gravity
+      year: 2015
+      volume: 32
+      pages: '024001'
+  akutsu2021kagra:
+    text: Akutsu et al. (2021). Overview of KAGRA. PTEP 2021, 05A101.
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://dcc.ligo.org/LIGO-M2200155/public
+    identifiers: {doi: 10.1093/ptep/ptaa125, arxiv: '2005.05574'}
+    bibtex:
+      entry_type: article
+      title: 'Overview of KAGRA: Detector design and construction history'
+      author: Akutsu, T. and others
+      journal: Progress of Theoretical and Experimental Physics
+      year: 2021
+      volume: 2021
+      pages: 05A101
+  singer2016bayestar:
+    text: Singer and Price (2016). BAYESTAR. Phys. Rev. D 93, 024013.
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://journals.aps.org/prd/abstract/10.1103/PhysRevD.93.024013
+    identifiers: {doi: 10.1103/PhysRevD.93.024013, arxiv: '1508.03634'}
+    bibtex:
+      entry_type: article
+      title: Rapid Bayesian position reconstruction for gravitational-wave transients
+      author: Singer, Leo P. and Price, Larry R.
+      journal: Physical Review D
+      year: 2016
+      volume: 93
+      pages: '024013'
+  ashton2019bilby:
+    text: Ashton et al. (2019). Bilby. ApJS 241, 27.
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://doi.org/10.3847/1538-4365/ab06fc
+    identifiers: {doi: 10.3847/1538-4365/ab06fc, arxiv: '1811.02042'}
+    bibtex:
+      entry_type: article
+      title: 'Bilby: A User-friendly Bayesian Inference Library for Gravitational-wave Astronomy'
+      author: Ashton, Gregory and others
+      journal: The Astrophysical Journal Supplement Series
+      year: 2019
+      volume: 241
+      pages: '27'
+  gorski2005healpix:
+    text: Górski et al. (2005). HEALPix. ApJ 622, 759.
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://healpix.sourceforge.io/
+    identifiers: {doi: 10.1086/427976, arxiv: astro-ph/0409513}
+    bibtex:
+      entry_type: article
+      title: 'HEALPix: A Framework for High-Resolution Discretization and Fast Analysis of Data Distributed on the Sphere'
+      author: Górski, K. M. and Hivon, E. and Banday, A. J. and Wandelt, B. D. and Hansen, F. K. and Reinecke, M. and Bartelmann, M.
+      journal: The Astrophysical Journal
+      year: 2005
+      volume: 622
+      pages: '759'
+  astropy2013:
+    text: Astropy Collaboration (2013). Astropy. A&A 558, A33.
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://www.astropy.org/acknowledging.html
+    identifiers: {doi: 10.1051/0004-6361/201322068, arxiv: '1307.6212'}
+    bibtex:
+      entry_type: article
+      title: 'Astropy: A community Python package for astronomy'
+      author: Astropy Collaboration
+      corporate_author: true
+      journal: Astronomy & Astrophysics
+      year: 2013
+      volume: 558
+      pages: A33
+  astropy2018:
+    text: Astropy Collaboration (2018). The Astropy Project. AJ 156, 123.
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://www.astropy.org/acknowledging.html
+    identifiers: {doi: 10.3847/1538-3881/aabc4f, arxiv: '1801.02634'}
+    bibtex:
+      entry_type: article
+      title: 'The Astropy Project: Building an Open-science Project and Status of the v2.0 Core Package'
+      author: Astropy Collaboration
+      corporate_author: true
+      journal: The Astronomical Journal
+      year: 2018
+      volume: 156
+      pages: '123'
+  astropy2022:
+    text: Astropy Collaboration (2022). The Astropy Project. ApJ 935, 167.
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://www.astropy.org/acknowledging.html
+    identifiers: {doi: 10.3847/1538-4357/ac7c74, arxiv: '2206.14220'}
+    bibtex:
+      entry_type: article
+      title: 'The Astropy Project: Sustaining and Growing a Community-oriented Open-source Project and the Latest Major Release (v5.0) of the Core Package'
+      author: Astropy Collaboration
+      corporate_author: true
+      journal: The Astrophysical Journal
+      year: 2022
+      volume: 935
+      pages: '167'

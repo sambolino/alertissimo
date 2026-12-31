@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any, Literal, Mapping
 
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 
@@ -66,6 +66,15 @@ class EndpointSpec:
             )
         for name in ("params", "fixed_params", "headers"):
             object.__setattr__(self, name, MappingProxyType(dict(getattr(self, name))))
+
+
+@dataclass(frozen=True)
+class SkyMapComputation:
+    """One kind of completed local calculation on a versioned map."""
+
+    operation: Literal["credible_area", "credible_level", "cone_cover"]
+    map_name: str | None
+    map_checksum: str | None
 
 
 @dataclass(frozen=True)

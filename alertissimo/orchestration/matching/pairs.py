@@ -8,6 +8,7 @@ from hashlib import sha256
 from itertools import product
 from math import isfinite
 
+from alertissimo.data_layer.execution.models import SkyMapComputation
 from alertissimo.data_layer.representations import InternalPortfolioId, Portfolio
 from alertissimo.data_layer.transforms.temporal import mjd_to_utc
 from alertissimo.orchestration.ir.operations import Cone, SkyMap
@@ -169,7 +170,7 @@ def pair_binding_scopes(pair):
     return {**{member.name: member.portfolio for member in pair.members}, **dict(pair.bindings)}
 
 
-def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
+def pair_truth(pair, predicate, *, reference_time=None, skymap_computations=None, **kwargs):
     scopes = pair_binding_scopes(pair)
     origins = {member.name: summary_object_identity(member.portfolio)[0] for member in pair.members}
 
@@ -191,6 +192,9 @@ def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
             if product is None or not isinstance(encoded := product.get("payload"), str):
                 return None
             level = credible_level(encoded, *position)
+            if skymap_computations is not None:
+                computation = SkyMapComputation("credible_level", product.get("archive_id"), product.get("checksum"))
+                skymap_computations[computation] = None
             return None if level is None else level <= region.level
         if isinstance(node, SpatialRelation) and isinstance(node.region, Cone):
             left, right = binding_position(scopes[node.subject.set]), binding_position(scopes[node.region.center.set])
@@ -229,6 +233,7 @@ def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
 
 def match_named_portfolios(
     workflow, index, views, *, forced_payloads, probed=None, reference_time=None, skipped_limits=None,
+    skymap_computations=None,
 ):
     step = workflow.steps[index]
     owners = workflow.match_population_indices(index)
@@ -257,7 +262,9 @@ def match_named_portfolios(
         def witness(level, selected):
             if level == len(domains):
                 candidate = replace(pair, bindings=tuple(selected))
-                return candidate if pair_truth(candidate, step.where, reference_time=reference_time) is True else None
+                truth = pair_truth(candidate, step.where, reference_time=reference_time,
+                                   skymap_computations=skymap_computations)
+                return candidate if truth is True else None
             binding = step.bindings[level]
             accepted = None
             for item in domains[level]:

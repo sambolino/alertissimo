@@ -1054,14 +1054,17 @@ def _topic_lookup_workflow(workflow, receipt, reported):
 
 def cite_run(run: DSLExecutionResult | WorkflowExecutionResult | MonitorBatch, *,
             format: Literal["text", "bibtex", "json"] = "text") -> str:
-    """Render credits for the answered calls in a completed run, without network access."""
-    from alertissimo.data_layer.runtime.serialization import format_run_citations
+    """Render credits for answered calls and recorded local work, without network access."""
+    from alertissimo.data_layer.runtime.serialization import delivery_skymap_computations, format_run_citations
 
     if isinstance(run, MonitorBatch):
-        return format_run_citations(delivery_receipts(run.results, run.topic_receipt), format=format)
+        return format_run_citations(delivery_receipts(run.results, run.topic_receipt), format=format,
+                                    skymap_computations=delivery_skymap_computations(run.results))
     execution = run.staged.execution if isinstance(run, DSLExecutionResult) else run
     return format_run_citations((receipt.execution_provenance for step in execution.steps
-                                 for receipt in step.executions), format=format)
+                                 for receipt in step.executions), format=format,
+                                skymap_computations=(item for step in execution.run.steps
+                                                     for item in step.skymap_computations))
 
 
 __all__ = [
