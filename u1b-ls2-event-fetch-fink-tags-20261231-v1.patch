@@ -1,0 +1,1269 @@
+diff --git a/.github/workflows/dsl.yml b/.github/workflows/dsl.yml
+index 15202d1..d719d8d 100644
+--- a/.github/workflows/dsl.yml
++++ b/.github/workflows/dsl.yml
+@@ -27,6 +27,7 @@ on:
+       - 'tests/test_dsl_*.py'
+       - 'tests/test_api_continuation.py'
+       - 'tests/test_run_citations.py'
++      - 'tests/test_lsst_class_discovery.py'
+       - 'tests/test_discovery_integration_acceptance.py'
+       - 'tests/test_discovery_time_bindings.py'
+       - 'tests/test_fink_semantic_search.py'
+@@ -86,6 +87,7 @@ jobs:
+           PYTHONPATH=. pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
+             tests/test_dsl_*.py \
+             tests/test_gcn_lvk_events.py \
++            tests/test_lsst_class_discovery.py \
+             tests/test_run_citations.py \
+             tests/test_api_continuation.py \
+             tests/test_discovery_integration_acceptance.py \
+diff --git a/alertissimo/data_layer/execution/models.py b/alertissimo/data_layer/execution/models.py
+index b56c197..273543b 100644
+--- a/alertissimo/data_layer/execution/models.py
++++ b/alertissimo/data_layer/execution/models.py
+@@ -11,7 +11,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
+ 
+ # Known fixed endpoint caveats. These prefixes carry no result/admission logic;
+ # only this allowlist is eligible to survive the continuation warning gate.
+-OUTPUT_WARNING_PREFIXES = ("provider_truncation_possible:",)
++OUTPUT_WARNING_PREFIXES = ("provider_truncation_possible:", "provider_selection_scope:")
+ 
+ 
+ def validate_output_warnings(value, *, source="output.warnings") -> tuple[str, ...]:
+diff --git a/alertissimo/data_layer/providers/fink/lsst/capabilities.yaml b/alertissimo/data_layer/providers/fink/lsst/capabilities.yaml
+index 6985a8e..fde985d 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/capabilities.yaml
+@@ -1,6 +1,84 @@
+ broker: fink
+ origin: lsst
++predicate_bindings:
++  tag_most_likely_sn:
++    - path: classification@most_likely_sn:fink.assessment.tag.flag
++      operator: "="
++      parameter: null
++      values: [true]
++      exact: false
++  tag_early_snia_candidate:
++    - path: classification@early_snia_candidate:fink.assessment.tag.flag
++      operator: "="
++      parameter: null
++      values: [true]
++      exact: false
++  tag_extragalactic_new_candidate:
++    - path: classification@extragalactic_new_candidate:fink.assessment.tag.flag
++      operator: "="
++      parameter: null
++      values: [true]
++      exact: false
++  tag_sn_near_galaxy_candidate:
++    - path: classification@sn_near_galaxy_candidate:fink.assessment.tag.flag
++      operator: "="
++      parameter: null
++      values: [true]
++      exact: false
+ recipes:
++  semantic_search:
++    - calls:
++        - endpoint: tag_most_likely_sn
++          params:
++            columns: {value: &tag_columns "r:diaObjectId,r:diaSourceId,r:midpointMjdTai,r:band,r:psfFlux"}
++    - calls:
++        - endpoint: tag_most_likely_sn
++          params:
++            columns: {value: *tag_columns}
++            startdate: {from: step.time_context}
++            stopdate: {from: step.time_context}
++      time_selection:
++        {mode: detection, method: material, call: 0, payload: tag_most_likely_sn, complete: false,
++         time_scale: tai, detection_identity: measurement.identity.source_id}
++    - calls:
++        - endpoint: tag_early_snia_candidate
++          params:
++            columns: {value: *tag_columns}
++    - calls:
++        - endpoint: tag_early_snia_candidate
++          params:
++            columns: {value: *tag_columns}
++            startdate: {from: step.time_context}
++            stopdate: {from: step.time_context}
++      time_selection:
++        {mode: detection, method: material, call: 0, payload: tag_early_snia_candidate, complete: false,
++         time_scale: tai, detection_identity: measurement.identity.source_id}
++    - calls:
++        - endpoint: tag_extragalactic_new_candidate
++          params:
++            columns: {value: *tag_columns}
++    - calls:
++        - endpoint: tag_extragalactic_new_candidate
++          params:
++            columns: {value: *tag_columns}
++            startdate: {from: step.time_context}
++            stopdate: {from: step.time_context}
++      time_selection:
++        {mode: detection, method: material, call: 0, payload: tag_extragalactic_new_candidate, complete: false,
++         time_scale: tai, detection_identity: measurement.identity.source_id}
++    - calls:
++        - endpoint: tag_sn_near_galaxy_candidate
++          params:
++            columns: {value: *tag_columns}
++    - calls:
++        - endpoint: tag_sn_near_galaxy_candidate
++          params:
++            columns: {value: *tag_columns}
++            startdate: {from: step.time_context}
++            stopdate: {from: step.time_context}
++      time_selection:
++        {mode: detection, method: material, call: 0, payload: tag_sn_near_galaxy_candidate, complete: false,
++         time_scale: tai, detection_identity: measurement.identity.source_id}
+   confirm:
+     - calls:
+         - endpoint: objects
+diff --git a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+index 26f8fe2..4f60d03 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+@@ -14,8 +14,40 @@
+   "headline": [
+     "fink"
+   ],
+-  "discovery": {"status": "none", "reason": "no search by Fink's classification; Fink's tags are its own selections, not searches by class"},
++  "discovery": {"status": "none", "reason": "no search by Fink's classification; Fink's own selections can be requested by name, e.g. classification@most_likely_sn:fink"},
+   "classifiers": [
++    {
++      "producer": "most_likely_sn",
++      "kind": "filter_tag",
++      "description": "CATS SN (class 11) score at least 0.9, SuperNNova score at least 0.7, and alert quality, signal and sampling cuts. Reviewed against fink-filters 7.54. The flag is membership of a returned tagged alert.",
++      "sources": ["tag_most_likely_sn#r:diaObjectId", "tests/fixtures/lsst_class_discovery/fink_lsst_tags.json"],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "early_snia_candidate",
++      "kind": "filter_tag",
++      "description": "Early SN Ia score greater than 0.5 and log10 of the maximum-to-minimum flux ratio greater than 0.5. Reviewed against fink-filters 7.54. The flag is membership of a returned tagged alert.",
++      "sources": ["tag_early_snia_candidate#r:diaObjectId", "tests/fixtures/lsst_class_discovery/fink_lsst_tags.json"],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "extragalactic_new_candidate",
++      "kind": "filter_tag",
++      "description": "Potentially extragalactic sources less than five days old and brighter than 24 mag, with same-band sampling and rising or fading rate cuts. Reviewed against fink-filters 7.54. The flag is membership of a returned tagged alert.",
++      "sources": ["tag_extragalactic_new_candidate#r:diaObjectId", "tests/fixtures/lsst_class_discovery/fink_lsst_tags.json"],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "sn_near_galaxy_candidate",
++      "kind": "filter_tag",
++      "description": "Extragalactic galaxy association, more than five DiaSources and estimated peak absolute magnitude between \u221223 and \u221213. Reviewed against fink-filters 7.54. The flag is membership of a returned tagged alert.",
++      "sources": ["tag_sn_near_galaxy_candidate#r:diaObjectId", "tests/fixtures/lsst_class_discovery/fink_lsst_tags.json"],
++      "vocabulary": [],
++      "sentinels": []
++    },
+     {
+       "producer": "tns",
+       "kind": "reported",
+diff --git a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+index 0a05f11..bcea49d 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+@@ -564,11 +564,11 @@ endpoints:
+     citations: [none]
+     path: /api/v1/tags
+     method: GET
+-    description: Retrieve LSST alert data from the Fink database by Fink tag. Unused by Alertissimo capabilities.
++    description: Retrieve LSST alert data from the Fink database by Fink tag.
+     transport:
+       kind: rest
+     params:
+-      tag:
++      tag: &fink_tag_name
+         required: true
+         type: string
+         description: Fink tag based on user-defined filters. The endpoint documentation points to /api/v1/tags for available tags.
+@@ -586,12 +586,12 @@ endpoints:
+         required: false
+         type: string
+         description: Stopping date in UTC, JD, or MJD. Default is now.
+-      columns:
++      columns: &fink_tag_projection_param
+         required: false
+         type: string
+         role: projection
+         description: Comma-separated data columns to transfer, e.g. 'r:psfFlux,r:midpointMjdTai,r:diaObjectId'. If not specified, transfer all columns.
+-      output-format:
++      output-format: &fink_tag_format
+         required: false
+         type: string
+         enum:
+@@ -604,15 +604,117 @@ endpoints:
+     output:
+       type: array
+       item: alert_row
+-    operation_types:
++    operation_types: &fink_tag_operation_types
+     - tag_search
+     - alert_search
+-    server_filters:
++    server_filters: &fink_tag_server_filters
+     - tag
+     - n
+     - startdate
+     - stopdate
+     post_filter: true
+-    projection:
++    projection: &fink_tag_projection
+       supports_columns: true
+       param: columns
++  tag_most_likely_sn:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
++    citations: [none]
++    path: /api/v1/tags
++    method: GET
++    operation_types: *fink_tag_operation_types
++    server_filters: *fink_tag_server_filters
++    post_filter: true
++    projection: *fink_tag_projection
++    description: "Fink Rubin tagged alerts for most_likely_sn."
++    transport:
++      kind: rest
++      fixed_params: {tag: most_likely_sn}
++    params: &fink_named_tag_params
++      tag: *fink_tag_name
++      n:
++        type: integer
++        default: 100
++        role: result_limit
++        description: Maximum number of returned tagged alerts.
++      columns: *fink_tag_projection_param
++      output-format: *fink_tag_format
++      startdate:
++        type: number
++        bind: time_context
++        description: Lower time bound, in TAI MJD.
++        binding:
++          adapter: alertissimo.data_layer.transforms.temporal:time_bound
++          adapter_options: {bound: start, encoding: mjd, time_scale: tai}
++      stopdate:
++        type: number
++        bind: time_context
++        description: Upper time bound, in TAI MJD.
++        binding:
++          adapter: alertissimo.data_layer.transforms.temporal:time_bound
++          adapter_options: {bound: end, encoding: mjd, time_scale: tai}
++    output:
++      type: array
++      item: alert_row
++      warnings:
++        - "provider_selection_scope: selected by Fink's most_likely_sn tag (CATS SN ≥ 0.9, SuperNNova ≥ 0.7, quality cuts); objects Fink calls SN outside these cuts are not found; served from late October 2026. This route returns a bounded list of recent tagged alerts."
++  tag_early_snia_candidate:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
++    citations: [none]
++    path: /api/v1/tags
++    method: GET
++    operation_types: *fink_tag_operation_types
++    server_filters: *fink_tag_server_filters
++    post_filter: true
++    projection: *fink_tag_projection
++    description: "Fink Rubin tagged alerts for early_snia_candidate."
++    transport:
++      kind: rest
++      fixed_params: {tag: early_snia_candidate}
++    params: *fink_named_tag_params
++    output:
++      type: array
++      item: alert_row
++      warnings:
++        - "provider_selection_scope: selected by Fink's early_snia_candidate tag (early SN Ia score > 0.5 and log10 flux ratio > 0.5). This route returns a bounded list of recent tagged alerts."
++  tag_extragalactic_new_candidate:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
++    citations: [none]
++    path: /api/v1/tags
++    method: GET
++    operation_types: *fink_tag_operation_types
++    server_filters: *fink_tag_server_filters
++    post_filter: true
++    projection: *fink_tag_projection
++    description: "Fink Rubin tagged alerts for extragalactic_new_candidate."
++    transport:
++      kind: rest
++      fixed_params: {tag: extragalactic_new_candidate}
++    params: *fink_named_tag_params
++    output:
++      type: array
++      item: alert_row
++      warnings:
++        - "provider_selection_scope: selected by Fink's extragalactic_new_candidate tag (potentially extragalactic, younger than five days, brighter than 24 mag, with sampling and rate cuts). This route returns a bounded list of recent tagged alerts."
++  tag_sn_near_galaxy_candidate:
++    data_availability: "Database updated in real time"
++    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
++    citations: [none]
++    path: /api/v1/tags
++    method: GET
++    operation_types: *fink_tag_operation_types
++    server_filters: *fink_tag_server_filters
++    post_filter: true
++    projection: *fink_tag_projection
++    description: "Fink Rubin tagged alerts for sn_near_galaxy_candidate."
++    transport:
++      kind: rest
++      fixed_params: {tag: sn_near_galaxy_candidate}
++    params: *fink_named_tag_params
++    output:
++      type: array
++      item: alert_row
++      warnings:
++        - "provider_selection_scope: selected by Fink's sn_near_galaxy_candidate tag (galaxy association, more than five detections and estimated peak absolute magnitude between −23 and −13). This route returns a bounded list of recent tagged alerts."
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index bc2fb80..53eb9c5 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -59,11 +59,39 @@ payloads:
+   tags:
+     endpoint: tags
+     path: "[]"
++  tag_most_likely_sn:
++    endpoint: tag_most_likely_sn
++    path: "[]"
++    object_partition: {mode: field, field: "r:diaObjectId"}
++  tag_early_snia_candidate:
++    endpoint: tag_early_snia_candidate
++    path: "[]"
++    object_partition: {mode: field, field: "r:diaObjectId"}
++  tag_extragalactic_new_candidate:
++    endpoint: tag_extragalactic_new_candidate
++    path: "[]"
++    object_partition: {mode: field, field: "r:diaObjectId"}
++  tag_sn_near_galaxy_candidate:
++    endpoint: tag_sn_near_galaxy_candidate
++    path: "[]"
++    object_partition: {mode: field, field: "r:diaObjectId"}
+ mappings:
++  classification@most_likely_sn:fink.assessment.tag.flag:
++  - tag_most_likely_sn#r:diaObjectId
++  classification@early_snia_candidate:fink.assessment.tag.flag:
++  - tag_early_snia_candidate#r:diaObjectId
++  classification@extragalactic_new_candidate:fink.assessment.tag.flag:
++  - tag_extragalactic_new_candidate#r:diaObjectId
++  classification@sn_near_galaxy_candidate:fink.assessment.tag.flag:
++  - tag_sn_near_galaxy_candidate#r:diaObjectId
+   crossmatch@milliquas:fink.classification.assessment.catalogue.class:
+   - sources#f:xm_milliquas_type
+   - conesearch#f:xm_milliquas_type
+   summary@lsst:fink.identity.object_id:
++  - tag_most_likely_sn#r:diaObjectId
++  - tag_early_snia_candidate#r:diaObjectId
++  - tag_extragalactic_new_candidate#r:diaObjectId
++  - tag_sn_near_galaxy_candidate#r:diaObjectId
+   - skymap#r:diaObjectId
+   - objects#r:diaObjectId
+   - conesearch#r:diaObjectId
+@@ -292,12 +320,20 @@ mappings:
+   - objects#r:y_scienceFluxMeanErr
+   - conesearch#r:y_scienceFluxMeanErr
+   measurement@lsst:fink.identity.source_id:
++  - tag_most_likely_sn#r:diaSourceId
++  - tag_early_snia_candidate#r:diaSourceId
++  - tag_extragalactic_new_candidate#r:diaSourceId
++  - tag_sn_near_galaxy_candidate#r:diaSourceId
+   - skymap#r:diaSourceId
+   - sources#r:diaSourceId
+   - conesearch#r:diaSourceId
+   - sso#r:diaSourceId
+   - fp#r:diaForcedSourceId
+   measurement@lsst:fink.identity.object_id:
++  - tag_most_likely_sn#r:diaObjectId
++  - tag_early_snia_candidate#r:diaObjectId
++  - tag_extragalactic_new_candidate#r:diaObjectId
++  - tag_sn_near_galaxy_candidate#r:diaObjectId
+   - skymap#r:diaObjectId
+   - sources#r:diaObjectId
+   - conesearch#r:diaObjectId
+@@ -316,6 +352,10 @@ mappings:
+   - sso#r:detector
+   - fp#r:detector
+   measurement@lsst:fink.time.mjd:
++  - tag_most_likely_sn#r:midpointMjdTai
++  - tag_early_snia_candidate#r:midpointMjdTai
++  - tag_extragalactic_new_candidate#r:midpointMjdTai
++  - tag_sn_near_galaxy_candidate#r:midpointMjdTai
+   - skymap#r:midpointMjdTai
+   - sources#r:midpointMjdTai
+   - conesearch#r:midpointMjdTai
+@@ -373,14 +413,26 @@ mappings:
+   - sources#f:lsst_schema_version
+   - conesearch#f:lsst_schema_version
+   measurement@lsst:fink.photometry.{band}:
++  - tag_most_likely_sn#r:band
++  - tag_early_snia_candidate#r:band
++  - tag_extragalactic_new_candidate#r:band
++  - tag_sn_near_galaxy_candidate#r:band
+   - sources#r:band
+   - conesearch#r:band
+   - sso#r:band
+   measurement@lsst:fink.photometry.{band}.upper_limit:
++  - tag_most_likely_sn#r:band
++  - tag_early_snia_candidate#r:band
++  - tag_extragalactic_new_candidate#r:band
++  - tag_sn_near_galaxy_candidate#r:band
+   - sources#r:band
+   - conesearch#r:band
+   - sso#r:band
+   measurement@lsst:fink.photometry.{band}.psf.flux:
++  - tag_most_likely_sn#r:psfFlux
++  - tag_early_snia_candidate#r:psfFlux
++  - tag_extragalactic_new_candidate#r:psfFlux
++  - tag_sn_near_galaxy_candidate#r:psfFlux
+   - sources#r:psfFlux
+   - conesearch#r:psfFlux
+   - sso#r:psfFlux
+@@ -1081,6 +1133,15 @@ mappings:
+   - sources#r:templateMjdMax
+   - conesearch#r:templateMjdMax
+ transforms:
++  classification@most_likely_sn:fink.assessment.tag.flag:
++    tag_most_likely_sn#r:diaObjectId: &tag_membership
++      {type: value_map, map: {}, default: true, skip_null: true, skip_empty: true}
++  classification@early_snia_candidate:fink.assessment.tag.flag:
++    tag_early_snia_candidate#r:diaObjectId: *tag_membership
++  classification@extragalactic_new_candidate:fink.assessment.tag.flag:
++    tag_extragalactic_new_candidate#r:diaObjectId: *tag_membership
++  classification@sn_near_galaxy_candidate:fink.assessment.tag.flag:
++    tag_sn_near_galaxy_candidate#r:diaObjectId: *tag_membership
+   summary@lsst:fink.provenance.position_basis:
+     conesearch#r:ra: {type: value_map, map: {}, default: representative_detection}
+   data_product@lsst:fink.payload:
+@@ -1305,6 +1366,10 @@ transforms:
+   lightcurve@lsst:fink.points.quality.reliability.version:
+     sources#r:reliabilityVersion: *fink_reliability_version
+   measurement@lsst:fink.photometry.{band}.upper_limit:
++    tag_most_likely_sn#r:band: &tag_detection {type: value_map, map: {}, default: false}
++    tag_early_snia_candidate#r:band: *tag_detection
++    tag_extragalactic_new_candidate#r:band: *tag_detection
++    tag_sn_near_galaxy_candidate#r:band: *tag_detection
+     sources#r:band:
+       type: value_map
+       map: {}
+diff --git a/alertissimo/data_layer/semantic_model/citations.yaml b/alertissimo/data_layer/semantic_model/citations.yaml
+index 7cfbccb..c0b39f9 100644
+--- a/alertissimo/data_layer/semantic_model/citations.yaml
++++ b/alertissimo/data_layer/semantic_model/citations.yaml
+@@ -101,6 +101,18 @@ skymap_producers:
+     references:
+     - ashton2019bilby
+ producers:
++  most_likely_sn:
++    references:
++    - fink_filters_754_most_likely_sn
++  early_snia_candidate:
++    references:
++    - fink_filters_754_early_snia_candidate
++  extragalactic_new_candidate:
++    references:
++    - fink_filters_754_extragalactic_new_candidate
++  sn_near_galaxy_candidate:
++    references:
++    - fink_filters_754_sn_near_galaxy_candidate
+   lvk:
+     references:
+     - lvk_alerts
+@@ -1797,3 +1809,47 @@ references:
+       year: 2022
+       volume: 935
+       pages: '167'
++  fink_filters_754_most_likely_sn:
++    text: "Fink, fink-filters 7.54, Rubin most_likely_sn. CATS SN (class 11) score at least 0.9, SuperNNova score at least 0.7, and alert quality, signal and sampling cuts."
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://github.com/astrolabsoftware/fink-filters/blob/c49a4b57798eee0e8daa8f18921cc67ab0206b31/fink_filters/rubin/livestream/filter_most_likely_sn/filter.py
++    bibtex:
++      entry_type: misc
++      title: "fink-filters 7.54: Rubin most_likely_sn"
++      author: Fink Collaboration
++      corporate_author: true
++      version: '7.54'
++  fink_filters_754_early_snia_candidate:
++    text: "Fink, fink-filters 7.54, Rubin early_snia_candidate. Early SN Ia score greater than 0.5 and log10 of the maximum-to-minimum flux ratio greater than 0.5."
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://github.com/astrolabsoftware/fink-filters/blob/c49a4b57798eee0e8daa8f18921cc67ab0206b31/fink_filters/rubin/livestream/filter_early_snia_candidate/filter.py
++    bibtex:
++      entry_type: misc
++      title: "fink-filters 7.54: Rubin early_snia_candidate"
++      author: Fink Collaboration
++      corporate_author: true
++      version: '7.54'
++  fink_filters_754_extragalactic_new_candidate:
++    text: "Fink, fink-filters 7.54, Rubin extragalactic_new_candidate. Potentially extragalactic sources less than five days old and brighter than 24 mag, with same-band sampling and rising or fading rate cuts."
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://github.com/astrolabsoftware/fink-filters/blob/c49a4b57798eee0e8daa8f18921cc67ab0206b31/fink_filters/rubin/livestream/filter_extragalactic_new_candidate/filter.py
++    bibtex:
++      entry_type: misc
++      title: "fink-filters 7.54: Rubin extragalactic_new_candidate"
++      author: Fink Collaboration
++      corporate_author: true
++      version: '7.54'
++  fink_filters_754_sn_near_galaxy_candidate:
++    text: "Fink, fink-filters 7.54, Rubin sn_near_galaxy_candidate. Extragalactic galaxy association, more than five DiaSources and estimated peak absolute magnitude between −23 and −13."
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://github.com/astrolabsoftware/fink-filters/blob/c49a4b57798eee0e8daa8f18921cc67ab0206b31/fink_filters/rubin/livestream/filter_sn_near_galaxy_candidate/filter.py
++    bibtex:
++      entry_type: misc
++      title: "fink-filters 7.54: Rubin sn_near_galaxy_candidate"
++      author: Fink Collaboration
++      corporate_author: true
++      version: '7.54'
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index 8e3c8f6..1a05d5a 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -36,6 +36,7 @@ from alertissimo.orchestration.ir.operations import Source
+ from alertissimo.orchestration.ir.models import WorkflowIR
+ from alertissimo.orchestration.validation import (
+     _crossmatch_catalog_relation, classification_material_capabilities, collection_workflow_issues,
++    event_material_capabilities,
+     alternative_discovery_sources, population_route_note, population_routes, predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
+ )
+ 
+@@ -418,7 +419,8 @@ def _retrieval_requirement_checks(
+         else:
+             scheduled_predicate = _initial_material_predicate(surface, candidate)
+     material = ()
+-    if noun == "classification":
++    event_population = "lvk" in surface.candidates.origins
++    if noun == "classification" or event_population:
+         try:
+             earlier = _requirement_prefix(
+                 surface, clause, record_types=record_types, base_workflow=base_workflow,
+@@ -429,12 +431,15 @@ def _retrieval_requirement_checks(
+             # Keep the fresh-call diagnostic when no actual occurrence is proven.
+             pass
+         else:
+-            material = classification_material_capabilities(step, earlier, graph)
++            material = event_material_capabilities(step, earlier, graph) if event_population else ()
++            if not material and isinstance(step, RetrieveClassificationStep):
++                material = classification_material_capabilities(step, earlier, graph)
+     if material:
+         return tuple(
+             SurfaceCapabilityCheck(
+                 subject="requirement", status=SurfaceCapabilityStatus.SUPPORTED,
+-                reason="requested classifier is supplied by required discovery material",
++                reason=("requested product is supplied by the event population call" if event_population else
++                        "requested classifier is supplied by required discovery material"),
+                 clause_index=clause_index, origin=item.source.origin, broker=item.source.broker,
+                 semantic_noun=noun, producer=clause.source, channel=broker,
+                 evidence=tuple(SurfaceCapabilityEvidence(
+@@ -794,6 +799,8 @@ def _validate_surface_capabilities(
+             ) for index, reason in component_issues))
+         for index, step in enumerate(component_ir.steps):
+             if isinstance(step, EnrichStep) and step.required_components:
++                if event_material_capabilities(step, tuple(component_ir.steps[:index]), capability_graph):
++                    continue
+                 if isinstance(step, RetrieveClassificationStep) and classification_material_capabilities(
+                     step, tuple(component_ir.steps[:index]), capability_graph,
+                 ):
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 9251091..a8c348c 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -77,6 +77,7 @@ from alertissimo.orchestration.validation import (
+     CapabilityValidationResult,
+     SourceCapabilityResult,
+     classification_material_capabilities,
++    event_material_capabilities,
+     collection_workflow_issues,
+     confirmation_voice_issues,
+     predicate_material_gaps,
+@@ -737,7 +738,9 @@ def _mark_candidate_dependencies(
+             for plan in rewritten[step_index].endpoint_plans
+             for path in (plan.parameter_sources or {}).values()
+         )
+-        if requirement is None and not recipe_target_input:
++        if requirement is None and not recipe_target_input and not any(
++            plan.execution_reuse_from is not None for plan in rewritten[step_index].endpoint_plans
++        ):
+             active_search_index = None
+             current_candidate_index = None
+             current_material_index = (
+@@ -758,6 +761,9 @@ def _mark_candidate_dependencies(
+         current_plans: list[EndpointPlan] = []
+ 
+         for consumer_plan in current_run.endpoint_plans:
++            if consumer_plan.execution_reuse_from is not None:
++                current_plans.append(consumer_plan)
++                continue
+             owner_index = None
+             subset_of_search = (
+                 workflow.dsl_version >= CLAUSE_CONDITION_VERSION
+@@ -1189,6 +1195,27 @@ def _plan_workflow_step(
+             if item.status == "supported":
+                 plans.extend(plan_step(candidate, graph, plan_offset=len(plans)))
+         return tuple(plans)
++    if isinstance(step, EnrichStep):
++        material = event_material_capabilities(step, tuple(workflow.steps[:len(earlier)]), graph)
++        if material:
++            plans = []
++            for item in material:
++                owners = earlier[item.owner_index].endpoint_plans
++                matches = [
++                    (index, plan) for index, plan in enumerate(owners)
++                    if plan.required and plan.candidate_input_from_plan is None
++                    and (plan.broker, plan.origin, plan.endpoint)
++                    == (item.endpoint.broker, item.endpoint.origin, item.endpoint.endpoint)
++                ]
++                if len(matches) != 1:
++                    raise PlanningDeferredError("event fetch needs a unique required population call")
++                index, owner = matches[0]
++                plans.append(EndpointPlan(
++                    broker=owner.broker, origin=owner.origin, endpoint=owner.endpoint,
++                    execution_reuse_from=EndpointPlanRef(step_index=item.owner_index, plan_index=index),
++                ))
++            return (*plans, *_native_filter_plans(step, graph))
++
+     # Prefer proven, already-required discovery material even when a fresh
+     # probabilities retrieval can now realize the selector locally.
+     if isinstance(step, RetrieveClassificationStep):
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index 1343f99..7350b6b 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -116,8 +116,8 @@ class CapabilityValidationResult:
+ 
+ 
+ @dataclass(frozen=True)
+-class ClassificationMaterialCapability:
+-    """A uniquely proven required discovery owner for a qualified retrieval."""
++class PopulationMaterialCapability:
++    """A required population call proven to deliver the requested records."""
+ 
+     owner_index: int
+     source: Source
+@@ -747,7 +747,8 @@ def population_route_note(item, peers, step):
+     reason = item.reason
+     # The declared reason explains a missing class search, not other failures.
+     if not is_cone(step) and any(cause in reason for cause in (
+-            "required physical parameters", "taxon discovery", "specialized search populations")):
++            "required physical parameters", "taxon discovery", "specialized search populations",
++            "requires its matching time_context mode")):
+         reason = _declared_discovery_reason(source, step) or reason
+     if endpoint_time_context(step) is not None and not is_cone(step) and (
+         "required physical parameters" in reason or "no compatible registered endpoint" in reason
+@@ -1958,10 +1959,66 @@ def retrieval_record_requirement(step: EnrichStep) -> SemanticReference | None:
+     return None
+ 
+ 
++def event_material_capabilities(
++    step: EnrichStep, earlier_steps: tuple[Step, ...], graph: CapabilityGraph,
++) -> tuple[PopulationMaterialCapability, ...]:
++    """Resolve an event fetch against the route that owns its candidate set."""
++    from .ir.predicates import ExistsPredicate
++
++    if step.target is not None or not retrieval_sources(step):
++        return ()
++    if step.op == "get_summary":
++        requirement = SemanticReference(semantic_type="summary")
++    elif isinstance(step, (RetrieveMeasurementStep, RetrieveClassificationStep, RetrieveDataProductStep)):
++        requirement = retrieval_record_requirement(step)
++    else:
++        return ()
++    if requirement is None or endpoint_time_context(step) is not None:
++        return ()
++
++    for index in range(len(earlier_steps) - 1, -1, -1):
++        owner = earlier_steps[index]
++        if isinstance(owner, RetrievePopulationStep):
++            break
++        if isinstance(owner, MatchStep) or isinstance(owner, EnrichStep) and owner.target is not None:
++            return ()
++    else:
++        return ()
++    if owner.entity != "event" and (owner.target is None or owner.target.kind != "event"):
++        return ()
++
++    delivered = validate_step_capabilities(owner, graph)
++    if delivered.status != "supported":
++        return ()
++    material = []
++    for source in retrieval_sources(step):
++        exact = [item for item in delivered.source_results if item.source is not None
++                 and item.source.broker == source.broker and item.source.origin == source.origin]
++        if len(exact) != 1 or len(exact[0].candidates) != 1:
++            return ()
++        item, = exact
++        endpoint, = item.candidates
++        requested = and_predicates(ExistsPredicate(reference=ref) for ref in step.required_components)
++        variants = required_material_variants(item, graph, discovery_only=True)
++        types = []
++        for fields in variants:
++            if requested is not None and predicate_material_gaps(requested, fields, broker=endpoint.broker):
++                return ()
++            types.append({field.semantic_record_type for field in fields
++                          if semantic_record_noun_matches(field.semantic_record_type, requirement.semantic_type)
++                          and (requirement.producer is None or
++                               _semantic_record_producer(field.semantic_record_type) == requirement.producer)})
++        common = set.intersection(*types)
++        if not common:
++            return ()
++        material.append(PopulationMaterialCapability(index, source, endpoint, tuple(sorted(common))))
++    return tuple(material)
++
++
+ def classification_material_capabilities(
+     step: RetrieveClassificationStep, earlier_steps: tuple[Step, ...],
+     graph: CapabilityGraph,
+-) -> tuple[ClassificationMaterialCapability, ...]:
++) -> tuple[PopulationMaterialCapability, ...]:
+     """Prove discovery material without selecting endpoints or building plans.
+ 
+     This is the narrow dynamic-classifier reuse contract. Fresh retrieval support
+@@ -2019,7 +2076,7 @@ def classification_material_capabilities(
+                 or not predicate_material_gaps(requested, fields, broker=source.broker))
+             common = set.intersection(*proved) if proved and len(proved) == len(variants) else set()
+             if common:
+-                exact.append(ClassificationMaterialCapability(owner_index, source, endpoint, tuple(sorted(common))))
++                exact.append(PopulationMaterialCapability(owner_index, source, endpoint, tuple(sorted(common))))
+         # Discovery-only classifiers can expose a fixed producer on a native
+         # route without a separate ID-targeted classification recipe.
+         discovery_only = len(exact) == 1 and all(
+@@ -2104,7 +2161,7 @@ def classification_material_capabilities(
+                     continue
+                 endpoint = next(item for item in graph.endpoints_for(source.broker, source.origin)
+                                 if item.endpoint == endpoint_name)
+-                matches.append(ClassificationMaterialCapability(owner_index, source, endpoint, records))
++                matches.append(PopulationMaterialCapability(owner_index, source, endpoint, records))
+         if len(matches) != 1:
+             return ()
+         material.extend(matches)
+@@ -2296,7 +2353,7 @@ def validate_workflow_capabilities(
+ 
+ __all__ = [
+     "CapabilityValidationResult",
+-    "ClassificationMaterialCapability",
++    "PopulationMaterialCapability",
+     "SourceCapabilityResult",
+     "ValidationStatus",
+     "candidate_capabilities",
+diff --git a/docs/diversity/classification.md b/docs/diversity/classification.md
+index dd0bed3..9aee625 100644
+--- a/docs/diversity/classification.md
++++ b/docs/diversity/classification.md
+@@ -209,6 +209,8 @@ The table lists every classifier producer in the eight inventories, with its kin
+ | `cats` |  |  |  | M |  |  |  |  |
+ | `crossmatch` |  |  |  | X |  |  |  |  |
+ | `desoto` |  |  |  |  |  |  | M | M |
++| `early_snia_candidate` |  |  |  | F |  |  |  |  |
++| `extragalactic_new_candidate` |  |  |  | F |  |  |  |  |
+ | `fink` |  |  | B★1 | B★1 |  |  |  |  |
+ | `gaia_dr3` |  |  |  |  |  |  | S | S |
+ | `isolation_forest` |  |  |  |  |  |  | S |  |
+@@ -227,12 +229,14 @@ The table lists every classifier producer in the eight inventories, with its kin
+ | `lc_classifier_transient` | C |  |  |  |  |  |  |  |
+ | `lvra` |  |  |  |  |  | S |  |  |
+ | `microlensing` |  |  | S |  |  |  |  |  |
++| `most_likely_sn` |  |  |  | F |  |  |  |  |
+ | `panstarrs_dr1` |  |  | S |  |  |  | S |  |
+ | `r0b_lvra` |  |  |  |  |  | S |  |  |
+ | `random_forest_snia` |  |  | S | S |  |  |  |  |
+ | `sdss_dr10` | R | R |  |  |  |  |  |  |
+ | `sextractor` |  |  | S |  |  |  | S |  |
+ | `sherlock` |  |  |  |  | X★1 | X★1 |  |  |
++| `sn_near_galaxy_candidate` |  |  |  | F |  |  |  |  |
+ | `snn` |  |  | S | S |  |  |  |  |
+ | `stamp_classifier` | M★2 |  |  |  |  |  |  |  |
+ | `stamp_classifier_2025_beta` | M |  |  |  |  |  |  |  |
+diff --git a/docs/html/classification-diversity.html b/docs/html/classification-diversity.html
+index 6303480..60cd429 100644
+--- a/docs/html/classification-diversity.html
++++ b/docs/html/classification-diversity.html
+@@ -423,6 +423,28 @@ The dictionary is <code>alertissimo/data_layer/semantic_model/classification_tax
+ <td>M</td>
+ </tr>
+ <tr>
++<td><code>early_snia_candidate</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td>F</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
++<td><code>extragalactic_new_candidate</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td>F</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>fink</code></td>
+ <td></td>
+ <td></td>
+@@ -621,6 +643,17 @@ The dictionary is <code>alertissimo/data_layer/semantic_model/classification_tax
+ <td></td>
+ </tr>
+ <tr>
++<td><code>most_likely_sn</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td>F</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>panstarrs_dr1</code></td>
+ <td></td>
+ <td></td>
+@@ -687,6 +720,17 @@ The dictionary is <code>alertissimo/data_layer/semantic_model/classification_tax
+ <td></td>
+ </tr>
+ <tr>
++<td><code>sn_near_galaxy_candidate</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td>F</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>snn</code></td>
+ <td></td>
+ <td></td>
+diff --git a/docs/html/language.html b/docs/html/language.html
+index 7a6a72e..eef8f7d 100644
+--- a/docs/html/language.html
++++ b/docs/html/language.html
+@@ -363,18 +363,23 @@
+ <p>An event is looked up by its superevent ID, and events are searched with <code>within</code> and <code>where</code>:</p>
+ <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="n">events</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lvk</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">gcn</span><span class="w"> </span><span class="k">within</span><span class="w"> </span><span class="m">2023-05-20</span><span class="n">T00</span><span class="p">:</span><span class="m">00</span><span class="p">:</span><span class="m">00</span><span class="n">Z</span><span class="p">,</span><span class="w"> </span><span class="m">2023-06-05</span><span class="n">T00</span><span class="p">:</span><span class="m">00</span><span class="p">:</span><span class="m">00</span><span class="n">Z</span>
+ <span class="k">where</span><span class="w"> </span><span class="n">measurement.gravitational_wave.significant</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
++<span class="n">fetch</span><span class="w"> </span><span class="n">summary</span>
++<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+ </code></pre></div>
+ </div>
+ <p>An event's records follow the same nouns as an object's. <code>measurement@lvk:gcn</code> holds the event time and the alert's statistics: <code>gravitational_wave.far</code> (the false alarm rate, in Hz), <code>gravitational_wave.significant</code>, the pipeline, the instruments and the notice type. <code>classification@lvk:gcn</code> holds the source probabilities <code>assessment.bns</code>, <code>assessment.nsbh</code>, <code>assessment.bbh</code> and <code>assessment.terrestrial</code>, and the properties <code>assessment.hasns</code>, <code>assessment.hasremnant</code>, <code>assessment.hasmassgap</code> and <code>assessment.hasssm</code>, each with a <code>probability</code>. <code>data_product@lvk:gcn</code> holds each version of the sky map with its file name, checksum and the time of the notice that carried it.</p>
+ <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="n">event</span><span class="w"> </span><span class="n">S230529ay</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lvk</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">gcn</span>
++<span class="n">fetch</span><span class="w"> </span><span class="n">measurement</span>
++<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+ <span class="k">filter</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@lvk:gcn</span>.<span class="n">assessment.nsbh.probability</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">0.5</span>
+ </code></pre></div>
+ </div>
+-<p>These programs have no <code>fetch</code> line, because the lookup or the search delivers all of an event's records in the same call. A retracted event is left out, with a note such as "S251017di: retracted".</p>
++<p>The <code>fetch</code> lines reuse the lookup or search call that delivered the event's records. A retracted event is left out, with a note such as "S251017di: retracted".</p>
+ <p><strong>Matching optical objects with an event.</strong> The sky map divides the sky into tiles, each with its probability. The 90% credible region is the smallest set of tiles that together hold 90% of the probability, and a position's credible level is the probability held by the smallest such region that contains it. A position at level 0.3 lies well inside the 95% region; one at 0.97 lies outside it. <code>inside merger.skymap at 90%</code> holds for a position inside the 90% credible region. Alertissimo computes credible levels itself, from the map bytes kept with the notice, so the result does not depend on a broker's own sky-map handling.</p>
+ <p>The event is a population like any other: name it with <code>as</code> and match it with the optical objects. The program below uses public ZTF data for GW230529, a merger that ZTF observed with its public survey from 10 hours after the event:</p>
+ <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF18aaeuutz</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF23aajgzkt</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">optical</span>
+ <span class="n">event</span><span class="w"> </span><span class="n">S230529ay</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lvk</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">gcn</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">merger</span>
++<span class="n">fetch</span><span class="w"> </span><span class="n">data_product</span>
+ <span class="k">match</span><span class="w"> </span><span class="n">merger</span><span class="p">,</span><span class="w"> </span><span class="k">first</span><span class="w"> </span><span class="n">optical.measurement</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">a</span>
+ <span class="w">  </span><span class="k">where</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="k">inside</span><span class="w"> </span><span class="n">merger.skymap</span><span class="w"> </span><span class="s2">"Bilby.multiorder.fits,0"</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="m">95</span>%
+ <span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="k">within</span><span class="w"> </span><span class="m">2d</span><span class="w"> </span><span class="n">after</span><span class="w"> </span><span class="n">merger</span>
+@@ -384,6 +389,7 @@
+ <p><strong>Which map.</strong> An event usually has several maps: a rapid one from BAYESTAR within minutes, then refined ones from Bilby. Without a file name, <code>merger.skymap</code> is the latest map. A quoted name with its version, <code>"Bilby.multiorder.fits,1"</code>, pins one map, and <code>as of &lt;time&gt;</code> takes the map that was current at that time, which is how a search can be repeated as it would have run on the night. The choice can change the result. For S250206dm, ZTF17aaauuaw was first detected 1.4 days after the merger, at credible level 0.905 in the Bilby map ZTF used, and at 0.962 in the later offline map, so this program keeps it:</p>
+ <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF17aaauuaw</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF25aaidavh</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">optical</span>
+ <span class="n">event</span><span class="w"> </span><span class="n">S250206dm</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lvk</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">gcn</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">merger</span>
++<span class="n">fetch</span><span class="w"> </span><span class="n">data_product</span>
+ <span class="k">match</span><span class="w"> </span><span class="n">merger</span><span class="p">,</span><span class="w"> </span><span class="k">first</span><span class="w"> </span><span class="n">optical.measurement</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">a</span>
+ <span class="w">  </span><span class="k">where</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="k">inside</span><span class="w"> </span><span class="n">merger.skymap</span><span class="w"> </span><span class="s2">"Bilby.multiorder.fits,1"</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="m">95</span>%
+ <span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="k">within</span><span class="w"> </span><span class="m">2d</span><span class="w"> </span><span class="n">after</span><span class="w"> </span><span class="n">merger</span>
+@@ -392,6 +398,7 @@
+ <p>With <code>merger.skymap at 95%</code>, the latest map, it keeps neither object. The second object, ZTF25aaidavh, lies outside both regions. The receipt records the version and checksum of the map each match used.</p>
+ <p><strong>Searching for counterparts.</strong> When the optical population is open, Alertissimo searches for objects in the region:</p>
+ <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="n">event</span><span class="w"> </span><span class="n">S230529ay</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lvk</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">gcn</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">merger</span>
++<span class="n">fetch</span><span class="w"> </span><span class="n">data_product</span>
+ <span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">optical</span>
+ <span class="k">match</span><span class="w"> </span><span class="n">merger</span><span class="p">,</span><span class="w"> </span><span class="k">first</span><span class="w"> </span><span class="n">optical.measurement</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">a</span>
+ <span class="w">  </span><span class="k">where</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="k">inside</span><span class="w"> </span><span class="n">merger.skymap</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="m">90</span>%<span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="k">within</span><span class="w"> </span><span class="m">2d</span><span class="w"> </span><span class="n">after</span><span class="w"> </span><span class="n">merger</span>
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index 3ff8133..589f8cb 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -289,6 +289,70 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ <td>Provider declaration</td>
+ <td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
+ </tr>
++<tr>
++<td><code>tag_most_likely_sn</code></td>
++<td>alert</td>
++<td>Result ceiling</td>
++<td><code>n</code> = 100</td>
++<td>Fail when the returned row count reaches the ceiling</td>
++<td>Unavailable (not yet audited)</td>
++</tr>
++<tr>
++<td><code>tag_most_likely_sn</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
++<td><code>tag_early_snia_candidate</code></td>
++<td>alert</td>
++<td>Result ceiling</td>
++<td><code>n</code> = 100</td>
++<td>Fail when the returned row count reaches the ceiling</td>
++<td>Unavailable (not yet audited)</td>
++</tr>
++<tr>
++<td><code>tag_early_snia_candidate</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
++<td><code>tag_extragalactic_new_candidate</code></td>
++<td>alert</td>
++<td>Result ceiling</td>
++<td><code>n</code> = 100</td>
++<td>Fail when the returned row count reaches the ceiling</td>
++<td>Unavailable (not yet audited)</td>
++</tr>
++<tr>
++<td><code>tag_extragalactic_new_candidate</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
++<tr>
++<td><code>tag_sn_near_galaxy_candidate</code></td>
++<td>alert</td>
++<td>Result ceiling</td>
++<td><code>n</code> = 100</td>
++<td>Fail when the returned row count reaches the ceiling</td>
++<td>Unavailable (not yet audited)</td>
++</tr>
++<tr>
++<td><code>tag_sn_near_galaxy_candidate</code></td>
++<td>alert</td>
++<td>Data availability</td>
++<td>Database updated in real time</td>
++<td>Provider declaration</td>
++<td>Declared (<a href="https://doc.lsst.fink-broker.org/data/ztf_to_lsst/">source</a>)</td>
++</tr>
+ </tbody>
+ </table>
+ </div><p><code>tags</code> and <code>resolver</code> are unused by Alertissimo capabilities.</p>
+diff --git a/docs/language.md b/docs/language.md
+index e99b617..59c3598 100644
+--- a/docs/language.md
++++ b/docs/language.md
+@@ -308,16 +308,20 @@ An event is looked up by its superevent ID, and events are searched with `within
+ ```dsl
+ events from lvk via gcn within 2023-05-20T00:00:00Z, 2023-06-05T00:00:00Z
+ where measurement.gravitational_wave.significant = true
++fetch summary
++fetch classification
+ ```
+ 
+ An event's records follow the same nouns as an object's. `measurement@lvk:gcn` holds the event time and the alert's statistics: `gravitational_wave.far` (the false alarm rate, in Hz), `gravitational_wave.significant`, the pipeline, the instruments and the notice type. `classification@lvk:gcn` holds the source probabilities `assessment.bns`, `assessment.nsbh`, `assessment.bbh` and `assessment.terrestrial`, and the properties `assessment.hasns`, `assessment.hasremnant`, `assessment.hasmassgap` and `assessment.hasssm`, each with a `probability`. `data_product@lvk:gcn` holds each version of the sky map with its file name, checksum and the time of the notice that carried it.
+ 
+ ```dsl
+ event S230529ay from lvk via gcn
++fetch measurement
++fetch classification
+ filter classification@lvk:gcn.assessment.nsbh.probability > 0.5
+ ```
+ 
+-These programs have no `fetch` line, because the lookup or the search delivers all of an event's records in the same call. A retracted event is left out, with a note such as "S251017di: retracted".
++The `fetch` lines reuse the lookup or search call that delivered the event's records. A retracted event is left out, with a note such as "S251017di: retracted".
+ 
+ **Matching optical objects with an event.** The sky map divides the sky into tiles, each with its probability. The 90% credible region is the smallest set of tiles that together hold 90% of the probability, and a position's credible level is the probability held by the smallest such region that contains it. A position at level 0.3 lies well inside the 95% region; one at 0.97 lies outside it. `inside merger.skymap at 90%` holds for a position inside the 90% credible region. Alertissimo computes credible levels itself, from the map bytes kept with the notice, so the result does not depend on a broker's own sky-map handling.
+ 
+@@ -326,6 +330,7 @@ The event is a population like any other: name it with `as` and match it with th
+ ```dsl
+ objects ZTF18aaeuutz, ZTF23aajgzkt from ztf via alerce as optical
+ event S230529ay from lvk via gcn as merger
++fetch data_product
+ match merger, first optical.measurement as a
+   where a inside merger.skymap "Bilby.multiorder.fits,0" at 95%
+     and a within 2d after merger
+@@ -338,6 +343,7 @@ ZTF18aaeuutz was first detected 10 hours after the merger, at credible level 0.8
+ ```dsl
+ objects ZTF17aaauuaw, ZTF25aaidavh from ztf via alerce as optical
+ event S250206dm from lvk via gcn as merger
++fetch data_product
+ match merger, first optical.measurement as a
+   where a inside merger.skymap "Bilby.multiorder.fits,1" at 95%
+     and a within 2d after merger
+@@ -349,6 +355,7 @@ With `merger.skymap at 95%`, the latest map, it keeps neither object. The second
+ 
+ ```dsl
+ event S230529ay from lvk via gcn as merger
++fetch data_product
+ objects from ztf via alerce as optical
+ match merger, first optical.measurement as a
+   where a inside merger.skymap at 90% and a within 2d after merger
+diff --git a/docs/limits.md b/docs/limits.md
+index 4d95718..5176046 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -55,6 +55,14 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
+ | `sso` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+ | `skymap` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+ | `tags` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
++| `tag_most_likely_sn` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Unavailable (not yet audited) |
++| `tag_most_likely_sn` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
++| `tag_early_snia_candidate` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Unavailable (not yet audited) |
++| `tag_early_snia_candidate` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
++| `tag_extragalactic_new_candidate` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Unavailable (not yet audited) |
++| `tag_extragalactic_new_candidate` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
++| `tag_sn_near_galaxy_candidate` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Unavailable (not yet audited) |
++| `tag_sn_near_galaxy_candidate` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+ 
+ `tags` and `resolver` are unused by Alertissimo capabilities.
+ 
+diff --git a/docs/ui/README.md b/docs/ui/README.md
+index 897a505..347dd0e 100644
+--- a/docs/ui/README.md
++++ b/docs/ui/README.md
+@@ -43,13 +43,13 @@ derive lightcurve using composite
+ Use `fetch` for products delivered by providers and `derive` for locally computed
+ products. A condition on a derived product goes after its `derive` line. For
+ example, this lookup requests the classification available through the
+-ALeRCE/Rubin object route and tests the duration between its first and last
+-reported epochs.
++ALeRCE/Rubin object route and keeps the object if its headline class
++belongs to the supernova taxon.
+ 
+ ```dsl
+ object 170587117485817955 from lsst via alerce
+ fetch classification
+-filter summary.time.last_mjd - 2d > summary.time.first_mjd
++filter classification.best.taxon = "supernova"
+ ```
+ 
+ A `where` attaches to the preceding discovery, `fetch`, `latest`, or
+diff --git a/tests/test_dsl_fink_cone_caveats.py b/tests/test_dsl_fink_cone_caveats.py
+index bd4714a..c29a845 100644
+--- a/tests/test_dsl_fink_cone_caveats.py
++++ b/tests/test_dsl_fink_cone_caveats.py
+@@ -168,12 +168,13 @@ def test_output_warning_loader_rejects_malformed_or_unknown_caveats(tmp_path, va
+         build_capability_graph(tmp_path)
+ 
+ 
+-def test_fixed_caveats_are_declared_only_for_the_two_fink_cones():
++def test_fixed_truncation_caveats_are_declared_only_for_the_two_fink_cones():
+     declared = set()
+     for path in PROVIDERS_ROOT.glob("*/*/endpoints.yaml"):
+         doc = yaml.safe_load(path.read_text())
+         for endpoint, spec in doc["endpoints"].items():
+-            if spec.get("output", {}).get("warnings"):
++            warnings = spec.get("output", {}).get("warnings", ())
++            if any(warning.startswith("provider_truncation_possible:") for warning in warnings):
+                 declared.add((doc["broker"], doc["origin"], endpoint))
+     assert declared == {("fink", "ztf", "conesearch"), ("fink", "lsst", "conesearch")}
+ 
+diff --git a/tests/test_fink_semantic_search.py b/tests/test_fink_semantic_search.py
+index 9409e23..9b8bfd0 100644
+--- a/tests/test_fink_semantic_search.py
++++ b/tests/test_fink_semantic_search.py
+@@ -376,7 +376,8 @@ def test_invalid_binding_domains_fail_during_registry_compilation(tmp_path, key,
+ 
+ 
+ def test_rubin_tag_search_does_not_inherit_ztf_class_equality(graph):
+-    assert graph.query_recipes(broker="fink", origin="lsst", op="semantic_search") == ()
++    recipes = graph.query_recipes(broker="fink", origin="lsst", op="semantic_search")
++    assert recipes and all(recipe.calls[0].endpoint.startswith("tag_") for recipe in recipes)
+     source = program().replace("from ztf", "from lsst")
+     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+ 
+diff --git a/tests/test_gcn_lvk_events.py b/tests/test_gcn_lvk_events.py
+index ed757b2..eece13a 100644
+--- a/tests/test_gcn_lvk_events.py
++++ b/tests/test_gcn_lvk_events.py
+@@ -98,6 +98,20 @@ def test_c14_replays_stored_pairs_and_detection_note(monkeypatch, event, selecti
+     assert note in result.run.steps[-1].warnings
+ 
+ 
++def test_event_fetch_reuses_the_named_population_with_a_pinned_map(monkeypatch):
++    capture, executor = c14_capture(monkeypatch, "S230529ay")
++    pinned = capture["programs"]["pin"]
++    source = pinned["dsl"].replace("match merger", "fetch data_product\nmatch merger")
++    assert source != pinned["dsl"]
++    result = execute_dsl(source, executor=executor, continue_from=None)
++    assert [pair.receipt()[1][2] for pair in result.pairs] == pinned["pairs"]
++    (fetch,) = (receipt for step, receipt in zip(result.workflow.steps, result.run.steps)
++                if step.op == "get_data_product")
++    (plan,) = fetch.endpoint_plans
++    owner = result.run.steps[plan.execution_reuse_from.step_index]
++    assert fetch.execution_ids == owner.execution_ids
++
++
+ def test_lookup_yields_four_records_and_records_the_latest_map(gracedb_replay):
+     run = execute_dsl(f"event {EVENT} from lvk via gcn", continue_from=None)
+     portfolio, = run.portfolios
+@@ -442,3 +456,51 @@ def test_skymap_as_of_requires_a_fixed_timestamp():
+     result = validate_dsl(program, continue_from=None)
+     assert not result.is_runnable
+     assert any("requires a fixed timestamp" in issue.message for issue in result.semantic.errors)
++
++
++@pytest.mark.parametrize("population,endpoint", [
++    ("event S230529ay from lvk via gcn", "superevent"),
++    ("events from lvk via gcn within 2023-05-20T00:00:00Z, 2023-06-05T00:00:00Z\nlatest 1", "superevents"),
++])
++def test_event_fetch_reuses_the_population_receipt(monkeypatch, population, endpoint):
++    from alertissimo.data_layer.execution import RegistryEndpointExecutor
++
++    root = Path(__file__).parent / "fixtures" / "gcn" / "c14" / "gracedb"
++    http_calls = install_gracedb_replay(monkeypatch, root)
++    open_capture = gracedb.urlopen
++
++    def with_search(request, *, timeout):
++        if urlsplit(request.full_url).path == "/api/superevents/":
++            http_calls.append(request.full_url)
++            detail = json.loads((root / "S230529ay" / "superevent.json").read_text())
++            return io.BytesIO(json.dumps({"superevents": [detail], "links": {"next": None}}).encode())
++        return open_capture(request, timeout=timeout)
++
++    monkeypatch.setattr(gracedb, "urlopen", with_search)
++    registry_executor = RegistryEndpointExecutor()
++    calls = []
++
++    class Executor:
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            calls.append((broker, origin, endpoint))
++            return registry_executor.execute(broker, origin, endpoint, params, headers)
++
++    source = (population + "\nfetch summary\nfetch classification\nfetch measurement\nfetch data_product")
++    result = execute_dsl(source, executor=Executor(), continue_from=None)
++    assert calls == [("gcn", "lvk", endpoint)]
++    assert http_calls
++    portfolio, = result.portfolios
++    assert {record.semantic_type for record in portfolio.records} == {
++        f"{noun}@lvk:gcn" for noun in ("summary", "classification", "measurement", "data_product")
++    }
++    owner = result.run.steps[0]
++    for step, receipt, binding in zip(result.workflow.steps, result.run.steps, result.staged.bindings):
++        if not step.op.startswith("get_"):
++            continue
++        plan, = receipt.endpoint_plans
++        assert plan.endpoint == endpoint
++        assert plan.execution_reuse_from.model_dump() == {"step_index": 0, "plan_index": 0}
++        assert receipt.execution_ids == owner.execution_ids
++        (placeholder,) = binding.bound_calls
++        assert placeholder.endpoint_plan == plan
++        assert not placeholder.params
+diff --git a/tests/test_lsst_class_discovery.py b/tests/test_lsst_class_discovery.py
+index 919cae6..c0ce480 100644
+--- a/tests/test_lsst_class_discovery.py
++++ b/tests/test_lsst_class_discovery.py
+@@ -277,5 +277,93 @@ def test_lsst_target_program_finds_with_exact_routes_and_keeps_fink_as_a_voice(g
+     run = plan_workflow(validation.compilation.workflow, graph)
+     assert {plan.broker for plan in run.steps[0].endpoint_plans} == {"alerce", "lasair"}
+     assert any(note.startswith("fink/lsst: no search by Fink's classification") and
++               "classification@most_likely_sn:fink" in note and
+                note.endswith("objects found through alerce, lasair") for note in run.plan_warnings)
+     assert {voice.broker for voice in validation.compilation.workflow.steps[-1].voices} == {"alerce", "fink", "lasair"}
++
++
++TAGS = ("most_likely_sn", "early_snia_candidate", "extragalactic_new_candidate", "sn_near_galaxy_candidate")
++
++
++@pytest.mark.parametrize("tag", TAGS)
++def test_tag_discovery_records_membership_under_the_named_producer(tag, graph):
++    from alertissimo.api import cite_run
++    from alertissimo.data_layer.execution import RegistryEndpointExecutor, TransportResult
++
++    assert FINK["tags_list"][tag]["API support"]
++    assert FINK["summary"][f"tag_{tag}"]["alerts"] > 0
++    mjd = FINK["summary"][f"tag_{tag}"]["mjd_range"][1]
++    if tag == "most_likely_sn":
++        # The capture retains a sample of tagged IDs with actual CATS labels,
++        # plus the bounds of the returned rows. It has no per-alert timestamps.
++        identifiers = tuple(FINK["headline_labels_of_most_likely_sn"])
++    else:
++        identifiers = ("123456789012345678",)  # Synthetic row identity for the captured tag contract.
++
++    class Response:
++        def execute(self, spec, params, headers=None):
++            assert spec.endpoint == f"tag_{tag}"
++            assert spec.url.endswith("/api/v1/tags")
++            assert params["tag"] == tag
++            assert params["n"] == 100
++            assert params["output-format"] == "json"
++            return TransportResult([
++                {"r:diaObjectId": oid, "r:diaSourceId": str(index + 1), "r:midpointMjdTai": mjd,
++                 "r:band": "r", "r:psfFlux": 1200.0}
++                for index, oid in enumerate(identifiers)
++            ])
++
++    path = f"classification@{tag}:fink.assessment.tag.flag"
++    program = f"objects from lsst via fink\nwhere {path} = true"
++    result = execute_dsl(program, graph=graph, continue_from=None,
++                         executor=RegistryEndpointExecutor(transports={"rest": Response()}))
++    assert {summary_object_identity(p)[1] for p in result.portfolios} == set(identifiers)
++    for portfolio in result.portfolios:
++        evidence, = portfolio.records_of_type(f"classification@{tag}:fink")
++        assert evidence.get("assessment.tag.flag") is True
++        assert evidence.get("best.taxon") is None
++        assert portfolio.records_of_type("classification@headline:fink") == ()
++    assert any(f"selected by Fink's {tag} tag" in note for step in result.run.steps for note in step.warnings)
++    citations = json.loads(cite_run(result, format="json"))
++    key = f"fink_filters_754_{tag}"
++    assert citations["groups"]["classifiers"][tag] == [key]
++    assert citations["references"][key]["bibtex"]["version"] == "7.54"
++    assert citations["references"][key]["verified_on"] == "2026-12-31"
++    assert set(citations["groups"]["classifiers"]) == {tag}
++
++    methods = load_policy("fink", "lsst")
++    method, = [method for method in methods["classifiers"] if method["producer"] == tag]
++    assert method["kind"] == "filter_tag"
++    assert tag not in methods["headline"]
++    assert not validate_dsl(program.replace("= true", "= false"), graph=graph, continue_from=None).is_runnable
++    assert not validate_dsl(
++        program.replace(f"{path} = true", f'classification@{tag}:fink.best.taxon = "supernova"'),
++        graph=graph, continue_from=None,
++    ).is_runnable
++
++
++def test_fink_tag_window_before_the_quality_fix_is_empty(graph):
++    from alertissimo.data_layer.execution import RegistryEndpointExecutor, TransportResult
++    from alertissimo.data_layer.transforms.temporal import mjd_to_utc
++
++    assert FINK["summary"]["tag_most_likely_sn_before_fix"]["alerts"] == 0
++    queries = []
++
++    class Response:
++        def execute(self, spec, params, headers=None):
++            assert spec.endpoint == "tag_most_likely_sn"
++            assert params["tag"] == "most_likely_sn"
++            assert mjd_to_utc(params["startdate"], "tai") == pytest.approx(61284.0, abs=1e-8)
++            assert mjd_to_utc(params["stopdate"], "tai") == pytest.approx(61333.0, abs=1e-8)
++            queries.append(params)
++            return TransportResult([])
++
++    result = execute_dsl(
++        "objects from lsst via fink\n"
++        "within 2026-09-01T00:00:00Z, 2026-10-20T00:00:00Z\n"
++        "where classification@most_likely_sn:fink.assessment.tag.flag = true",
++        graph=graph, continue_from=None, executor=RegistryEndpointExecutor(transports={"rest": Response()}),
++    )
++    assert len(queries) == 1
++    assert result.portfolios == ()
++    assert any("served from late October 2026" in note for step in result.run.steps for note in step.warnings)
