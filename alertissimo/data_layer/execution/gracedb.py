@@ -97,6 +97,7 @@ class GraceDB:
         self.policy = policy or load_execution_policy()
         self.calls = []
         self.notes = []
+        self.event_catalogue = {}
         self.responses = {}
 
     def _get(self, endpoint, url):
@@ -151,7 +152,13 @@ class GraceDB:
         identifier = detail["superevent_id"]
         listing = self.files(identifier)
         notices = notice_pairs(identifier, listing)
-        if notices and notices[-1][0] == "retraction":
+        retracted = bool(notices and notices[-1][0] == "retraction")
+        self.event_catalogue[identifier] = {
+            "id": identifier, "mjd": _gps_mjd(detail["t_0"]), "far": detail.get("far"),
+            "retracted": retracted, "notices": notices,
+            "map_files": tuple(sorted(name for name in listing if _MAP.fullmatch(name))),
+        }
+        if retracted:
             self.notes.append(f"{identifier}: retracted ({notices[-1][1]})")
             return None
         if notices:
@@ -191,7 +198,7 @@ class GraceDB:
                             products.append(selected)
         event = latest.get("event") or {}
         return {
-            "id": identifier, "mjd": _gps_mjd(detail["t_0"]), "far": detail.get("far"),
+            "id": identifier, "mjd": self.event_catalogue[identifier]["mjd"], "far": detail.get("far"),
             "significant": event.get("significant"), "notice_type": latest.get("alert_type"),
             "pipeline": event.get("pipeline"), "search": event.get("search"), "group": event.get("group"),
             "instruments": event.get("instruments"), "classification": event.get("classification") or {},
@@ -206,7 +213,8 @@ class GraceDB:
                      for row in rows for product in row["maps"])
         return TransportResult(
             payload=rows, method="GET", url=url, status_code=200,
-            receipt_params={"gracedb_calls": tuple(self.calls), "sky_maps": maps},
+            receipt_params={"gracedb_calls": tuple(self.calls), "sky_maps": maps,
+                            "event_catalogue": tuple(self.event_catalogue.values())},
             warnings=tuple(self.notes),
         )
 

@@ -21,8 +21,7 @@ def captured_notice(identifier, name):
     return json.loads(gzip.decompress((FIXTURES / identifier / "notices" / f"{name}.gz").read_bytes()))
 
 
-@pytest.fixture
-def gracedb_replay(monkeypatch):
+def install_gracedb_replay(monkeypatch, root=FIXTURES):
     calls = []
 
     def open_capture(request, *, timeout):
@@ -31,7 +30,7 @@ def gracedb_replay(monkeypatch):
         calls.append(request.full_url)
         parts = unquote(url.path).strip("/").split("/")
         assert parts[:2] == ["api", "superevents"]
-        directory = FIXTURES / parts[2]
+        directory = root / parts[2]
         if len(parts) == 3:
             return io.BytesIO((directory / "superevent.json").read_bytes())
         if len(parts) == 4:
@@ -52,6 +51,51 @@ def gracedb_replay(monkeypatch):
 
     monkeypatch.setattr(gracedb, "urlopen", open_capture)
     return calls
+
+
+@pytest.fixture
+def gracedb_replay(monkeypatch):
+    return install_gracedb_replay(monkeypatch)
+
+
+C14 = FIXTURES.parent / "c14"
+
+
+def c14_capture(monkeypatch, event):
+    from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult, RegistryEndpointExecutor
+    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+
+    directory = C14 / "ztf" / event
+    install_gracedb_replay(monkeypatch, C14 / "gracedb" if event == "S230529ay" else FIXTURES)
+    registry = EndpointRegistry()
+    gracedb_executor = RegistryEndpointExecutor(registry=registry)
+
+    class Replay:
+        calls = 0
+
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            if (broker, origin) == ("gcn", "lvk"):
+                return gracedb_executor.execute(broker, origin, endpoint, params, headers)
+            assert (broker, origin) == ("alerce", "ztf")
+            self.calls += 1
+            payload = json.loads((directory / "alerce" / endpoint / f"{params['oid']}.json").read_text())
+            return ExecutionResult(payload, InternalExecutionProvenance(
+                InternalExecutionId(f"c14:{event}:{self.calls}"), broker, origin, endpoint, params,
+            ))
+
+    return json.loads((directory / "summary.json").read_text()), Replay()
+
+
+@pytest.mark.parametrize("event", ["S230529ay", "S250206dm"])
+@pytest.mark.parametrize("selection", ["pin", "latest", "as_of"])
+def test_c14_replays_stored_pairs_and_detection_note(monkeypatch, event, selection):
+    capture, executor = c14_capture(monkeypatch, event)
+    program = capture["programs"][selection]
+    result = execute_dsl(program["dsl"], executor=executor, continue_from=None)
+    assert [pair.receipt()[1][2] for pair in result.pairs] == program["pairs"]
+    assert program["pairs"] == capture["expected"][selection]["first_detection"]
+    note, = [note for note in program["notes"] if note.startswith("first counts detections")]
+    assert note in result.run.steps[-1].warnings
 
 
 def test_lookup_yields_four_records_and_records_the_latest_map(gracedb_replay):

@@ -49,6 +49,7 @@ class EndpointSpec:
     output_warnings: tuple[str, ...] = ()
     citations: tuple[str, ...] = ()
     output_type: str | None = None
+    cone_response_position: tuple[str, str] | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.output_warnings, (list, tuple)):

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+from math import atan2, cos, isfinite, radians, sin, sqrt
 import os
 import re
 from time import perf_counter
@@ -216,6 +217,41 @@ class RegistryEndpointExecutor:
         return prepared
 
     @staticmethod
+    def _check_cone_page(spec: EndpointSpec, params: Mapping[str, Any], payload: Any) -> None:
+        if spec.cone_response_position is None or not {"ra", "dec", "radius"} <= params.keys():
+            return
+        ra_field, dec_field = spec.cone_response_position
+        route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
+        rows = payload.get("items") if isinstance(payload, Mapping) else payload
+        if isinstance(rows, str):
+            from csv import DictReader
+            from io import StringIO
+
+            rows = DictReader(StringIO(rows))
+        elif hasattr(rows, "columns") and hasattr(rows, "to_dict"):
+            rows = rows.to_dict("records")
+        if rows is None:
+            raise EndpointPaginationError(f"{route}: cone response did not contain object rows")
+
+        ra, dec, radius = params["ra"], params["dec"], params["radius"]
+        # Haversine remains accurate at the sub-arcsecond scale.
+        for row in rows:
+            try:
+                row_ra, row_dec = float(row[ra_field]), float(row[dec_field])
+            except (KeyError, TypeError, ValueError):
+                continue  # An unknown position cannot establish an out-of-cone row.
+            if not isfinite(row_ra) or not isfinite(row_dec) or not -90 <= row_dec <= 90:
+                continue
+            half_chord = min(1.0, sin(radians(row_dec - dec) / 2)**2
+                             + cos(radians(dec)) * cos(radians(row_dec)) * sin(radians(row_ra - ra) / 2)**2)
+            separation = 2 * atan2(sqrt(half_chord), sqrt(1 - half_chord)) * 206264.80624709636
+            if separation > radius + 1e-6:
+                raise EndpointPaginationError(
+                    f"{route}: cone response contains an object outside the requested radius "
+                    f"({separation:.6g} arcsec from the centre, radius {radius:g} arcsec)"
+                )
+
+    @staticmethod
     def _call_transport(
         transport: Any,
         spec: EndpointSpec,
@@ -256,6 +292,7 @@ class RegistryEndpointExecutor:
             raise
         if not isinstance(result, TransportResult):
             raise TypeError("endpoint transports must return TransportResult")
+        RegistryEndpointExecutor._check_cone_page(spec, params, result.payload)
         return result
 
     @staticmethod
@@ -527,6 +564,10 @@ class RegistryEndpointExecutor:
         spec = self.registry.resolve(broker, origin, endpoint)
         supplied = dict(params or {})
         validated = self._validated_params(spec, supplied)
+        if spec.cone_response_position is not None and {"ra", "dec", "radius"} <= validated.keys():
+            for coordinate in ("ra", "dec"):
+                if validated[coordinate] == 0:
+                    validated[coordinate] = 1e-6
         caller_supplied_page = "page" in supplied
         validated = self._auto_paginated_params(
             spec,

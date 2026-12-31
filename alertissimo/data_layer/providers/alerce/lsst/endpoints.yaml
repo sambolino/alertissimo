@@ -19,6 +19,7 @@ endpoints:
       documented_models:
       - object
       note: The authoritative response has two classification-bearing rows for one OID; repeated object statistics are not treated as unique object rows.
+    cone_response_position: [meanra, meandec]
     transport:
       kind: python
       module: alerce.core

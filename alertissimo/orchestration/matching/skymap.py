@@ -186,6 +186,8 @@ def sky_probe_inputs(probe, portfolios, endpoint_plans, registry, policy, budget
             for i, plan in options:
                 if plan.acquisition == "sky_time" and plan.candidate_input_from_plan is None:
                     inputs[i].append((probe.time_search(route, epoch), {}, identity))
+                    warnings.append(f"{broker}/{origin} used a time-bounded search for {identity[1]}; "
+                                    "the sky map was applied locally")
             if not any(plan.acquisition == "sky_time" for _, plan in options):
                 raise ValueError(f"{broker}/{origin} has no time-bounded fallback for this sky-map cover")
     return inputs
