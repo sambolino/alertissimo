@@ -1,0 +1,1973 @@
+diff --git a/.github/workflows/ui.yml b/.github/workflows/ui.yml
+index bea48c4..f6f8be8 100644
+--- a/.github/workflows/ui.yml
++++ b/.github/workflows/ui.yml
+@@ -9,6 +9,7 @@ on:
+       - 'alertissimo/**'
+       - 'tests/test_app_*.py'
+       - 'tests/test_ui_fixtures.py'
++      - 'tests/test_ui_docs.py'
+       - 'tests/test_api_continuation.py'
+       - 'tests/test_application_portfolio_access.py'
+       - 'tests/test_portfolio_lightcurve.py'
+@@ -58,11 +59,13 @@ jobs:
+           pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+           'streamlit==1.47.0' 'streamlit-aggrid==1.2.1.post2'
+           'pandas==2.2.3' 'altair==5.5.0' 'numpy>=2.0.0,<2.1.0' 'pyarrow>=7.0,<25'
+-          'astropy>=6.1.4'
++          'astropy>=6.1.4' 'astropy-healpix>=1.1,<2'
+       - name: Run offline UI and continuation contracts
+         if: steps.scope.outputs.run_backend == 'true'
+         run: |
+           PYTHONPATH=. python -m pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
++            tests/test_app_workflow_results.py \
++            tests/test_ui_docs.py \
+             tests/test_app_search_portfolios.py \
+             tests/test_app_plot_semantic_records.py \
+             tests/test_app_classification_comparison.py \
+diff --git a/alertissimo/app_plot.py b/alertissimo/app_plot.py
+index 4894b53..fb7f700 100644
+--- a/alertissimo/app_plot.py
++++ b/alertissimo/app_plot.py
+@@ -232,7 +232,7 @@ def lightcurve_chart(
+         color=color,
+     )
+ 
+-    points = base.mark_point(filled=True, size=95, cursor="pointer" if selection_name is not None else None).encode(
++    points = base.mark_point(filled=True, size=95, cursor="pointer" if selection_name is not None else alt.Undefined).encode(
+         x=x_axis,
+         y=y_axis,
+         color=color,
+@@ -246,6 +246,7 @@ def lightcurve_chart(
+             alt.Tooltip("measurement_kind:N", title="Kind"),
+             alt.Tooltip("is_upper_limit:N", title="Upper limit"),
+             alt.Tooltip("band:N", title="Filter"),
++            *([alt.Tooltip("filled_from:N", title="Filled from")] if "filled_from" in frame else []),
+             *([
+                 alt.Tooltip("broker:N", title="Broker"),
+                 alt.Tooltip("origin:N", title="Survey"),
+@@ -303,7 +304,7 @@ def render_lightcurve_table(
+     # tables cannot hash nested dictionaries.
+     table = table[[column for column in (
+         "date", "mjd", "broker", "origin", "endpoint", "band", "quantity", "measurement_kind",
+-        "value", "error", "is_upper_limit", "real_bogus", "record_id"
++        "value", "error", "is_upper_limit", "filled_from", "real_bogus", "record_id"
+     ) if column in table]]
+     st.subheader("Light curve data")
+ 
+diff --git a/alertissimo/app_search.py b/alertissimo/app_search.py
+index 59cb14c..1d77aff 100644
+--- a/alertissimo/app_search.py
++++ b/alertissimo/app_search.py
+@@ -40,6 +40,13 @@ from alertissimo.data_layer.runtime.capability_graph import (
+ from alertissimo.orchestration.ir.steps import RetrievePopulationStep
+ from alertissimo.orchestration.planner import PlanningError
+ from alertissimo.orchestration.runtime import WorkflowExecutionError
++from alertissimo.ui_workflow_results import (
++    is_event_workflow,
++    render_composite_curve,
++    render_events,
++    render_named_pairs,
++    render_step_notes,
++)
+ from alertissimo.ui_portfolios import (
+     SEARCH_PORTFOLIOS,
+     classification_card_summary,
+@@ -479,7 +486,6 @@ def render_dsl_block_input(*, key: str, filter_only: bool = False) -> tuple[str,
+         {
+             record.semantic_record_type.partition("@")[0]
+             for record in graph.semantic_record_capabilities
+-            if record.semantic_record_type.partition("@")[0] != "summary"
+         }
+     )
+     brokers = sorted({endpoint.broker for endpoint in graph.endpoint_capabilities})
+@@ -578,13 +584,14 @@ def render_dsl_entry(
+                 for state_key in list(st.session_state):
+                     if state_key.startswith(f"{key}_next_") and state_key.endswith((
+                         "_dsl_execution", "_live_portfolio_selected", "_cone_results", "_cone_selected",
+-                        "_dsl_submission_errors",
++                        "_dsl_submission_errors", "_pair_member",
+                     )):
+                         st.session_state.pop(state_key)
+                 st.session_state[execution_state_key] = execution
+                 st.session_state.pop(results_state_key, None)
+                 st.session_state.pop(selection_state_key, None)
+                 st.session_state.pop(live_selection_state_key, None)
++                st.session_state.pop(f"{key}_pair_member", None)
+                 st.session_state.pop(error_state_key, None)
+         except DSLParseError as error:
+             reject(f"DSL syntax error: {error}")
+@@ -621,47 +628,44 @@ def render_dsl_entry(
+             "Results are normalized through the provider mappings. Raw broker payloads "
+             "are not displayed."
+         )
+-        for step_run in execution.run.steps:
+-            for warning in step_run.warnings:
+-                st.warning(f"Supplementary data warning: {warning}")
+-        if not execution.portfolios:
+-            st.info("The live query completed successfully but returned no objects.")
+-            return
++        render_step_notes(execution.run)
+         if getattr(execution, "pairs", None) is not None:
+-            from alertissimo.orchestration.matching.pairs import order_pairs
+-
+-            for pair in order_pairs(execution.pairs, execution.view):
+-                members = " · ".join(f"{name} · {survey}/{object_id}" for name, survey, object_id in pair.receipt())
+-                st.text(members)
+-        displays = []
+-        for portfolio in apply_result_view(execution.portfolios, execution.view):
+-            display = load_lightcurve_document(portfolio_to_dict(portfolio))
+-            display["evidenceLabel"] = "live broker execution"
+-            displays.append(display)
+-
+-        selected_index = st.session_state.get(live_selection_state_key)
+-        if selected_index is None:
+-            render_live_portfolio_cards(
+-                displays, selection_state_key=live_selection_state_key
+-            )
+-            st.divider()
+-            render_dsl_entry(
+-                candidates,
+-                title="Continue this investigation",
+-                context=(
+-                    "Example: `filter classification.best.probability >= 0.8`. "
+-                    "This is evaluated against the results above."
+-                ),
+-                key=f"{key}_next",
+-                continue_from=execution,
+-            )
++            if render_named_pairs(execution, key=key):
++                return
++            if is_event_workflow(execution):
++                render_events(execution, key=key)
++            if not execution.pairs:
++                return
++        elif is_event_workflow(execution):
++            render_events(execution, key=key)
++            if not execution.portfolios:
++                return
+         else:
+-            render_live_portfolio_page(
+-                displays,
+-                int(selected_index),
+-                selection_state_key=live_selection_state_key,
+-                key=key,
+-            )
++            if not execution.portfolios:
++                st.info("The live query completed successfully but returned no objects.")
++                return
++            portfolios = apply_result_view(execution.portfolios, execution.view)
++            displays = []
++            for portfolio in portfolios:
++                display = load_lightcurve_document(portfolio_to_dict(portfolio))
++                display["evidenceLabel"] = "live broker execution"
++                displays.append(display)
++            selected = st.session_state.get(live_selection_state_key)
++            if selected is not None:
++                selected = int(selected)
++                render_live_portfolio_page(displays, selected, selection_state_key=live_selection_state_key, key=key)
++                if 0 <= selected < len(portfolios):
++                    render_composite_curve(portfolios[selected], key=f"{key}_live_composite")
++                return
++            render_live_portfolio_cards(displays, selection_state_key=live_selection_state_key)
++        st.divider()
++        render_dsl_entry(
++            candidates,
++            title="Continue this investigation",
++            context="Add a filter or fetch more material for these results.",
++            key=f"{key}_next",
++            continue_from=execution,
++        )
+         return
+ 
+     matches = st.session_state.get(results_state_key)
+diff --git a/alertissimo/components/dsl_block_canvas/index.html b/alertissimo/components/dsl_block_canvas/index.html
+index b35e00c..3a9916e 100644
+--- a/alertissimo/components/dsl_block_canvas/index.html
++++ b/alertissimo/components/dsl_block_canvas/index.html
+@@ -8,12 +8,8 @@
+       #root { min-height: 310px; box-sizing: border-box; }
+       .shell { min-height: 270px; box-sizing: border-box; border: 1px solid #98a2b3;
+         border-radius: 8px; background: #ffffff; overflow: hidden; }
++      #values:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+       .toolbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border-bottom: 1px solid #e4e7ec; background: #f9fafb; }
+-      .block {
+-        display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px;
+-        border: 1px solid #ff4b4b; border-radius: 8px; background: #ff4b4b;
+-        color: #ffffff; font-weight: 600; cursor: grab; user-select: none;
+-      }
+       .run { margin-left: 8px; padding: 8px 12px; border: 1px solid #ff4b4b; border-radius: 8px;
+         background: #ffffff; color: #d92d20; font-weight: 600; cursor: pointer; }
+       .actions { padding: 10px 14px; border-top: 1px solid #e4e7ec; background: #f9fafb; }
+@@ -22,11 +18,8 @@
+         color: #172033; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+       #dsl:empty::before { content: attr(data-placeholder); color: #98a2b3; }
+       .keyword { color: #d92d20; font-weight: 700; }
+-      .prompt { color: #667085; font-size: 13px; }
+-      .inline-choice { display: inline; }
+       select { margin-left: 8px; padding: 5px 8px; border: 1px solid #ff4b4b; border-radius: 6px; background: #ffffff; color: #172033; }
+-      .draft { width: 7em; margin-left: 4px; padding: 4px 6px; border: 1px dashed #ff4b4b; border-radius: 5px; background: #fffafa; color: #172033; font: inherit; }
+-      .optional { margin-left: 8px; padding: 5px 8px; border: 1px dashed #ff4b4b; border-radius: 6px; background: #ffffff; color: #d92d20; cursor: pointer; }
++      .draft { max-width: 50vw; margin-left: 4px; padding: 4px 6px; border: 1px dashed #ff4b4b; border-radius: 5px; background: #fffafa; color: #172033; font: inherit; }
+     </style>
+   </head>
+   <body>
+@@ -53,13 +46,7 @@
+       function escapeHtml(text) {
+         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+       }
+-      function highlighted(text) {
+-        const escaped = escapeHtml(text);
+-        return escaped.replace(/\b(objects|from|via|inside|within|latest|with|where|filter|match|on|order|by|ranked|using|asc|desc)\b/gi, '<span class="keyword">$1</span>');
+-      }
+       function plainText(editor) {
+-        const copy = editor.cloneNode(true);
+-        copy.querySelectorAll(".inline-choice").forEach((item) => item.remove());
+         // textContent retains literal newlines that we render for highlighting,
+         // while contenteditable browsers represent Enter as DIV/P/BR nodes.
+         // Serialize both forms explicitly; innerText may collapse these breaks
+@@ -83,54 +70,110 @@
+           });
+           return text;
+         }
+-        return read(copy).replace(/\n$/, "");
+-      }
+-      function optionMarkup(values, label) {
+-        return `<span class="inline-choice" contenteditable="false"><span class="prompt">${label}</span><select id="choice"><option value="">Select…</option>${values.map((value) => `<option value="${value}">${value}</option>`).join("")}</select></span>`;
++        return read(editor).replace(/\n$/, "");
+       }
+       function render(event) {
+-        if (event.data.type !== "streamlit:render") return;
++        if (event.data?.type !== "streamlit:render") return;
++        const args = event.data.args;
+         const existingEditor = document.getElementById("dsl");
+         if (existingEditor) {
+           const currentText = plainText(existingEditor);
+           if (currentText !== lastServerText) pendingText = currentText;
+         }
+-        const serverText = event.data.args.dsl_text || "";
++        const serverText = args.dsl_text || "";
+         const text = pendingText === null ? serverText : pendingText;
+-        const filterOnly = event.data.args.mode === "filter";
+-        const toolbar = filterOnly
+-          ? '<button class="block" data-draft="filter" type="button">filter</button>'
+-          : `
+-            <button class="block" data-block="objects from " type="button">objects from</button>
+-            <button class="block" data-draft="inside" type="button">inside</button>
+-            <button class="block" data-draft="within" type="button">within</button>
+-            <button class="block" data-draft="latest" type="button">latest</button>
+-            <button class="block" data-draft="where" type="button">where</button>
+-            <button class="block" data-draft="filter" type="button">filter</button>
+-            <button class="block" data-block="with " type="button">with</button>
+-            <button class="block" data-draft="with-predicate" type="button">with predicate</button>
+-            <button class="block" data-draft="match" type="button">match</button>
+-            <button class="block" data-draft="order" type="button">order by</button>
+-            <button class="block" data-draft="ranked" type="button">ranked by</button>`;
+-        const placeholder = filterOnly
+-          ? "Choose filter, then enter an expression."
+-          : "Click a block, then complete its values.";
++        const templates = args.templates || [];
++        const words = (args.keywords || []).filter((word) => /^[a-z]+$/.test(word));
++        const keywordPattern = words.length && new RegExp(`\\b(${words.join("|")})\\b`, "gi");
++        function highlighted(value) {
++          // Highlight the DSL before escaping HTML, and leave quoted values intact.
++          return value.split(/("(?:[^"\\]|\\.)*")/g).map((part, index) =>
++            index % 2 || !keywordPattern ? escapeHtml(part) :
++              escapeHtml(part).replace(keywordPattern, '<span class="keyword">$1</span>')
++          ).join("");
++        }
++
+         root.innerHTML = `<div class="shell">
+           <div class="toolbar">
+-            ${toolbar}
++            <label>Insert a clause <select id="template"><option value="">Choose a clause…</option></select></label>
++            <form id="values" hidden></form>
+           </div>
+-          <div id="dsl" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Block DSL editor" data-placeholder="${placeholder}"></div>
++          <div id="dsl" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Block DSL editor" data-placeholder="Type DSL or insert a clause."></div>
+           <div class="actions"><button id="run" class="run" type="button">Validate and run DSL</button></div>
+         </div>`;
+         const run = document.getElementById("run");
+         const dsl = document.getElementById("dsl");
+-        const origins = event.data.args.origins || [];
+-        const brokersByOrigin = event.data.args.brokers_by_origin || {};
+-        const products = event.data.args.products || [];
+-        const brokers = event.data.args.brokers || [];
++        const menu = document.getElementById("template");
++        const form = document.getElementById("values");
++        const groups = new Map();
++        templates.forEach((template, index) => {
++          if (!groups.has(template.group)) {
++            const group = document.createElement("optgroup");
++            group.label = template.group;
++            menu.append(group);
++            groups.set(template.group, group);
++          }
++          groups.get(template.group).append(new Option(template.label, index));
++        });
+         dsl.innerHTML = highlighted(text);
+         if (pendingText === serverText) pendingText = null;
+         lastServerText = serverText;
++
++        function choices(name, fields, template) {
++          if (template.group === "Objects" && name === "origin") return args.origins;
++          if (name === "broker") return args.brokers_by_origin[fields.origin?.value] || args.brokers;
++          if (name === "product" && template.label === "Fetch") return args.products;
++          if (["left_end", "right_end", "end"].includes(name)) return ["first", "last"];
++          if (name === "direction") return template.group === "Matches" ? ["after", "before"] : ["asc", "desc"];
++          return null;
++        }
++        function setOptions(field, options, preferred) {
++          field.replaceChildren(...options.map((value) => new Option(value, value)));
++          if (options.includes(preferred)) field.value = preferred;
++        }
++        menu.addEventListener("change", () => {
++          form.replaceChildren();
++          const template = templates[menu.value];
++          form.hidden = !template;
++          setHeight();
++          if (!template) return;
++          const fields = {};
++          Object.entries(template.example).forEach(([name, value]) => {
++            const label = document.createElement("label");
++            label.textContent = name.replaceAll("_", " ");
++            const options = choices(name, fields, template);
++            const field = document.createElement(options ? "select" : "input");
++            if (options) setOptions(field, options, value);
++            else {
++              field.classList.add("draft");
++              field.value = value;
++              field.size = Math.min(42, Math.max(8, value.length));
++              field.required = true;
++            }
++            label.append(field);
++            form.append(label);
++            fields[name] = field;
++          });
++          fields.origin?.addEventListener("change", () => {
++            if (fields.broker) setOptions(fields.broker, choices("broker", fields, template), fields.broker.value);
++          });
++          const insert = document.createElement("button");
++          insert.type = "submit";
++          insert.className = "run";
++          insert.textContent = "Insert";
++          form.append(insert);
++          form.onsubmit = (event) => {
++            event.preventDefault();
++            const snippet = template.text.replace(/\{([a-z_]+)\}/g, (_, name) => fields[name].value.trim());
++            const current = plainText(dsl).trimEnd();
++            dsl.innerHTML = highlighted(current ? current + "\n" + snippet : snippet);
++            menu.value = "";
++            form.hidden = true;
++            focusEnd();
++            setHeight();
++          };
++          setHeight();
++        });
+         function focusEnd() {
+           dsl.focus();
+           const selection = window.getSelection();
+@@ -167,139 +210,14 @@
+           }
+           focusEnd();
+         }
+-        function append(text) {
+-          dsl.innerHTML = highlighted(plainText(dsl) + text);
+-          focusEnd();
+-          showAssistant();
+-        }
+-        function insertBlock(block) {
+-          const current = plainText(dsl);
+-          const separator = current && !current.endsWith("\n") ? "\n" : "";
+-          dsl.innerHTML = highlighted(current + separator + block);
+-          focusEnd();
+-          showAssistant();
+-        }
+-        function draftMarkup(placeholder) {
+-          return `<span class="inline-choice" contenteditable="false"><input id="draft-value" class="draft" placeholder="${placeholder}" /></span>`;
+-        }
+-        function insertSingleDraft(prefix, placeholder, suffix) {
+-          const current = plainText(dsl);
+-          const separator = current && !current.endsWith("\n") ? "\n" : "";
+-          dsl.innerHTML = highlighted(current + separator + prefix);
+-          dsl.insertAdjacentHTML("beforeend", draftMarkup(placeholder));
+-          const input = document.getElementById("draft-value");
+-          function finish() {
+-            if (!input.value.trim()) return;
+-            dsl.innerHTML = highlighted(plainText(dsl) + input.value.trim() + suffix);
+-            focusEnd();
+-            showAssistant();
+-          }
+-          input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); finish(); } });
+-          input.addEventListener("blur", finish);
+-          input.focus();
+-        }
+-        function insertInsideDraft() {
+-          const current = plainText(dsl);
+-          const separator = current && !current.endsWith("\n") ? "\n" : "";
+-          dsl.innerHTML = highlighted(current + separator + "inside (");
+-          dsl.insertAdjacentHTML("beforeend", '<span class="inline-choice" contenteditable="false"><input id="ra" class="draft" placeholder="RA" />, <input id="dec" class="draft" placeholder="Dec" />, <input id="radius" class="draft" placeholder="radius" /><select id="unit"><option>arcsec</option><option>arcmin</option><option>deg</option></select></span>');
+-          const fields = [document.getElementById("ra"), document.getElementById("dec"), document.getElementById("radius")];
+-          function finish() {
+-            if (!fields.every((field) => field.value.trim())) return;
+-            const unit = document.getElementById("unit").value;
+-            dsl.innerHTML = highlighted(`${plainText(dsl)}${fields[0].value.trim()}, ${fields[1].value.trim()}, ${fields[2].value.trim()}${unit})`);
+-            focusEnd();
+-            showAssistant();
+-          }
+-          fields.forEach((field) => field.addEventListener("blur", finish));
+-          document.getElementById("unit").addEventListener("change", finish);
+-          fields[0].focus();
+-        }
+-        function insertDraft(kind) {
+-          if (kind === "inside") return insertInsideDraft();
+-          const drafts = {
+-            within: ["within ", "duration, e.g. 7d", ""],
+-            latest: ["latest ", "number", ""],
+-            where: ["where ", "expression", ""],
+-            filter: ["filter ", "expression", ""],
+-            "with-predicate": ["with ", "product", ":\n    "],
+-            match: ["match on position inside ", "radius", "arcsec"],
+-            order: ["order by ", "semantic path [asc|desc]", ""],
+-            ranked: ["ranked by ", "criterion [asc|desc]", ""],
+-          };
+-          const [prefix, placeholder, suffix] = drafts[kind];
+-          insertSingleDraft(prefix, placeholder, suffix);
+-        }
+-        function completeCurrentToken(value, suffix) {
+-          const current = plainText(dsl).replace(/[\t ]*$/, "");
+-          dsl.innerHTML = highlighted(current + " " + value + suffix);
+-          focusEnd();
+-          showAssistant();
+-        }
+-        function showAssistant() {
+-          const current = plainText(dsl);
+-          dsl.querySelectorAll(".inline-choice").forEach((item) => item.remove());
+-          const originMatch = current.match(/objects\s+from\s*$/i);
+-          const brokerMatch = current.match(/objects\s+from\s+([A-Za-z][A-Za-z0-9_.-]*)\s+via\s*$/i);
+-          const candidateMatch = current.match(/(?:^|\n)objects\s+from\s+([A-Za-z][A-Za-z0-9_.-]*)\s*$/i);
+-          const requirementMatch = current.match(/(?:^|\n)with\s*$/i);
+-          const requirementValueMatch = current.match(/(?:^|\n)with\s+([A-Za-z][A-Za-z0-9_-]*)\s*$/i);
+-          const genericViaMatch = current.match(/\bvia\s*$/i);
+-          if (originMatch) {
+-            dsl.insertAdjacentHTML("beforeend", optionMarkup(origins, ""));
+-            document.getElementById("choice").addEventListener("change", (choice) => {
+-              if (choice.target.value) completeCurrentToken(choice.target.value, "");
+-            });
+-          } else if (brokerMatch) {
+-            const brokers = brokersByOrigin[brokerMatch[1].toLowerCase()] || [];
+-            dsl.insertAdjacentHTML("beforeend", optionMarkup(brokers, ""));
+-            document.getElementById("choice").addEventListener("change", (choice) => {
+-              if (choice.target.value) completeCurrentToken(choice.target.value, "\n");
+-            });
+-          } else if (requirementMatch) {
+-            dsl.insertAdjacentHTML("beforeend", optionMarkup(products, ""));
+-            document.getElementById("choice").addEventListener("change", (choice) => {
+-              if (choice.target.value) completeCurrentToken(choice.target.value, "");
+-            });
+-          } else if (genericViaMatch) {
+-            dsl.insertAdjacentHTML("beforeend", optionMarkup(brokers, ""));
+-            document.getElementById("choice").addEventListener("change", (choice) => {
+-              if (choice.target.value) completeCurrentToken(choice.target.value, "\n");
+-            });
+-          } else if (candidateMatch) {
+-            dsl.insertAdjacentHTML("beforeend", '<span class="inline-choice" contenteditable="false"><button id="add-via" class="optional" type="button">via (optional)</button></span>');
+-            document.getElementById("add-via").addEventListener("mousedown", (event) => event.preventDefault());
+-            document.getElementById("add-via").addEventListener("click", () => append(" via "));
+-          } else if (requirementValueMatch) {
+-            dsl.insertAdjacentHTML("beforeend", '<span class="inline-choice" contenteditable="false"><button id="add-via" class="optional" type="button">via (optional)</button></span>');
+-            document.getElementById("add-via").addEventListener("mousedown", (event) => event.preventDefault());
+-            document.getElementById("add-via").addEventListener("click", () => append(" via "));
+-          }
+-        }
+-        document.querySelectorAll("[data-block]").forEach((button) => {
+-          button.addEventListener("mousedown", (event) => event.preventDefault());
+-          button.addEventListener("click", () => insertBlock(button.dataset.block));
+-        });
+-        document.querySelectorAll("[data-draft]").forEach((button) => {
+-          button.addEventListener("mousedown", (event) => event.preventDefault());
+-          button.addEventListener("click", () => insertDraft(button.dataset.draft));
+-        });
+         run.addEventListener("click", () => sendSubmit(plainText(dsl)));
+-        dsl.addEventListener("keydown", (event) => {
+-          if (event.key !== "Tab") return;
+-          event.preventDefault();
+-          // Keep Tab inside the editor instead of moving focus to the next UI
+-          // control. Four spaces match the DSL's canonical scoped indentation.
+-          document.execCommand("insertText", false, "    ");
+-        });
+         dsl.addEventListener("input", () => {
+           const offset = cursorOffset();
+           const current = plainText(dsl);
+           dsl.innerHTML = highlighted(current);
+           restoreCursor(offset);
+-          showAssistant();
++          setHeight();
+         });
+-        showAssistant();
+         setHeight();
+       }
+       window.addEventListener("message", render);
+diff --git a/alertissimo/data_layer/execution/executor.py b/alertissimo/data_layer/execution/executor.py
+index a7c4ba6..815966c 100644
+--- a/alertissimo/data_layer/execution/executor.py
++++ b/alertissimo/data_layer/execution/executor.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ from datetime import datetime, timezone
+ import json
++from math import atan2, cos, isfinite, radians, sin, sqrt
+ import os
+ import re
+ from time import perf_counter
+@@ -215,6 +216,41 @@ class RegistryEndpointExecutor:
+             )
+         return prepared
+ 
++    @staticmethod
++    def _check_cone_page(spec: EndpointSpec, params: Mapping[str, Any], payload: Any) -> None:
++        if spec.cone_response_position is None or not {"ra", "dec", "radius"} <= params.keys():
++            return
++        ra_field, dec_field = spec.cone_response_position
++        route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
++        rows = payload.get("items") if isinstance(payload, Mapping) else payload
++        if isinstance(rows, str):
++            from csv import DictReader
++            from io import StringIO
++
++            rows = DictReader(StringIO(rows))
++        elif hasattr(rows, "columns") and hasattr(rows, "to_dict"):
++            rows = rows.to_dict("records")
++        if rows is None:
++            raise EndpointPaginationError(f"{route}: cone response did not contain object rows")
++
++        ra, dec, radius = params["ra"], params["dec"], params["radius"]
++        # Haversine remains accurate at the sub-arcsecond scale.
++        for row in rows:
++            try:
++                row_ra, row_dec = float(row[ra_field]), float(row[dec_field])
++            except (KeyError, TypeError, ValueError):
++                continue  # An unknown position cannot establish an out-of-cone row.
++            if not isfinite(row_ra) or not isfinite(row_dec) or not -90 <= row_dec <= 90:
++                continue
++            half_chord = min(1.0, sin(radians(row_dec - dec) / 2)**2
++                             + cos(radians(dec)) * cos(radians(row_dec)) * sin(radians(row_ra - ra) / 2)**2)
++            separation = 2 * atan2(sqrt(half_chord), sqrt(1 - half_chord)) * 206264.80624709636
++            if separation > radius + 1e-6:
++                raise EndpointPaginationError(
++                    f"{route}: cone response contains an object outside the requested radius "
++                    f"({separation:.6g} arcsec from the centre, radius {radius:g} arcsec)"
++                )
++
+     @staticmethod
+     def _call_transport(
+         transport: Any,
+@@ -256,6 +292,7 @@ class RegistryEndpointExecutor:
+             raise
+         if not isinstance(result, TransportResult):
+             raise TypeError("endpoint transports must return TransportResult")
++        RegistryEndpointExecutor._check_cone_page(spec, params, result.payload)
+         return result
+ 
+     @staticmethod
+@@ -527,6 +564,10 @@ class RegistryEndpointExecutor:
+         spec = self.registry.resolve(broker, origin, endpoint)
+         supplied = dict(params or {})
+         validated = self._validated_params(spec, supplied)
++        if spec.cone_response_position is not None and {"ra", "dec", "radius"} <= validated.keys():
++            for coordinate in ("ra", "dec"):
++                if validated[coordinate] == 0:
++                    validated[coordinate] = 1e-6
+         caller_supplied_page = "page" in supplied
+         validated = self._auto_paginated_params(
+             spec,
+diff --git a/alertissimo/data_layer/execution/gracedb.py b/alertissimo/data_layer/execution/gracedb.py
+index 6a7e5a2..aacd553 100644
+--- a/alertissimo/data_layer/execution/gracedb.py
++++ b/alertissimo/data_layer/execution/gracedb.py
+@@ -97,6 +97,7 @@ class GraceDB:
+         self.policy = policy or load_execution_policy()
+         self.calls = []
+         self.notes = []
++        self.event_catalogue = {}
+         self.responses = {}
+ 
+     def _get(self, endpoint, url):
+@@ -151,7 +152,13 @@ class GraceDB:
+         identifier = detail["superevent_id"]
+         listing = self.files(identifier)
+         notices = notice_pairs(identifier, listing)
+-        if notices and notices[-1][0] == "retraction":
++        retracted = bool(notices and notices[-1][0] == "retraction")
++        self.event_catalogue[identifier] = {
++            "id": identifier, "mjd": _gps_mjd(detail["t_0"]), "far": detail.get("far"),
++            "retracted": retracted, "notices": notices,
++            "map_files": tuple(sorted(name for name in listing if _MAP.fullmatch(name))),
++        }
++        if retracted:
+             self.notes.append(f"{identifier}: retracted ({notices[-1][1]})")
+             return None
+         if notices:
+@@ -191,7 +198,7 @@ class GraceDB:
+                             products.append(selected)
+         event = latest.get("event") or {}
+         return {
+-            "id": identifier, "mjd": _gps_mjd(detail["t_0"]), "far": detail.get("far"),
++            "id": identifier, "mjd": self.event_catalogue[identifier]["mjd"], "far": detail.get("far"),
+             "significant": event.get("significant"), "notice_type": latest.get("alert_type"),
+             "pipeline": event.get("pipeline"), "search": event.get("search"), "group": event.get("group"),
+             "instruments": event.get("instruments"), "classification": event.get("classification") or {},
+@@ -206,7 +213,8 @@ class GraceDB:
+                      for row in rows for product in row["maps"])
+         return TransportResult(
+             payload=rows, method="GET", url=url, status_code=200,
+-            receipt_params={"gracedb_calls": tuple(self.calls), "sky_maps": maps},
++            receipt_params={"gracedb_calls": tuple(self.calls), "sky_maps": maps,
++                            "event_catalogue": tuple(self.event_catalogue.values())},
+             warnings=tuple(self.notes),
+         )
+ 
+diff --git a/alertissimo/data_layer/execution/models.py b/alertissimo/data_layer/execution/models.py
+index 6bd286a..4abcd3e 100644
+--- a/alertissimo/data_layer/execution/models.py
++++ b/alertissimo/data_layer/execution/models.py
+@@ -49,6 +49,7 @@ class EndpointSpec:
+     output_warnings: tuple[str, ...] = ()
+     citations: tuple[str, ...] = ()
+     output_type: str | None = None
++    cone_response_position: tuple[str, str] | None = None
+ 
+     def __post_init__(self) -> None:
+         if not isinstance(self.output_warnings, (list, tuple)):
+diff --git a/alertissimo/data_layer/execution/registry.py b/alertissimo/data_layer/execution/registry.py
+index 3090f2e..e02301a 100644
+--- a/alertissimo/data_layer/execution/registry.py
++++ b/alertissimo/data_layer/execution/registry.py
+@@ -75,7 +75,15 @@ class EndpointRegistry:
+                 raise ValueError(f"{path}: {endpoint}.{size} requires a positive auto_page_size_max")
+         if output.get("required_matrices") and output.get("type") != "object":
+             raise ValueError("required_matrices requires an object output contract")
++        cone_position = endpoint_data.get("cone_response_position")
++        if cone_position is not None and (
++            not isinstance(cone_position, list) or len(cone_position) != 2
++            or not all(isinstance(key, str) and key for key in cone_position)
++            or not {"ra", "dec", "radius"} <= params.keys()
++        ):
++            raise ValueError(f"{path}: {endpoint} requires two cone response fields and ra, dec, radius")
+         return EndpointSpec(
++            cone_response_position=tuple(cone_position) if cone_position is not None else None,
+             broker=document.get("broker", broker),
+             origin=document.get("origin", origin),
+             endpoint=endpoint,
+diff --git a/alertissimo/data_layer/presentation/portfolio_lightcurve.py b/alertissimo/data_layer/presentation/portfolio_lightcurve.py
+index d48dd22..012dcd0 100644
+--- a/alertissimo/data_layer/presentation/portfolio_lightcurve.py
++++ b/alertissimo/data_layer/presentation/portfolio_lightcurve.py
+@@ -81,6 +81,10 @@ def _rows_for_record(
+ ) -> Iterable[dict[str, Any]]:
+     if not _is_detection(semantic_type):
+         return
++    yield from _point_rows(record_id, semantic_type, fields, time_field_paths)
++
++
++def _point_rows(record_id, semantic_type, fields, time_field_paths, *, composite=False):
+     mjd = select_mjd(fields, time_field_paths)
+     if mjd is None:
+         return
+@@ -89,7 +93,13 @@ def _rows_for_record(
+         match = _MEASUREMENT_PATH.fullmatch(path)
+         if match is None:
+             continue
+-        if match.group("form") == "limit" and any(
++        branch = match.group("kind") + "." + match.group("band")
++        explicit_limit = composite and fields.get(branch + ".upper_limit") is True
++        if explicit_limit and match.group("form") != "limit" and match.group("kind") == "photometry":
++            # Composite detection points carry a limit in place of a detection.
++            # Forced flux values also have their own series.
++            continue
++        if not explicit_limit and match.group("form") == "limit" and any(
+             measured is not None and measured.group("form") != "limit"
+             and measured.group("kind") == match.group("kind")
+             and measured.group("band") == match.group("band")
+@@ -142,6 +152,23 @@ def portfolio_lightcurve_dataframe(
+     return _frame(rows)
+ 
+ 
++def composite_lightcurve_dataframe(portfolio: Portfolio) -> pd.DataFrame:
++    """Project the derived points and their original broker and fill provenance."""
++    rows = []
++    for record in portfolio.records_of_type("lightcurve@composite:alertissimo"):
++        for name in ("points", "forced_photometry_points"):
++            for point in record.get(name, ()):
++                for row in _point_rows(record.internal_record_id.value, record.semantic_type,
++                                       point, DEFAULT_TIME_FIELD_PATHS, composite=True):
++                    rows.append({
++                        **row,
++                        "broker": point.get("provenance.broker"),
++                        "origin": point.get("provenance.origin"),
++                        "filled_from": ", ".join(point.get("provenance.filled_from", ())),
++                    })
++    return pd.DataFrame(rows, columns=[*LIGHTCURVE_COLUMNS, "broker", "origin", "filled_from"])
++
++
+ def serialized_portfolio_lightcurve_dataframe(
+     data: Mapping[str, Any],
+     *,
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+index ff06751..3f89736 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+@@ -19,6 +19,7 @@ endpoints:
+       documented_models:
+       - object
+       note: The authoritative response has two classification-bearing rows for one OID; repeated object statistics are not treated as unique object rows.
++    cone_response_position: [meanra, meandec]
+     transport:
+       kind: python
+       module: alerce.core
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+index 74619a4..736fb06 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+@@ -49,6 +49,7 @@ endpoints:
+       note: The seven top-level fields are pagination/service metadata plus items;
+         the flat count includes those seven wrapper fields and the 23-field union
+         of the object summaries in items.
++    cone_response_position: [meanra, meandec]
+     transport:
+       kind: python
+       module: alerce.core
+diff --git a/alertissimo/data_layer/transforms/skymap.py b/alertissimo/data_layer/transforms/skymap.py
+index 8ead67c..3d54346 100644
+--- a/alertissimo/data_layer/transforms/skymap.py
++++ b/alertissimo/data_layer/transforms/skymap.py
+@@ -149,3 +149,42 @@ def cone_cover(encoded: str, level: float, radius_arcsec: float, cap: int):
+         remaining -= len(active)
+         centres.append((float(ra[index]), float(dec[index])))
+     return len(centres), tuple(centres) if len(centres) <= cap else ()
++
++
++@lru_cache(maxsize=4)
++def credible_region_boundaries(encoded: str, level: float):
++    """Return boundaries of the selected cells, coalescing complete siblings."""
++    from collections import defaultdict
++
++    import numpy as np
++    from astropy_healpix import boundaries_lonlat
++
++    start, ends, levels, _, _ = read_skymap(encoded)
++    selected = levels <= level
++    spans = []
++    for left, right in zip(start[selected], ends[selected]):
++        left, right = int(left), int(right)
++        if spans and left == spans[-1][1]:
++            spans[-1] = (spans[-1][0], right)
++        else:
++            spans.append((left, right))
++    cells = defaultdict(list)
++    for left, right in spans:
++        while left < right:
++            # A NESTED HEALPix parent is an aligned range of four children.
++            alignment = (left & -left).bit_length() - 1 if left else 58
++            depth = min(29, alignment // 2, ((right - left).bit_length() - 1) // 2)
++            cells[29 - depth].append(left >> (2 * depth))
++            left += 1 << (2 * depth)
++
++    rings = []
++    for order, pixels in cells.items():
++        lon, lat = boundaries_lonlat(np.array(pixels), step=2, nside=1 << order, order="nested")
++        for ra, dec in zip(lon.degree, lat.degree):
++            # Vega uses the clockwise spherical winding for small polygons.
++            x = np.rad2deg(np.unwrap(np.deg2rad(ra)))
++            ring = tuple((float((a + 180) % 360 - 180), float(d)) for a, d in zip(x, dec))
++            if np.sum(x * np.roll(dec, -1) - np.roll(x, -1) * dec) > 0:
++                ring = ring[::-1]
++            rings.append((*ring, ring[0]))
++    return tuple(rings)
+diff --git a/alertissimo/dsl/predicate_lowering.py b/alertissimo/dsl/predicate_lowering.py
+index 1f5bd2e..92df219 100644
+--- a/alertissimo/dsl/predicate_lowering.py
++++ b/alertissimo/dsl/predicate_lowering.py
+@@ -207,6 +207,10 @@ def _arithmetic_comparison(left, right, resolve_operand, collection, paths):
+         reference = resolve_operand(node, collection=collection)
+         path = _operand_path(reference, collection)
+         if not paths.is_scalar_path(path):
++            head, _, tail = path.partition(".")
++            qualified = path if "@" in head else f"{head}@dsl.{tail}"
++            if not paths.is_valid(qualified):
++                raise PredicateLoweringError(f"condition path is not valid in the ontology: {path!r}")
+             raise ArithmeticOperandError(f"arithmetic requires a scalar field: {path!r}")
+         unit = paths.field_unit(path)
+         if unit in {None, epoch}:
+diff --git a/alertissimo/dsl_block_canvas.py b/alertissimo/dsl_block_canvas.py
+index e0dd2d4..ccf1b20 100644
+--- a/alertissimo/dsl_block_canvas.py
++++ b/alertissimo/dsl_block_canvas.py
+@@ -3,6 +3,7 @@
+ from __future__ import annotations
+ 
+ from pathlib import Path
++import re
+ from typing import Any, Mapping, Sequence
+ 
+ import streamlit.components.v1 as components
+@@ -13,6 +14,95 @@ _CANVAS = components.declare_component(
+     path=str(Path(__file__).parent / "components" / "dsl_block_canvas"),
+ )
+ 
++_SEARCH = "objects from ztf via alerce"
++_CONE = _SEARCH + "\ninside (150.124522, 0.877582, 300arcsec)"
++_LOOKUP = "object ZTF18acurdih from ztf via fink"
++_PAIR = (_LOOKUP + " as optical\n"
++         "object 313936986529333309 from lsst via fink as rubin")
++_PAIR_MATCH = _PAIR + "\nmatch optical, rubin where optical inside 1arcsec of rubin"
++_EVENT_PAIR = ("objects ZTF17aaauuaw, ZTF25aaidavh from ztf via alerce as optical\n"
++               "event S250206dm from lvk via gcn as merger")
++_SUMMARY_FILTER = "summary.time.last_mjd > 60000"
++_CONFIRM = _CONE + '\nwhere classification.best.taxon = "snia"'
++
++
++# "before" and "after" supply the surrounding workflow for offline admission
++# tests. Only the selected template is inserted in the editor.
++INSERTION_TEMPLATES = [
++    dict(group="Objects", label="Object search", text="objects from {origin} via {broker}",
++         example=dict(origin="ztf", broker="alerce"), after="inside (150.124522, 0.877582, 300arcsec)"),
++    dict(group="Objects", label="Object lookup", text="object {object_id} from {origin} via {broker}",
++         example=dict(object_id="ZTF18acurdih", origin="ztf", broker="fink")),
++    dict(group="Objects", label="Named object lookup", text="object {object_id} from {origin} via {broker} as {name}",
++         example=dict(object_id="ZTF18acurdih", origin="ztf", broker="fink", name="optical"),
++         after="object 313936986529333309 from lsst via fink as rubin\n"
++               "match optical, rubin where optical inside 1arcsec of rubin"),
++    dict(group="Events", label="LVK event search", text="events from lvk via gcn within {window}",
++         example=dict(window="30d")),
++    dict(group="Events", label="LVK event lookup", text="event {event_id} from lvk via gcn",
++         example=dict(event_id="S250206dm")),
++    dict(group="Events", label="Named LVK event lookup", text="event {event_id} from lvk via gcn as {name}",
++         example=dict(event_id="S250206dm", name="merger"), before=_EVENT_PAIR.splitlines()[0],
++         after="match merger, first optical.measurement as a where a inside merger.skymap at 95%"),
++    dict(group="Selection", label="Inside cone", text="inside ({ra}, {dec}, {radius})",
++         example=dict(ra="150.124522", dec="0.877582", radius="300arcsec"), before=_SEARCH),
++    dict(group="Selection", label="Time window", text="within {window}",
++         example=dict(window="7d"), before=_SEARCH),
++    dict(group="Selection", label="Latest", text="latest {count}", example=dict(count="10"), before=_CONE),
++    dict(group="Selection", label="Where", text="where {condition}", example=dict(condition=_SUMMARY_FILTER),
++         before=_CONE, keywords=("and", "or", "not", "exists", "true", "false")),
++    dict(group="Selection", label="Filter", text="filter {condition}", example=dict(condition=_SUMMARY_FILTER),
++         before=_LOOKUP, continuation=True),
++    dict(group="Selection", label="Arithmetic filter", text="filter {field} - {duration} > {other_field}",
++         example=dict(field="summary.time.last_mjd", duration="2d", other_field="summary.time.first_mjd"),
++         before=_LOOKUP, continuation=True),
++    dict(group="Selection", label="Survey-qualified points",
++         text="filter {curve}.points@{survey}.photometry.{band}.psf.mag < {limit}",
++         example=dict(curve="lightcurve@composite:alertissimo", survey="ztf", band="g", limit="19mag"),
++         before=_PAIR_MATCH + "\nfetch lightcurve\nderive lightcurve using composite"),
++    dict(group="Selection", label="Confirm by", text="confirm by {count} via {broker}", example=dict(count="1", broker="alerce"), before=_CONFIRM),
++    dict(group="Selection", label="Confirm with condition", text="confirm by {count} via {broker} where {condition}",
++         example=dict(count="1", broker="alerce", condition='classification.best.taxon = "snia"'), before=_CONE),
++    dict(group="Material", label="Fetch", text="fetch {product} via {broker}",
++         example=dict(product="lightcurve", broker="fink"), before=_LOOKUP, continuation=True),
++    dict(group="Material", label="Derive", text="derive {product} using {method}",
++         example=dict(product="lightcurve", method="composite"), before=_LOOKUP, continuation=True),
++    dict(group="Matches", label="Match positions", text="match {left}, {right} where {left} inside {radius} of {right}",
++         example=dict(left="optical", right="rubin", radius="1arcsec"), before=_PAIR),
++    dict(group="Matches", label="Match detection times",
++         text="match {left_end} {left}.measurement as {a}, {right_end} {right}.measurement as {b}\n"
++              "  where {a} within {window} {direction} {b}",
++         example=dict(left_end="first", left="optical", a="a", right_end="last", right="rubin", b="b",
++                      window="2d", direction="after"),
++         before=_PAIR.replace("as optical\n", "as optical\nfetch measurement\n") + "\nfetch measurement",
++         keywords=("first", "last", "after", "before", "any", "every")),
++    dict(group="Matches", label="Match latest sky map",
++         text="match {event}, {end} {objects}.measurement as {point}\n"
++              "  where {point} inside {event}.skymap at {level}",
++         example=dict(event="merger", end="first", objects="optical", point="a", level="90%"), before=_EVENT_PAIR),
++    dict(group="Matches", label="Match pinned sky map",
++         text='match {event}, {end} {objects}.measurement as {point}\n'
++              '  where {point} inside {event}.skymap "{version}" at {level}',
++         example=dict(event="merger", end="first", objects="optical", point="a",
++                      version="Bilby.multiorder.fits,1", level="90%"), before=_EVENT_PAIR),
++    dict(group="Matches", label="Match sky map as of a time",
++         text="match {event}, {end} {objects}.measurement as {point}\n"
++              "  where {point} inside {event}.skymap as of {time} at {level}",
++         example=dict(event="merger", end="first", objects="optical", point="a",
++                      time="2025-02-07T02:47Z", level="90%"), before=_EVENT_PAIR),
++    dict(group="Display", label="Order by", text="order by {field} {direction}",
++         example=dict(field="summary.time.last_mjd", direction="desc"), before=_LOOKUP,
++         keywords=("asc", "desc"), continuation=True),
++]
++
++
++def _keyword_list():
++    return sorted({
++        word for template in INSERTION_TEMPLATES
++        for word in (*re.findall(r"\b[a-z]+\b", re.sub(r"\{[^}]+\}", "", template["text"])),
++                     *template.get("keywords", ()))
++    })
++
+ 
+ def render_dsl_block_canvas(
+     *,
+@@ -33,6 +123,9 @@ def render_dsl_block_canvas(
+         brokers_by_origin={name: list(values) for name, values in brokers_by_origin.items()},
+         products=list(products),
+         brokers=list(brokers),
++        templates=[{key: item[key] for key in ("label", "group", "text", "example")}
++                   for item in INSERTION_TEMPLATES if mode == "workflow" or item.get("continuation")],
++        keywords=_keyword_list(),
+         mode=mode,
+         default=None,
+         key=key,
+diff --git a/alertissimo/orchestration/matching/pairs.py b/alertissimo/orchestration/matching/pairs.py
+index fb33f72..3075588 100644
+--- a/alertissimo/orchestration/matching/pairs.py
++++ b/alertissimo/orchestration/matching/pairs.py
+@@ -114,7 +114,7 @@ def _bound_measurements(binding, portfolio, forced_payloads, skipped_limits):
+     return tuple(replace(portfolio, records=(record,), edges=()) for record in records)
+ 
+ 
+-def _position(portfolio):
++def binding_position(portfolio):
+     if summary_object_identity(portfolio) and any(record.semantic_type.startswith("summary@") for record in portfolio.records):
+         positions = _summary_positions(portfolio)
+     else:
+@@ -143,39 +143,45 @@ def probe_positions(step, source, *, forced_payloads, skipped_limits=None):
+             continue
+         positions = tuple(dict.fromkeys(
+             position for item in _bound_measurements(binding, portfolio, forced_payloads, skipped_limits)
+-            if (position := _position(item)) is not None
++            if (position := binding_position(item)) is not None
+         ))
+         yield from ((identity, position) for position in positions or (None,))
+ 
+ 
++def binding_epoch(portfolio, origin=None):
++    """The UTC MJD of a bound measurement or event."""
++    records = [record for record in portfolio.records if record.semantic_type.startswith("measurement@")]
++    if len(records) != 1:
++        return None
++    record, = records
++    value = record.get("time.mjd")
++    if type(value) not in (int, float) or not isfinite(value):
++        return None
++    if origin is None and record.internal_source is not None:
++        execution = portfolio.execution(record.internal_source.internal_execution_id)
++        origin = execution.origin if execution is not None else None
++    if origin is None:
++        origin = record.semantic_type.partition("@")[2].partition(":")[0]
++    return mjd_to_utc(value, "tai" if origin == "lsst" else "utc")
++
++
++def pair_binding_scopes(pair):
++    return {**{member.name: member.portfolio for member in pair.members}, **dict(pair.bindings)}
++
++
+ def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
+-    scopes = {member.name: member.portfolio for member in pair.members}
+-    scopes.update(pair.bindings)
++    scopes = pair_binding_scopes(pair)
+     origins = {member.name: summary_object_identity(member.portfolio)[0] for member in pair.members}
+ 
+     def epoch(name):
+-        source = scopes[name]
+-        records = [record for record in source.records if record.semantic_type.startswith("measurement@")]
+-        if len(records) != 1:
+-            return None
+-        value = records[0].get("time.mjd")
+-        if type(value) not in (int, float) or not isfinite(value):
+-            return None
+-        origin = origins.get(name)
+-        if origin is None and records[0].internal_source is not None:
+-            execution = source.execution(records[0].internal_source.internal_execution_id)
+-            origin = execution.origin if execution is not None else None
+-        if origin is None:
+-            qualifier = records[0].semantic_type.partition("@")[2].partition(":")[0]
+-            origin = qualifier if qualifier in {"ztf", "lsst"} else None
+-        return mjd_to_utc(value, "tai" if origin == "lsst" else "utc")
++        return binding_epoch(scopes[name], origins.get(name))
+ 
+     def relation(node):
+         if isinstance(node, SpatialRelation) and isinstance(node.region, SkyMap):
+             from alertissimo.data_layer.transforms.skymap import credible_level
+ 
+             region = node.region
+-            position = _position(scopes[node.subject.set])
++            position = binding_position(scopes[node.subject.set])
+             if position is None:
+                 return None
+ 
+@@ -187,7 +193,7 @@ def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
+             level = credible_level(encoded, *position)
+             return None if level is None else level <= region.level
+         if isinstance(node, SpatialRelation) and isinstance(node.region, Cone):
+-            left, right = _position(scopes[node.subject.set]), _position(scopes[node.region.center.set])
++            left, right = binding_position(scopes[node.subject.set]), binding_position(scopes[node.region.center.set])
+             if left is None or right is None:
+                 return None
+             return _angular_separation_arcsec(left, right) <= node.region.radius.value * _ANGLE_TO_ARCSEC[node.region.radius.unit]
+diff --git a/alertissimo/orchestration/matching/skymap.py b/alertissimo/orchestration/matching/skymap.py
+index b9219a5..4663533 100644
+--- a/alertissimo/orchestration/matching/skymap.py
++++ b/alertissimo/orchestration/matching/skymap.py
+@@ -186,6 +186,8 @@ def sky_probe_inputs(probe, portfolios, endpoint_plans, registry, policy, budget
+             for i, plan in options:
+                 if plan.acquisition == "sky_time" and plan.candidate_input_from_plan is None:
+                     inputs[i].append((probe.time_search(route, epoch), {}, identity))
++                    warnings.append(f"{broker}/{origin} used a time-bounded search for {identity[1]}; "
++                                    "the sky map was applied locally")
+             if not any(plan.acquisition == "sky_time" for _, plan in options):
+                 raise ValueError(f"{broker}/{origin} has no time-bounded fallback for this sky-map cover")
+     return inputs
+diff --git a/alertissimo/ui_workflow_results.py b/alertissimo/ui_workflow_results.py
+new file mode 100644
+index 0000000..7723736
+--- /dev/null
++++ b/alertissimo/ui_workflow_results.py
+@@ -0,0 +1,339 @@
++"""Streamlit views of executed named matches, LVK events and their retained maps."""
++
++from collections import defaultdict
++from datetime import datetime, timezone
++from math import atan2, cos, degrees, hypot, radians, sin, tan
++
++import altair as alt
++import pandas as pd
++import streamlit as st
++
++from alertissimo.app_plot import lightcurve_chart, lightcurve_dataframe, load_lightcurve_document, render_object_portfolio
++from alertissimo.data_layer.presentation.portfolio_lightcurve import composite_lightcurve_dataframe
++from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
++from alertissimo.data_layer.transforms.skymap import credible_level, credible_region_boundaries
++from alertissimo.orchestration.ir.operations import Cone, SkyMap, Subject
++from alertissimo.orchestration.ir.predicates import SpatialRelation, TemporalRelation, predicate_children
++from alertissimo.orchestration.ir.steps import MatchStep, RetrievePopulationStep
++from alertissimo.orchestration.matching.match import _angular_separation_arcsec
++from alertissimo.orchestration.matching.pairs import binding_epoch, binding_position, order_pairs, pair_binding_scopes
++from alertissimo.orchestration.matching.skymap import selected_map
++from alertissimo.orchestration.normalization.models import summary_object_identity
++from alertissimo.orchestration.results import apply_result_view
++
++
++def _nodes(predicate):
++    yield predicate
++    for child in predicate_children(predicate):
++        yield from _nodes(child)
++
++
++def render_step_notes(run):
++    labels = {"population": "Population", "match": "Match", "prune": "Filter", "recency": "Latest"}
++    step_notes = [(receipt, receipt.warnings) for receipt in run.steps if receipt.warnings]
++    if not step_notes:
++        return
++    st.subheader("Execution notes")
++    for receipt, notes in step_notes:
++        step = run.workflow.steps[receipt.step_index]
++        label = labels.get(step.op, step.op.replace("get_", "fetch ").replace("_", " ").capitalize())
++        if getattr(step, "name", None):
++            label += f" · {step.name}"
++        st.markdown(f"**Step {receipt.step_index + 1} · {label}**")
++        for note in notes:
++            st.write("Evidence unavailable — " + note.partition(": ")[2] if note.startswith("evidence_unavailable: ") else note)
++
++
++def _map_product(portfolio, relation):
++    if portfolio is None:
++        return None
++    product = selected_map(portfolio, relation.region)
++    if product is None or not isinstance(product.get("payload"), str):
++        return None
++    return product
++
++
++def _relation_values(match, pair, reference_time):
++    scopes = pair_binding_scopes(pair)
++    values = {}
++    for node in _nodes(match.where):
++        if isinstance(node, SpatialRelation):
++            position = binding_position(scopes[node.subject.set])
++            if isinstance(node.region, Cone) and isinstance(node.region.center, Subject):
++                centre = binding_position(scopes[node.region.center.set])
++                values[f"Separation · {node.subject.set} / {node.region.center.set} (arcsec)"] = (
++                    _angular_separation_arcsec(position, centre) if position is not None and centre is not None else None)
++            elif isinstance(node.region, SkyMap):
++                product = _map_product(scopes.get(node.region.of.set), node)
++                level = credible_level(product.get("payload"), *position) if product and position else None
++                values[f"Credible level · {node.subject.set} / {node.region.of.set} (%)"] = (
++                    level * 100 if level is not None else None)
++        elif isinstance(node, TemporalRelation):
++            epoch = binding_epoch(scopes[node.subject.set])
++            for bound in (node.start, node.end):
++                if bound is None:
++                    continue
++                anchor = bound.anchor
++                if anchor.kind == "of":
++                    name, target = anchor.of.set, binding_epoch(scopes[anchor.of.set])
++                else:
++                    instant = anchor.at if anchor.kind == "at" else reference_time
++                    name = anchor.at.isoformat() if anchor.at else anchor.kind
++                    target = ((instant - datetime(1858, 11, 17, tzinfo=timezone.utc)).total_seconds() / 86400
++                              if instant is not None else None)
++                values[f"Time difference · {node.subject.set} − {name} (days)"] = (
++                    epoch - target if epoch is not None and target is not None else None)
++    return values
++
++
++def render_composite_curve(portfolio, *, key):
++    frame = composite_lightcurve_dataframe(portfolio)
++    if frame.empty:
++        return
++    from alertissimo.data_layer.transforms.temporal import _offline_time, _require_leap_coverage
++
++    frame["utc_mjd"] = frame["mjd"]
++    rubin = frame["origin"] == "lsst"
++    if rubin.any():
++        with _offline_time() as (Time, expiry):
++            epochs = Time(frame.loc[rubin, "mjd"].to_numpy(), format="mjd", scale="tai").utc.mjd
++            _require_leap_coverage(float(max(epochs)), expiry)
++            frame.loc[rubin, "utc_mjd"] = epochs
++    frame["date"] = pd.to_datetime(frame["utc_mjd"], unit="D", origin="1858-11-17", utc=True)
++    plot, _ = lightcurve_dataframe({"lightCurve": frame.to_dict("records")})
++    st.subheader("Composite light curve")
++    st.caption("Downward triangles mark upper limits. Filled from lists the brokers that supplied missing values.")
++    for quantity, values in plot.groupby("quantity", sort=False):
++        st.altair_chart(lightcurve_chart(values), use_container_width=True, key=f"{key}_{quantity}")
++    st.dataframe(plot[["date", "origin", "band", "quantity", "value", "broker", "filled_from", "is_upper_limit"]].rename(
++        columns={"date": "UTC", "origin": "Survey", "broker": "Primary broker", "filled_from": "Filled from",
++                 "is_upper_limit": "Upper limit"}), hide_index=True)
++
++
++def render_named_pairs(execution, *, key):
++    """Render the ordered working set. Return whether a member page is open."""
++    pairs = order_pairs(execution.pairs, execution.view)
++    st.subheader("Matched pairs")
++    if not pairs:
++        st.info("No pairs satisfied the match.")
++        return False
++    match_index, match = next((index, step) for index, step in reversed(list(enumerate(execution.workflow.steps)))
++                              if isinstance(step, MatchStep) and step.pairwise)
++    reference = execution.run.steps[match_index].time_reference
++    rows, options = [], {}
++    for index, pair in enumerate(pairs, 1):
++        row = {}
++        for side, member in zip(("Left", "Right"), pair.members):
++            survey, identifier = summary_object_identity(member.portfolio)
++            row.update({f"{side} set": member.name, f"{side} survey": survey, f"{side} ID": identifier})
++            options[f"{index} · {member.name} · {survey}/{identifier}"] = (member.portfolio, False)
++        row.update(_relation_values(match, pair, reference))
++        rows.append(row)
++        if pair.material.records_of_type("lightcurve@composite:alertissimo"):
++            options[f"{index} · Composite light curve"] = (pair.material, True)
++
++    st.dataframe(pd.DataFrame(rows), hide_index=True)
++    selection = st.selectbox("Open a pair member or its composite", list(options), index=None, key=f"{key}_pair_member")
++    if selection is None:
++        return False
++    portfolio, composite = options[selection]
++    if composite:
++        render_composite_curve(portfolio, key=f"{key}_pair_curve")
++    else:
++        display = load_lightcurve_document(portfolio_to_dict(portfolio))
++        display["evidenceLabel"] = "live broker execution"
++        render_object_portfolio(display, widget_key=f"{key}_pair_portfolio")
++    return True
++
++
++def is_event_workflow(execution):
++    return any(isinstance(step, RetrievePopulationStep) and (step.entity == "event"
++               or (step.target is not None and step.target.kind == "event"))
++               for step in getattr(getattr(execution, "workflow", None), "steps", ()))
++
++
++def _event_inputs(execution):
++    """Keep event anchors visible even when all proposed pairs were declined."""
++    anchors = {}
++    uses = defaultdict(list)
++    steps = execution.workflow.steps
++    for index, step in enumerate(steps):
++        if not isinstance(step, MatchStep) or not step.pairwise:
++            continue
++        event_inputs = {}
++        for binding, input_index in zip(step.bindings, execution.workflow.match_input_indices(index)):
++            events = {identity: portfolio for portfolio in execution.result.steps[input_index].portfolios
++                      if (identity := summary_object_identity(portfolio)) is not None and identity[0] == "lvk"}
++            anchors.update(events)
++            event_inputs[binding.set] = events
++        for node in _nodes(step.where):
++            if isinstance(node, SpatialRelation) and isinstance(node.region, SkyMap):
++                for identity in event_inputs[node.region.of.set]:
++                    uses[identity].append((index, node))
++    portfolios = (apply_result_view(execution.portfolios, execution.view)
++                  if execution.pairs is None else execution.portfolios)
++    for portfolio in portfolios:
++        identity = summary_object_identity(portfolio)
++        if identity is not None and identity[0] == "lvk":
++            anchors[identity] = portfolio
++    return anchors, uses
++
++
++def _map_points(pairs, step, relation, identity, encoded):
++    subject = relation.subject.set
++    member_name = next(binding.set for binding in step.bindings if subject in (binding.set, binding.alias))
++    markers = {}
++    for pair in pairs:
++        scopes = pair_binding_scopes(pair)
++        anchor, candidate = scopes.get(relation.region.of.set), scopes.get(relation.subject.set)
++        if anchor is None or candidate is None or summary_object_identity(anchor) != identity:
++            continue
++        position = binding_position(candidate)
++        if position is None:
++            continue
++        member = next(member for member in pair.members if member.name == member_name)
++        identifier = "/".join(summary_object_identity(member.portfolio))
++        ra, dec = position
++        level = credible_level(encoded, ra, dec)
++        markers[(identifier, ra, dec)] = {"member": identifier, "ra": ra, "dec": dec,
++                                          "level": level * 100 if level is not None else None}
++    return list(markers.values())
++
++
++def _centre(markers):
++    vectors = [(cos(radians(point["dec"])) * cos(radians(point["ra"])),
++                cos(radians(point["dec"])) * sin(radians(point["ra"])), sin(radians(point["dec"])))
++               for point in markers]
++    x, y, z = map(sum, zip(*vectors))
++    return degrees(atan2(y, x)), degrees(atan2(z, hypot(x, y)))
++
++
++def render_sky_map(encoded, level, members, *, key):
++    boundaries = credible_region_boundaries(encoded, level)
++    if not boundaries:
++        st.info(f"No complete HEALPix cells lie inside the {level:.0%} contour.")
++    polygons = alt.Data(values=[{"type": "Feature", "properties": {},
++                                 "geometry": {"type": "Polygon", "coordinates": [ring]}}
++                                for ring in boundaries])
++    grid = alt.Chart(alt.graticule(step=[30, 15])).mark_geoshape(stroke="#cbd5e1", strokeWidth=.5)
++    region = alt.Chart(polygons).mark_geoshape(fill="#5377b7", stroke=None, opacity=.85)
++    points = alt.Chart(alt.Data(values=[
++        {**point, "longitude": (point["ra"] + 180) % 360 - 180} for point in members
++    ])).mark_point(filled=True, color="#e8792d", stroke="white", strokeWidth=1, size=95).encode(
++        longitude="longitude:Q", latitude="dec:Q",
++        tooltip=[alt.Tooltip("member:N", title="Member"),
++                 alt.Tooltip("ra:Q", title="RA (deg)", format=".5f"),
++                 alt.Tooltip("dec:Q", title="Dec (deg)", format=".5f"),
++                 alt.Tooltip("level:Q", title="Credible level (%)", format=".3f")],
++    )
++    sky = alt.layer(grid, region, points).properties(height=320)
++    if not members:
++        st.altair_chart(sky.project(type="equalEarth"), use_container_width=True, key=f"{key}_sky")
++        return
++    overview, zoom = st.tabs(["All sky", "Around members"])
++    with overview:
++        st.altair_chart(sky.project(type="equalEarth"), use_container_width=True, key=f"{key}_sky")
++    with zoom:
++        centre = _centre(members)
++        max_distance = max(_angular_separation_arcsec(centre, (point["ra"], point["dec"]))
++                           for point in members) / 3600
++        if max_distance >= 80:
++            projection = sky.project(type="equalEarth", rotate=[-centre[0], 0, 0])
++        else:
++            angle = min(80, max(6, max_distance * 1.4))
++            projection = sky.project(type="gnomonic", rotate=[-centre[0], -centre[1], 0],
++                                     clipAngle=angle, scale=148 / tan(radians(angle)))
++        st.altair_chart(projection, use_container_width=True, key=f"{key}_zoom")
++    st.dataframe(pd.DataFrame(members).rename(columns={"member": "Member", "ra": "RA (deg)",
++                 "dec": "Dec (deg)", "level": "Credible level (%)"}), hide_index=True)
++
++
++def _event_card(identifier, portfolio, catalogue):
++    from astropy.time import Time
++
++    records = portfolio.records_of_type("measurement@lvk:gcn") if portfolio else ()
++    fields = records[0].fields if records else {}
++    mjd = fields.get("time.mjd", catalogue.get("mjd"))
++    far = fields.get("gravitational_wave.far", catalogue.get("far"))
++    significant = fields.get("gravitational_wave.significant")
++    st.markdown(f"### {identifier}")
++    if mjd is not None:
++        st.write(f"{Time(mjd, format='mjd', scale='utc').isot} UTC · MJD {mjd:.9f}")
++    st.write("Retracted" if catalogue.get("retracted") else
++             "Active" if "retracted" in catalogue else "Retraction state unavailable")
++    metrics = st.columns(2)
++    metrics[0].metric("False alarm rate", f"One per {1 / far / 31557600:,.4g} years"
++                      if far is not None and far > 0 else "0 Hz reported" if far == 0 else "—")
++    metrics[1].metric("Significance", {True: "Significant", False: "Subthreshold"}.get(significant, "—"))
++
++    classification = portfolio.records_of_type("classification@lvk:gcn") if portfolio else ()
++    if classification:
++        classes = {"bns": "BNS", "nsbh": "NSBH", "bbh": "BBH", "terrestrial": "Terrestrial"}
++        properties = {"hasns": "HasNS", "hasremnant": "HasRemnant", "hasmassgap": "HasMassGap", "hasssm": "HasSSM"}
++        for title, names in (("Source classes", classes), ("Source properties", properties)):
++            class_fields = classification[0].fields
++            values = [f"{label} {class_fields[path]:.2%}" for name, label in names.items()
++                      if isinstance(class_fields.get(path := f"assessment.{name}.probability"), (int, float))]
++            if values:
++                st.write(f"{title} · " + " · ".join(values))
++
++    if notices := catalogue.get("notices"):
++        with st.expander("Notice versions"):
++            st.dataframe(pd.DataFrame(notices, columns=["Type", "Notice", "VOEvent"]), hide_index=True)
++    elif fields.get("gravitational_wave.notice_type"):
++        st.write(f"Notice type · {fields['gravitational_wave.notice_type']}")
++
++
++def render_events(execution, *, key):
++    anchors, uses = _event_inputs(execution)
++    metadata = {
++        detail["id"]: detail
++        for step in execution.staged.execution.steps
++        for item in step.executions
++        if item.execution_provenance.broker == "gcn"
++        for detail in item.execution_provenance.params.get("event_catalogue", ())
++    }
++    for identifier, detail in metadata.items():
++        if detail["retracted"]:
++            anchors.setdefault(("lvk", identifier), None)
++    st.subheader("Events")
++    if not anchors:
++        st.info("No events matched the search.")
++        return
++    pairs = order_pairs(execution.pairs, execution.view) if execution.pairs is not None else ()
++    for event_index, (identity, portfolio) in enumerate(anchors.items()):
++        identifier = identity[1]
++        catalogue = metadata.get(identifier, {})
++        with st.container(border=True):
++            _event_card(identifier, portfolio, catalogue)
++            products = [record for record in portfolio.records_of_type("data_product@lvk:gcn")
++                        if record.get("type") == "skymap"] if portfolio else []
++            match_uses = []
++            for step_index, relation in uses[identity]:
++                region = relation.region
++                product = _map_product(portfolio, relation)
++                if product is not None:
++                    selection = (f"as of {region.as_of.isoformat()}" if region.as_of is not None else
++                                 "pinned" if region.version is not None else "latest")
++                    match_uses.append((f"Step {step_index + 1} · {selection}", product, region.level, relation, step_index))
++            names = dict.fromkeys((*catalogue.get("map_files", ()),
++                                   *(product.get("archive_id") for product in products)))
++            if names:
++                with st.expander("Map versions"):
++                    st.dataframe(pd.DataFrame([
++                        {"Map": name or "Unversioned notice map",
++                         "Used by": ", ".join(label for label, product, _, _, _ in match_uses
++                                             if product.get("archive_id") == name)}
++                        for name in names
++                    ]), hide_index=True)
++            if not uses[identity]:
++                match_uses = [("Latest · preview", product, .9, None, None)
++                              for product in products if product.get("current") is True]
++            elif not match_uses:
++                st.info("The match's requested sky map was unavailable.")
++            for use_index, (label, product, level, relation, step_index) in enumerate(match_uses):
++                st.write(f"{label} · {product.get('archive_id') or 'Unversioned notice map'} · {level:.0%} credible region")
++                encoded = product.get("payload")
++                if isinstance(encoded, str):
++                    points = _map_points(pairs, execution.workflow.steps[step_index], relation, identity, encoded) if relation else []
++                    render_sky_map(encoded, level, points, key=f"{key}_{event_index}_{use_index}")
+diff --git a/docs/ui/README.md b/docs/ui/README.md
+index e75c3d8..26f4883 100644
+--- a/docs/ui/README.md
++++ b/docs/ui/README.md
+@@ -1,18 +1,22 @@
+-# Alertissimo DSL — UI builder guide
+-
+-Generate the existing DSL and validate it through the backend. Blocks are editing
+-aids; canonical WorkflowIR, ontology and capabilities own scientific meaning.
+-Keep the generated text visible and editable. Do not maintain another provider
+-matrix, query model or executor in the UI.
+-
+-## Validation levels
+-
+-1. Parsing accepts the surface syntax.
+-2. Semantic/capability checks establish known references and admitted operations.
+-3. Lowering and offline planning establish a runnable physical workflow.
+-
+-None proves provider availability or successful execution. Prefer the public
+-facade, which composes these checks without provider calls:
++# Using the Alertissimo search page
++
++The search page lets you look up an object, search an area of the sky, or start
++an investigation with a short program. Choose **DSL** to type a program or insert
++a clause from the editor. You can edit any inserted text before you select
++**Validate and run DSL**. Object searches offer the surveys and brokers that
++support cones. LVK searches and lookups are listed under **Events**.
++
++The editor sends the program to the same backend used by Python clients. It
++checks syntax, field names, broker capabilities and whether a plan can be made
++before it contacts providers. After a successful run, **Continue this
++investigation** appends clauses to the visible result. A failed submission keeps
++the last successful view available.
++
++For a client that builds programs, use the public validator with the same
++capability graph and parent result that will be used to execute the program.
++Pass `continue_from=None` for a fresh program or the visible execution result
++for a continuation. Check `is_runnable` before calling the executor and use
++the semantic or lowering diagnostics to give feedback on a clause.
+ 
+ ```python
+ from alertissimo.api import validate_dsl
+@@ -20,182 +24,92 @@ from alertissimo.data_layer.runtime.capability_graph import build_capability_gra
+ 
+ graph = build_capability_graph()
+ validation = validate_dsl(text, graph=graph, continue_from=None)
+-# Inspect is_valid, is_runnable, parse_error and lowering_error.
+-```
+-
+-Use the same visible parent execution for validation and execution of a fragment.
+-Explicit `None` requires a complete fresh program; an explicit `DSLExecutionResult`
+-continues that result. Omitted `continue_from` retains compatibility active state
+-and is unsuitable for selecting a UI editor's parent. Failures retain the last
+-successful view; replacing a parent clears old descendant results.
+-
+-Low-level parser, semantic/capability reports and compiler diagnostics remain
+-available for block feedback. `validate_surface_semantics` reports severity, code,
+-message and clause index; capability checks distinguish supported, unsupported,
+-deferred and not_applicable with source evidence. `SurfaceLoweringError` retains
+-code/clause metadata. Suggest providers/fields from those owners, not endpoint
+-names or physical parameters.
+-
+-## Candidate population and clauses
+-
+-`from` on the initial candidate statement means survey; `via` means broker:
+-
+-```text
+-objects from lsst, ztf via alerce
+-inside (150.124522, 0.877582, 300arcsec)
+-match on position inside 1arcsec
+-fetch lightcurve via fink
+ ```
+ 
+-Match retains candidates participating in a successful relation; only survivors
+-feed later retrievals. Named lookup uses the same canonical pipeline:
++## Search and retrieve material
+ 
+-```text
+-object ZTF21abfmbix from ztf via alerce
+-fetch classification via alerce
+-```
++A cone needs a centre and a radius with an angle unit. In this example,
++Alertissimo selects the latest objects in the cone, loads their light curves and
++computes a composite from the available points.
+ 
+-Lookup does not admit initial inside/within/latest. Continuation cannot change the
+-initial population or its constraints; use later `filter` and retrieval clauses.
+-
+-| Intent | Surface form |
+-| --- | --- |
+-| Spatial selection | `inside (RA, DEC, 5arcsec)` |
+-| Temporal selection | `within 7d`, `first within 7d`, `last within 7d` |
+-| Global latest | `latest 10` |
+-| Initial condition | `where <expression>` |
+-| Later candidate refinement | `filter <expression>` |
+-| Material | `with <record noun> via <broker>` |
+-| Matching | `match on position inside 1arcsec` |
+-| Display ordering | `order by <expression> [asc\|desc]` |
+-
+-Emit explicit angle units (`arcsec`, `arcmin`, `deg`). Unitless angles may parse
+-but do not lower safely. Temporal/latest admission differs by route; consult the
+-[discovery matrix](../discovery_integration.md). In particular, Fink cone latest
+-is deferred. `order by` is display intent, not a candidate-selection Step.
+-
+-```text
++```dsl
+ objects from ztf via alerce
+-inside (124.87996, -6.02050, 1arcsec)
+-latest 10
+-fetch classification via fink
+-filter classification@snn:fink.contest.supernova.all.probability >= 0.5
+-```
+-
+-Here the explicit later filter refines the selected latest population and never
+-refills it. An initial `where` instead precedes global latest evaluation, even
+-when required evidence must first be retrieved. Its placement among initial
+-clauses is declarative; `where`/inside/within/latest after an explicit `filter`
+-are rejected. Unbounded or unproven evidence dependencies defer before calls.
+-
+-Multiple retrievals accumulate material for each candidate:
+-
+-```text
+-objects from ztf via lasair
+ inside (124.87996, -6.02050, 5arcsec)
+-latest 1
+-fetch lightcurve via fink
+-fetch lightcurve via alerce
++latest 10
++fetch lightcurve
++derive lightcurve using composite
+ ```
+ 
+-## Predicates and qualifications
+-
+-Comparisons are `=`, `!=`, `>`, `<`, `>=`, `<=`; combine them with AND, OR, NOT,
+-exists and parentheses. Keywords are case-insensitive. Indentation is cosmetic;
+-newlines and a trailing colon do not imply grouping, scope or AND.
++Use `fetch` for products delivered by providers and `derive` for locally computed
++products. A condition on a derived product goes after its `derive` line. For
++example, this lookup requests the classification available through the
++ALeRCE/Rubin object route and tests the duration between its first and last
++reported epochs.
+ 
+-```text
+-classification@fink:fink.best.class = "SN candidate" AND classification@snn:fink.contest.supernova.all.probability >= 0.5
++```dsl
++object 170587117485817955 from lsst via alerce
++fetch classification
++filter summary.time.last_mjd - 2d > summary.time.first_mjd
+ ```
+ 
+-References have the forms `record.field`, `record@producer.field`, and
+-`record@producer:channel.field`. A measurement producer is normally the survey;
+-a classification producer is its method, not automatically a survey or broker.
+-Suggest actual mapped fields: Fink's named probabilities are not a generic
+-`best.probability`. Unknown evidence stays unknown under NOT. Class/metric
+-conditions on one selector require one assertion witness; qualification does not
+-calibrate different methods. Candidate filtering retains other survivor evidence.
+-The two explicitly different producers in the example may use different native
+-assertions. Two conditions on the same SNN producer still need one SNN assertion;
+-the model split does not allow borrowing values from different rows of that model.
+-
+-## Products: fetch and derive
+-
+-A product either comes from a broker or is computed by Alertissimo, and the two
+-have different clauses:
+-
+-```text
+-fetch PRODUCT[.COMPONENT] [from PRODUCER] [via BROKER, ...] [where CONDITION]
+-derive PRODUCT [using METHOD] [within WINDOW]
++A `where` attaches to the preceding discovery, `fetch`, `latest`, or
++`confirm` clause. A discovery condition affects the population before
++`latest`. A later `filter` narrows the working set. `order by` sorts
++the returned view after selection. Use `confirm by N` for a broker quorum
++and `via` to choose the brokers taking part. Review the step notes for
++any provider route that was unavailable or replaced during discovery.
++
++A `fetch` can include a component, such as `measurement.forced_photometry`,
++and a broker list from the candidate's sources. An inline condition applies
++to each listed broker on its own. The `from` qualifier on classification
++selects a classifier, and on crossmatch it selects a catalogue. Class and
++score comparisons on the same selector use the same assertion as evidence.
++
++References can be written as `record.field`, `record@producer.field`, or
++`record@producer:channel.field`. Comparisons can be combined with
++`and`, `or`, `not`, and parentheses. Missing evidence propagates as unknown.
++Time and recency support depends on the route. See the
++[discovery matrix](../discovery_integration.md).
++
++## Pairs, events and sky maps
++
++Name two populations with `as` to compare them in a match. The pair table
++shows the member names and identifiers alongside the relation values. To
++inspect a member's observations, select it below the table to open its portfolio.
++
++```dsl
++object ZTF18acurdih from ztf via fink as optical
++object 313936986529333309 from lsst via fink as rubin
++match optical, rubin where optical inside 1arcsec of rubin
++fetch lightcurve
++derive lightcurve using composite
+ ```
+ 
+-`fetch` takes Portfolio record nouns or admitted family members. Typical nouns are
+-summary, measurement, classification, crossmatch, lightcurve and data_product.
+-Recognition alone is not retrieval support: `fetch forced_photometry` and
+-`fetch cutout` are refused, because forced photometry is a component of a
+-measurement or a light curve (`fetch measurement.forced_photometry`) and a cutout
+-is a data_product type. Spectrum requires an actual admitted retrieval. `using`
+-belongs to `derive`; on a `fetch` line it is refused.
+-
+-`fetch enrichment` expands to supported concrete retrievals using the supplied
+-graph; unsupported or deferred members do not become enabled. Family-wide
+-predicates and producer/method restrictions are rejected rather than copied onto
+-unlike children. See [architecture](../../ARCHITECTURE.md) for family and
+-required-call rules.
+-
+-`from` in a `fetch` line is contextual: classifier for classification, catalogue
+-for crossmatch. It never changes the candidate survey, so
+-`fetch lightcurve from ztf via fink` does not select ZTF candidates.
+-
+-A scoped condition follows its `fetch` line inline or on the next line:
+-
+-```text
+-object ZTF23aaklqou from ztf via alerce
+-fetch classification from lc_classifier where best.class = "SN" and best.probability >= 0.5
++The composite view reports the primary broker and the brokers that filled
++missing values on each point. Downward triangles mark upper limits. A condition
++can restrict a composite point to one survey with a qualifier such as
++`points@ztf`.
++
++LVK event cards show the UTC and MJD epoch, reported false alarm rate,
++significance, source probabilities, and notice and map versions. An event match
++shows the credible region of the map selected by the program. The map view
++uses the retained FITS bytes and supports an all-sky view and a view centred on
++the matched member positions. Step notes record the search route and any upper
++limits skipped when binding the first or last detection.
++
++```dsl
++objects ZTF17aaauuaw, ZTF25aaidavh from ztf via alerce as optical
++event S250206dm from lvk via gcn as merger
++match merger, first optical.measurement as a
++  where a inside merger.skymap "Bilby.multiorder.fits,1" at 95%
++    and a within 2d after merger
+ ```
+ 
+-Use `where` without a colon. It attaches to the clause it follows: the search,
+-`fetch`, `latest` or `confirm`. Use `filter` for a separate stage. A condition
+-may test a product that no earlier line fetched, and Alertissimo then fetches it;
+-the interface and the program generator nevertheless write the `fetch` line
+-before the condition, so that every program shows where its values come from and
+-keeps its meaning if that convenience changes. A condition on a derived product
+-(`<product>@<method>:alertissimo`) needs its `derive` line before it.
++Omit the version to use the latest map, or put `as of` and a UTC timestamp
++between `skymap` and `at`. To browse events independently of a match, start
++with an event search.
+ 
+-Every retrieval product accepts a broker list drawn from the candidate's brokers.
+-
+-```text
+-object ZTF21abfmbix from ztf via alerce, fink
+-fetch classification via alerce, fink
++```dsl
++events from lvk via gcn within 30d
++where measurement.gravitational_wave.significant = true
+ ```
+-
+-The list requests each broker's material; it is not quorum. An inline condition
+-is scoped wholly to one listed broker at a time and those alternatives are ORed.
+-A class at one broker and score at another cannot jointly witness that condition.
+-Explicitly qualified references retain their qualifiers. Duplicate brokers fail;
+-unavailable/ambiguous members are not silently dropped. Use Confirm for quorum.
+-A `from` model applies to every listed broker; it does not define model aliases.
+-
+-## Deferred syntax and future work
+-
+-`ranked by` is retained in grammar and code as an unscoped mechanism for possible
+-future custom ranking, outside the beta DSL. Validation rejects it. Beta ranking
+-uses two existing clauses: `derive <product> using <method>` derives a separate
+-`@alertissimo` product, then `order by <attribute path> asc|desc` sorts by one of
+-its attributes. This requires a registered, executable derivation method; it does
+-not admit arbitrary method names. Keeping only the best N by score is post-beta.
+-Named element bindings, general expression arithmetic, nested aggregates,
+-temporal match, multi-messenger match and top-N selection by score are post-beta.
+-Nested quantifiers and sibling aggregates remain supported within the existing
+-scope rules. `latest N` selects by recency; `order by` changes presentation only,
+-so combining them never selects the N best scores.
+-NLP generation must never emit `ranked by`. Unsupported selectors,
+-local construction methods or products must remain visibly deferred/unsupported;
+-parsing is not execution support. Collection aggregates/quantifiers and optional
+-element bindings follow the [collection contract](../dsl_collections.md); do not
+-advertise them as implemented or infer grouping from indentation.
+-
+-Use grammar for possible next blocks and ontology/capability evidence for legal
+-values. Show incomplete, supported, deferred and rejected states distinctly.
+-Physical calls and detailed planning evidence belong in expandable technical
+-views, not ordinary scientific controls.
+diff --git a/tests/test_app_workflow_results.py b/tests/test_app_workflow_results.py
+new file mode 100644
+index 0000000..64eba24
+--- /dev/null
++++ b/tests/test_app_workflow_results.py
+@@ -0,0 +1,155 @@
++"""Offline Streamlit coverage of the v47–v50 workflow editor and result views."""
++
++from functools import partial
++
++import pytest
++from streamlit.testing.v1 import AppTest
++
++from alertissimo import app_search
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.dsl_block_canvas import INSERTION_TEMPLATES, _keyword_list
++from alertissimo.orchestration.derivation.derive import derive_portfolio
++from alertissimo.orchestration.ir.steps import DeriveLightcurveStep
++
++from test_dsl_named_pairs import BLOCKS, MEASUREMENT_MATCH, CapturedPair
++from test_dsl_photometry import point, portfolio
++from test_gcn_lvk_events import c14_capture
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++@pytest.mark.parametrize("template", INSERTION_TEMPLATES, ids=lambda item: item["label"])
++def test_editor_template_validates(template, graph):
++    source = "\n".join(part for part in (
++        template.get("before"), template["text"].format(**template["example"]), template.get("after"),
++    ) if part)
++    result = validate_dsl(source, graph=graph, continue_from=None)
++    assert result.is_runnable, result.parse_error or result.lowering_error or result.semantic
++
++
++def test_editor_reuses_template_keywords_and_has_separate_event_choices():
++    keywords = set(_keyword_list())
++    assert {"fetch", "derive", "as", "first", "last", "event", "events", "confirm", "skymap"} <= keywords
++    assert keywords.isdisjoint({"with", "ranked", "on"})
++    event_templates = [item for item in INSERTION_TEMPLATES if item["group"] == "Events"]
++    assert event_templates and all("lvk via gcn" in item["text"] for item in event_templates)
++
++
++def _app(monkeypatch, executor):
++    import streamlit as st
++
++    def canvas(*, key, filter_only=False):
++        if filter_only or key != "u1":
++            return "", False
++        return st.session_state.get("program", ""), st.session_state.pop("submit", False)
++
++    monkeypatch.setattr(app_search, "render_dsl_block_input", canvas)
++    monkeypatch.setattr(app_search, "execute_dsl", partial(execute_dsl, executor=executor))
++    return AppTest.from_string(
++        "from alertissimo.app_search import render_dsl_entry\nrender_dsl_entry([], key='u1')",
++        default_timeout=45,
++    )
++
++
++def _submit(app, program):
++    app.session_state["program"] = program
++    app.session_state["submit"] = True
++    app.run()
++    assert not app.exception
++    assert not app.error, [item.value for item in app.error]
++    return app
++
++
++def _table(app, column):
++    return next(item.value for item in app.dataframe if column in item.value.columns)
++
++
++def test_c14_event_card_and_credible_region(monkeypatch):
++    capture, executor = c14_capture(monkeypatch, "S230529ay")
++    app = _submit(_app(monkeypatch, executor), capture["programs"]["pin"]["dsl"])
++    assert any("S230529ay" in item.value for item in app.markdown)
++    assert any("MJD 60093.760425" in item.value and "UTC" in item.value for item in app.markdown)
++    assert {"False alarm rate", "Significance"} <= {metric.label for metric in app.metric}
++    assert any("One per" in metric.value for metric in app.metric if metric.label == "False alarm rate")
++    assert any("Source classes" in item.value for item in app.markdown)
++    assert any("Source properties" in item.value for item in app.markdown)
++    assert "preliminary" in set(_table(app, "Notice")["Type"])
++    used = _table(app, "Used by")
++    assert used.loc[used.Map == "Bilby.multiorder.fits,0", "Used by"].str.contains("pinned").any()
++    level, = _table(app, "Member")["Credible level (%)"]
++    assert level == pytest.approx(capture["objects"]["ZTF18aaeuutz"]["levels"]["Bilby.multiorder.fits,0"] * 100)
++    assert [tab.label for tab in app.tabs] == ["All sky", "Around members"]
++    charts = app.get("arrow_vega_lite_chart")
++    assert len(charts) == 2
++    assert all("Polygon" in chart.proto.spec or chart.proto.datasets for chart in charts)
++
++    _submit(app, "event S230529ay from lvk via gcn")
++    assert len(app.get("arrow_vega_lite_chart")) == 1
++    assert any("Latest · preview" in item.value and "90% credible region" in item.value for item in app.markdown)
++
++
++def test_c14_pair_table_switches_from_pinned_to_latest(monkeypatch):
++    capture, executor = c14_capture(monkeypatch, "S250206dm")
++    app = _submit(_app(monkeypatch, executor), capture["programs"]["pin"]["dsl"])
++    pairs = _table(app, "Right ID")
++    assert list(pairs["Left ID"]) == ["S250206dm"]
++    assert list(pairs["Right ID"]) == ["ZTF17aaauuaw"]
++    assert list(pairs["Right survey"]) == ["ztf"]
++    assert any(col.startswith("Time difference") for col in pairs.columns)
++    assert any("41 upper limits skipped" in item.value for item in app.markdown)
++
++    _submit(app, capture["programs"]["latest"]["dsl"])
++    assert any("No pairs satisfied the match" in item.value for item in app.info)
++    assert all("Right ID" not in item.value.columns for item in app.dataframe)
++    assert any("Bilby.offline1.multiorder.fits,0" in item.value and "latest" in item.value for item in app.markdown)
++    assert any("41 upper limits skipped" in item.value for item in app.markdown)
++
++
++def test_named_pair_links_to_the_existing_member_portfolio(monkeypatch):
++    app = _submit(_app(monkeypatch, CapturedPair()), BLOCKS + MEASUREMENT_MATCH)
++    pairs = _table(app, "Right survey")
++    assert list(pairs["Right survey"]) == ["lsst"]
++    assert pairs.filter(like="Separation").iloc[0, 0] < 1
++    selector = app.selectbox(key="u1_pair_member")
++    selector.set_value(selector.options[0]).run()
++    assert not app.exception
++    assert any("object portfolio" in item.value for item in app.subheader)
++
++
++def test_composite_view_shows_point_fill_sources_and_limits():
++    winner = {key: value for key, value in point(60000.).items() if not key.endswith(".mag.error")}
++    limit = {"time.mjd": 60001., "photometry.g.upper_limit": True, "photometry.g.limit.mag": 22.}
++    source = portfolio(
++        ("lightcurve@ztf:fink", {"points": (winner, limit)}),
++        ("lightcurve@ztf:alerce", {"points": (point(60000., mag=19.),)}),
++        ("lightcurve@ztf:lasair", {"points": ({**winner, "photometry.g.limit.mag": 22.},)}),
++    )
++    derived = derive_portfolio(DeriveLightcurveStep(method="composite"), source, step_index=2,
++                               broker_order=("fink", "alerce", "lasair"))
++    app = AppTest.from_string(
++        "import streamlit as st\n"
++        "from alertissimo.ui_workflow_results import render_composite_curve\n"
++        "render_composite_curve(st.session_state['portfolio'], key='test')"
++    )
++    app.session_state["portfolio"] = derived
++    app.run()
++    assert not app.exception
++    table = _table(app, "Filled from")
++    assert set(table.loc[table["Filled from"] != "", "Filled from"]) == {"alerce, lasair"}
++    assert table["Upper limit"].any()
++    charts = app.get("arrow_vega_lite_chart")
++    assert len(charts) == 2
++    for chart in charts:
++        assert "triangle-down" in chart.proto.spec
++        assert "filled_from" in chart.proto.spec
++
++
++def test_block_editor_runs_an_arithmetic_condition_offline(monkeypatch):
++    _, executor = c14_capture(monkeypatch, "S230529ay")
++    app = _submit(_app(monkeypatch, executor), "object ZTF18aaeuutz from ztf via alerce\n"
++                  "filter summary.time.last_mjd - 2d > summary.time.first_mjd")
++    assert any("ZTF18aaeuutz" in item.value for item in app.markdown)
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index e90bb94..a7add7d 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -517,6 +517,7 @@ def test_missing_or_nonnumeric_arithmetic_operand_stays_unknown_under_not(fields
+     ('summary.position.ra + "1" > 1deg', "requires finite numeric operands"),
+     ("summary.position.ra + true > 1deg", "requires finite numeric operands"),
+     ("summary.position + 1 > 2", "requires a scalar field"),
++    ("summary.position.missing_field + 1 > 2", "condition path is not valid in the ontology"),
+     ("count(lightcurve.points) + 1 > 2", "takes field references and numeric literals"),
+ ])
+ def test_invalid_arithmetic_is_refused_in_validation(condition, message):
+diff --git a/tests/test_endpoint_execution.py b/tests/test_endpoint_execution.py
+index 3ae903c..ff8305b 100644
+--- a/tests/test_endpoint_execution.py
++++ b/tests/test_endpoint_execution.py
+@@ -461,3 +461,31 @@ def test_public_endpoint_does_not_resolve_headers():
+     executor.execute("fink", "ztf", "objects", {"objectId": "ZTF1"})
+ 
+     assert transport.calls[0][2] is None
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_alerce_equatorial_cone_is_shifted_and_refuses_outside_rows(origin):
++    from alertissimo.data_layer.execution.executor import EndpointPaginationError
++
++    class ConeTransport:
++        outside = False
++
++        def execute(self, spec, params):
++            assert params["ra"] == 1e-6
++            assert params["dec"] == 1e-6
++            assert params["radius"] == 2
++            rows = [{"oid": "near", "meanra": 0.0, "meandec": 0.0}]
++            if self.outside:
++                rows.append({"oid": "far", "meanra": 180.0, "meandec": 60.0})
++            return TransportResult({"items": rows} if origin == "ztf" else rows)
++
++    transport = ConeTransport()
++    executor = RegistryEndpointExecutor(transports={"python_client": transport})
++    params = {"ra": -0.0, "dec": 0.0, "radius": 2, "page": 1}
++    result = executor.execute("alerce", origin, "query_objects", params)
++    assert result.execution_provenance.params["dec"] == 1e-6
++    assert params["dec"] == 0.0
++
++    transport.outside = True
++    with pytest.raises(EndpointPaginationError, match="cone response contains an object outside the requested radius"):
++        executor.execute("alerce", origin, "query_objects", params)
+diff --git a/tests/test_gcn_lvk_events.py b/tests/test_gcn_lvk_events.py
+index 95cb9e9..81191c4 100644
+--- a/tests/test_gcn_lvk_events.py
++++ b/tests/test_gcn_lvk_events.py
+@@ -21,8 +21,7 @@ def captured_notice(identifier, name):
+     return json.loads(gzip.decompress((FIXTURES / identifier / "notices" / f"{name}.gz").read_bytes()))
+ 
+ 
+-@pytest.fixture
+-def gracedb_replay(monkeypatch):
++def install_gracedb_replay(monkeypatch, root=FIXTURES):
+     calls = []
+ 
+     def open_capture(request, *, timeout):
+@@ -31,7 +30,7 @@ def gracedb_replay(monkeypatch):
+         calls.append(request.full_url)
+         parts = unquote(url.path).strip("/").split("/")
+         assert parts[:2] == ["api", "superevents"]
+-        directory = FIXTURES / parts[2]
++        directory = root / parts[2]
+         if len(parts) == 3:
+             return io.BytesIO((directory / "superevent.json").read_bytes())
+         if len(parts) == 4:
+@@ -54,6 +53,51 @@ def gracedb_replay(monkeypatch):
+     return calls
+ 
+ 
++@pytest.fixture
++def gracedb_replay(monkeypatch):
++    return install_gracedb_replay(monkeypatch)
++
++
++C14 = FIXTURES.parent / "c14"
++
++
++def c14_capture(monkeypatch, event):
++    from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult, RegistryEndpointExecutor
++    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++
++    directory = C14 / "ztf" / event
++    install_gracedb_replay(monkeypatch, C14 / "gracedb" if event == "S230529ay" else FIXTURES)
++    registry = EndpointRegistry()
++    gracedb_executor = RegistryEndpointExecutor(registry=registry)
++
++    class Replay:
++        calls = 0
++
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if (broker, origin) == ("gcn", "lvk"):
++                return gracedb_executor.execute(broker, origin, endpoint, params, headers)
++            assert (broker, origin) == ("alerce", "ztf")
++            self.calls += 1
++            payload = json.loads((directory / "alerce" / endpoint / f"{params['oid']}.json").read_text())
++            return ExecutionResult(payload, InternalExecutionProvenance(
++                InternalExecutionId(f"c14:{event}:{self.calls}"), broker, origin, endpoint, params,
++            ))
++
++    return json.loads((directory / "summary.json").read_text()), Replay()
++
++
++@pytest.mark.parametrize("event", ["S230529ay", "S250206dm"])
++@pytest.mark.parametrize("selection", ["pin", "latest", "as_of"])
++def test_c14_replays_stored_pairs_and_detection_note(monkeypatch, event, selection):
++    capture, executor = c14_capture(monkeypatch, event)
++    program = capture["programs"][selection]
++    result = execute_dsl(program["dsl"], executor=executor, continue_from=None)
++    assert [pair.receipt()[1][2] for pair in result.pairs] == program["pairs"]
++    assert program["pairs"] == capture["expected"][selection]["first_detection"]
++    note, = [note for note in program["notes"] if note.startswith("first counts detections")]
++    assert note in result.run.steps[-1].warnings
++
++
+ def test_lookup_yields_four_records_and_records_the_latest_map(gracedb_replay):
+     run = execute_dsl(f"event {EVENT} from lvk via gcn", continue_from=None)
+     portfolio, = run.portfolios
+diff --git a/tests/test_ui_docs.py b/tests/test_ui_docs.py
+new file mode 100644
+index 0000000..9343033
+--- /dev/null
++++ b/tests/test_ui_docs.py
+@@ -0,0 +1,22 @@
++"""Run the programs shown in the Streamlit guide through public admission."""
++
++from pathlib import Path
++import re
++
++import pytest
++
++from alertissimo.api import validate_dsl
++
++
++DOC = Path(__file__).resolve().parents[1] / "docs" / "ui" / "README.md"
++PROGRAMS = re.findall(r"^```dsl\n(.*?)^```$", DOC.read_text(encoding="utf-8"), re.M | re.S)
++
++
++def test_guide_contains_complete_programs():
++    assert len(PROGRAMS) >= 5
++
++
++@pytest.mark.parametrize("program", PROGRAMS, ids=lambda source: source.splitlines()[0])
++def test_guide_program_is_runnable(program):
++    result = validate_dsl(program, continue_from=None)
++    assert result.is_runnable, result.parse_error or result.lowering_error or result.semantic
