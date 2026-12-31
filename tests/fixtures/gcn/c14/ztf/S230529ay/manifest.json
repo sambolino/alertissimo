@@ -1,0 +1,1121 @@
+{
+  "alerce_client_version": "2.4.0",
+  "calls": [
+    {
+      "bytes": 98,
+      "client_method": "query_object",
+      "error": "ObjectNotFoundError: {'Error code': 404, 'Message': 'An error with the API occurred.', 'Data': {}}",
+      "file": "selection/candidates/ZTF23aamnpce.body",
+      "label": "selection/candidates/ZTF23aamnpce",
+      "params": {
+        "format": "json",
+        "oid": "ZTF23aamnpce",
+        "survey": "ztf"
+      },
+      "sha256": "09fb619ad9635a1cdb0e1c85a0dad72ccfb84254243f8a0c7dfb35d7b87184bb",
+      "status": 0,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 95683,
+      "client_method": "query_objects",
+      "file": "selection/first_detected_after_merger_p1.json",
+      "label": "selection/first_detected_after_merger_p1",
+      "params": {
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "survey": "ztf"
+      },
+      "sha256": "d45d523831a70fed1f42fe1749326ba827927a3b78138f07c3f32435f50dcc53",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 95884,
+      "client_method": "query_objects",
+      "file": "selection/first_detected_after_merger_p2.json",
+      "label": "selection/first_detected_after_merger_p2",
+      "params": {
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 2,
+        "page_size": 200,
+        "survey": "ztf"
+      },
+      "sha256": "6079fa05c3142628e107512afa2c2ee6b6adad05ab5e1610493fdfa03c022aee",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 95741,
+      "client_method": "query_objects",
+      "file": "selection/first_detected_after_merger_p3.json",
+      "label": "selection/first_detected_after_merger_p3",
+      "params": {
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 3,
+        "page_size": 200,
+        "survey": "ztf"
+      },
+      "sha256": "76a5188c5333bb36894bf30f24424b29fca990520664a4a03567f6fb4513e4dc",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 96095,
+      "client_method": "query_objects",
+      "file": "selection/first_detected_after_merger_p4.json",
+      "label": "selection/first_detected_after_merger_p4",
+      "params": {
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 4,
+        "page_size": 200,
+        "survey": "ztf"
+      },
+      "sha256": "c99701ed9f944c946fde10c7cce90672737631dd8683eb7b2506967bc5704e76",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 95918,
+      "client_method": "query_objects",
+      "file": "selection/first_detected_after_merger_p5.json",
+      "label": "selection/first_detected_after_merger_p5",
+      "params": {
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 5,
+        "page_size": 200,
+        "survey": "ztf"
+      },
+      "sha256": "540527f0b10d81ddfc71744b6e0b4227dbbd784b520624bae9db16ffe6b87116",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 95730,
+      "client_method": "query_objects",
+      "file": "selection/first_detected_after_merger_p6.json",
+      "label": "selection/first_detected_after_merger_p6",
+      "params": {
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 6,
+        "page_size": 200,
+        "survey": "ztf"
+      },
+      "sha256": "d2af84f5a1ed7161fa6def56aa8e3653757cfe5eb1dfedab62db48181e81adc6",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 95819,
+      "client_method": "query_objects",
+      "file": "selection/first_detected_after_merger_p7.json",
+      "label": "selection/first_detected_after_merger_p7",
+      "params": {
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 7,
+        "page_size": 200,
+        "survey": "ztf"
+      },
+      "sha256": "123a59c61205151ddd233119b2a021ed102a6437722535db373a9f77be8c7eea",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 96170,
+      "client_method": "query_objects",
+      "file": "selection/first_detected_after_merger_p8.json",
+      "label": "selection/first_detected_after_merger_p8",
+      "params": {
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 8,
+        "page_size": 200,
+        "survey": "ztf"
+      },
+      "sha256": "436c27423711219595defc8a52ba5540fad39587f098a9a6ee5113c8832b043b",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 96031,
+      "client_method": "query_objects",
+      "file": "selection/first_detected_after_merger_p9.json",
+      "label": "selection/first_detected_after_merger_p9",
+      "params": {
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 9,
+        "page_size": 200,
+        "survey": "ztf"
+      },
+      "sha256": "046f47e12377890aa72f8f43442f90a3fddf004c6a29c42f9fe78c736e040292",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 95836,
+      "client_method": "query_objects",
+      "file": "selection/first_detected_after_merger_p10.json",
+      "label": "selection/first_detected_after_merger_p10",
+      "params": {
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 10,
+        "page_size": 200,
+        "survey": "ztf"
+      },
+      "sha256": "cdec82b153d6e1479dd0f5944cbf10148c380940144f18a531fea2e0e3168540",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 25878,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF18aaeuutz.json",
+      "label": "selection/lightcurves/ZTF18aaeuutz",
+      "params": {
+        "format": "json",
+        "oid": "ZTF18aaeuutz",
+        "survey": "ztf"
+      },
+      "sha256": "2c262257176b48b8cc45167857b839f00efc3735bd51e9213209624bbba14d00",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/pin_only_cell257_p1.json",
+      "label": "selection/pin_only_cell257_p1",
+      "params": {
+        "dec": 4.780192,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 137.8125,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/pin_only_cell256_p1.json",
+      "label": "selection/pin_only_cell256_p1",
+      "params": {
+        "dec": 2.388015,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 135.0,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/pin_only_cell1365_p1.json",
+      "label": "selection/pin_only_cell1365_p1",
+      "params": {
+        "dec": 1e-06,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 132.1875,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/pin_only_cell1721_p1.json",
+      "label": "selection/pin_only_cell1721_p1",
+      "params": {
+        "dec": 9.594068,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 154.6875,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/pin_only_cell1349_p1.json",
+      "label": "selection/pin_only_cell1349_p1",
+      "params": {
+        "dec": -9.594068,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 120.9375,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/pin_only_cell2543_p1.json",
+      "label": "selection/pin_only_cell2543_p1",
+      "params": {
+        "dec": -12.024699,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 123.75,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/pin_only_cell1348_p1.json",
+      "label": "selection/pin_only_cell1348_p1",
+      "params": {
+        "dec": -12.024699,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 118.125,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/pin_only_cell2542_p1.json",
+      "label": "selection/pin_only_cell2542_p1",
+      "params": {
+        "dec": -14.477512,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 120.9375,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/outside_cell1710_p1.json",
+      "label": "selection/outside_cell1710_p1",
+      "params": {
+        "dec": 4.780192,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 143.4375,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/outside_cell1707_p1.json",
+      "label": "selection/outside_cell1707_p1",
+      "params": {
+        "dec": 2.388015,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 140.625,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/outside_cell1709_p1.json",
+      "label": "selection/outside_cell1709_p1",
+      "params": {
+        "dec": 4.780192,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 149.0625,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/outside_cell1706_p1.json",
+      "label": "selection/outside_cell1706_p1",
+      "params": {
+        "dec": 1e-06,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 137.8125,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/outside_cell1708_p1.json",
+      "label": "selection/outside_cell1708_p1",
+      "params": {
+        "dec": 2.388015,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 146.25,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/outside_cell1720_p1.json",
+      "label": "selection/outside_cell1720_p1",
+      "params": {
+        "dec": 7.180756,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 151.875,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/outside_cell1705_p1.json",
+      "label": "selection/outside_cell1705_p1",
+      "params": {
+        "dec": 1e-06,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 143.4375,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 108,
+      "client_method": "query_objects",
+      "file": "selection/outside_cell2559_p1.json",
+      "label": "selection/outside_cell2559_p1",
+      "params": {
+        "dec": -2.388015,
+        "firstmjd": [
+          60093.76042530201,
+          60095.76042530201
+        ],
+        "format": "json",
+        "order_by": "firstmjd",
+        "order_mode": "ASC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 135.0,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "31c30ea4acc860358cf840f997ed98cae5e8a25433956397f3f06fc4243d78c0",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 30481,
+      "client_method": "query_objects",
+      "file": "selection/before_r1800_p1.json",
+      "label": "selection/before_r1800_p1",
+      "params": {
+        "dec": 17.8606296,
+        "firstmjd": [
+          59728.76042530201,
+          60093.76042530201
+        ],
+        "format": "json",
+        "lastmjd": [
+          60093.76042530201,
+          63743.76042530201
+        ],
+        "order_by": "firstmjd",
+        "order_mode": "DESC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 136.8645552,
+        "radius": 1800,
+        "survey": "ztf"
+      },
+      "sha256": "cb5fed7c01dffcff6c011ed9427ca5aae7d719a9534634b3d02ae675721f6d4a",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 3930,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF23aabjxym.json",
+      "label": "selection/lightcurves/ZTF23aabjxym",
+      "params": {
+        "format": "json",
+        "oid": "ZTF23aabjxym",
+        "survey": "ztf"
+      },
+      "sha256": "6bb8629ddac42a5fcb9fe565b5bf02b52f89a779d4c9217589ce5d62912602da",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 6818,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF17aaayxtm.json",
+      "label": "selection/lightcurves/ZTF17aaayxtm",
+      "params": {
+        "format": "json",
+        "oid": "ZTF17aaayxtm",
+        "survey": "ztf"
+      },
+      "sha256": "ca70094cede6c668bfb6f814d6576af69f03038f245b1363690e0762b585c2cc",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 9992,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF22abzzzyz.json",
+      "label": "selection/lightcurves/ZTF22abzzzyz",
+      "params": {
+        "format": "json",
+        "oid": "ZTF22abzzzyz",
+        "survey": "ztf"
+      },
+      "sha256": "87ce0206926836403e0569aca7a9e5888feed2dd83bdea63607d93763bdd4c35",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 4447,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF18aaeuudc.json",
+      "label": "selection/lightcurves/ZTF18aaeuudc",
+      "params": {
+        "format": "json",
+        "oid": "ZTF18aaeuudc",
+        "survey": "ztf"
+      },
+      "sha256": "920c84f4995b48c76437cb2685c5a44097ee83e9e6e52ae4ea66000c89b55d66",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 8820,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF17aaayxtv.json",
+      "label": "selection/lightcurves/ZTF17aaayxtv",
+      "params": {
+        "format": "json",
+        "oid": "ZTF17aaayxtv",
+        "survey": "ztf"
+      },
+      "sha256": "36ecaf9a4b1f656b49957c0a35a10de4b7fec97a1e88826c70c9b715e7f5a012",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 110938,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF22abrphfb.json",
+      "label": "selection/lightcurves/ZTF22abrphfb",
+      "params": {
+        "format": "json",
+        "oid": "ZTF22abrphfb",
+        "survey": "ztf"
+      },
+      "sha256": "8c451e9bdef566d043f66ca00a64a07406787fb42f346ad9eb9286f09d8e11e5",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 6784,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF22abpfjpu.json",
+      "label": "selection/lightcurves/ZTF22abpfjpu",
+      "params": {
+        "format": "json",
+        "oid": "ZTF22abpfjpu",
+        "survey": "ztf"
+      },
+      "sha256": "a41ebcdbb6dc6a97c8cbfd3969e4b9dbb946431adc4cef63f4262e2bd9dcf743",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 5632,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF17aaakvss.json",
+      "label": "selection/lightcurves/ZTF17aaakvss",
+      "params": {
+        "format": "json",
+        "oid": "ZTF17aaakvss",
+        "survey": "ztf"
+      },
+      "sha256": "c28449de47b426d1febddb128056870a08e9b19d5d7e4d3df51d78af16bffd80",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 8318,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF18aaeuecg.json",
+      "label": "selection/lightcurves/ZTF18aaeuecg",
+      "params": {
+        "format": "json",
+        "oid": "ZTF18aaeuecg",
+        "survey": "ztf"
+      },
+      "sha256": "f50dbf0d2fef52adc4b0cd9a6bcce58eb08b36ffb0740b37bc1ffe84c6d7f497",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 15781,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF18aaeutxo.json",
+      "label": "selection/lightcurves/ZTF18aaeutxo",
+      "params": {
+        "format": "json",
+        "oid": "ZTF18aaeutxo",
+        "survey": "ztf"
+      },
+      "sha256": "e314e8f4c595ecc5cd1861123076b49d2d61b9541fdaf17956f5be51569c2c1e",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 91225,
+      "client_method": "query_objects",
+      "file": "selection/before_r3600_p1.json",
+      "label": "selection/before_r3600_p1",
+      "params": {
+        "dec": 17.8606296,
+        "firstmjd": [
+          59728.76042530201,
+          60093.76042530201
+        ],
+        "format": "json",
+        "lastmjd": [
+          60093.76042530201,
+          63743.76042530201
+        ],
+        "order_by": "firstmjd",
+        "order_mode": "DESC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 136.8645552,
+        "radius": 3600,
+        "survey": "ztf"
+      },
+      "sha256": "a4eede709e8816e2ed983be552f68d5f6cc71af9629350c7281a1c40d75db51b",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 4450,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF23aajgyzn.json",
+      "label": "selection/lightcurves/ZTF23aajgyzn",
+      "params": {
+        "format": "json",
+        "oid": "ZTF23aajgyzn",
+        "survey": "ztf"
+      },
+      "sha256": "2b92b69c1071dfd6dfb5c1c1a9ffa106a33b7f67bd900b9e0ee252bcac73c6d4",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 29870,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF23aaddhpd.json",
+      "label": "selection/lightcurves/ZTF23aaddhpd",
+      "params": {
+        "format": "json",
+        "oid": "ZTF23aaddhpd",
+        "survey": "ztf"
+      },
+      "sha256": "b3e8bf4e381a9ed2e3bb9363abec1882c315bc17a3a5681910a53f4504251e1d",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 5060,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF23aackkao.json",
+      "label": "selection/lightcurves/ZTF23aackkao",
+      "params": {
+        "format": "json",
+        "oid": "ZTF23aackkao",
+        "survey": "ztf"
+      },
+      "sha256": "8f00e82c5691a82f9ad0cd72b88ab9b1965d9cead5ba81e5c8254a0af2f348c2",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 9086,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF18aaeuejk.json",
+      "label": "selection/lightcurves/ZTF18aaeuejk",
+      "params": {
+        "format": "json",
+        "oid": "ZTF18aaeuejk",
+        "survey": "ztf"
+      },
+      "sha256": "216ba62ec8292a0da93aae0759bacc53d352b85f3af2208c1a10ccc4373213df",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 5035,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF23aaauokd.json",
+      "label": "selection/lightcurves/ZTF23aaauokd",
+      "params": {
+        "format": "json",
+        "oid": "ZTF23aaauokd",
+        "survey": "ztf"
+      },
+      "sha256": "f96b18d6ae7a7ad01ee735fe7d29ba0c3cdf420e47ea053ecf7e43914cfaffcc",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 4225,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF23aaauomt.json",
+      "label": "selection/lightcurves/ZTF23aaauomt",
+      "params": {
+        "format": "json",
+        "oid": "ZTF23aaauomt",
+        "survey": "ztf"
+      },
+      "sha256": "8501a0db34d6d5f8dff5016e46c20741e97072313c44e4bae6419feb48a69db7",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 4476,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF21achtrtu.json",
+      "label": "selection/lightcurves/ZTF21achtrtu",
+      "params": {
+        "format": "json",
+        "oid": "ZTF21achtrtu",
+        "survey": "ztf"
+      },
+      "sha256": "a65b726300a2c309234a5aa82555a299b3a2932487b68a70e6031ffd69d41101",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 6812,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF17aaayxud.json",
+      "label": "selection/lightcurves/ZTF17aaayxud",
+      "params": {
+        "format": "json",
+        "oid": "ZTF17aaayxud",
+        "survey": "ztf"
+      },
+      "sha256": "4547351d95359f2f816eeb3a7f97f0af0644694fba5479a68ca20e8ed9c52e98",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 111303,
+      "client_method": "query_objects",
+      "file": "selection/before_r7200_p1.json",
+      "label": "selection/before_r7200_p1",
+      "params": {
+        "dec": 17.8606296,
+        "firstmjd": [
+          59728.76042530201,
+          60093.76042530201
+        ],
+        "format": "json",
+        "lastmjd": [
+          60093.76042530201,
+          63743.76042530201
+        ],
+        "order_by": "firstmjd",
+        "order_mode": "DESC",
+        "page": 1,
+        "page_size": 200,
+        "ra": 136.8645552,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "682576a9be4c467a270eb1df6a6294266c049a24c9b3676b2056410a2f05c063",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 110867,
+      "client_method": "query_objects",
+      "file": "selection/before_r7200_p2.json",
+      "label": "selection/before_r7200_p2",
+      "params": {
+        "dec": 17.8606296,
+        "firstmjd": [
+          59728.76042530201,
+          60093.76042530201
+        ],
+        "format": "json",
+        "lastmjd": [
+          60093.76042530201,
+          63743.76042530201
+        ],
+        "order_by": "firstmjd",
+        "order_mode": "DESC",
+        "page": 2,
+        "page_size": 200,
+        "ra": 136.8645552,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "95d300c82c3cb292c9fae329b01b3bfa071bd8d0a853c0149aa17d2740077bf8",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 86968,
+      "client_method": "query_objects",
+      "file": "selection/before_r7200_p3.json",
+      "label": "selection/before_r7200_p3",
+      "params": {
+        "dec": 17.8606296,
+        "firstmjd": [
+          59728.76042530201,
+          60093.76042530201
+        ],
+        "format": "json",
+        "lastmjd": [
+          60093.76042530201,
+          63743.76042530201
+        ],
+        "order_by": "firstmjd",
+        "order_mode": "DESC",
+        "page": 3,
+        "page_size": 200,
+        "ra": 136.8645552,
+        "radius": 7200,
+        "survey": "ztf"
+      },
+      "sha256": "8d4649a3dcc715c35a15c5304c748c2d6c0af3054a2443f423b9a1d1864347e1",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 3478,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF23aajgzfe.json",
+      "label": "selection/lightcurves/ZTF23aajgzfe",
+      "params": {
+        "format": "json",
+        "oid": "ZTF23aajgzfe",
+        "survey": "ztf"
+      },
+      "sha256": "85d56ac0655871a22250e29051e7bfccb8d9e944bedbcf7b76e0a7a0e338a4f6",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 3705,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF23aaiybui.json",
+      "label": "selection/lightcurves/ZTF23aaiybui",
+      "params": {
+        "format": "json",
+        "oid": "ZTF23aaiybui",
+        "survey": "ztf"
+      },
+      "sha256": "3b2931217ec4402b6379b15da7bcfce3b37ff3dc2db7caf91c1aa9467c0478d4",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "bytes": 3684,
+      "client_method": "query_lightcurve",
+      "file": "selection/lightcurves/ZTF23aajgzkt.json",
+      "label": "selection/lightcurves/ZTF23aajgzkt",
+      "params": {
+        "format": "json",
+        "oid": "ZTF23aajgzkt",
+        "survey": "ztf"
+      },
+      "sha256": "6ee3e5e61a91d62d99710a78fc1f473c82351d4be1b8fea96b6ca71d9f85b321",
+      "status": 200,
+      "transport": "python-client"
+    },
+    {
+      "broker": "alerce",
+      "bytes": 510,
+      "endpoint": "query_object",
+      "file": "alerce/query_object/ZTF18aaeuutz.json",
+      "label": "alerce/query_object/ZTF18aaeuutz",
+      "origin": "ztf",
+      "params": {
+        "oid": "ZTF18aaeuutz"
+      },
+      "sha256": "a7163703cc005775262d0b5e5acb7031b5795e6dc9d0925d5cf5633f2192a67c",
+      "status": 200,
+      "transport": "registry"
+    },
+    {
+      "broker": "alerce",
+      "bytes": 480,
+      "endpoint": "query_object",
+      "file": "alerce/query_object/ZTF23aajgzkt.json",
+      "label": "alerce/query_object/ZTF23aajgzkt",
+      "origin": "ztf",
+      "params": {
+        "oid": "ZTF23aajgzkt"
+      },
+      "sha256": "6cac27219d94f226bb87f881c53d09afa185a12e5323dc4ec0d2d82763acf0af",
+      "status": 200,
+      "transport": "registry"
+    },
+    {
+      "broker": "alerce",
+      "bytes": 25878,
+      "endpoint": "query_lightcurve",
+      "file": "alerce/query_lightcurve/ZTF18aaeuutz.json",
+      "label": "alerce/query_lightcurve/ZTF18aaeuutz",
+      "origin": "ztf",
+      "params": {
+        "oid": "ZTF18aaeuutz"
+      },
+      "sha256": "2c262257176b48b8cc45167857b839f00efc3735bd51e9213209624bbba14d00",
+      "status": 200,
+      "transport": "registry"
+    },
+    {
+      "broker": "alerce",
+      "bytes": 3684,
+      "endpoint": "query_lightcurve",
+      "file": "alerce/query_lightcurve/ZTF23aajgzkt.json",
+      "label": "alerce/query_lightcurve/ZTF23aajgzkt",
+      "origin": "ztf",
+      "params": {
+        "oid": "ZTF23aajgzkt"
+      },
+      "sha256": "6ee3e5e61a91d62d99710a78fc1f473c82351d4be1b8fea96b6ca71d9f85b321",
+      "status": 200,
+      "transport": "registry"
+    }
+  ],
+  "captured_at": "2026-12-31T01:48:10.871751+00:00",
+  "git_commit": "92a37a2c0043f91f8a71634ce57effaeeb502a68",
+  "script": "capture_gw_candidates.py"
+}

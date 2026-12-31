@@ -1,0 +1,22 @@
+{
+  "corrected": false,
+  "deltajd": 20.99737269990146,
+  "firstmjd": 60073.18364580022,
+  "g_r_max": null,
+  "g_r_max_corr": null,
+  "g_r_mean": null,
+  "g_r_mean_corr": null,
+  "lastmjd": 60094.18101850012,
+  "meandec": 16.051238199999997,
+  "meanra": 137.144286075,
+  "mjdendhist": 60094.25,
+  "mjdstarthist": 60073.25,
+  "ncovhist": 1297,
+  "ndet": 4,
+  "ndethist": "4",
+  "oid": "ZTF23aajgzkt",
+  "sigmadec": 2.6345904172936676e-05,
+  "sigmara": 1.1544804026083654e-05,
+  "stellar": false,
+  "step_id_corr": "1.2.0"
+}
