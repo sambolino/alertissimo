@@ -89,6 +89,7 @@ def match_predicate(clause, model, blocks):
     bindings = tuple(Binding(
         set=item.set, grain=grain(item), alias=item.alias,
         element=item.mode if item.mode in {"first", "last"} else None,
+        element_domain="detections" if item.mode in {"first", "last"} else None,
         quantifier=item.mode if item.mode in {"any", "every"} else None,
     ) for item in clause.bindings)
     scope = {binding.set: Binding(set=binding.set, grain="event" if binding.grain == "event" else "object")

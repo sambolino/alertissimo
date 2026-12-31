@@ -1425,6 +1425,8 @@ def plan_workflow(
     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
 
     previous_count = len(previous_run.workflow.steps) if previous_run is not None else 0
+    if previous_run is not None and (reason := previous_run.workflow.continuation_refusal()):
+        raise PlanningError(reason)
     if previous_run is not None and workflow.steps[:previous_count] != previous_run.workflow.steps:
         raise PlanningError("continuation changes the previously executed semantic workflow prefix")
     _check_delivery_execution(workflow, policy, continuation=previous_run is not None)

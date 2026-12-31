@@ -141,8 +141,12 @@ class StubOptical:
             payload = {"oid": oid, "meanra": ra, "meandec": dec, "firstmjd": epoch, "lastmjd": epoch}
         elif endpoint == "query_lightcurve":
             ra, dec, epoch = ids[oid]
-            payload = {"detections": [{"oid": oid, "candid": 42, "mjd": epoch, "fid": 1,
-                                       "ra": ra, "dec": dec, "magpsf": 18.5}], "non_detections": []}
+            payload = {
+                "detections": [{"oid": oid, "candid": 42, "mjd": epoch, "fid": 1,
+                                "ra": ra, "dec": dec, "magpsf": 18.5}],
+                "non_detections": [{"oid": oid, "mjd": date, "fid": 1, "diffmaglim": 21.0}
+                                   for date in (60712.5, epoch + 0.1)],
+            }
         else:
             payload = []
         return ExecutionResult(payload, InternalExecutionProvenance(InternalExecutionId(str(len(self.calls))),
@@ -154,20 +158,24 @@ class StubOptical:
     (' "Bilby.multiorder.fits,1"', {"ZTF25aaffzpx", "ZTF25aaffyzc"}),
     (" as of 2025-02-07T12:00Z", {"ZTF25aaffzpx", "ZTF25aaffyzc"}),
 ])
-def test_match_pins_replay_the_selected_map(gracedb_replay, pin, optical):
+@pytest.mark.parametrize("element", ["first", "last"])
+def test_match_pins_replay_the_selected_map(gracedb_replay, pin, optical, element):
     program = (
         "objects ZTF25aaffzpx, ZTF25aaffyzc from ztf via alerce as optical\n"
         f"event {EVENT} from lvk via gcn as merger\n"
-        "match merger, first optical.measurement as a\n"
+        f"match merger, {element} optical.measurement as a\n"
         f"  where a inside merger.skymap{pin} at 95%\n"
         "    and a within 2d after merger"
     )
     result = execute_dsl(program, executor=StubOptical(), continue_from=None)
     assert {pair.members[1].portfolio.records_of_type("summary@ztf:alerce")[0].get("identity.object_id")
             for pair in result.pairs} == optical
+    note = f"{element} counts detections as alerce reports them; 4 upper limits skipped"
+    assert note in result.run.steps[-1].warnings
     from alertissimo.orchestration.normalization import normalize_workflow_execution
 
     replay = normalize_workflow_execution(result.staged.execution)
+    assert note in replay.run.steps[-1].warnings
     assert tuple(pair.receipt() for pair in replay.steps[-1].pairs) == tuple(pair.receipt() for pair in result.pairs)
 
 
@@ -247,7 +255,12 @@ def test_fink_skymap_search_still_checks_captured_map_locally(gracedb_replay):
                 payload = [row for row in rows if row["r:diaObjectId"] in params["diaObjectId"].split(",")]
             else:
                 assert endpoint == "fp"
-                payload = []
+                oid = "313936986529333310"
+                payload = [{"r:diaObjectId": oid, "r:diaForcedSourceId": 130,
+                            "r:midpointMjdTai": float(Time(60712.5, format="mjd", scale="utc").tai.mjd),
+                            "r:band": "g", "r:psfFlux": 1200.0},
+                           {"r:diaObjectId": oid, "r:diaForcedSourceId": 131,
+                            "r:midpointMjdTai": float(Time(60712.6, format="mjd", scale="utc").tai.mjd)}]
             return ExecutionResult(payload, InternalExecutionProvenance(
                 InternalExecutionId(f"fink:{len(calls)}"), broker, origin, endpoint, params,
             ))
@@ -261,6 +274,10 @@ def test_fink_skymap_search_still_checks_captured_map_locally(gracedb_replay):
     pair, = result.pairs
     assert pair.receipt()[1] == ("optical", "lsst", "313936986529333310")
     assert [endpoint for endpoint, _ in calls] == ["skymap", "sources", "fp"]
+    records = pair.members[1].portfolio.records_of_type("measurement@lsst:fink")
+    assert any(record.get("forced_photometry.g.psf.flux") == 1200.0 for record in records)
+    assert any(str(record.get("identity.source_id")) == "131" for record in records)
+    assert not any("upper limit" in warning for warning in result.run.steps[-1].warnings)
     assert any("did not report a map version" in warning for warning in result.run.steps[-1].warnings)
 
 

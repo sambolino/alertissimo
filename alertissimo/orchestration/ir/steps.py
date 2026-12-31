@@ -265,6 +265,10 @@ class MatchStep(Step):
 
     pairwise: bool = False
 
+    @property
+    def binds_measurement_extremum(self) -> bool:
+        return self.pairwise and any(binding.element is not None for binding in self.bindings)
+
     @model_serializer(mode="wrap")
     def serialize_match(self, handler):
         data = handler(self)

@@ -175,6 +175,8 @@ def _require_extension_prefix(
     extended_run: WorkflowRun,
 ) -> None:
     previous_run = previous.run
+    if reason := previous_run.workflow.continuation_refusal():
+        raise IncrementalExecutionError(reason)
     previous_count = len(previous_run.workflow.steps)
     if len(extended_run.workflow.steps) < previous_count:
         raise IncrementalExecutionError(
@@ -214,6 +216,9 @@ def _require_extension_prefix(
                     ((isinstance(previous_steps[index], EnrichStep) and previous_steps[index].evidence_for is not None)
                      or isinstance(previous_steps[index], MatchStep) and bool(retrieval_sources(previous_steps[index])))
                     and warning.startswith("evidence_unavailable:") or
+                    (isinstance(previous_steps[index], MatchStep)
+                     and previous_steps[index].binds_measurement_extremum
+                     and warning.startswith(("first counts detections as ", "last counts detections as "))) or
                     any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
                     and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):
             # Fixed caveats and abstention preserve the explicitly returned prefix.
