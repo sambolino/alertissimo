@@ -517,6 +517,7 @@ def test_missing_or_nonnumeric_arithmetic_operand_stays_unknown_under_not(fields
     ('summary.position.ra + "1" > 1deg', "requires finite numeric operands"),
     ("summary.position.ra + true > 1deg", "requires finite numeric operands"),
     ("summary.position + 1 > 2", "requires a scalar field"),
+    ("summary.position.missing_field + 1 > 2", "condition path is not valid in the ontology"),
     ("count(lightcurve.points) + 1 > 2", "takes field references and numeric literals"),
 ])
 def test_invalid_arithmetic_is_refused_in_validation(condition, message):

@@ -149,3 +149,42 @@ def cone_cover(encoded: str, level: float, radius_arcsec: float, cap: int):
         remaining -= len(active)
         centres.append((float(ra[index]), float(dec[index])))
     return len(centres), tuple(centres) if len(centres) <= cap else ()
+
+
+@lru_cache(maxsize=4)
+def credible_region_boundaries(encoded: str, level: float):
+    """Return boundaries of the selected cells, coalescing complete siblings."""
+    from collections import defaultdict
+
+    import numpy as np
+    from astropy_healpix import boundaries_lonlat
+
+    start, ends, levels, _, _ = read_skymap(encoded)
+    selected = levels <= level
+    spans = []
+    for left, right in zip(start[selected], ends[selected]):
+        left, right = int(left), int(right)
+        if spans and left == spans[-1][1]:
+            spans[-1] = (spans[-1][0], right)
+        else:
+            spans.append((left, right))
+    cells = defaultdict(list)
+    for left, right in spans:
+        while left < right:
+            # A NESTED HEALPix parent is an aligned range of four children.
+            alignment = (left & -left).bit_length() - 1 if left else 58
+            depth = min(29, alignment // 2, ((right - left).bit_length() - 1) // 2)
+            cells[29 - depth].append(left >> (2 * depth))
+            left += 1 << (2 * depth)
+
+    rings = []
+    for order, pixels in cells.items():
+        lon, lat = boundaries_lonlat(np.array(pixels), step=2, nside=1 << order, order="nested")
+        for ra, dec in zip(lon.degree, lat.degree):
+            # Vega uses the clockwise spherical winding for small polygons.
+            x = np.rad2deg(np.unwrap(np.deg2rad(ra)))
+            ring = tuple((float((a + 180) % 360 - 180), float(d)) for a, d in zip(x, dec))
+            if np.sum(x * np.roll(dec, -1) - np.roll(x, -1) * dec) > 0:
+                ring = ring[::-1]
+            rings.append((*ring, ring[0]))
+    return tuple(rings)

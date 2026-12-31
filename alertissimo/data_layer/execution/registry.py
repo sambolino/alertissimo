@@ -75,7 +75,15 @@ class EndpointRegistry:
                 raise ValueError(f"{path}: {endpoint}.{size} requires a positive auto_page_size_max")
         if output.get("required_matrices") and output.get("type") != "object":
             raise ValueError("required_matrices requires an object output contract")
+        cone_position = endpoint_data.get("cone_response_position")
+        if cone_position is not None and (
+            not isinstance(cone_position, list) or len(cone_position) != 2
+            or not all(isinstance(key, str) and key for key in cone_position)
+            or not {"ra", "dec", "radius"} <= params.keys()
+        ):
+            raise ValueError(f"{path}: {endpoint} requires two cone response fields and ra, dec, radius")
         return EndpointSpec(
+            cone_response_position=tuple(cone_position) if cone_position is not None else None,
             broker=document.get("broker", broker),
             origin=document.get("origin", origin),
             endpoint=endpoint,

@@ -81,6 +81,10 @@ def _rows_for_record(
 ) -> Iterable[dict[str, Any]]:
     if not _is_detection(semantic_type):
         return
+    yield from _point_rows(record_id, semantic_type, fields, time_field_paths)
+
+
+def _point_rows(record_id, semantic_type, fields, time_field_paths, *, composite=False):
     mjd = select_mjd(fields, time_field_paths)
     if mjd is None:
         return
@@ -89,7 +93,13 @@ def _rows_for_record(
         match = _MEASUREMENT_PATH.fullmatch(path)
         if match is None:
             continue
-        if match.group("form") == "limit" and any(
+        branch = match.group("kind") + "." + match.group("band")
+        explicit_limit = composite and fields.get(branch + ".upper_limit") is True
+        if explicit_limit and match.group("form") != "limit" and match.group("kind") == "photometry":
+            # Composite detection points carry a limit in place of a detection.
+            # Forced flux values also have their own series.
+            continue
+        if not explicit_limit and match.group("form") == "limit" and any(
             measured is not None and measured.group("form") != "limit"
             and measured.group("kind") == match.group("kind")
             and measured.group("band") == match.group("band")
@@ -140,6 +150,23 @@ def portfolio_lightcurve_dataframe(
         )
     )
     return _frame(rows)
+
+
+def composite_lightcurve_dataframe(portfolio: Portfolio) -> pd.DataFrame:
+    """Project the derived points and their original broker and fill provenance."""
+    rows = []
+    for record in portfolio.records_of_type("lightcurve@composite:alertissimo"):
+        for name in ("points", "forced_photometry_points"):
+            for point in record.get(name, ()):
+                for row in _point_rows(record.internal_record_id.value, record.semantic_type,
+                                       point, DEFAULT_TIME_FIELD_PATHS, composite=True):
+                    rows.append({
+                        **row,
+                        "broker": point.get("provenance.broker"),
+                        "origin": point.get("provenance.origin"),
+                        "filled_from": ", ".join(point.get("provenance.filled_from", ())),
+                    })
+    return pd.DataFrame(rows, columns=[*LIGHTCURVE_COLUMNS, "broker", "origin", "filled_from"])
 
 
 def serialized_portfolio_lightcurve_dataframe(

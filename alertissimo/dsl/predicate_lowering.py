@@ -207,6 +207,10 @@ def _arithmetic_comparison(left, right, resolve_operand, collection, paths):
         reference = resolve_operand(node, collection=collection)
         path = _operand_path(reference, collection)
         if not paths.is_scalar_path(path):
+            head, _, tail = path.partition(".")
+            qualified = path if "@" in head else f"{head}@dsl.{tail}"
+            if not paths.is_valid(qualified):
+                raise PredicateLoweringError(f"condition path is not valid in the ontology: {path!r}")
             raise ArithmeticOperandError(f"arithmetic requires a scalar field: {path!r}")
         unit = paths.field_unit(path)
         if unit in {None, epoch}:

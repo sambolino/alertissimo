@@ -114,7 +114,7 @@ def _bound_measurements(binding, portfolio, forced_payloads, skipped_limits):
     return tuple(replace(portfolio, records=(record,), edges=()) for record in records)
 
 
-def _position(portfolio):
+def binding_position(portfolio):
     if summary_object_identity(portfolio) and any(record.semantic_type.startswith("summary@") for record in portfolio.records):
         positions = _summary_positions(portfolio)
     else:
@@ -143,39 +143,45 @@ def probe_positions(step, source, *, forced_payloads, skipped_limits=None):
             continue
         positions = tuple(dict.fromkeys(
             position for item in _bound_measurements(binding, portfolio, forced_payloads, skipped_limits)
-            if (position := _position(item)) is not None
+            if (position := binding_position(item)) is not None
         ))
         yield from ((identity, position) for position in positions or (None,))
 
 
+def binding_epoch(portfolio, origin=None):
+    """The UTC MJD of a bound measurement or event."""
+    records = [record for record in portfolio.records if record.semantic_type.startswith("measurement@")]
+    if len(records) != 1:
+        return None
+    record, = records
+    value = record.get("time.mjd")
+    if type(value) not in (int, float) or not isfinite(value):
+        return None
+    if origin is None and record.internal_source is not None:
+        execution = portfolio.execution(record.internal_source.internal_execution_id)
+        origin = execution.origin if execution is not None else None
+    if origin is None:
+        origin = record.semantic_type.partition("@")[2].partition(":")[0]
+    return mjd_to_utc(value, "tai" if origin == "lsst" else "utc")
+
+
+def pair_binding_scopes(pair):
+    return {**{member.name: member.portfolio for member in pair.members}, **dict(pair.bindings)}
+
+
 def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
-    scopes = {member.name: member.portfolio for member in pair.members}
-    scopes.update(pair.bindings)
+    scopes = pair_binding_scopes(pair)
     origins = {member.name: summary_object_identity(member.portfolio)[0] for member in pair.members}
 
     def epoch(name):
-        source = scopes[name]
-        records = [record for record in source.records if record.semantic_type.startswith("measurement@")]
-        if len(records) != 1:
-            return None
-        value = records[0].get("time.mjd")
-        if type(value) not in (int, float) or not isfinite(value):
-            return None
-        origin = origins.get(name)
-        if origin is None and records[0].internal_source is not None:
-            execution = source.execution(records[0].internal_source.internal_execution_id)
-            origin = execution.origin if execution is not None else None
-        if origin is None:
-            qualifier = records[0].semantic_type.partition("@")[2].partition(":")[0]
-            origin = qualifier if qualifier in {"ztf", "lsst"} else None
-        return mjd_to_utc(value, "tai" if origin == "lsst" else "utc")
+        return binding_epoch(scopes[name], origins.get(name))
 
     def relation(node):
         if isinstance(node, SpatialRelation) and isinstance(node.region, SkyMap):
             from alertissimo.data_layer.transforms.skymap import credible_level
 
             region = node.region
-            position = _position(scopes[node.subject.set])
+            position = binding_position(scopes[node.subject.set])
             if position is None:
                 return None
 
@@ -187,7 +193,7 @@ def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
             level = credible_level(encoded, *position)
             return None if level is None else level <= region.level
         if isinstance(node, SpatialRelation) and isinstance(node.region, Cone):
-            left, right = _position(scopes[node.subject.set]), _position(scopes[node.region.center.set])
+            left, right = binding_position(scopes[node.subject.set]), binding_position(scopes[node.region.center.set])
             if left is None or right is None:
                 return None
             return _angular_separation_arcsec(left, right) <= node.region.radius.value * _ANGLE_TO_ARCSEC[node.region.radius.unit]
