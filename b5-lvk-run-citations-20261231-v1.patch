@@ -1,0 +1,1120 @@
+diff --git a/.github/workflows/dsl.yml b/.github/workflows/dsl.yml
+index d053395..15202d1 100644
+--- a/.github/workflows/dsl.yml
++++ b/.github/workflows/dsl.yml
+@@ -26,6 +26,7 @@ on:
+       - 'alertissimo/orchestration/validation.py'
+       - 'tests/test_dsl_*.py'
+       - 'tests/test_api_continuation.py'
++      - 'tests/test_run_citations.py'
+       - 'tests/test_discovery_integration_acceptance.py'
+       - 'tests/test_discovery_time_bindings.py'
+       - 'tests/test_fink_semantic_search.py'
+@@ -85,6 +86,7 @@ jobs:
+           PYTHONPATH=. pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
+             tests/test_dsl_*.py \
+             tests/test_gcn_lvk_events.py \
++            tests/test_run_citations.py \
+             tests/test_api_continuation.py \
+             tests/test_discovery_integration_acceptance.py \
+             tests/test_discovery_time_bindings.py \
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index 252084a..7a90a13 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -1054,14 +1054,17 @@ def _topic_lookup_workflow(workflow, receipt, reported):
+ 
+ def cite_run(run: DSLExecutionResult | WorkflowExecutionResult | MonitorBatch, *,
+             format: Literal["text", "bibtex", "json"] = "text") -> str:
+-    """Render credits for the answered calls in a completed run, without network access."""
+-    from alertissimo.data_layer.runtime.serialization import format_run_citations
++    """Render credits for answered calls and recorded local work, without network access."""
++    from alertissimo.data_layer.runtime.serialization import delivery_skymap_computations, format_run_citations
+ 
+     if isinstance(run, MonitorBatch):
+-        return format_run_citations(delivery_receipts(run.results, run.topic_receipt), format=format)
++        return format_run_citations(delivery_receipts(run.results, run.topic_receipt), format=format,
++                                    skymap_computations=delivery_skymap_computations(run.results))
+     execution = run.staged.execution if isinstance(run, DSLExecutionResult) else run
+     return format_run_citations((receipt.execution_provenance for step in execution.steps
+-                                 for receipt in step.executions), format=format)
++                                 for receipt in step.executions), format=format,
++                                skymap_computations=(item for step in execution.run.steps
++                                                     for item in step.skymap_computations))
+ 
+ 
+ __all__ = [
+diff --git a/alertissimo/app_search.py b/alertissimo/app_search.py
+index 1d77aff..c9f71d4 100644
+--- a/alertissimo/app_search.py
++++ b/alertissimo/app_search.py
+@@ -45,6 +45,7 @@ from alertissimo.ui_workflow_results import (
+     render_composite_curve,
+     render_events,
+     render_named_pairs,
++    render_run_citations,
+     render_step_notes,
+ )
+ from alertissimo.ui_portfolios import (
+@@ -508,6 +509,41 @@ def render_dsl_block_input(*, key: str, filter_only: bool = False) -> tuple[str,
+     return dsl_text, False
+ 
+ 
++def _render_dsl_result(execution, *, key: str, selection_state_key: str) -> bool:
++    """Render the current result and report whether to offer continuation."""
++    render_step_notes(execution.run)
++    if getattr(execution, "pairs", None) is not None:
++        if render_named_pairs(execution, key=key):
++            return False
++        if is_event_workflow(execution):
++            render_events(execution, key=key)
++        if not execution.pairs:
++            return False
++    elif is_event_workflow(execution):
++        render_events(execution, key=key)
++        if not execution.portfolios:
++            return False
++    else:
++        if not execution.portfolios:
++            st.info("The live query completed successfully but returned no objects.")
++            return False
++        portfolios = apply_result_view(execution.portfolios, execution.view)
++        displays = []
++        for portfolio in portfolios:
++            display = load_lightcurve_document(portfolio_to_dict(portfolio))
++            display["evidenceLabel"] = "live broker execution"
++            displays.append(display)
++        selected = st.session_state.get(selection_state_key)
++        if selected is not None:
++            selected = int(selected)
++            render_live_portfolio_page(displays, selected, selection_state_key=selection_state_key, key=key)
++            if 0 <= selected < len(portfolios):
++                render_composite_curve(portfolios[selected], key=f"{key}_live_composite")
++            return False
++        render_live_portfolio_cards(displays, selection_state_key=selection_state_key)
++    return True
++
++
+ def render_dsl_entry(
+     candidates: list[dict[str, Any]],
+     *,
+@@ -628,36 +664,10 @@ def render_dsl_entry(
+             "Results are normalized through the provider mappings. Raw broker payloads "
+             "are not displayed."
+         )
+-        render_step_notes(execution.run)
+-        if getattr(execution, "pairs", None) is not None:
+-            if render_named_pairs(execution, key=key):
+-                return
+-            if is_event_workflow(execution):
+-                render_events(execution, key=key)
+-            if not execution.pairs:
+-                return
+-        elif is_event_workflow(execution):
+-            render_events(execution, key=key)
+-            if not execution.portfolios:
+-                return
+-        else:
+-            if not execution.portfolios:
+-                st.info("The live query completed successfully but returned no objects.")
+-                return
+-            portfolios = apply_result_view(execution.portfolios, execution.view)
+-            displays = []
+-            for portfolio in portfolios:
+-                display = load_lightcurve_document(portfolio_to_dict(portfolio))
+-                display["evidenceLabel"] = "live broker execution"
+-                displays.append(display)
+-            selected = st.session_state.get(live_selection_state_key)
+-            if selected is not None:
+-                selected = int(selected)
+-                render_live_portfolio_page(displays, selected, selection_state_key=live_selection_state_key, key=key)
+-                if 0 <= selected < len(portfolios):
+-                    render_composite_curve(portfolios[selected], key=f"{key}_live_composite")
+-                return
+-            render_live_portfolio_cards(displays, selection_state_key=live_selection_state_key)
++        can_continue = _render_dsl_result(execution, key=key, selection_state_key=live_selection_state_key)
++        render_run_citations(execution, key=key)
++        if not can_continue:
++            return
+         st.divider()
+         render_dsl_entry(
+             candidates,
+diff --git a/alertissimo/data_layer/execution/gracedb.py b/alertissimo/data_layer/execution/gracedb.py
+index aacd553..779da30 100644
+--- a/alertissimo/data_layer/execution/gracedb.py
++++ b/alertissimo/data_layer/execution/gracedb.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ import json
+ import re
++from dataclasses import asdict
+ from base64 import b64decode, b64encode
+ from datetime import datetime
+ from hashlib import sha256
+@@ -14,7 +15,7 @@ from xml.etree import ElementTree
+ from alertissimo.data_layer.transforms.skymap import credible_area
+ from alertissimo.data_layer.transforms.temporal import _offline_time, _require_leap_coverage
+ 
+-from .models import TransportResult
++from .models import SkyMapComputation, TransportResult
+ from .policy import ExecutionPolicyLimitError, charge_evidence_call, load_execution_policy, physical_evidence_budget
+ 
+ _ROOT = "https://gracedb.ligo.org/api/superevents/"
+@@ -98,6 +99,8 @@ class GraceDB:
+         self.calls = []
+         self.notes = []
+         self.event_catalogue = {}
++        self.instruments = set()
++        self.skymap_computations = {}
+         self.responses = {}
+ 
+     def _get(self, endpoint, url):
+@@ -135,7 +138,11 @@ class GraceDB:
+ 
+     def _notice(self, identifier, entry):
+         _, name, _ = entry
+-        return json.loads(self.file(identifier, name))
++        notice = json.loads(self.file(identifier, name))
++        instruments = (notice.get("event") or {}).get("instruments") or ()
++        if isinstance(instruments, (tuple, list)):
++            self.instruments.update(code for code in instruments if isinstance(code, str))
++        return notice
+ 
+     def _notice_product(self, identifier, entry, notice, *, current=False, as_of=()):
+         _, name, xml = entry
+@@ -197,6 +204,12 @@ class GraceDB:
+                         else:
+                             products.append(selected)
+         event = latest.get("event") or {}
++        area_50 = area_90 = None
++        if product is not None:
++            area_50 = credible_area(product["payload"], .5)
++            area_90 = credible_area(product["payload"], .9)
++            computation = SkyMapComputation("credible_area", product["name"], product["checksum"])
++            self.skymap_computations[computation] = None
+         return {
+             "id": identifier, "mjd": self.event_catalogue[identifier]["mjd"], "far": detail.get("far"),
+             "significant": event.get("significant"), "notice_type": latest.get("alert_type"),
+@@ -204,8 +217,7 @@ class GraceDB:
+             "instruments": event.get("instruments"), "classification": event.get("classification") or {},
+             "properties": event.get("properties") or {}, "maps": products,
+             "localization_type": "skymap" if product else None, "skymap": product["name"] if product else None,
+-            "area_50": credible_area(product["payload"], .5) if product else None,
+-            "area_90": credible_area(product["payload"], .9) if product else None,
++            "area_50": area_50, "area_90": area_90,
+         }
+ 
+     def _result(self, rows, url):
+@@ -214,7 +226,9 @@ class GraceDB:
+         return TransportResult(
+             payload=rows, method="GET", url=url, status_code=200,
+             receipt_params={"gracedb_calls": tuple(self.calls), "sky_maps": maps,
+-                            "event_catalogue": tuple(self.event_catalogue.values())},
++                            "event_catalogue": tuple(self.event_catalogue.values()),
++                            "lvk_instruments": tuple(sorted(self.instruments)),
++                            "skymap_computations": tuple(map(asdict, self.skymap_computations))},
+             warnings=tuple(self.notes),
+         )
+ 
+diff --git a/alertissimo/data_layer/execution/models.py b/alertissimo/data_layer/execution/models.py
+index 4abcd3e..b56c197 100644
+--- a/alertissimo/data_layer/execution/models.py
++++ b/alertissimo/data_layer/execution/models.py
+@@ -4,7 +4,7 @@ from __future__ import annotations
+ 
+ from dataclasses import dataclass, field
+ from types import MappingProxyType
+-from typing import Any, Mapping
++from typing import Any, Literal, Mapping
+ 
+ from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+ 
+@@ -68,6 +68,15 @@ class EndpointSpec:
+             object.__setattr__(self, name, MappingProxyType(dict(getattr(self, name))))
+ 
+ 
++@dataclass(frozen=True)
++class SkyMapComputation:
++    """One kind of completed local calculation on a versioned map."""
++
++    operation: Literal["credible_area", "credible_level", "cone_cover"]
++    map_name: str | None
++    map_checksum: str | None
++
++
+ @dataclass(frozen=True)
+ class TransportResult:
+     payload: Any
+diff --git a/alertissimo/data_layer/runtime/serialization.py b/alertissimo/data_layer/runtime/serialization.py
+index 48f6e3b..4a9c2bc 100644
+--- a/alertissimo/data_layer/runtime/serialization.py
++++ b/alertissimo/data_layer/runtime/serialization.py
+@@ -8,10 +8,12 @@ import json
+ from pathlib import Path
+ import re
+ from collections.abc import Iterable, Mapping
++from dataclasses import asdict
+ from hashlib import sha256
+ from typing import Any
+ from urllib.parse import quote
+ 
++from alertissimo.data_layer.execution.models import SkyMapComputation
+ from alertissimo.data_layer.paths import SEMANTIC_MODEL_ROOT
+ from alertissimo.data_layer.representations import InternalExecutionProvenance, InternalRecordId, InternalRecordSource, Portfolio
+ 
+@@ -132,7 +134,9 @@ def _export_json(results, portfolios, batch):
+         document = _omit_inline_skymaps(result.to_dict())
+         receipts = (execution.execution_provenance for step in result.staged.execution.steps
+                     for execution in step.executions)
+-        document["citations"] = json.loads(format_run_citations(receipts, format="json"))
++        document["citations"] = json.loads(format_run_citations(
++            receipts, format="json", skymap_computations=delivery_skymap_computations((result,)),
++        ))
+         documents.append(document)
+     document = documents[0] if len(documents) == 1 else {"runs": documents}
+     if batch is not None:
+@@ -142,6 +146,7 @@ def _export_json(results, portfolios, batch):
+             document["batch"]["topic_receipt"] = execution_to_dict(batch.topic_receipt.execution_provenance)
+             document["citations"] = json.loads(format_run_citations(
+                 delivery_receipts(results, batch.topic_receipt), format="json",
++                skymap_computations=delivery_skymap_computations(results),
+             ))
+     return json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+ 
+@@ -386,6 +391,12 @@ def delivery_receipts(results, topic_receipt=None):
+             yield from (entry.execution_provenance for entry in step.executions)
+ 
+ 
++def delivery_skymap_computations(results):
++    for result in results:
++        for step in result.run.steps:
++            yield from step.skymap_computations
++
++
+ def format_email_digest(results, portfolios, *, name, end, start=None, topic_receipt=None, warnings=()):
+     """Render the final semantic view, capped at the first 25 objects."""
+     included = portfolios[:_EMAIL_MAX_OBJECTS]
+@@ -409,7 +420,8 @@ def format_email_digest(results, portfolios, *, name, end, start=None, topic_rec
+         lines.extend((f"{remaining} additional objects omitted.", ""))
+     if warnings:
+         lines.extend(("Warnings", *warnings, ""))
+-    lines.extend(("Citations", format_run_citations(delivery_receipts(results, topic_receipt), format="text")))
++    lines.extend(("Citations", format_run_citations(delivery_receipts(results, topic_receipt), format="text",
++                                                    skymap_computations=delivery_skymap_computations(results))))
+     return "\n".join(lines)
+ 
+ 
+@@ -418,11 +430,14 @@ CITATION_GROUPS = {
+     "software": "Alertissimo",
+     "surveys": "Surveys", "brokers": "Brokers", "services": "Services and software",
+     "catalogues": "Catalogues", "classifiers": "Classifiers",
++    "detectors": "Gravitational-wave detectors", "skymap_producers": "Sky-map producers",
+ }
++SKYMAP_SERVICES = frozenset({"astropy_healpix", "healpix"})
+ 
+ 
+-def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, format: str) -> str:
+-    """Credit answered endpoint routes, independently of the result view and payloads."""
++def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, format: str,
++                         skymap_computations: Iterable[SkyMapComputation] = ()) -> str:
++    """Credit answered routes and recorded local work without reading result records."""
+     from alertissimo.data_layer.execution.registry import endpoint_citation_subjects
+     from alertissimo.data_layer.runtime import safe_load_yaml
+ 
+@@ -451,6 +466,22 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
+         for group, keys in pairs[(broker, origin)][endpoint].items():
+             subjects[group].update(keys)
+ 
++    computations = set(skymap_computations)
++    for receipt in answered:
++        if receipt.origin != "lvk":
++            continue
++        subjects["detectors"].update(code for code in receipt.params.get("lvk_instruments", ())
++                                     if code in registry["detectors"])
++        computations.update(SkyMapComputation(**item) for item in receipt.params.get("skymap_computations", ()))
++
++    if computations:
++        subjects["services"].update(SKYMAP_SERVICES)
++    for computation in computations:
++        if computation.operation in {"credible_level", "cone_cover"} and computation.map_name:
++            producer = computation.map_name.partition(".")[0].lower()
++            if producer in registry["skymap_producers"]:
++                subjects["skymap_producers"].add(producer)
++
+     references = registry["references"]
+     groups = {}
+     for group, keys in subjects.items():
+@@ -463,6 +494,10 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
+             "registry_digest": registry_digest,
+             "answered_routes": [{"broker": broker, "origin": origin, "endpoint": endpoint}
+                                 for broker, origin, endpoint in routes],
++            **({"skymap_computations": [
++                asdict(item) for item in sorted(computations,
++                    key=lambda item: (item.operation, item.map_name or "", item.map_checksum or ""))
++            ]} if computations else {}),
+             "groups": groups,
+             "references": selected,
+         }, ensure_ascii=False, indent=2)
+@@ -516,6 +551,7 @@ def _run_citations_bibtex(groups, references, digest_line):
+                 reference = references[key]
+                 fields = dict(reference["bibtex"])
+                 kind = fields.pop("entry_type", "misc")
++                corporate_author = fields.pop("corporate_author", False)
+                 identifiers = reference.get("identifiers", {})
+                 if "doi" in identifiers:
+                     fields["doi"] = identifiers["doi"]
+@@ -539,6 +575,8 @@ def _run_citations_bibtex(groups, references, digest_line):
+                     rendered = re.sub(r"\s+", " ", str(value))
+                     if field not in {"url", "adsurl", "doi"}:
+                         rendered = rendered.translate(escape)
++                    if corporate_author and field == "author":
++                        rendered = "{" + rendered + "}"
+                     lines.append(f"  {field} = {{{rendered}}},")
+                 lines.extend(("}", ""))
+     return "\n".join(lines).rstrip() + "\n"
+diff --git a/alertissimo/data_layer/semantic_model/citations.yaml b/alertissimo/data_layer/semantic_model/citations.yaml
+index 82c163b..7cfbccb 100644
+--- a/alertissimo/data_layer/semantic_model/citations.yaml
++++ b/alertissimo/data_layer/semantic_model/citations.yaml
+@@ -1,4 +1,4 @@
+-# Credit for answered endpoint calls. Unverified references are printed as such.
++# Credit for answered endpoint calls and recorded local computations. Unverified references are printed as such.
+ # Alertissimo itself is credited first in every run: the paper is the preferred citation;
+ # the archived software release (Zenodo) is added after it once its DOI exists.
+ software:
+@@ -8,7 +8,7 @@ software:
+ surveys:
+   lvk:
+     references:
+-    - ligo_gracedb
++    - lvk_alerts
+   lsst:
+     references:
+     - rubin2026alerts
+@@ -34,6 +34,11 @@ brokers:
+     references:
+     - williams2024lasair
+ services:
++  astropy_healpix:
++    references:
++    - astropy2013
++    - astropy2018
++    - astropy2022
+   catshtm_matlab:
+     references:
+     - ofek2014maat
+@@ -49,6 +54,9 @@ services:
+   gracedb:
+     references:
+     - ligo_gracedb
++  healpix:
++    references:
++    - gorski2005healpix
+   miriade:
+     references:
+     - imcce_miriade
+@@ -72,10 +80,30 @@ services:
+   tns:
+     references:
+     - transient_name_server
++detectors:
++  H1:
++    references:
++    - aasi2015advancedligo
++  L1:
++    references:
++    - aasi2015advancedligo
++  V1:
++    references:
++    - acernese2015advancedvirgo
++  K1:
++    references:
++    - akutsu2021kagra
++skymap_producers:
++  bayestar:
++    references:
++    - singer2016bayestar
++  bilby:
++    references:
++    - ashton2019bilby
+ producers:
+   lvk:
+     references:
+-    - ligo_gracedb
++    - lvk_alerts
+   2mass_ps1:
+     references:
+     - skrutskie2006twomass
+@@ -1629,3 +1657,143 @@ references:
+       journal: Astronomy & Astrophysics
+       volume: '604'
+       pages: A134
++  lvk_alerts:
++    text: LIGO-Virgo-KAGRA Collaboration. Public gravitational-wave alerts (LIGO-M2100070).
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://dcc.ligo.org/LIGO-M2100070/public
++    bibtex:
++      entry_type: misc
++      title: Public gravitational-wave alerts
++      author: LIGO-Virgo-KAGRA Collaboration
++      corporate_author: true
++      note: Collaboration credit per LIGO-M2100070
++  aasi2015advancedligo:
++    text: Aasi et al. (2015). Advanced LIGO. Class. Quantum Grav. 32, 074001.
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://dcc.ligo.org/LIGO-M2200155/public
++    identifiers: {doi: 10.1088/0264-9381/32/7/074001, arxiv: '1411.4547'}
++    bibtex:
++      entry_type: article
++      title: Advanced LIGO
++      author: Aasi, J. and others
++      journal: Classical and Quantum Gravity
++      year: 2015
++      volume: 32
++      pages: '074001'
++  acernese2015advancedvirgo:
++    text: Acernese et al. (2015). Advanced Virgo. Class. Quantum Grav. 32, 024001.
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://dcc.ligo.org/LIGO-M2200155/public
++    identifiers: {doi: 10.1088/0264-9381/32/2/024001, arxiv: '1408.3978'}
++    bibtex:
++      entry_type: article
++      title: 'Advanced Virgo: a second-generation interferometric gravitational wave detector'
++      author: Acernese, F. and others
++      journal: Classical and Quantum Gravity
++      year: 2015
++      volume: 32
++      pages: '024001'
++  akutsu2021kagra:
++    text: Akutsu et al. (2021). Overview of KAGRA. PTEP 2021, 05A101.
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://dcc.ligo.org/LIGO-M2200155/public
++    identifiers: {doi: 10.1093/ptep/ptaa125, arxiv: '2005.05574'}
++    bibtex:
++      entry_type: article
++      title: 'Overview of KAGRA: Detector design and construction history'
++      author: Akutsu, T. and others
++      journal: Progress of Theoretical and Experimental Physics
++      year: 2021
++      volume: 2021
++      pages: 05A101
++  singer2016bayestar:
++    text: Singer and Price (2016). BAYESTAR. Phys. Rev. D 93, 024013.
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://journals.aps.org/prd/abstract/10.1103/PhysRevD.93.024013
++    identifiers: {doi: 10.1103/PhysRevD.93.024013, arxiv: '1508.03634'}
++    bibtex:
++      entry_type: article
++      title: Rapid Bayesian position reconstruction for gravitational-wave transients
++      author: Singer, Leo P. and Price, Larry R.
++      journal: Physical Review D
++      year: 2016
++      volume: 93
++      pages: '024013'
++  ashton2019bilby:
++    text: Ashton et al. (2019). Bilby. ApJS 241, 27.
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://doi.org/10.3847/1538-4365/ab06fc
++    identifiers: {doi: 10.3847/1538-4365/ab06fc, arxiv: '1811.02042'}
++    bibtex:
++      entry_type: article
++      title: 'Bilby: A User-friendly Bayesian Inference Library for Gravitational-wave Astronomy'
++      author: Ashton, Gregory and others
++      journal: The Astrophysical Journal Supplement Series
++      year: 2019
++      volume: 241
++      pages: '27'
++  gorski2005healpix:
++    text: Górski et al. (2005). HEALPix. ApJ 622, 759.
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://healpix.sourceforge.io/
++    identifiers: {doi: 10.1086/427976, arxiv: astro-ph/0409513}
++    bibtex:
++      entry_type: article
++      title: 'HEALPix: A Framework for High-Resolution Discretization and Fast Analysis of Data Distributed on the Sphere'
++      author: Górski, K. M. and Hivon, E. and Banday, A. J. and Wandelt, B. D. and Hansen, F. K. and Reinecke, M. and Bartelmann, M.
++      journal: The Astrophysical Journal
++      year: 2005
++      volume: 622
++      pages: '759'
++  astropy2013:
++    text: Astropy Collaboration (2013). Astropy. A&A 558, A33.
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://www.astropy.org/acknowledging.html
++    identifiers: {doi: 10.1051/0004-6361/201322068, arxiv: '1307.6212'}
++    bibtex:
++      entry_type: article
++      title: 'Astropy: A community Python package for astronomy'
++      author: Astropy Collaboration
++      corporate_author: true
++      journal: Astronomy & Astrophysics
++      year: 2013
++      volume: 558
++      pages: A33
++  astropy2018:
++    text: Astropy Collaboration (2018). The Astropy Project. AJ 156, 123.
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://www.astropy.org/acknowledging.html
++    identifiers: {doi: 10.3847/1538-3881/aabc4f, arxiv: '1801.02634'}
++    bibtex:
++      entry_type: article
++      title: 'The Astropy Project: Building an Open-science Project and Status of the v2.0 Core Package'
++      author: Astropy Collaboration
++      corporate_author: true
++      journal: The Astronomical Journal
++      year: 2018
++      volume: 156
++      pages: '123'
++  astropy2022:
++    text: Astropy Collaboration (2022). The Astropy Project. ApJ 935, 167.
++    verified: true
++    verified_on: '2026-12-31'
++    citation_page: https://www.astropy.org/acknowledging.html
++    identifiers: {doi: 10.3847/1538-4357/ac7c74, arxiv: '2206.14220'}
++    bibtex:
++      entry_type: article
++      title: 'The Astropy Project: Sustaining and Growing a Community-oriented Open-source Project and the Latest Major Release (v5.0) of the Core Package'
++      author: Astropy Collaboration
++      corporate_author: true
++      journal: The Astrophysical Journal
++      year: 2022
++      volume: 935
++      pages: '167'
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+index b69bdc6..0876ae8 100644
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -306,8 +306,10 @@ def execute_incremental_workflow_run(
+     _require_extension_prefix(previous, run)
+     prior_count = len(previous.run.steps)
+     run = run.model_copy(update={"steps": tuple(
+-        step.model_copy(update={"warnings": previous.run.steps[index].warnings})
+-        if index < prior_count else step for index, step in enumerate(run.steps)
++        step.model_copy(update={
++            "warnings": previous.run.steps[index].warnings,
++            "skymap_computations": previous.run.steps[index].skymap_computations,
++        }) if index < prior_count else step for index, step in enumerate(run.steps)
+     )})
+     if any(step.latest_walk is not None for step in previous.run.steps):
+         return execute_staged_workflow_run(
+diff --git a/alertissimo/orchestration/matching/pairs.py b/alertissimo/orchestration/matching/pairs.py
+index 3075588..23050e3 100644
+--- a/alertissimo/orchestration/matching/pairs.py
++++ b/alertissimo/orchestration/matching/pairs.py
+@@ -8,6 +8,7 @@ from hashlib import sha256
+ from itertools import product
+ from math import isfinite
+ 
++from alertissimo.data_layer.execution.models import SkyMapComputation
+ from alertissimo.data_layer.representations import InternalPortfolioId, Portfolio
+ from alertissimo.data_layer.transforms.temporal import mjd_to_utc
+ from alertissimo.orchestration.ir.operations import Cone, SkyMap
+@@ -169,7 +170,7 @@ def pair_binding_scopes(pair):
+     return {**{member.name: member.portfolio for member in pair.members}, **dict(pair.bindings)}
+ 
+ 
+-def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
++def pair_truth(pair, predicate, *, reference_time=None, skymap_computations=None, **kwargs):
+     scopes = pair_binding_scopes(pair)
+     origins = {member.name: summary_object_identity(member.portfolio)[0] for member in pair.members}
+ 
+@@ -191,6 +192,9 @@ def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
+             if product is None or not isinstance(encoded := product.get("payload"), str):
+                 return None
+             level = credible_level(encoded, *position)
++            if skymap_computations is not None:
++                computation = SkyMapComputation("credible_level", product.get("archive_id"), product.get("checksum"))
++                skymap_computations[computation] = None
+             return None if level is None else level <= region.level
+         if isinstance(node, SpatialRelation) and isinstance(node.region, Cone):
+             left, right = binding_position(scopes[node.subject.set]), binding_position(scopes[node.region.center.set])
+@@ -229,6 +233,7 @@ def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
+ 
+ def match_named_portfolios(
+     workflow, index, views, *, forced_payloads, probed=None, reference_time=None, skipped_limits=None,
++    skymap_computations=None,
+ ):
+     step = workflow.steps[index]
+     owners = workflow.match_population_indices(index)
+@@ -257,7 +262,9 @@ def match_named_portfolios(
+         def witness(level, selected):
+             if level == len(domains):
+                 candidate = replace(pair, bindings=tuple(selected))
+-                return candidate if pair_truth(candidate, step.where, reference_time=reference_time) is True else None
++                truth = pair_truth(candidate, step.where, reference_time=reference_time,
++                                   skymap_computations=skymap_computations)
++                return candidate if truth is True else None
+             binding = step.bindings[level]
+             accepted = None
+             for item in domains[level]:
+diff --git a/alertissimo/orchestration/matching/skymap.py b/alertissimo/orchestration/matching/skymap.py
+index 4663533..8d1fc40 100644
+--- a/alertissimo/orchestration/matching/skymap.py
++++ b/alertissimo/orchestration/matching/skymap.py
+@@ -135,7 +135,9 @@ def selected_map(portfolio, region):
+     return candidates[0]
+ 
+ 
+-def sky_probe_inputs(probe, portfolios, endpoint_plans, registry, policy, budget, warnings):
++def sky_probe_inputs(probe, portfolios, endpoint_plans, registry, policy, budget, warnings, *,
++                     skymap_computations=None):
++    from alertissimo.data_layer.execution.models import SkyMapComputation
+     from alertissimo.orchestration.normalization.models import summary_object_identity
+ 
+     inputs = {index: [] for index in range(len(endpoint_plans))}
+@@ -174,6 +176,9 @@ def sky_probe_inputs(probe, portfolios, endpoint_plans, registry, policy, budget
+                     remaining = budget["limit"] - budget["calls"] if budget else policy.skymap_max_cones
+                     count, centres = cone_cover(product.get("payload"), probe.region.level, radius,
+                                                 min(policy.skymap_max_cones, remaining))
++                    if skymap_computations is not None:
++                        computation = SkyMapComputation("cone_cover", product.get("archive_id"), product.get("checksum"))
++                        skymap_computations[computation] = None
+                     cover = f"{count} cones" if count is not None else "radius below the order-7 cell bound"
+                     warnings.append(f"{broker}/{origin} sky-map cone cover for {identity[1]}: {cover}")
+                     if centres:
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index f450ea7..cdbd723 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -1062,6 +1062,7 @@ def _filter_candidate_view(
+     normalized_steps: list[StepPortfolioResult],
+     *, diagnostics: list[str] | None = None,
+     collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(),
++    skymap_computations=None,
+ ) -> StepPortfolioResult:
+     """Apply one local PruneStep to an earlier normalized semantic view.
+ 
+@@ -1088,7 +1089,7 @@ def _filter_candidate_view(
+         from alertissimo.orchestration.matching.pairs import filter_pairs
+         return filter_pairs(source, step_run.step_index, step.where, reference_time=step_run.time_reference,
+                             diagnostics=diagnostics, graph=graph, collection_evidence=collection_evidence,
+-                            record_execution_ids=record_execution_ids)
++                            record_execution_ids=record_execution_ids, skymap_computations=skymap_computations)
+     if step.condition is None:
+         executions = source.executions
+         materialized = source.portfolios
+@@ -1465,9 +1466,14 @@ def normalize_workflow_execution(
+ 
+             own = (normalize_step_execution(step_result, validate_semantic_model=validate_semantic_model)
+                    if retrieval_sources(step) else None)
++            computations = dict.fromkeys(step_run.skymap_computations)
+             view = match_named_portfolios(result.run.workflow, step_run.step_index, normalized_steps,
+                                           forced_payloads=forced_payloads, probed=own,
+-                                          reference_time=step_run.time_reference)
++                                          reference_time=step_run.time_reference, skymap_computations=computations)
++            if computations:
++                updated_steps[step_run.step_index] = step_run.model_copy(update={
++                    "skymap_computations": tuple(computations),
++                })
+             if step_run.pair_members is not None and tuple(pair.receipt() for pair in view.pairs) != step_run.pair_members:
+                 raise WorkflowNormalizationAlignmentError("named match pairs do not match the recorded membership")
+             normalized_steps.append(view)
+@@ -1508,14 +1514,17 @@ def normalize_workflow_execution(
+                 result.run, result.steps, source.portfolios, step_run.step_index, graph, registry,
+                 normalized_by_execution_id,
+             ))
++            computations = dict.fromkeys(step_run.skymap_computations)
+             view = _filter_candidate_view(step, step_run, normalized_steps, diagnostics=diagnostics,
+                                           collection_evidence=evidence, graph=graph,
++                                          skymap_computations=computations,
+                                           summary_evidence=summary_completion_execution_ids(
+                                               result.run.workflow, result.steps, step_run.step_index),
+                                           record_execution_ids=(_record_execution_ids(normalized_by_execution_id)
+                                               if contains_collection_predicate(step.condition) else None))
+-            if diagnostics:
++            if diagnostics or computations:
+                 updated_steps[step_run.step_index] = step_run.model_copy(update={
++                    "skymap_computations": tuple(computations),
+                     "warnings": step_run.warnings + tuple(
+                         message for message in diagnostics if message not in step_run.warnings),
+                 })
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 6bc5456..5f754e0 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -291,12 +291,13 @@ def _filter_view(
+     source: StepPortfolioResult,
+     *, diagnostics: list[str] | None = None,
+     collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(), reference_time=None,
++    skymap_computations=None,
+ ) -> StepPortfolioResult:
+     if source.pairs is not None:
+         from alertissimo.orchestration.matching.pairs import filter_pairs
+         return filter_pairs(source, step_index, step.where, reference_time=reference_time,
+                             diagnostics=diagnostics, graph=graph, collection_evidence=collection_evidence,
+-                            record_execution_ids=record_execution_ids)
++                            record_execution_ids=record_execution_ids, skymap_computations=skymap_computations)
+     if step.condition is None:
+         executions = source.executions
+         materialized = source.portfolios
+@@ -518,6 +519,7 @@ def execute_staged_workflow_run(
+                                   if group.identity[0] in step._candidate_origins)
+             calls, call_indexes, executions, execution_indexes, vacuous = [], [], [], [], []
+             warnings = list(original_step_run.warnings)
++            skymap_computations = dict.fromkeys(original_step_run.skymap_computations)
+             by_plan = {}
+             try:
+                 discovered = {}
+@@ -526,7 +528,8 @@ def execute_staged_workflow_run(
+                         run.workflow.match_population_indices(step_index), run.workflow.match_input_indices(step_index),
+                     ) if run.workflow.steps[population_index].name == probe.region.of.set)
+                     discovered = sky_probe_inputs(probe, candidate_views_by_step[event_owner].portfolios,
+-                                                   original_step_run.endpoint_plans, registry, policy, evidence_budget, warnings)
++                                                   original_step_run.endpoint_plans, registry, policy, evidence_budget, warnings,
++                                                   skymap_computations=skymap_computations)
+                 for plan_index, plan in enumerate(original_step_run.endpoint_plans):
+                     failed_ids = []
+                     if plan.acquisition == "sky_history":
+@@ -630,9 +633,11 @@ def execute_staged_workflow_run(
+                     from alertissimo.orchestration.matching.pairs import match_named_portfolios, skipped_limit_notes
+                     view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
+                                                   forced_payloads=forced_payloads, probed=own,
+-                                                  reference_time=step_reference, skipped_limits=skipped_limits)
++                                                  reference_time=step_reference, skipped_limits=skipped_limits,
++                                                  skymap_computations=skymap_computations)
+                     receipt = receipt.model_copy(update={
+                         "pair_members": tuple(pair.receipt() for pair in view.pairs),
++                        "skymap_computations": tuple(skymap_computations),
+                         "warnings": tuple(dict.fromkeys(receipt.warnings + skipped_limit_notes(skipped_limits))),
+                     })
+                 else:
+@@ -656,9 +661,10 @@ def execute_staged_workflow_run(
+         if isinstance(step, MatchStep) and step.pairwise:
+             from alertissimo.orchestration.matching.pairs import match_named_portfolios, skipped_limit_notes
+             skipped_limits = {}
++            skymap_computations = dict.fromkeys(original_step_run.skymap_computations)
+             view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
+                                           forced_payloads=forced_payloads, reference_time=step_reference,
+-                                          skipped_limits=skipped_limits)
++                                          skipped_limits=skipped_limits, skymap_computations=skymap_computations)
+             candidate_views_by_step[step_index] = view
+             candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
+             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
+@@ -666,6 +672,7 @@ def execute_staged_workflow_run(
+             updated_run = _updated_run(updated_run, original_step_run.model_copy(update={
+                 "state": StepRunState.SUCCEEDED, "time_reference": step_reference,
+                 "pair_members": tuple(pair.receipt() for pair in view.pairs),
++                "skymap_computations": tuple(skymap_computations),
+                 "warnings": tuple(dict.fromkeys(original_step_run.warnings + skipped_limit_notes(skipped_limits))),
+             }))
+             continue
+@@ -715,6 +722,7 @@ def execute_staged_workflow_run(
+ 
+         if isinstance(step, PruneStep) and step.native_query is None:
+             diagnostics: list[str] = []
++            skymap_computations = dict.fromkeys(original_step_run.skymap_computations)
+             binding = StepBindingResult(step_index=step_index, bound_calls=())
+             bindings.append(binding)
+             result = StepExecutionResult(step_index=step_index, executions=())
+@@ -742,7 +750,7 @@ def execute_staged_workflow_run(
+                         normalized_execution_cache,
+                     ))
+                     view = _filter_view(step, step_index, source_view, diagnostics=diagnostics, reference_time=step_reference,
+-                                        collection_evidence=evidence, graph=graph,
++                                        collection_evidence=evidence, graph=graph, skymap_computations=skymap_computations,
+                                         summary_evidence=summary_completion_execution_ids(run.workflow, step_results, step_index),
+                                         record_execution_ids=(_record_execution_ids(normalized_execution_cache)
+                                             if contains_collection_predicate(step.condition) else None))
+@@ -773,6 +781,7 @@ def execute_staged_workflow_run(
+                     "state": StepRunState.SUCCEEDED, "time_reference": step_reference,
+                     "execution_ids": (),
+                     "error": None,
++                    "skymap_computations": tuple(skymap_computations),
+                     "warnings": original_step_run.warnings + tuple(
+                         message for message in diagnostics if message not in original_step_run.warnings),
+                 }
+diff --git a/alertissimo/orchestration/runtime/models.py b/alertissimo/orchestration/runtime/models.py
+index 73abcbf..21744a9 100644
+--- a/alertissimo/orchestration/runtime/models.py
++++ b/alertissimo/orchestration/runtime/models.py
+@@ -10,6 +10,7 @@ from typing import Any, Literal
+ 
+ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
+ 
++from alertissimo.data_layer.execution.models import SkyMapComputation
+ from alertissimo.orchestration.ir.models import IR_OPERATIONS_VERSION, WorkflowIR
+ from alertissimo.orchestration.ir.steps import (
+     ConfirmStep,
+@@ -287,6 +288,7 @@ class StepRun(RuntimeModel):
+     error: str | None = None
+     latest_walk: LatestWalkReceipt | None = None
+     pair_members: tuple[tuple[tuple[str, str, str], tuple[str, str, str]], ...] | None = None
++    skymap_computations: tuple[SkyMapComputation, ...] = ()
+ 
+     @model_serializer(mode="wrap")
+     def omit_unset_latest_walk(self, handler):
+@@ -295,6 +297,8 @@ class StepRun(RuntimeModel):
+             data.pop("latest_walk", None)
+         if self.pair_members is None:
+             data.pop("pair_members", None)
++        if not self.skymap_computations:
++            data.pop("skymap_computations", None)
+         return data
+ 
+     @property
+diff --git a/alertissimo/ui_workflow_results.py b/alertissimo/ui_workflow_results.py
+index 7723736..b94df04 100644
+--- a/alertissimo/ui_workflow_results.py
++++ b/alertissimo/ui_workflow_results.py
+@@ -8,6 +8,7 @@ import altair as alt
+ import pandas as pd
+ import streamlit as st
+ 
++from alertissimo.api import cite_run
+ from alertissimo.app_plot import lightcurve_chart, lightcurve_dataframe, load_lightcurve_document, render_object_portfolio
+ from alertissimo.data_layer.presentation.portfolio_lightcurve import composite_lightcurve_dataframe
+ from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
+@@ -44,6 +45,17 @@ def render_step_notes(run):
+             st.write("Evidence unavailable — " + note.partition(": ")[2] if note.startswith("evidence_unavailable: ") else note)
+ 
+ 
++def render_run_citations(execution, *, key):
++    with st.expander("Cite this run"):
++        st.code(cite_run(execution), language=None, wrap_lines=True)
++        st.download_button("Download BibTeX", cite_run(execution, format="bibtex"),
++                           file_name="alertissimo-citations.bib", mime="application/x-bibtex",
++                           key=f"{key}_citations_bibtex", on_click="ignore")
++        st.download_button("Download JSON", cite_run(execution, format="json"),
++                           file_name="alertissimo-citations.json", mime="application/json",
++                           key=f"{key}_citations_json", on_click="ignore")
++
++
+ def _map_product(portfolio, relation):
+     if portfolio is None:
+         return None
+diff --git a/docs/ui/README.md b/docs/ui/README.md
+index 26f4883..897a505 100644
+--- a/docs/ui/README.md
++++ b/docs/ui/README.md
+@@ -113,3 +113,11 @@ with an event search.
+ events from lvk via gcn within 30d
+ where measurement.gravitational_wave.significant = true
+ ```
++
++## How to cite
++
++Open **Cite this run** below the result to read its credits or download them as
++BibTeX or JSON. The list covers answered calls, including those that returned
++no objects, and the run's recorded sky-map computations. For LVK runs it also
++credits the collaboration and the detectors named in the notices Alertissimo
++read. A match or cone cover credits the producer of the map it used.
+diff --git a/tests/test_app_search_portfolios.py b/tests/test_app_search_portfolios.py
+index be4f477..ba8ad88 100644
+--- a/tests/test_app_search_portfolios.py
++++ b/tests/test_app_search_portfolios.py
+@@ -439,6 +439,8 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, ou
+     monkeypatch.setattr(app_search, "portfolio_to_dict", lambda _portfolio: {})
+     monkeypatch.setattr(app_search, "load_lightcurve_document", lambda _payload: {})
+     monkeypatch.setattr(app_search, "render_live_portfolio_cards", lambda *_args, **_kwargs: None)
++    citations = []
++    monkeypatch.setattr(app_search, "render_run_citations", lambda run, **_kwargs: citations.append(run))
+     monkeypatch.setattr(
+         app_search,
+         "render_dsl_entry",
+@@ -458,6 +460,7 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, ou
+     assert calls == ([] if outcome == "validation-error" else expected_calls)
+     displayed = previous_result if outcome == "success" else old_result
+     assert nested[0]["continue_from"] is displayed
++    assert citations == [displayed]
+     assert view_calls == [(displayed.portfolios, displayed.view)]
+     assert FakeStreamlit.session_state["parent_dsl_execution"] is displayed
+     assert ("parent_next_dsl_execution" in FakeStreamlit.session_state) == (outcome != "success")
+diff --git a/tests/test_app_workflow_results.py b/tests/test_app_workflow_results.py
+index 64eba24..4e79b4d 100644
+--- a/tests/test_app_workflow_results.py
++++ b/tests/test_app_workflow_results.py
+@@ -77,6 +77,11 @@ def test_c14_event_card_and_credible_region(monkeypatch):
+     assert any("One per" in metric.value for metric in app.metric if metric.label == "False alarm rate")
+     assert any("Source classes" in item.value for item in app.markdown)
+     assert any("Source properties" in item.value for item in app.markdown)
++    panel, = [item for item in app.expander if item.label == "Cite this run"]
++    text, = panel.get("code")
++    assert "LIGO-Virgo-KAGRA Collaboration" in text.value
++    assert "ashton2019bilby" in text.value
++    assert {item.proto.label for item in panel.get("download_button")} == {"Download BibTeX", "Download JSON"}
+     assert "preliminary" in set(_table(app, "Notice")["Type"])
+     used = _table(app, "Used by")
+     assert used.loc[used.Map == "Bilby.multiorder.fits,0", "Used by"].str.contains("pinned").any()
+@@ -104,6 +109,7 @@ def test_c14_pair_table_switches_from_pinned_to_latest(monkeypatch):
+ 
+     _submit(app, capture["programs"]["latest"]["dsl"])
+     assert any("No pairs satisfied the match" in item.value for item in app.info)
++    assert any(item.label == "Cite this run" for item in app.expander)
+     assert all("Right ID" not in item.value.columns for item in app.dataframe)
+     assert any("Bilby.offline1.multiorder.fits,0" in item.value and "latest" in item.value for item in app.markdown)
+     assert any("41 upper limits skipped" in item.value for item in app.markdown)
+diff --git a/tests/test_gcn_lvk_events.py b/tests/test_gcn_lvk_events.py
+index 81191c4..ed757b2 100644
+--- a/tests/test_gcn_lvk_events.py
++++ b/tests/test_gcn_lvk_events.py
+@@ -223,7 +223,21 @@ def test_match_pins_replay_the_selected_map(gracedb_replay, pin, optical, elemen
+     assert tuple(pair.receipt() for pair in replay.steps[-1].pairs) == tuple(pair.receipt() for pair in result.pairs)
+ 
+ 
+-def test_event_relative_time_bounds_the_optical_fallback(gracedb_replay):
++@pytest.mark.parametrize("radius_cap", [None, 1000])
++def test_event_relative_time_bounds_the_optical_fallback(gracedb_replay, monkeypatch, radius_cap):
++    if radius_cap is not None:
++        from dataclasses import replace
++        from alertissimo.data_layer.execution import EndpointRegistry
++
++        resolve = EndpointRegistry.resolve
++
++        def with_cap(self, broker, origin, endpoint):
++            spec = resolve(self, broker, origin, endpoint)
++            if (broker, origin, endpoint) == ("alerce", "ztf", "query_objects"):
++                return replace(spec, params={**spec.params, "radius": {**spec.params["radius"], "max": radius_cap}})
++            return spec
++
++        monkeypatch.setattr(EndpointRegistry, "resolve", with_cap)
+     executor = StubOptical()
+     result = execute_dsl(
+         "objects from ztf via alerce as optical\n"
+@@ -235,6 +249,10 @@ def test_event_relative_time_bounds_the_optical_fallback(gracedb_replay):
+     assert pair.receipt()[1] == ("optical", "ztf", "ZTF25aaffyzc")
+     search, = [params for endpoint, params in executor.calls if endpoint == "query_objects"]
+     assert search["lastmjd"][0] == pytest.approx(60712.892713414)
++    computations = result.run.steps[-1].skymap_computations
++    expected = {"credible_level"} if radius_cap is None else {"credible_level", "cone_cover"}
++    assert {item.operation for item in computations} == expected
++    assert {item.map_name for item in computations} == {"Bilby.offline1.multiorder.fits,0"}
+ 
+ 
+ def test_search_follows_next_link_and_excludes_retracted_event(gracedb_replay, monkeypatch):
+@@ -373,10 +391,14 @@ def test_event_json_exports_metadata_without_inline_map(gracedb_replay):
+ 
+     result = execute_dsl(f"event {EVENT} from lvk via gcn", continue_from=None)
+     document = render_export("json", (result,), result.portfolios)
+-    sky_map, = [record for record in json.loads(document)["portfolios"][0]["records"]
++    exported = json.loads(document)
++    sky_map, = [record for record in exported["portfolios"][0]["records"]
+                 if record["semantic_type"] == "data_product@lvk:gcn"]
+     assert sky_map["fields"]["archive_id"] == "Bilby.offline1.multiorder.fits,0"
+     assert "payload" not in sky_map["fields"]
++    assert "lvk_alerts" in exported["citations"]["references"]
++    assert exported["citations"]["groups"]["skymap_producers"] == {}
++    assert "astropy2022" in exported["citations"]["references"]
+ 
+ 
+ def test_batch_monitor_binds_gracedb_search_window(gracedb_replay, monkeypatch, tmp_path):
+diff --git a/tests/test_run_citations.py b/tests/test_run_citations.py
+index 56fef3b..8efb0e1 100644
+--- a/tests/test_run_citations.py
++++ b/tests/test_run_citations.py
+@@ -9,12 +9,14 @@ import pytest
+ 
+ from alertissimo.api import cite_run, execute_dsl, validate_dsl
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
++from alertissimo.data_layer.execution.models import SkyMapComputation
+ from alertissimo.data_layer.execution.registry import endpoint_citation_subjects
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+ from alertissimo.data_layer.runtime import safe_load_yaml
+ from alertissimo.data_layer.runtime.classification_headline import _interpretation_digest, load_policy
+-from alertissimo.data_layer.runtime.serialization import CITATIONS_PATH
++from alertissimo.data_layer.runtime.serialization import CITATIONS_PATH, SKYMAP_SERVICES
++from alertissimo.orchestration.runtime.models import WorkflowRun
+ from alertissimo.orchestration.runtime.runner import StepExecutionResult, WorkflowExecutionResult
+ 
+ 
+@@ -29,6 +31,9 @@ def test_citation_registry_covers_every_shipped_endpoint_and_producer():
+     document = safe_load_yaml(CITATIONS_PATH.read_bytes())
+     used = {group: set() for group in ("software", "surveys", "brokers", "services", "producers")}
+     used["software"].add("alertissimo")
++    used["services"].update(SKYMAP_SERVICES)
++    used["detectors"] = {"H1", "L1", "V1", "K1"}
++    used["skymap_producers"] = {"bayestar", "bilby"}
+     for path in sorted(PROVIDERS_ROOT.glob("*/*/endpoints.yaml")):
+         broker, origin = path.parts[-3:-1]
+         used["surveys"].add(origin)
+@@ -147,3 +152,81 @@ def test_alertissimo_paper_is_credited_first_in_every_format():
+     bibtex = format_run_citations(receipts, format="bibtex")
+     assert bibtex.index("@article{vujcic2026alertissimo") < bibtex.index("% Surveys")
+     assert format_run_citations([], format="json").count("vujcic2026alertissimo") >= 1
++
++
++@pytest.mark.parametrize("empty", [False, True])
++def test_gw230529_credits_receipted_detectors_and_the_map_used(monkeypatch, empty):
++    from test_gcn_lvk_events import c14_capture
++
++    capture, executor = c14_capture(monkeypatch, "S230529ay")
++    program = capture["programs"]["pin"]
++    # A smaller contour still uses the same map when every candidate is rejected.
++    source = program["dsl"].replace("at 95%", "at 1%") if empty else program["dsl"]
++    result = execute_dsl(source, executor=executor, continue_from=None)
++    assert [pair.receipt()[1][2] for pair in result.pairs] == ([] if empty else program["pairs"])
++    match = result.run.steps[-1]
++    assert match.execution_ids == ()
++    calculation, = match.skymap_computations
++    assert calculation.operation == "credible_level"
++    assert calculation.map_name == capture["maps"]["pin"]
++    assert calculation.map_checksum
++    restored = WorkflowRun.model_validate_json(result.run.model_dump_json())
++    assert restored.steps[-1].skymap_computations == (calculation,)
++
++    report = json.loads(cite_run(result, format="json"))
++    assert report["groups"]["surveys"]["lvk"] == ["lvk_alerts"]
++    assert report["groups"]["detectors"] == {"L1": ["aasi2015advancedligo"]}
++    assert report["groups"]["skymap_producers"] == {"bilby": ["ashton2019bilby"]}
++    assert report["groups"]["services"]["astropy_healpix"] == ["astropy2013", "astropy2018", "astropy2022"]
++    assert report["groups"]["services"]["healpix"] == ["gorski2005healpix"]
++    assert report["references"]["gorski2005healpix"]["citation_page"] == "https://healpix.sourceforge.io/"
++    assert {row["operation"] for row in report["skymap_computations"]} == {"credible_area", "credible_level"}
++    assert all("credible_level" != row["endpoint"] for row in report["answered_routes"])
++    bibtex = cite_run(result, format="bibtex")
++    assert "author = {{LIGO-Virgo-KAGRA Collaboration}}" in bibtex
++    assert "url = {https://healpix.sourceforge.io/}" in bibtex
++    assert "doi = {10.3847/1538-4365/ab06fc}" in bibtex
++
++    # The computation credit lives on the stored step, without any portfolios
++    # or physical receipts supplied to the citation formatter.
++    local = json.loads(cite_run(WorkflowExecutionResult(restored, ()), format="json"))
++    assert local["answered_routes"] == []
++    assert local["groups"]["skymap_producers"] == {"bilby": ["ashton2019bilby"]}
++    assert set(local["groups"]["services"]) == SKYMAP_SERVICES
++
++
++def test_cover_credits_bayestar_and_detector_credits_follow_notice_codes():
++    plan = validate_dsl("event S230529ay from lvk via gcn", continue_from=None).plan
++    records = (
++        receipt("gcn", "lvk", "superevent", params={
++            "lvk_instruments": ["H1", "L1", "V1", "K1"],
++            "sky_maps": [{"name": "Bilby.multiorder.fits,0"}],
++        }),
++    )
++    computation = SkyMapComputation("cone_cover", "bayestar.multiorder.fits,2", None)
++    workflow = plan.model_copy(update={"steps": (plan.steps[0].model_copy(update={
++        "skymap_computations": (computation,),
++    }),)})
++    run = WorkflowExecutionResult(workflow, (StepExecutionResult(0, records),))
++    report = json.loads(cite_run(run, format="json"))
++    assert report["groups"]["detectors"] == {
++        "H1": ["aasi2015advancedligo"], "L1": ["aasi2015advancedligo"],
++        "V1": ["acernese2015advancedvirgo"], "K1": ["akutsu2021kagra"],
++    }
++    assert report["groups"]["skymap_producers"] == {"bayestar": ["singer2016bayestar"]}
++    bibtex = cite_run(run, format="bibtex")
++    assert bibtex.count("@article{aasi2015advancedligo,") == 1
++    assert "eprint = {1508.03634}" in bibtex
++
++
++def test_gw230529_continuation_preserves_computation_receipts(monkeypatch):
++    from test_gcn_lvk_events import c14_capture
++
++    capture, executor = c14_capture(monkeypatch, "S230529ay")
++    result = execute_dsl(capture["programs"]["latest"]["dsl"], executor=executor, continue_from=None)
++    calls = executor.calls
++    continued = execute_dsl(
++        "order by optical.summary.identity.object_id", executor=executor, continue_from=result,
++    )
++    assert executor.calls == calls
++    assert cite_run(continued, format="json") == cite_run(result, format="json")
