@@ -306,8 +306,10 @@ def execute_incremental_workflow_run(
     _require_extension_prefix(previous, run)
     prior_count = len(previous.run.steps)
     run = run.model_copy(update={"steps": tuple(
-        step.model_copy(update={"warnings": previous.run.steps[index].warnings})
-        if index < prior_count else step for index, step in enumerate(run.steps)
+        step.model_copy(update={
+            "warnings": previous.run.steps[index].warnings,
+            "skymap_computations": previous.run.steps[index].skymap_computations,
+        }) if index < prior_count else step for index, step in enumerate(run.steps)
     )})
     if any(step.latest_walk is not None for step in previous.run.steps):
         return execute_staged_workflow_run(

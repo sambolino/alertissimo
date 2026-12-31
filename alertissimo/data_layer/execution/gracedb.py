@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import asdict
 from base64 import b64decode, b64encode
 from datetime import datetime
 from hashlib import sha256
@@ -14,7 +15,7 @@ from xml.etree import ElementTree
 from alertissimo.data_layer.transforms.skymap import credible_area
 from alertissimo.data_layer.transforms.temporal import _offline_time, _require_leap_coverage
 
-from .models import TransportResult
+from .models import SkyMapComputation, TransportResult
 from .policy import ExecutionPolicyLimitError, charge_evidence_call, load_execution_policy, physical_evidence_budget
 
 _ROOT = "https://gracedb.ligo.org/api/superevents/"
@@ -98,6 +99,8 @@ class GraceDB:
         self.calls = []
         self.notes = []
         self.event_catalogue = {}
+        self.instruments = set()
+        self.skymap_computations = {}
         self.responses = {}
 
     def _get(self, endpoint, url):
@@ -135,7 +138,11 @@ class GraceDB:
 
     def _notice(self, identifier, entry):
         _, name, _ = entry
-        return json.loads(self.file(identifier, name))
+        notice = json.loads(self.file(identifier, name))
+        instruments = (notice.get("event") or {}).get("instruments") or ()
+        if isinstance(instruments, (tuple, list)):
+            self.instruments.update(code for code in instruments if isinstance(code, str))
+        return notice
 
     def _notice_product(self, identifier, entry, notice, *, current=False, as_of=()):
         _, name, xml = entry
@@ -197,6 +204,12 @@ class GraceDB:
                         else:
                             products.append(selected)
         event = latest.get("event") or {}
+        area_50 = area_90 = None
+        if product is not None:
+            area_50 = credible_area(product["payload"], .5)
+            area_90 = credible_area(product["payload"], .9)
+            computation = SkyMapComputation("credible_area", product["name"], product["checksum"])
+            self.skymap_computations[computation] = None
         return {
             "id": identifier, "mjd": self.event_catalogue[identifier]["mjd"], "far": detail.get("far"),
             "significant": event.get("significant"), "notice_type": latest.get("alert_type"),
@@ -204,8 +217,7 @@ class GraceDB:
             "instruments": event.get("instruments"), "classification": event.get("classification") or {},
             "properties": event.get("properties") or {}, "maps": products,
             "localization_type": "skymap" if product else None, "skymap": product["name"] if product else None,
-            "area_50": credible_area(product["payload"], .5) if product else None,
-            "area_90": credible_area(product["payload"], .9) if product else None,
+            "area_50": area_50, "area_90": area_90,
         }
 
     def _result(self, rows, url):
@@ -214,7 +226,9 @@ class GraceDB:
         return TransportResult(
             payload=rows, method="GET", url=url, status_code=200,
             receipt_params={"gracedb_calls": tuple(self.calls), "sky_maps": maps,
-                            "event_catalogue": tuple(self.event_catalogue.values())},
+                            "event_catalogue": tuple(self.event_catalogue.values()),
+                            "lvk_instruments": tuple(sorted(self.instruments)),
+                            "skymap_computations": tuple(map(asdict, self.skymap_computations))},
             warnings=tuple(self.notes),
         )
 

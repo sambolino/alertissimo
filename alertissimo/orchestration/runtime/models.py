@@ -10,6 +10,7 @@ from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
 
+from alertissimo.data_layer.execution.models import SkyMapComputation
 from alertissimo.orchestration.ir.models import IR_OPERATIONS_VERSION, WorkflowIR
 from alertissimo.orchestration.ir.steps import (
     ConfirmStep,
@@ -287,6 +288,7 @@ class StepRun(RuntimeModel):
     error: str | None = None
     latest_walk: LatestWalkReceipt | None = None
     pair_members: tuple[tuple[tuple[str, str, str], tuple[str, str, str]], ...] | None = None
+    skymap_computations: tuple[SkyMapComputation, ...] = ()
 
     @model_serializer(mode="wrap")
     def omit_unset_latest_walk(self, handler):
@@ -295,6 +297,8 @@ class StepRun(RuntimeModel):
             data.pop("latest_walk", None)
         if self.pair_members is None:
             data.pop("pair_members", None)
+        if not self.skymap_computations:
+            data.pop("skymap_computations", None)
         return data
 
     @property

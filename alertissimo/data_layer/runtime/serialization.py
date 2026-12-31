@@ -8,10 +8,12 @@ import json
 from pathlib import Path
 import re
 from collections.abc import Iterable, Mapping
+from dataclasses import asdict
 from hashlib import sha256
 from typing import Any
 from urllib.parse import quote
 
+from alertissimo.data_layer.execution.models import SkyMapComputation
 from alertissimo.data_layer.paths import SEMANTIC_MODEL_ROOT
 from alertissimo.data_layer.representations import InternalExecutionProvenance, InternalRecordId, InternalRecordSource, Portfolio
 
@@ -132,7 +134,9 @@ def _export_json(results, portfolios, batch):
         document = _omit_inline_skymaps(result.to_dict())
         receipts = (execution.execution_provenance for step in result.staged.execution.steps
                     for execution in step.executions)
-        document["citations"] = json.loads(format_run_citations(receipts, format="json"))
+        document["citations"] = json.loads(format_run_citations(
+            receipts, format="json", skymap_computations=delivery_skymap_computations((result,)),
+        ))
         documents.append(document)
     document = documents[0] if len(documents) == 1 else {"runs": documents}
     if batch is not None:
@@ -142,6 +146,7 @@ def _export_json(results, portfolios, batch):
             document["batch"]["topic_receipt"] = execution_to_dict(batch.topic_receipt.execution_provenance)
             document["citations"] = json.loads(format_run_citations(
                 delivery_receipts(results, batch.topic_receipt), format="json",
+                skymap_computations=delivery_skymap_computations(results),
             ))
     return json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
 
@@ -386,6 +391,12 @@ def delivery_receipts(results, topic_receipt=None):
             yield from (entry.execution_provenance for entry in step.executions)
 
 
+def delivery_skymap_computations(results):
+    for result in results:
+        for step in result.run.steps:
+            yield from step.skymap_computations
+
+
 def format_email_digest(results, portfolios, *, name, end, start=None, topic_receipt=None, warnings=()):
     """Render the final semantic view, capped at the first 25 objects."""
     included = portfolios[:_EMAIL_MAX_OBJECTS]
@@ -409,7 +420,8 @@ def format_email_digest(results, portfolios, *, name, end, start=None, topic_rec
         lines.extend((f"{remaining} additional objects omitted.", ""))
     if warnings:
         lines.extend(("Warnings", *warnings, ""))
-    lines.extend(("Citations", format_run_citations(delivery_receipts(results, topic_receipt), format="text")))
+    lines.extend(("Citations", format_run_citations(delivery_receipts(results, topic_receipt), format="text",
+                                                    skymap_computations=delivery_skymap_computations(results))))
     return "\n".join(lines)
 
 
@@ -418,11 +430,14 @@ CITATION_GROUPS = {
     "software": "Alertissimo",
     "surveys": "Surveys", "brokers": "Brokers", "services": "Services and software",
     "catalogues": "Catalogues", "classifiers": "Classifiers",
+    "detectors": "Gravitational-wave detectors", "skymap_producers": "Sky-map producers",
 }
+SKYMAP_SERVICES = frozenset({"astropy_healpix", "healpix"})
 
 
-def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, format: str) -> str:
-    """Credit answered endpoint routes, independently of the result view and payloads."""
+def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, format: str,
+                         skymap_computations: Iterable[SkyMapComputation] = ()) -> str:
+    """Credit answered routes and recorded local work without reading result records."""
     from alertissimo.data_layer.execution.registry import endpoint_citation_subjects
     from alertissimo.data_layer.runtime import safe_load_yaml
 
@@ -451,6 +466,22 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
         for group, keys in pairs[(broker, origin)][endpoint].items():
             subjects[group].update(keys)
 
+    computations = set(skymap_computations)
+    for receipt in answered:
+        if receipt.origin != "lvk":
+            continue
+        subjects["detectors"].update(code for code in receipt.params.get("lvk_instruments", ())
+                                     if code in registry["detectors"])
+        computations.update(SkyMapComputation(**item) for item in receipt.params.get("skymap_computations", ()))
+
+    if computations:
+        subjects["services"].update(SKYMAP_SERVICES)
+    for computation in computations:
+        if computation.operation in {"credible_level", "cone_cover"} and computation.map_name:
+            producer = computation.map_name.partition(".")[0].lower()
+            if producer in registry["skymap_producers"]:
+                subjects["skymap_producers"].add(producer)
+
     references = registry["references"]
     groups = {}
     for group, keys in subjects.items():
@@ -463,6 +494,10 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
             "registry_digest": registry_digest,
             "answered_routes": [{"broker": broker, "origin": origin, "endpoint": endpoint}
                                 for broker, origin, endpoint in routes],
+            **({"skymap_computations": [
+                asdict(item) for item in sorted(computations,
+                    key=lambda item: (item.operation, item.map_name or "", item.map_checksum or ""))
+            ]} if computations else {}),
             "groups": groups,
             "references": selected,
         }, ensure_ascii=False, indent=2)
@@ -516,6 +551,7 @@ def _run_citations_bibtex(groups, references, digest_line):
                 reference = references[key]
                 fields = dict(reference["bibtex"])
                 kind = fields.pop("entry_type", "misc")
+                corporate_author = fields.pop("corporate_author", False)
                 identifiers = reference.get("identifiers", {})
                 if "doi" in identifiers:
                     fields["doi"] = identifiers["doi"]
@@ -539,6 +575,8 @@ def _run_citations_bibtex(groups, references, digest_line):
                     rendered = re.sub(r"\s+", " ", str(value))
                     if field not in {"url", "adsurl", "doi"}:
                         rendered = rendered.translate(escape)
+                    if corporate_author and field == "author":
+                        rendered = "{" + rendered + "}"
                     lines.append(f"  {field} = {{{rendered}}},")
                 lines.extend(("}", ""))
     return "\n".join(lines).rstrip() + "\n"

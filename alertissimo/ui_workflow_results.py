@@ -8,6 +8,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from alertissimo.api import cite_run
 from alertissimo.app_plot import lightcurve_chart, lightcurve_dataframe, load_lightcurve_document, render_object_portfolio
 from alertissimo.data_layer.presentation.portfolio_lightcurve import composite_lightcurve_dataframe
 from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
@@ -42,6 +43,17 @@ def render_step_notes(run):
         st.markdown(f"**Step {receipt.step_index + 1} · {label}**")
         for note in notes:
             st.write("Evidence unavailable — " + note.partition(": ")[2] if note.startswith("evidence_unavailable: ") else note)
+
+
+def render_run_citations(execution, *, key):
+    with st.expander("Cite this run"):
+        st.code(cite_run(execution), language=None, wrap_lines=True)
+        st.download_button("Download BibTeX", cite_run(execution, format="bibtex"),
+                           file_name="alertissimo-citations.bib", mime="application/x-bibtex",
+                           key=f"{key}_citations_bibtex", on_click="ignore")
+        st.download_button("Download JSON", cite_run(execution, format="json"),
+                           file_name="alertissimo-citations.json", mime="application/json",
+                           key=f"{key}_citations_json", on_click="ignore")
 
 
 def _map_product(portfolio, relation):

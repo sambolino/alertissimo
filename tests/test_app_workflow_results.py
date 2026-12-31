@@ -77,6 +77,11 @@ def test_c14_event_card_and_credible_region(monkeypatch):
     assert any("One per" in metric.value for metric in app.metric if metric.label == "False alarm rate")
     assert any("Source classes" in item.value for item in app.markdown)
     assert any("Source properties" in item.value for item in app.markdown)
+    panel, = [item for item in app.expander if item.label == "Cite this run"]
+    text, = panel.get("code")
+    assert "LIGO-Virgo-KAGRA Collaboration" in text.value
+    assert "ashton2019bilby" in text.value
+    assert {item.proto.label for item in panel.get("download_button")} == {"Download BibTeX", "Download JSON"}
     assert "preliminary" in set(_table(app, "Notice")["Type"])
     used = _table(app, "Used by")
     assert used.loc[used.Map == "Bilby.multiorder.fits,0", "Used by"].str.contains("pinned").any()
@@ -104,6 +109,7 @@ def test_c14_pair_table_switches_from_pinned_to_latest(monkeypatch):
 
     _submit(app, capture["programs"]["latest"]["dsl"])
     assert any("No pairs satisfied the match" in item.value for item in app.info)
+    assert any(item.label == "Cite this run" for item in app.expander)
     assert all("Right ID" not in item.value.columns for item in app.dataframe)
     assert any("Bilby.offline1.multiorder.fits,0" in item.value and "latest" in item.value for item in app.markdown)
     assert any("41 upper limits skipped" in item.value for item in app.markdown)

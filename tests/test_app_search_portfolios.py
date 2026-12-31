@@ -439,6 +439,8 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, ou
     monkeypatch.setattr(app_search, "portfolio_to_dict", lambda _portfolio: {})
     monkeypatch.setattr(app_search, "load_lightcurve_document", lambda _payload: {})
     monkeypatch.setattr(app_search, "render_live_portfolio_cards", lambda *_args, **_kwargs: None)
+    citations = []
+    monkeypatch.setattr(app_search, "render_run_citations", lambda run, **_kwargs: citations.append(run))
     monkeypatch.setattr(
         app_search,
         "render_dsl_entry",
@@ -458,6 +460,7 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, ou
     assert calls == ([] if outcome == "validation-error" else expected_calls)
     displayed = previous_result if outcome == "success" else old_result
     assert nested[0]["continue_from"] is displayed
+    assert citations == [displayed]
     assert view_calls == [(displayed.portfolios, displayed.view)]
     assert FakeStreamlit.session_state["parent_dsl_execution"] is displayed
     assert ("parent_next_dsl_execution" in FakeStreamlit.session_state) == (outcome != "success")
