@@ -1,0 +1,690 @@
+{
+  "alerce_client_version": "2.4.0",
+  "captured_at": "2026-12-31T01:50:10.574789+00:00",
+  "circular": "GCN 39228",
+  "event": "S250206dm",
+  "expected": {
+    "as_of": {
+      "first_detection": [
+        "ZTF17aaauuaw"
+      ],
+      "first_measurement": []
+    },
+    "latest": {
+      "first_detection": [],
+      "first_measurement": []
+    },
+    "pin": {
+      "first_detection": [
+        "ZTF17aaauuaw"
+      ],
+      "first_measurement": []
+    }
+  },
+  "git_commit": "92a37a2c0043f91f8a71634ce57effaeeb502a68",
+  "gracedb_calls": [
+    {
+      "broker": "gcn",
+      "endpoint": "superevent",
+      "origin": "lvk",
+      "params": {
+        "map_versions": [
+          "Bilby.multiorder.fits,1"
+        ],
+        "superevent_id": "S250206dm"
+      }
+    },
+    {
+      "broker": "gcn",
+      "endpoint": "superevent",
+      "origin": "lvk",
+      "params": {
+        "superevent_id": "S250206dm"
+      }
+    },
+    {
+      "broker": "gcn",
+      "endpoint": "superevent",
+      "origin": "lvk",
+      "params": {
+        "map_times": [
+          "2025-02-07T02:47:00+00:00"
+        ],
+        "superevent_id": "S250206dm"
+      }
+    }
+  ],
+  "level": 0.95,
+  "maps": {
+    "as_of": "2025-02-07T02:47Z",
+    "latest": "Bilby.offline1.multiorder.fits,0",
+    "pin": "Bilby.multiorder.fits,1"
+  },
+  "merger_mjd": 60712.892713413945,
+  "mismatches": [],
+  "objects": {
+    "ZTF17aaauuaw": {
+      "detected_within_window": true,
+      "detections": 3,
+      "first_detection": {
+        "dec": 54.4272044,
+        "mjd": 60714.322488400154,
+        "ra": 56.5391827
+      },
+      "first_measurement": {
+        "kind": "non-detection",
+        "mjd": 60685.18746529985
+      },
+      "levels": {
+        "Bilby.multiorder.fits,1": 0.9050664276704737,
+        "Bilby.offline1.multiorder.fits,0": 0.9623869273636405
+      },
+      "non_detections": 23,
+      "role": "first detected after the merger, inside the pinned map's region only"
+    },
+    "ZTF25aaidavh": {
+      "detected_within_window": true,
+      "detections": 5,
+      "first_detection": {
+        "dec": 53.4422719,
+        "mjd": 60714.322488400154,
+        "ra": 58.8722415
+      },
+      "first_measurement": {
+        "kind": "non-detection",
+        "mjd": 60706.17998840008
+      },
+      "levels": {
+        "Bilby.multiorder.fits,1": 0.9594427474222237,
+        "Bilby.offline1.multiorder.fits,0": 0.9937049894134276
+      },
+      "non_detections": 18,
+      "role": "control: first detected after the merger, outside both regions"
+    }
+  },
+  "programs": {
+    "as_of": {
+      "dsl": "objects ZTF17aaauuaw, ZTF25aaidavh from ztf via alerce as optical\nevent S250206dm from lvk via gcn as merger\nmatch merger, first optical.measurement as a\n  where a inside merger.skymap as of 2025-02-07T02:47Z at 95%\n    and a within 2d after merger",
+      "maps_seen": [
+        {
+          "archive_id": "Bilby.multiorder.fits,1",
+          "checksum": "8d5cd2ea241b1410cbb246a4d97ee131e5cde97cd7c8176350e186d8c4026f76",
+          "current": false
+        },
+        {
+          "archive_id": "Bilby.offline1.multiorder.fits,0",
+          "checksum": "01d55242e7a874418a1bdbed81ffe1f0e21dc5da4980e7eddb694513d76b5b15",
+          "current": true
+        }
+      ],
+      "notes": [
+        "first counts detections as alerce reports them; 41 upper limits skipped"
+      ],
+      "pairs": [
+        "ZTF17aaauuaw"
+      ],
+      "status": "ok"
+    },
+    "latest": {
+      "dsl": "objects ZTF17aaauuaw, ZTF25aaidavh from ztf via alerce as optical\nevent S250206dm from lvk via gcn as merger\nmatch merger, first optical.measurement as a\n  where a inside merger.skymap at 95%\n    and a within 2d after merger",
+      "maps_seen": [],
+      "notes": [
+        "first counts detections as alerce reports them; 41 upper limits skipped"
+      ],
+      "pairs": [],
+      "status": "ok"
+    },
+    "pin": {
+      "dsl": "objects ZTF17aaauuaw, ZTF25aaidavh from ztf via alerce as optical\nevent S250206dm from lvk via gcn as merger\nmatch merger, first optical.measurement as a\n  where a inside merger.skymap \"Bilby.multiorder.fits,1\" at 95%\n    and a within 2d after merger",
+      "maps_seen": [
+        {
+          "archive_id": "Bilby.multiorder.fits,1",
+          "checksum": "8d5cd2ea241b1410cbb246a4d97ee131e5cde97cd7c8176350e186d8c4026f76",
+          "current": false
+        },
+        {
+          "archive_id": "Bilby.offline1.multiorder.fits,0",
+          "checksum": "01d55242e7a874418a1bdbed81ffe1f0e21dc5da4980e7eddb694513d76b5b15",
+          "current": true
+        }
+      ],
+      "notes": [
+        "first counts detections as alerce reports them; 41 upper limits skipped"
+      ],
+      "pairs": [
+        "ZTF17aaauuaw"
+      ],
+      "status": "ok"
+    }
+  },
+  "selection": {
+    "before_r1800": {
+      "considered": 3,
+      "tried": [
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 2,
+          "first_detection": {
+            "dec": 47.9773999,
+            "mjd": 60621.41267360002,
+            "ra": 34.8627883
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60593.360474499874
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9239373023682034,
+            "Bilby.offline1.multiorder.fits,0": 0.9382878479291427
+          },
+          "non_detections": 45,
+          "oid": "ZTF24abrckhm",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 22,
+          "first_detection": {
+            "dec": 47.8886203,
+            "mjd": 60462.474143499974,
+            "ra": 35.1479447
+          },
+          "first_measurement": {
+            "kind": "detection",
+            "mjd": 60462.474143499974
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9239373023682034,
+            "Bilby.offline1.multiorder.fits,0": 0.9382878479291427
+          },
+          "non_detections": 16,
+          "oid": "ZTF19abriseu",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 15,
+          "first_detection": {
+            "dec": 47.8886203,
+            "mjd": 60462.474143499974,
+            "ra": 35.1479447
+          },
+          "first_measurement": {
+            "kind": "detection",
+            "mjd": 60462.474143499974
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9239373023682034,
+            "Bilby.offline1.multiorder.fits,0": 0.9382878479291427
+          },
+          "non_detections": 19,
+          "oid": "ZTF19adeffjd",
+          "reason": "no detection within 2 days after the merger"
+        }
+      ]
+    },
+    "before_r3600": {
+      "considered": 8,
+      "tried": [
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 2,
+          "first_detection": {
+            "dec": 47.9773999,
+            "mjd": 60621.41267360002,
+            "ra": 34.8627883
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60593.360474499874
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9239373023682034,
+            "Bilby.offline1.multiorder.fits,0": 0.9382878479291427
+          },
+          "non_detections": 45,
+          "oid": "ZTF24abrckhm",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 11,
+          "first_detection": {
+            "dec": 48.4618568,
+            "mjd": 60596.36140049994,
+            "ra": 34.711191
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60591.24649310019
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.8725186091168959,
+            "Bilby.offline1.multiorder.fits,0": 0.8493321662238537
+          },
+          "non_detections": 90,
+          "oid": "ZTF24abqvqad",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 4,
+          "first_detection": {
+            "dec": 47.8339279,
+            "mjd": 60471.472696799785,
+            "ra": 33.4972988
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60461.4767593001
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.8841961740028806,
+            "Bilby.offline1.multiorder.fits,0": 0.8772428899716594
+          },
+          "non_detections": 68,
+          "oid": "ZTF24aarmcaq",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 3,
+          "first_detection": {
+            "dec": 47.8109096,
+            "mjd": 60471.47077549994,
+            "ra": 33.4578124
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60462.474143499974
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.8841961740028806,
+            "Bilby.offline1.multiorder.fits,0": 0.8772428899716594
+          },
+          "non_detections": 35,
+          "oid": "ZTF24aarlsqu",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 2,
+          "first_detection": {
+            "dec": 48.1170285,
+            "mjd": 60471.463958300184,
+            "ra": 35.2504633
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60461.4767593001
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9239373023682034,
+            "Bilby.offline1.multiorder.fits,0": 0.9382878479291427
+          },
+          "non_detections": 35,
+          "oid": "ZTF24aarlqyq",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 22,
+          "first_detection": {
+            "dec": 47.8886203,
+            "mjd": 60462.474143499974,
+            "ra": 35.1479447
+          },
+          "first_measurement": {
+            "kind": "detection",
+            "mjd": 60462.474143499974
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9239373023682034,
+            "Bilby.offline1.multiorder.fits,0": 0.9382878479291427
+          },
+          "non_detections": 16,
+          "oid": "ZTF19abriseu",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 15,
+          "first_detection": {
+            "dec": 47.8886203,
+            "mjd": 60462.474143499974,
+            "ra": 35.1479447
+          },
+          "first_measurement": {
+            "kind": "detection",
+            "mjd": 60462.474143499974
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9239373023682034,
+            "Bilby.offline1.multiorder.fits,0": 0.9382878479291427
+          },
+          "non_detections": 19,
+          "oid": "ZTF19adeffjd",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 3,
+          "first_detection": {
+            "dec": 48.2641777,
+            "mjd": 60364.20505789993,
+            "ra": 35.2548743
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60336.22706020018
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9029318326499094,
+            "Bilby.offline1.multiorder.fits,0": 0.8847157960289312
+          },
+          "non_detections": 45,
+          "oid": "ZTF24aaggpka",
+          "reason": "no detection within 2 days after the merger"
+        }
+      ]
+    },
+    "before_r7200": {
+      "considered": 92,
+      "tried": [
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 3,
+          "first_detection": {
+            "dec": 49.2676035,
+            "mjd": 60699.1638656999,
+            "ra": 35.9003082
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60671.20162039995
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.7846244791103815,
+            "Bilby.offline1.multiorder.fits,0": 0.767063883361044
+          },
+          "non_detections": 46,
+          "oid": "ZTF20abedkde",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 2,
+          "first_detection": {
+            "dec": 49.0662407,
+            "mjd": 60699.1638656999,
+            "ra": 35.0291008
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60671.20162039995
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.7766394142072246,
+            "Bilby.offline1.multiorder.fits,0": 0.691860510716454
+          },
+          "non_detections": 39,
+          "oid": "ZTF25aadazkq",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 2,
+          "first_detection": {
+            "dec": 48.6839544,
+            "mjd": 60689.14484950015,
+            "ra": 32.4414594
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60660.202951400075
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.6418841225319001,
+            "Bilby.offline1.multiorder.fits,0": 0.6778249362604252
+          },
+          "non_detections": 11,
+          "oid": "ZTF25aabvdkr",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 4,
+          "first_detection": {
+            "dec": 48.9598848,
+            "mjd": 60663.28460650006,
+            "ra": 35.2771619
+          },
+          "first_measurement": {
+            "kind": "detection",
+            "mjd": 60663.28460650006
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.856522464531136,
+            "Bilby.offline1.multiorder.fits,0": 0.8114658862344527
+          },
+          "non_detections": 20,
+          "oid": "ZTF25aacekcb",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 2,
+          "first_detection": {
+            "dec": 49.3065185,
+            "mjd": 60660.202951400075,
+            "ra": 34.9095959
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60631.34016200015
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.6889049374860577,
+            "Bilby.offline1.multiorder.fits,0": 0.6453636108584587
+          },
+          "non_detections": 32,
+          "oid": "ZTF24aatcsys",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 2,
+          "first_detection": {
+            "dec": 49.0304133,
+            "mjd": 60655.19333329983,
+            "ra": 34.107411
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60625.28731480008
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.7447776981169855,
+            "Bilby.offline1.multiorder.fits,0": 0.6909950969883087
+          },
+          "non_detections": 33,
+          "oid": "ZTF19acymowy",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 2,
+          "first_detection": {
+            "dec": 48.8639232,
+            "mjd": 60655.19333329983,
+            "ra": 34.3110263
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60625.28731480008
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.7447776981169855,
+            "Bilby.offline1.multiorder.fits,0": 0.6909950969883087
+          },
+          "non_detections": 37,
+          "oid": "ZTF24abxplgi",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 3,
+          "first_detection": {
+            "dec": 48.7151367,
+            "mjd": 60647.25548609998,
+            "ra": 36.9654548
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60625.28731480008
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9296904118965068,
+            "Bilby.offline1.multiorder.fits,0": 0.9475389546501058
+          },
+          "non_detections": 78,
+          "oid": "ZTF22abozsqp",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 3,
+          "first_detection": {
+            "dec": 48.8302784,
+            "mjd": 60647.25548609998,
+            "ra": 34.5768326
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60619.40479170019
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.8051193857097901,
+            "Bilby.offline1.multiorder.fits,0": 0.7257858361058126
+          },
+          "non_detections": 36,
+          "oid": "ZTF24aatcsyw",
+          "reason": "no detection within 2 days after the merger"
+        },
+        {
+          "accepted": false,
+          "detected_within_window": false,
+          "detections": 2,
+          "first_detection": {
+            "dec": 48.5862518,
+            "mjd": 60645.322881899774,
+            "ra": 36.4706052
+          },
+          "first_measurement": {
+            "kind": "detection",
+            "mjd": 60645.322881899774
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.8920065595641087,
+            "Bilby.offline1.multiorder.fits,0": 0.8625076514251938
+          },
+          "non_detections": 12,
+          "oid": "ZTF22abozsrf",
+          "reason": "no detection within 2 days after the merger"
+        }
+      ]
+    },
+    "chosen": {
+      "before": null,
+      "inside": null,
+      "outside": "ZTF25aaidavh",
+      "pin_only": "ZTF17aaauuaw"
+    },
+    "inside": {
+      "considered": 0,
+      "tried": []
+    },
+    "outside": {
+      "chosen": "ZTF25aaidavh",
+      "considered": 567,
+      "tried": [
+        {
+          "accepted": true,
+          "detected_within_window": true,
+          "detections": 5,
+          "first_detection": {
+            "dec": 53.4422719,
+            "mjd": 60714.322488400154,
+            "ra": 58.8722415
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60706.17998840008
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9594427474222237,
+            "Bilby.offline1.multiorder.fits,0": 0.9937049894134276
+          },
+          "non_detections": 18,
+          "oid": "ZTF25aaidavh",
+          "reason": null
+        }
+      ]
+    },
+    "pin_only": {
+      "chosen": "ZTF17aaauuaw",
+      "considered": 30,
+      "tried": [
+        {
+          "accepted": true,
+          "detected_within_window": true,
+          "detections": 3,
+          "first_detection": {
+            "dec": 54.4272044,
+            "mjd": 60714.322488400154,
+            "ra": 56.5391827
+          },
+          "first_measurement": {
+            "kind": "non-detection",
+            "mjd": 60685.18746529985
+          },
+          "levels": {
+            "Bilby.multiorder.fits,1": 0.9050664276704737,
+            "Bilby.offline1.multiorder.fits,0": 0.9623869273636405
+          },
+          "non_detections": 23,
+          "oid": "ZTF17aaauuaw",
+          "reason": null
+        }
+      ]
+    },
+    "published_candidates": {
+      "ZTF25aaffyzc": "not found",
+      "ZTF25aaffzpx": "not found"
+    },
+    "truncated_searches": [
+      "first_detected_after_merger"
+    ]
+  },
+  "window_days": 2.0
+}
