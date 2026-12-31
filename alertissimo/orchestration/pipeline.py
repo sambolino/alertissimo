@@ -392,8 +392,10 @@ def execute_staged_workflow_run(
         raise CandidateFlowError("staged execution requires a fully planned WorkflowRun")
     if reference_time is not None:
         reference_time = utc_instant(reference_time)
-    if graph is None and any((isinstance(step, EnrichStep) and step.required_components)
-                             or contains_collection_predicate(step.condition) for step in run.workflow.steps):
+    binds_extrema = any(isinstance(step, MatchStep) and step.binds_measurement_extremum
+                        for step in run.workflow.steps)
+    if graph is None and (binds_extrema or any((isinstance(step, EnrichStep) and step.required_components)
+                          or contains_collection_predicate(step.condition) for step in run.workflow.steps)):
         from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
         graph = build_capability_graph(registry.root)
 
@@ -404,6 +406,9 @@ def execute_staged_workflow_run(
         if graph is not None and _walk_eligible(run, graph):
             return _execute_latest_walk(run, registry, executor, graph,
                 validate_semantic_model=validate_semantic_model, reference_time=reference_time)
+    from alertissimo.orchestration.matching.pairs import forced_measurement_payloads
+
+    forced_payloads = forced_measurement_payloads(graph) if binds_extrema else frozenset()
     updated_run = run
     bindings: list[StepBindingResult] = []
     step_results: list[StepExecutionResult] = []
@@ -501,11 +506,13 @@ def execute_staged_workflow_run(
             from alertissimo.orchestration.matching.skymap import sky_probe, sky_probe_inputs
 
             probe = sky_probe(step)
+            skipped_limits = {}
             if probe is not None:
                 positions = ()
             elif step.pairwise:
                 from alertissimo.orchestration.matching.pairs import probe_positions
-                positions = tuple(probe_positions(step, source_view))
+                positions = tuple(probe_positions(step, source_view, forced_payloads=forced_payloads,
+                                                  skipped_limits=skipped_limits))
             else:
                 positions = tuple((group.identity, group.position) for group in _groups(source_view)
                                   if group.identity[0] in step._candidate_origins)
@@ -620,10 +627,14 @@ def execute_staged_workflow_run(
                         normalized_execution_cache[item.internal_execution_id.value]) for item in executions
                 ))
                 if step.pairwise:
-                    from alertissimo.orchestration.matching.pairs import match_named_portfolios
+                    from alertissimo.orchestration.matching.pairs import match_named_portfolios, skipped_limit_notes
                     view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
-                                                  probed=own, reference_time=step_reference)
-                    receipt = receipt.model_copy(update={"pair_members": tuple(pair.receipt() for pair in view.pairs)})
+                                                  forced_payloads=forced_payloads, probed=own,
+                                                  reference_time=step_reference, skipped_limits=skipped_limits)
+                    receipt = receipt.model_copy(update={
+                        "pair_members": tuple(pair.receipt() for pair in view.pairs),
+                        "warnings": tuple(dict.fromkeys(receipt.warnings + skipped_limit_notes(skipped_limits))),
+                    })
                 else:
                     view = (_prior_steps[step_index] if step_index < len(_prior_steps)
                             else match_step_portfolios(step, source_view, step_index=step_index, counterparts=own))
@@ -643,8 +654,11 @@ def execute_staged_workflow_run(
             continue
 
         if isinstance(step, MatchStep) and step.pairwise:
-            from alertissimo.orchestration.matching.pairs import match_named_portfolios
-            view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step, reference_time=step_reference)
+            from alertissimo.orchestration.matching.pairs import match_named_portfolios, skipped_limit_notes
+            skipped_limits = {}
+            view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
+                                          forced_payloads=forced_payloads, reference_time=step_reference,
+                                          skipped_limits=skipped_limits)
             candidate_views_by_step[step_index] = view
             candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
@@ -652,6 +666,7 @@ def execute_staged_workflow_run(
             updated_run = _updated_run(updated_run, original_step_run.model_copy(update={
                 "state": StepRunState.SUCCEEDED, "time_reference": step_reference,
                 "pair_members": tuple(pair.receipt() for pair in view.pairs),
+                "warnings": tuple(dict.fromkeys(original_step_run.warnings + skipped_limit_notes(skipped_limits))),
             }))
             continue
 

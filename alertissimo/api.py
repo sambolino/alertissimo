@@ -465,7 +465,7 @@ def _execute_compilation(source, surface, compilation, graph, registry, executor
                          topic_lookup=False):
     """Execute one compiled occurrence, including optional continuation replay."""
     from alertissimo.orchestration.ir.predicates import contains_collection_predicate
-    from alertissimo.orchestration.ir.steps import RecencyStep
+    from alertissimo.orchestration.ir.steps import MatchStep, RecencyStep
 
     if run is None:
         run = _plan_compilation(compilation, graph, executor, previous, topic_lookup=topic_lookup)
@@ -474,6 +474,7 @@ def _execute_compilation(source, surface, compilation, graph, registry, executor
     # Selection claims must come from the same graph used for planning.
     options = {"validate_semantic_model": validate_semantic_model}
     if any(isinstance(step, RecencyStep) or getattr(step, "required_components", ())
+           or (isinstance(step, MatchStep) and step.binds_measurement_extremum)
            or contains_collection_predicate(step.condition)
            for step in getattr(compilation.workflow, "steps", ())):
         options["graph"] = graph

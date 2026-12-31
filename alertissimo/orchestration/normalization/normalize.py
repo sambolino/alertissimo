@@ -1425,11 +1425,14 @@ def normalize_workflow_execution(
     """
 
     from alertissimo.orchestration.derivation.derive import apply_cone_separation
+    from alertissimo.orchestration.matching.pairs import forced_measurement_payloads
 
     _validate_workflow_alignment(result, allow_partial_evidence=_allow_partial_evidence)
     # Graph-backed evidence helpers also need the registry for raw payload and
     # identity declarations, including scalar headline replay without components.
-    if graph is not None or any(plan.time_selection is not None or plan.latest_selection is not None
+    binds_extrema = any(isinstance(step, MatchStep) and step.binds_measurement_extremum
+                        for step in result.run.workflow.steps)
+    if graph is not None or binds_extrema or any(plan.time_selection is not None or plan.latest_selection is not None
                                for step_run in result.run.steps for plan in step_run.endpoint_plans) or any((isinstance(step, EnrichStep) and step.required_components)
                                or contains_collection_predicate(step.condition)
                                for step in result.run.workflow.steps):
@@ -1437,6 +1440,7 @@ def normalize_workflow_execution(
         if graph is None:
             from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
             graph = build_capability_graph(registry.root)
+    forced_payloads = forced_measurement_payloads(graph) if binds_extrema else frozenset()
     normalized_by_execution_id = (
         normalized_execution_cache
         if normalized_execution_cache is not None
@@ -1462,7 +1466,8 @@ def normalize_workflow_execution(
             own = (normalize_step_execution(step_result, validate_semantic_model=validate_semantic_model)
                    if retrieval_sources(step) else None)
             view = match_named_portfolios(result.run.workflow, step_run.step_index, normalized_steps,
-                                          probed=own, reference_time=step_run.time_reference)
+                                          forced_payloads=forced_payloads, probed=own,
+                                          reference_time=step_run.time_reference)
             if step_run.pair_members is not None and tuple(pair.receipt() for pair in view.pairs) != step_run.pair_members:
                 raise WorkflowNormalizationAlignmentError("named match pairs do not match the recorded membership")
             normalized_steps.append(view)

@@ -81,6 +81,18 @@ class WorkflowIR(_VersionedWorkflow):
         data.setdefault("dsl_version", CURRENT_DSL_VERSION)
         super().__init__(**data)
 
+    def continuation_refusal(self) -> str | None:
+        if any(
+            binding.element is not None and binding.element_domain is None
+            for step in self.steps if isinstance(step, MatchStep) and step.binds_measurement_extremum
+            for binding in step.bindings
+        ):
+            return (
+                "this workflow's first or last measurement binding has changed meaning; "
+                "recompile from its DSL text"
+            )
+        return None
+
     @model_validator(mode="after")
     def evidence_contract(self) -> WorkflowIR:
         population = None

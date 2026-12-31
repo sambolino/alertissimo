@@ -79,11 +79,21 @@ class Binding(Subject):
     set: NonEmptyStr
     quantifier: Literal["any", "every"] | None = None
     alias: NonEmptyStr | None = None
+    element_domain: Literal["detections"] | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_binding(self, handler):
+        data = handler(self)
+        if self.element_domain is None:
+            data.pop("element_domain", None)
+        return data
 
     @model_validator(mode="after")
     def validate_quantifier(self) -> Binding:
         if self.element is not None and self.quantifier is not None:
             raise ValueError("a binding cannot select both one element and a quantifier")
+        if self.element_domain is not None and self.element is None:
+            raise ValueError("Binding.element_domain requires a first or last element")
         return self
 
 

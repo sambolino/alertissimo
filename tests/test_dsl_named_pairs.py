@@ -1,5 +1,6 @@
 """Named populations, temporal admission, and pair material from captured broker rows."""
 
+from dataclasses import replace
 from itertools import count
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.ir import WorkflowIR
 from alertissimo.orchestration.normalization import normalize_workflow_execution
+from alertissimo.orchestration.planner.planner import PlanningError
 from alertissimo.orchestration.runtime import WorkflowRun
 
 CAPTURE = Path(__file__).parent / "fixtures/ui/sources/fink_pair"
@@ -72,6 +74,28 @@ def test_named_pair_fetches_both_surveys_and_qualifies_composite_points(graph):
     continued = execute_dsl("filter " + BAND + "\norder by optical.summary.identity.object_id",
                             graph=graph, executor=executor, continue_from=run)
     assert [item.receipt() for item in continued.pairs] == [pair.receipt()]
+    assert executor.calls == before
+
+
+@pytest.mark.parametrize("version", [48, 49, 50])
+def test_continuation_refuses_stored_measurement_extrema_from_before_d18(graph, version):
+    executor = CapturedPair()
+    result = execute_dsl(BLOCKS + MEASUREMENT_MATCH, executor=executor, graph=graph, continue_from=None)
+    stored = json.loads(result.run.model_dump_json())
+    stored["workflow"]["dsl_version"] = version
+    binding = stored["workflow"]["steps"][-1]["bindings"][0]
+    assert binding.pop("element_domain") == "detections"
+    old_run = WorkflowRun.model_validate_json(json.dumps(stored))
+    previous = replace(result, staged=replace(result.staged, execution=replace(result.staged.execution, run=old_run)))
+
+    fragment = "order by optical.summary.identity.object_id"
+    before = list(executor.calls)
+    message = "recompile from its DSL text"
+    validation = validate_dsl(fragment, graph=graph, continue_from=previous)
+    assert not validation.is_runnable
+    assert message in str(validation.lowering_error)
+    with pytest.raises(PlanningError, match=message):
+        execute_dsl(fragment, executor=executor, graph=graph, continue_from=previous)
     assert executor.calls == before
 
 
@@ -142,6 +166,44 @@ def test_named_unbounded_population_is_only_probed_inside_match(graph):
         lookup_calls = [params for _, origin, endpoint, params in executor.calls if origin == "lsst"]
         assert len(lookup_calls) == 2 and all(params["radius"] == 1 for params in lookup_calls)
         assert len(result.staged.execution.steps[2].executions) == 2
+
+
+def test_named_detection_probe_preserves_one_skip_note_in_continuation(graph):
+    from test_dsl_counterpart_match import Executor, IDS
+
+    class WithLimits(Executor):
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            if (broker, origin, endpoint) != ("alerce", "ztf", "query_lightcurve"):
+                return super().execute(broker, origin, endpoint, params, headers)
+            self.calls.append((broker, origin, endpoint, params))
+            oid = params["oid"]
+            payload = {
+                "detections": [{"oid": oid, "candid": 123, "mjd": 59002.0, "fid": 1,
+                                "ra": 120.0 + IDS.index(oid), "dec": -6.0, "magpsf": 19.0}],
+                "non_detections": [{"oid": oid, "mjd": 58999.0, "fid": 1, "diffmaglim": 21.0}],
+            }
+            return ExecutionResult(payload, InternalExecutionProvenance(
+                InternalExecutionId(f"limits:{next(self.serial)}"), broker, origin, endpoint, params,
+            ))
+
+    source = (f"objects {IDS[0]}, {IDS[1]} from ztf via alerce as optical\n"
+              "fetch lightcurve\nobjects from lsst via alerce as rubin\n"
+              + MEASUREMENT_MATCH)
+    executor = WithLimits()
+    result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+    expected = [(("optical", "ztf", IDS[0]), ("rubin", "lsst", IDS[0]))]
+    assert [pair.receipt() for pair in result.pairs] == expected
+    note = "first counts detections as alerce reports them; 2 upper limits skipped"
+    match_index = len(result.run.steps) - 1
+    assert result.run.steps[match_index].warnings.count(note) == 1
+    calls = list(executor.calls)
+    assert sum(origin == "lsst" for _, origin, _, _ in calls) == 2
+
+    continued = execute_dsl("order by optical.summary.identity.object_id",
+                            graph=graph, executor=executor, continue_from=result)
+    assert [pair.receipt() for pair in continued.pairs] == expected
+    assert continued.run.steps[match_index].warnings.count(note) == 1
+    assert executor.calls == calls
 
 
 def test_named_measurement_bindings_can_compare_relative_time(graph):

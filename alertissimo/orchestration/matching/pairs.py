@@ -13,7 +13,7 @@ from alertissimo.data_layer.transforms.temporal import mjd_to_utc
 from alertissimo.orchestration.ir.operations import Cone, SkyMap
 from alertissimo.orchestration.ir.predicates import SpatialRelation, TemporalRelation
 from alertissimo.orchestration.normalization.models import (
-    StepPortfolioResult, consolidate_portfolios, summary_object_identity,
+    StepPortfolioResult, consolidate_portfolios, qualified_record_type, summary_object_identity,
 )
 from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
 
@@ -58,13 +58,54 @@ def _time(record, portfolio):
     return mjd_to_utc(value, "tai" if origin == "lsst" else "utc")
 
 
-def _bound_measurements(binding, portfolio):
+def forced_measurement_payloads(graph):
+    """Identify standalone forced rows from their declared measurement mappings."""
+    forced, ordinary = set(), set()
+    for field in graph.field_mapping_capabilities:
+        if field.semantic_record_type.startswith("measurement@"):
+            key = (field.semantic_record_type, field.payload_key)
+            path = field.relative_field_path.split(".")
+            if path[0] == "photometry":
+                ordinary.add(key)
+            elif "forced_photometry" in path:
+                forced.add(key)
+    return forced - ordinary
+
+
+def _detections(records, binding, portfolio, forced_payloads, skipped_limits):
+    for record in records:
+        photometry = [path for path in record.fields if path.startswith("photometry.")]
+        if any(path.endswith(".upper_limit") and record.get(path) is True for path in photometry):
+            if skipped_limits is not None:
+                _, _, broker = qualified_record_type(record, portfolio).partition(":")
+                skipped_limits.setdefault((binding.element, broker), set()).add(record.internal_record_id)
+            continue
+        source = record.internal_source
+        if source is not None:
+            key = (qualified_record_type(record, portfolio), source.payload_key)
+            if key in forced_payloads:
+                continue
+        elif not photometry and any("forced_photometry" in path.split(".") for path in record.fields):
+            continue
+        yield record
+
+
+def skipped_limit_notes(skipped_limits):
+    return tuple(
+        f"{element} counts detections as {broker} reports them; "
+        f"{len(records)} upper {'limit' if len(records) == 1 else 'limits'} skipped"
+        for (element, broker), records in sorted(skipped_limits.items())
+    )
+
+
+def _bound_measurements(binding, portfolio, forced_payloads, skipped_limits):
     if binding.grain != "measurement":
         return (portfolio,)
     records = [record for record in portfolio.records if record.semantic_type.startswith("measurement@")]
     if binding.element:
+        detections = _detections(records, binding, portfolio, forced_payloads, skipped_limits)
         dated = [(epoch, str(record.get("identity.source_id") or ""), index, record)
-                 for index, record in enumerate(records)
+                 for index, record in enumerate(detections)
                  if (epoch := _time(record, portfolio)) is not None]
         if not dated:
             return ()
@@ -92,7 +133,7 @@ def _union(pair):
     )
 
 
-def probe_positions(step, source):
+def probe_positions(step, source, *, forced_payloads, skipped_limits=None):
     from .match import _named_probe_cone
 
     _, binding = _named_probe_cone(step)
@@ -101,7 +142,8 @@ def probe_positions(step, source):
         if identity is None:
             continue
         positions = tuple(dict.fromkeys(
-            position for item in _bound_measurements(binding, portfolio) if (position := _position(item)) is not None
+            position for item in _bound_measurements(binding, portfolio, forced_payloads, skipped_limits)
+            if (position := _position(item)) is not None
         ))
         yield from ((identity, position) for position in positions or (None,))
 
@@ -179,7 +221,9 @@ def pair_truth(pair, predicate, *, reference_time=None, **kwargs):
     )
 
 
-def match_named_portfolios(workflow, index, views, *, probed=None, reference_time=None):
+def match_named_portfolios(
+    workflow, index, views, *, forced_payloads, probed=None, reference_time=None, skipped_limits=None,
+):
     step = workflow.steps[index]
     owners = workflow.match_population_indices(index)
     inputs = workflow.match_input_indices(index)
@@ -190,7 +234,8 @@ def match_named_portfolios(workflow, index, views, *, probed=None, reference_tim
         populations.append(tuple(PairMember(binding.set, portfolio, brokers)
                                  for portfolio in source.portfolios if summary_object_identity(portfolio) is not None))
     domains_by_member = [
-        {member.portfolio.internal_portfolio_id: _bound_measurements(binding, member.portfolio) for member in population}
+        {member.portfolio.internal_portfolio_id: _bound_measurements(binding, member.portfolio, forced_payloads, skipped_limits)
+         for member in population}
         for binding, population in zip(step.bindings, populations)
     ]
     pairs = []
