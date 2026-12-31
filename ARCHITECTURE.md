@@ -42,7 +42,7 @@ is a pure presentation helper used by UI and JSON export. Execution preserves
 its scientific result order. An `order by` clause never selects candidates or
 refills latest slots.
 
-### Workflow IR (versions 46 and 47)
+### Workflow IR (versions 46 to 50)
 
 A compiled program is a `WorkflowIR`: a list of steps that the planner schedules
 in order. The IR has two layers. *Operations* are value types that carry meaning
@@ -57,7 +57,7 @@ There are no search subclasses. A search by class, by cone, by native text or by
 identifiers is one `RetrievePopulationStep`, and its `where` says which; the planner
 reads that `where` to choose endpoints and parameters. `within` is always a
 `TemporalRelation` condition, except on a derivation, where it limits the input
-points. `first` and `last` select one measurement through `Subject.element`.
+points. `first` and `last` select one detection through `Subject.element`.
 `Binding` names a population or measurement in pair conditions. `Instant` of
 kind `of` anchors a relative time condition to a binding. `Expression` carries
 arithmetic inside comparisons, and `SkyMap` represents sky-map regions.
@@ -259,6 +259,53 @@ the derivation steps; their records are named `<product>@<method>:alertissimo`,
 and the composite light curve's rules are given in the
 [language reference](docs/language.md#5-products-and-computation).
 
+Version 48 lets a program select several populations, each named with `as` and
+planned on its own. A `MatchStep` holds a `Binding` for each member, a population
+or one of its measurements, and a `where` whose paths start from a binding; it
+uses the final material of each bound population. A population with no
+identifiers and no region stays a declaration: the match searches it in a cone
+around each position of the other member and owns those calls and their
+receipts. A pair's receipt stores the identities of both members together. A
+retrieval after a match keeps the pair view and reaches each member through the
+broker that found it. A pair's composite light curve groups points by survey
+before it matches epochs, and a band condition on it must name the survey, so
+that ZTF and Rubin bands are never compared as one band.
+
+Version 49 lowers arithmetic in a comparison to an `Expression`. Lowering
+resolves each operand's unit against the ontology and keeps the authored
+quantities, planning schedules the records the operands read, and the local
+evaluator computes on normalized values. An unknown operand makes the expression
+unknown.
+
+Version 50 adds gravitational-wave events. An event population is a
+`RetrievePopulationStep` with origin `lvk` and broker `gcn`; the GraceDB adapter
+reads the superevent, its notices and their VOEvents in one call and keeps the
+notice and VOEvent versions and the SHA-256 of each embedded map. Its nested HTTP
+calls count against the evidence budget. `SkyMap` is a `Region` bound to an
+event: it names the credible level and, optionally, a file version or an as-of
+time, and without either it means the latest map. Alertissimo computes credible
+levels locally from the retained map bytes, with astropy-healpix. A match with an
+open optical population chooses its route per broker: a declared search by sky
+map, else a cover of the credible region by the broker's cone searches, else a
+search of the time window with the credible level tested locally. The cover is
+greedy over cells of HEALPix order 7, counting a cell only when it lies wholly
+inside a cone, and a broker gets at most 50 cones (`skymap_max_cones` in
+`policy.yaml`). At a 5° radius the 90% region of S250206dm takes 23 cones for the
+offline map, 38 for `Bilby.multiorder.fits,1` and 57 to 90 for the earlier maps;
+the 50-cone cap admits the two later covers. A radius of 1,000 arcsec is below the
+order-7 cell bound, so it always uses the time window. Batch monitoring of
+events reuses the polling runner.
+
+Within version 50, `first` and `last` were corrected to bind the broker's
+detections only (decision D18). Before, they could bind a ZTF upper limit, which
+has no position, and on real data that emptied gravitational-wave matches: in the
+C14 capture each object's earliest record is an upper limit before the merger.
+The match step's note gives the number of upper limits skipped per element and
+broker. Stored runs from versions 48 to 50 that bind `first` or `last` to
+measurements are refused on continuation with the message to recompile. The C14
+fixtures (`tests/fixtures/gcn/c14`) replay the example programs for GW230529 and
+S250206dm with real ALeRCE data and three ways of choosing the map.
+
 ### Distance from the cone centre
 
 An `inside` search derives `summary@alertissimo:<broker>.separation.total`
@@ -430,23 +477,6 @@ attribute. `ranked by` remains in grammar/code as retained, unscoped future cust
 ranking intent, but validation rejects it as outside the beta DSL and NLP generation
 must never emit it. Top-N selection by score is post-beta.
 
-DSL version 49 lowers comparison arithmetic to Expression operands. Lowering
-resolves units against the ontology and retains the authored quantities.
-Planning schedules the referenced material, and the local predicate evaluator
-applies arithmetic to normalized values with unknown propagation.
-
-DSL version 50 admits public LVK event populations through the GraceDB adapter.
-The adapter retains the notice and VOEvent versions and the hash of the embedded
-map. A named match can use the latest map, a file-version pin, or an as-of pin.
-Alertissimo evaluates credible levels locally on the retained bytes. Event-relative
-discovery uses declared broker sky-map or cone routes when feasible and otherwise
-a time-bounded recipe. Nested GraceDB HTTP calls consume the workflow evidence
-budget. Batch event monitoring reuses the polling runner. At a 5° radius,
-the greedy order-7 cover of S250206dm's 90% region takes 23 cones for the
-offline map, 38 for Bilby,1, and 57–90 for the earlier maps. The 50-cone cap
-admits the two later covers. The earlier maps and the 1,000-arcsec radius,
-which is below the order-7 cell bound, use the time-bounded fallback.
-
 Nested aggregates and arithmetic functions remain outside the beta DSL. Quantifiers
 may nest with distinct ontology parameters; sibling aggregates and existing
 field-versus-field comparisons remain admitted. Nested aggregate representation
@@ -463,16 +493,6 @@ separate, and the existing positional matcher emits symmetric adjacency, retaini
 only participants. Local-only Match remains execution-free. Failed acquisition is
 unknown with a bounded warning; systemic failures and page/budget limits fail.
 Replay uses stored receipts and continuation never retries a completed Match.
-
-DSL v48 adds independently planned named populations. A named Match uses the
-final material of each bound block. An unbounded counterpart remains a
-declaration and its Match owns the cone calls around the other member's
-positions. Named matches store member identities together in their receipts.
-Provider enrichments preserve the pair view and route IDs through the owning
-member's declared sources. Pair conditions resolve fields against the named
-member or measurement binding. Pair composites group photometry by survey
-before epoch matching, and composite band conditions restrict elements by
-their survey provenance.
 
 The initial population follows discovery, required per-candidate evidence,
 local evaluation of the whole `where`, initial confirmation, then global `latest`.

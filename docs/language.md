@@ -35,12 +35,16 @@ filter measurement@ztf:fink.quality.real_bogus >= 0.8
 | `object <id> from <survey> [via …]` | Look up one object by its survey ID. |
 | `objects <id>, <id> from <survey> [via …]` | Look up several objects. |
 | `alert <id>` and `alerts <id>, <id>` | Look up alerts by alert ID. Only Fink on Rubin offers this. |
+| `event <id> from lvk via gcn` | Look up one gravitational-wave event by its GraceDB superevent ID (section 8). |
+| `events from lvk via gcn` | Search for gravitational-wave events. The clauses that follow narrow it (section 8). |
 
-The surveys are `ztf` and `lsst` (Rubin). The brokers are `alerce`, `antares`, `fink` and `lasair`; `via` names the ones to ask. A program that leaves the choice open where several brokers could answer is refused as ambiguous. Each object keeps its survey identity: a ZTF object and its Rubin counterpart are two objects, which `match` can link.
+The surveys are `ztf` and `lsst` (Rubin). The brokers are `alerce`, `antares`, `fink` and `lasair`; `via` names the ones to ask. Gravitational-wave events come from `lvk`, the LIGO, Virgo and KAGRA detectors, through `gcn`, which reads their public alerts from GraceDB. A program that leaves the choice open where several brokers could answer is refused as ambiguous. Each object keeps its survey identity: a ZTF object and its Rubin counterpart are two objects, which `match` can link.
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr from ztf via alerce, lasair
 ```
+
+A first line may end with `as <name>`. The name lets a later `match` refer to that population, and a program may then select several populations, each with its own first line (section 7).
 
 A search can also ask for objects of a certain class, for example the newest supernovae. Reading the classification of every object would be slow, so Alertissimo passes the class to a broker's own search, but only where that search selects on the same classification that Alertissimo reads for the broker. It then reads each object it finds and keeps only those that meet the condition, so the broker's search affects which objects are found, not which ones are kept. ALeRCE and Lasair offer such a search on both surveys; Fink and ANTARES do not, and the [classification policy](classification_headline_policy.md) explains why for each. A broker on the first line that cannot run the search is left out of it. The result then carries a note giving the reason, for example "fink/lsst: no search by Fink's classification; …; objects found through alerce, lasair". Such a broker still takes part in `confirm` (section 6).
 
@@ -145,7 +149,7 @@ objects ZTF23aaklqou from ztf via alerce
 filter summary.photometry.g.psf.mag.mean - summary.photometry.r.psf.mag.mean > 0.5mag
 ```
 
-Subtracting two MJD epochs gives a duration. Subtracting a duration from an epoch gives an epoch. Alertissimo aligns Rubin and ZTF epochs to UTC for the subtraction. In this pair match the left epoch can be at most two days later than the right:
+Subtracting two MJD epochs gives a duration. Subtracting a duration from an epoch gives an epoch. Alertissimo aligns Rubin and ZTF epochs to UTC for the subtraction. In this pair match (section 7) the left epoch can be at most two days later than the right:
 
 ```dsl
 object ZTF18acurdih from ztf via fink as optical
@@ -232,7 +236,7 @@ The composite follows these rules:
 
 Derived records are named `<product>@<method>:alertissimo`, such as `lightcurve@composite:alertissimo`, and `@*:alertissimo` selects every derived record. Colours at the nearest time in two bands are derived with `derive color-magnitude <colour> vs <field>` and `derive color-color <colour> vs <colour>`, optionally followed by `within`. A local classifier is applied with `derive classification using <method>`; a method that is not registered is refused.
 
-## 6. Agreement between brokers: `confirm` and `match`
+## 6. Agreement between brokers: `confirm`
 
 **`confirm by <N> [via <voice>, …]`** keeps an object only if at least N voices support the `where` condition. A voice is a broker or a classifier at a broker (`lc_classifier_bhrf_forced_phot:alerce`). Without `via`, the brokers on the first line are the voices. Each voice must establish the whole condition from its own data, whatever the condition is about: a classification, a measurement or both. A voice without the data needed casts no vote. Voices are counted as written; Alertissimo does not test whether two classifiers are methodologically independent. [Classification diversity](diversity/classification.md) explains how classifications from different brokers are compared.
 
@@ -251,18 +255,40 @@ confirm by 3
 
 Every broker receives the full ZTF and Rubin alert streams, so a vote on existence mostly shows that a broker has ingested the object and can serve it. To ask whether brokers agree on what an object is, give the condition, as in the first example.
 
-**`match [from <survey> [via <broker>]] on position inside <radius>`** finds each object's counterpart in the other survey and links the pair:
+## 7. Pairs: `match`
+
+Some questions are about two things together: the same star seen by ZTF and by Rubin, or an optical transient and the gravitational-wave event it may belong to. `match` builds such pairs and keeps those whose members meet a condition. The result is a list of pairs, and each member keeps its own identity, survey and records.
+
+The shortest form finds each object's counterpart in the other survey within a radius:
 
 ```dsl
 objects ZTF26aaonmha, ZTF26abbrrpr from ztf via lasair
 match from lsst via lasair on position inside 1arcsec
 ```
 
-### Named populations and pairs
+The general form names the populations with `as` and states the condition in `match <name>, <name> where <condition>`. In the condition, a path starts with the name of the member it reads, as in `optical.summary.position.ra`. Inside a population's own block, before the `match`, paths read that population without a name. This program pairs a ZTF object with a Rubin object within one arcsecond:
 
-Use `as <name>` to name a population and `match <set>, <set> where <condition>`
-to build pairs. Inside a population block, a path such as `summary.position.ra`
-reads that block. In a pair, `optical.summary.position.ra` reads the named member.
+```dsl
+object ZTF18acurdih from ztf via fink as optical
+object 313936986529333309 from lsst via fink as rubin
+match optical, rubin where optical inside 1arcsec of rubin
+```
+
+A member can also be one measurement of a population, bound to a name of its own: `first optical.measurement as a`, `last optical.measurement as a`, `any optical.measurement as a` or `every optical.measurement as a`. `first` and `last` choose among the detections, as the broker reports them. ZTF light curves carry upper limits from the nights before an object was first detected, and an upper limit is not a detection. The rows `first` counts are the same rows a broker's own first-detection time counts, such as ALeRCE's `firstmjd` or Lasair's `jdmin`, so what counts as a detection is the broker's definition. When `first` or `last` passes over upper limits, the result says so in a note, for example "first counts detections as alerce reports them; 172 upper limits skipped". `any` and `every` range over all measurements, and a measurement takes part in a condition only where it has the field the condition reads (section 4).
+
+Time relations compare two bound measurements, or a measurement and an event: `a within 7d before b`, `a within 7d after b`, `a within 7d of b`, `a before b` and `a after b`. The anchor may also be `now` or an absolute time. This program keeps the pair if the first ZTF detection lies within one arcsecond of the first Rubin detection and at most 30 days before it:
+
+```dsl
+object ZTF18acurdih from ztf via fink as optical
+fetch measurement
+object 313936986529333309 from lsst via fink as rubin
+fetch measurement
+match first optical.measurement as a, first rubin.measurement as b where a inside 1arcsec of b and a within 30d before b
+```
+
+A population may also be left open, such as `objects from lsst via lasair as rubin` with no identifiers and no cone. Alertissimo then searches it in a cone around each object of the other member, and the `match` step owns those calls and their receipts.
+
+A `fetch` after the `match` retrieves the product for both members, each through its own broker. A composite light curve of a pair (section 5) keeps the survey of every point, and a condition on a band must say which survey it means, because ZTF and Rubin bands are not the same: `points@ztf` or `points@lsst`, with a broker added as in `points@lsst:fink`. A condition on time alone can use both surveys together.
 
 ```dsl
 object ZTF18acurdih from ztf via fink as optical
@@ -273,19 +299,66 @@ derive lightcurve using composite
 filter lightcurve@composite:alertissimo.points@ztf.photometry.g.psf.mag < 19mag
 ```
 
-Use `any optical.measurement as a`, `every optical.measurement as a`,
-`first optical.measurement as a` or `last optical.measurement as a` to bind
-measurements. A temporal condition can say `a within 7d before b`,
-`a within 7d after b`, `a within 7d of b`, or `a after b`. The anchor can
-also be `now` or an absolute time. Time relations require a measurement anchor.
+## 8. Gravitational-wave events and sky maps
 
-A fetch after matching retrieves data for both members through their own brokers.
-An unbounded member is queried in a cone around each object in the bounded set.
-The pair composite preserves survey provenance. Band conditions on a cross-survey
-composite specify the survey with `points@ztf` or `points@lsst`. Add a broker
-with `points@lsst:fink`. Time-only conditions can use both surveys together.
+When the LIGO, Virgo and KAGRA detectors register a likely merger of neutron stars or black holes, the LVK collaboration sends a public alert within minutes and revises it as its analyses progress. Each alert describes a *superevent*, named like `S230529ay`, with its time, its false alarm rate, the probabilities of its source classes and a sky map: a probability distribution over the sky saying where the source probably is. Alertissimo reads these alerts from GraceDB, LVK's public event database, without credentials.
 
-## 7. Output: `order by`, `export` and `notify`
+An event is looked up by its superevent ID, and events are searched with `within` and `where`:
+
+```dsl
+events from lvk via gcn within 2023-05-20T00:00:00Z, 2023-06-05T00:00:00Z
+where measurement.gravitational_wave.significant = true
+```
+
+An event's records follow the same nouns as an object's. `measurement@lvk:gcn` holds the event time and the alert's statistics: `gravitational_wave.far` (the false alarm rate, in Hz), `gravitational_wave.significant`, the pipeline, the instruments and the notice type. `classification@lvk:gcn` holds the source probabilities `assessment.bns`, `assessment.nsbh`, `assessment.bbh` and `assessment.terrestrial`, and the properties `assessment.hasns`, `assessment.hasremnant`, `assessment.hasmassgap` and `assessment.hasssm`, each with a `probability`. `data_product@lvk:gcn` holds each version of the sky map with its file name, checksum and the time of the notice that carried it.
+
+```dsl
+event S230529ay from lvk via gcn
+filter classification@lvk:gcn.assessment.nsbh.probability > 0.5
+```
+
+These programs have no `fetch` line, because the lookup or the search delivers all of an event's records in the same call. A retracted event is left out, with a note such as "S251017di: retracted".
+
+**Matching optical objects with an event.** The sky map divides the sky into tiles, each with its probability. The 90% credible region is the smallest set of tiles that together hold 90% of the probability, and a position's credible level is the probability held by the smallest such region that contains it. A position at level 0.3 lies well inside the 95% region; one at 0.97 lies outside it. `inside merger.skymap at 90%` holds for a position inside the 90% credible region. Alertissimo computes credible levels itself, from the map bytes kept with the notice, so the result does not depend on a broker's own sky-map handling.
+
+The event is a population like any other: name it with `as` and match it with the optical objects. The program below uses public ZTF data for GW230529, a merger that ZTF observed with its public survey from 10 hours after the event:
+
+```dsl
+objects ZTF18aaeuutz, ZTF23aajgzkt from ztf via alerce as optical
+event S230529ay from lvk via gcn as merger
+match merger, first optical.measurement as a
+  where a inside merger.skymap "Bilby.multiorder.fits,0" at 95%
+    and a within 2d after merger
+```
+
+ZTF18aaeuutz was first detected 10 hours after the merger, at credible level 0.846, and the pair is kept. ZTF23aajgzkt lies inside the region too, at 0.878, but was first detected 20 days before the merger, and is dropped. Both objects have upper limits before their first detection, which `first` passes over, as section 7 describes.
+
+**Which map.** An event usually has several maps: a rapid one from BAYESTAR within minutes, then refined ones from Bilby. Without a file name, `merger.skymap` is the latest map. A quoted name with its version, `"Bilby.multiorder.fits,1"`, pins one map, and `as of <time>` takes the map that was current at that time, which is how a search can be repeated as it would have run on the night. The choice can change the result. For S250206dm, ZTF17aaauuaw was first detected 1.4 days after the merger, at credible level 0.905 in the Bilby map ZTF used, and at 0.962 in the later offline map, so this program keeps it:
+
+```dsl
+objects ZTF17aaauuaw, ZTF25aaidavh from ztf via alerce as optical
+event S250206dm from lvk via gcn as merger
+match merger, first optical.measurement as a
+  where a inside merger.skymap "Bilby.multiorder.fits,1" at 95%
+    and a within 2d after merger
+```
+
+With `merger.skymap at 95%`, the latest map, it keeps neither object. The second object, ZTF25aaidavh, lies outside both regions. The receipt records the version and checksum of the map each match used.
+
+**Searching for counterparts.** When the optical population is open, Alertissimo searches for objects in the region:
+
+```dsl
+event S230529ay from lvk via gcn as merger
+objects from ztf via alerce as optical
+match merger, first optical.measurement as a
+  where a inside merger.skymap at 90% and a within 2d after merger
+```
+
+It chooses the route per broker, and the result names it in a note. A broker that declares a search by sky map receives the map; at present that is Fink on Rubin. Otherwise Alertissimo covers the region with the broker's cone searches, as long as at most 50 cones of the broker's largest radius suffice. For S250206dm, Fink's 5° cones cover the 90% region of the later Bilby maps with 23 and 38 cones, and the early maps, between 1,543 and 2,138 square degrees, would need 57 to 90. Where no cover fits, Alertissimo asks for the objects detected in the time window and tests their credible levels itself. GW230529's region covers more than 24,000 square degrees, so its search takes that route.
+
+Alertissimo can only find counterparts that reach the public brokers. The two candidates ZTF published for S250206dm were found in targeted exposures, and on 31 December 2026 none of ALeRCE, Fink and Lasair held them. Nor did they hold ZTF23aamnpce, the candidate ZTF published for GW230529, although ZTF observed part of that event's region with its public survey. Distance, the third dimension of LVK sky maps, is not used. `monitor batch` repeats an event search on a schedule; `monitor live` on events needs GCN's streaming service and is refused.
+
+## 9. Output: `order by`, `export` and `notify`
 
 **`order by <path> [asc|desc][, …]`** orders the result as it is shown and exported. It doesn't select: `latest N` still chooses by recency.
 
@@ -298,9 +371,9 @@ order by summary@alertissimo:alerce.separation.total
 export as ecsv to "m101.ecsv"
 ```
 
-## 8. Monitoring
+## 10. Monitoring
 
-**`monitor batch <duration>`** repeats a program every period, at least `15min`, and reports objects with new data. **`monitor live`** reads a Lasair topic as messages arrive. Under `monitor`, `latest` and fixed `first` or `last` windows are refused. [Monitoring, native queries and delivery](monitoring.md) covers both, together with how quickly new data reaches each broker.
+**`monitor batch <duration>`** repeats a program every period, at least `15min`, and reports objects with new data; on an event search it reports new events and new notices. **`monitor live`** reads a Lasair topic as messages arrive. Under `monitor`, `latest` and fixed `first` or `last` windows are refused. [Monitoring, native queries and delivery](monitoring.md) covers both, together with how quickly new data reaches each broker.
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha from ztf via alerce
@@ -308,7 +381,7 @@ monitor batch 1h
 notify email to me
 ```
 
-## 9. Outside the beta language
+## 11. Outside the beta language
 
 Some forms are parsed but refused, so that a program asking for them fails clearly instead of being read differently:
 
@@ -320,8 +393,10 @@ ranked by classification@headline:alerce.best.probability desc
 ```
 
 - `ranked by`, a custom score ranking; derive a product with `using` and sort with `order by` instead.
-- `match … within <duration>`, matching in time, and matching across messengers.
+- A time condition on the short form of `match`, as in `match from lsst via lasair within 2d`. Time relations are written in the named form (section 7).
 - Nested aggregates and arithmetic functions such as `abs` and `log` in conditions.
+- Distance, the third dimension of an LVK sky map, and sky regions other than circles and LVK maps, such as polygons or user-supplied MOC maps.
+- `monitor live` on gravitational-wave events, which needs credentials for GCN's streaming service.
 - The old aggregate forms `min` and `max`. A program using them is refused with the equivalent quantified form: `min(x) < c` is `any x < c`, and `min(x) > c` is `every x > c`.
 
 <!-- dsl-check: expect-error "min/max are retired" -->
@@ -331,7 +406,7 @@ fetch lightcurve via fink
 filter min(lightcurve@ztf:fink.points.photometry.g.psf.mag) < 16mag
 ```
 
-## 10. Versions
+## 12. Versions
 
 Every compiled program records the language version it was written for; the current version is 50. When a version changes the meaning of a clause or renames a record path, programs and saved workflows that depend on the old meaning are refused with a message to recompile, so an old program never runs silently with a different meaning. A saved workflow whose meaning is unchanged is upgraded when it is loaded, and continuing an older run then works in the current version. Each change is described in the [architecture notes](../ARCHITECTURE.md), under the version that introduced it. The recent versions:
 
@@ -341,6 +416,6 @@ Every compiled program records the language version it was written for; the curr
 - Version 45 attached each `where` to the clause it follows and made `filter` a stage of its own (section 4).
 - Version 46 stores each condition on the step that uses it and represents `latest` as a step of its own. Since then a condition fetches the products it tests.
 - Version 47 replaced `with` by `fetch` for products from brokers and `derive` for products Alertissimo computes, added the composite light curve, and named derived products `<product>@<method>:alertissimo` (section 5). Saved workflows that use earlier derived-product names or operations must be recompiled.
-- Version 50 adds `event` and `events` for LVK and versioned credible-region matching with `inside … skymap at 90%`.
-- Version 49 adds arithmetic in comparison operands.
-- Version 48 added named populations, pair matches, directional temporal relations, and survey-qualified composite points.
+- Version 48 added named populations with `as`, pairs built by `match <name>, <name> where …`, bindings of measurements with `first`, `last`, `any` and `every`, time relations with `before`, `after` and `of`, and survey-qualified points in composite light curves (section 7).
+- Version 49 added arithmetic in comparisons (section 4).
+- Version 50 added gravitational-wave events from LVK, with `event` and `events`, and matching with their sky maps, with `inside <name>.skymap at <level>%` (section 8). Within version 50, `first` and `last` were corrected to choose among detections only (section 7). Before the correction they could choose an upper limit, which has no position, so a saved run from versions 48 to 50 that binds `first` or `last` to measurements is refused with a message to recompile.
