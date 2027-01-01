@@ -10,9 +10,9 @@ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph, bui
 from alertissimo.orchestration.binding import bind_workflow_run
 from alertissimo.orchestration.derivation import derive_workflow_portfolios
 from alertissimo.orchestration.ir import (
-    ColorMagnitudeStep,
-    GetForcedPhotometryStep,
-    GetLightcurveStep,
+    DeriveColorMagnitudeStep,
+    RetrieveForcedPhotometryStep,
+    RetrieveLightcurveStep,
     Source,
     TargetSelector,
     WorkflowIR,
@@ -35,13 +35,12 @@ DSL_PIPELINE_DEC = -48.481492749718534
 DSL_PIPELINE_RADIUS_ARCSEC = 1.0
 DSL_PIPELINE_SOURCE = f"""objects from lsst via alerce
     inside ({DSL_PIPELINE_RA}, {DSL_PIPELINE_DEC}, {DSL_PIPELINE_RADIUS_ARCSEC}arcsec)
-    where classification@{DSL_PIPELINE_CLASSIFIER}.best.class = \"SN\" and classification@{DSL_PIPELINE_CLASSIFIER}.best.probability >= 0.5
-    with classification from {DSL_PIPELINE_CLASSIFIER}
+    fetch classification from {DSL_PIPELINE_CLASSIFIER} where best.class = \"SN\" and best.probability >= 0.5
 """
 DSL_MULTI_PROVIDER_SOURCE = """objects from ztf via lasair
     inside (124.87996115142856, -6.0205001, 5arcsec)
-    with lightcurve via fink
-    with lightcurve via lasair
+    fetch lightcurve via fink
+    fetch lightcurve via lasair
 """
 DSL_SCENARIOS = frozenset({"dsl-pipeline", "dsl-multi-provider"})
 
@@ -64,18 +63,18 @@ def multi_provider_workflow(targets: tuple[str, ...] = (DEFAULT_TARGET,)) -> Wor
     return WorkflowIR(
         name="multi-provider enrichment",
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[target], kind="object"),
                 sources=[
                     Source(broker="fink", origin="ztf"),
                     Source(broker="lasair", origin="ztf"),
                 ],
             ),
-            GetForcedPhotometryStep(
+            RetrieveForcedPhotometryStep(
                 target=TargetSelector(ids=[target], kind="object"),
                 sources=[Source(broker="alerce", origin="ztf")],
             ),
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[target], kind="object"),
                 sources=[Source(broker="alerce", origin="ztf")],
             ),
@@ -91,11 +90,12 @@ def color_magnitude_workflow(
     return WorkflowIR(
         name="post-normalization color-magnitude derivation",
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[targets[0]], kind="object"),
                 sources=[Source(broker="fink", origin="ztf")],
             ),
-            ColorMagnitudeStep(
+            DeriveColorMagnitudeStep(
+                method="color_magnitude",
                 color="g-r",
                 magnitude_field="photometry.r.psf.mag",
             ),
@@ -109,11 +109,11 @@ def multi_target_workflow(targets: tuple[str, ...] = BATCH_TARGETS) -> WorkflowI
     return WorkflowIR(
         name="multi-target batch retrieval",
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=list(targets), kind="object"),
                 sources=[Source(broker="fink", origin="ztf")],
             ),
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=list(targets), kind="object"),
                 sources=[Source(broker="lasair", origin="ztf")],
             ),
@@ -130,18 +130,19 @@ def partial_failure_workflow(
     return WorkflowIR(
         name="expected fail-fast partial execution",
         steps=[
-            GetLightcurveStep(
+            RetrieveForcedPhotometryStep(
                 target=TargetSelector(ids=[target], kind="object"),
-                sources=[Source(broker="fink", origin="ztf")],
+                # Use an independent route so the next step makes its own calls.
+                sources=[Source(broker="alerce", origin="ztf")],
             ),
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[target], kind="object"),
                 sources=[
                     Source(broker="fink", origin="ztf"),
                     Source(broker="lasair", origin="ztf"),
                 ],
             ),
-            GetForcedPhotometryStep(
+            RetrieveForcedPhotometryStep(
                 target=TargetSelector(ids=[target], kind="object"),
                 sources=[Source(broker="alerce", origin="ztf")],
             ),

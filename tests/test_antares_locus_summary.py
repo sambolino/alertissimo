@@ -6,7 +6,10 @@ from pathlib import Path
 import re
 
 import pytest
+
+from stored_ir_fixtures import v45_snapshot
 import yaml
+from pydantic import ValidationError
 
 from alertissimo.api import execute_dsl, validate_dsl
 from alertissimo.data_layer.execution import ExecutionResult
@@ -209,7 +212,7 @@ QUERY = "objects from lsst via antares\ninside (62.45, -48.48, 30arcsec)"
     f"where {OLD} > 0.1",
     "where summary.photometry.i.mag.half_amplitude > 0.1",
     f"order by {OLD}",
-    "with summary.photometry.i.mag.half_amplitude",
+    "fetch summary.photometry.i.mag.half_amplitude",
 ])
 def test_fresh_dsl_names_the_retired_feature_replacement(clause):
     result = validate_dsl(f"{QUERY}\n{clause}", continue_from=None)
@@ -261,7 +264,7 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
     snapshot = first.to_dict()
     child = execute_dsl(f"filter {NEW} > 0.1", executor=executor, continue_from=first)
     assert len(child.portfolios) == 1
-    assert child.workflow.dsl_version == 42
+    assert child.workflow.dsl_version == 50
     assert calls == [("antares", "lsst", "cone_search")]
     assert first.to_dict() == snapshot
     assert not validate_dsl(f"filter {OLD} > 0.1", continue_from=first).is_valid
@@ -270,21 +273,19 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
 
 def test_v32_continuation_checks_old_prefix_before_upgrading_to_v33():
     from alertissimo.dsl import SurfaceLoweringError, compile_surface_fragment, parse_surface_fragment
-    from alertissimo.orchestration.ir import ExistsPredicate, FilterStep, SemanticReference
+    from alertissimo.orchestration.ir import ExistsPredicate, PruneStep, SemanticReference
 
     base = validate_dsl(QUERY, continue_from=None).compilation.workflow
-    previous = WorkflowIR.model_validate({**base.model_dump(), "dsl_version": 32})
+    previous = WorkflowIR.model_validate(v45_snapshot(base, 32))
     fragment = parse_surface_fragment(f"filter {NEW} > 0.1")
     continued = compile_surface_fragment(fragment, previous).workflow
-    assert continued.dsl_version == 33 and continued.steps[:-1] == previous.steps
-    assert previous.dsl_version == 32
+    assert continued.dsl_version == 50 and continued.steps[:-1] == previous.steps
+    assert previous.dsl_version == 50
 
-    # Build the exact in-memory shape that an earlier runtime could retain.
+    # Load the retired reference through the stored-workflow boundary.
     reference = SemanticReference(
         semantic_type="summary", producer="antares", field_path="photometry.i.mag.half_amplitude",
     )
-    stale = previous.model_copy(update={"steps": [
-        *previous.steps, FilterStep.model_construct(predicate=ExistsPredicate.model_construct(reference=reference)),
-    ]})
-    with pytest.raises(SurfaceLoweringError, match=r"version 33; recompile"):
-        compile_surface_fragment(fragment, stale)
+    with pytest.raises(ValidationError, match=r"version 33; recompile"):
+        stale = WorkflowIR(steps=[*previous.steps, PruneStep(where=ExistsPredicate(reference=reference))])
+        WorkflowIR.model_validate(v45_snapshot(stale, 32))

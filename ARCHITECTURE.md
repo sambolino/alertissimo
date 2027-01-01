@@ -28,11 +28,283 @@ IDs and calls registry transports. Normalization and local semantics produce
 immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
 presentation. `WorkflowIR` owns scientific intent; `ResultViewSpec` owns display
 intent. Neither stores UI session state or raw responses.
+Version 46 stores retrieval, pruning, and recency as separate semantic operations.
+A population owns its spatial, temporal, native, and ontology conditions in
+`where`. Adjacent local prunes fold into their retrieval, and conjunctions and
+disjunctions have a stable operand order. A completed continuation prefix keeps
+its occurrences. The historical step classes live behind the stored-workflow
+migration boundary. Provider recipe keys still describe physical acquisition
+routes such as a cone search or an identifier lookup.
+
 Version 11 normalizes multi-key result ordering to a list with explicit directions;
 legacy single-key views remain readable. `orchestration.results.apply_result_view`
 is a pure presentation helper used by UI and JSON export. Execution preserves
 its scientific result order. An `order by` clause never selects candidates or
 refills latest slots.
+
+### Workflow IR (versions 46 to 50)
+
+A compiled program is a `WorkflowIR`: a list of steps that the planner schedules
+in order. The IR has two layers. *Operations* are value types that carry meaning
+(conditions, relations in time and space, native queries, regions, instants,
+sources and targets); each is defined once in `orchestration/ir/operations.py` or
+`orchestration/ir/predicates.py` and validates itself, and lowering is the only
+code that creates them. *Steps* (`orchestration/ir/steps.py`) are the units the
+planner schedules; each names one kind of thing the workflow does and holds the
+operations that belong to it.
+
+There are no search subclasses. A search by class, by cone, by native text or by
+identifiers is one `RetrievePopulationStep`, and its `where` says which; the planner
+reads that `where` to choose endpoints and parameters. `within` is always a
+`TemporalRelation` condition, except on a derivation, where it limits the input
+points. `first` and `last` select one detection through `Subject.element`.
+`Binding` names a population or measurement in pair conditions. `Instant` of
+kind `of` anchors a relative time condition to a binding. `Expression` carries
+arithmetic inside comparisons, and `SkyMap` represents sky-map regions.
+
+```mermaid
+classDiagram
+  direction LR
+  class Predicate {
+    <<union>>
+  }
+  Predicate <|-- ComparisonPredicate
+  Predicate <|-- BooleanPredicate
+  Predicate <|-- NotPredicate
+  Predicate <|-- ExistsPredicate
+  Predicate <|-- QuantifierPredicate
+  Predicate <|-- TemporalRelation
+  Predicate <|-- SpatialRelation
+  Predicate <|-- NativeQuery
+  class ComparisonPredicate {
+    operator: = != < <= > >=
+    left: operand
+    right: operand
+  }
+  class QuantifierPredicate {
+    quantifier: any, every
+    parameter: band, output, optional
+    subject: Subject, optional
+  }
+  class TemporalRelation {
+    subject: Subject
+    start: Bound, optional
+    end: Bound, optional
+  }
+  class SpatialRelation {
+    subject: Subject
+    region: Region
+  }
+  class NativeQuery {
+    form: query, topic
+    text: str
+    source: Source
+  }
+  class Subject {
+    set: str, optional
+    grain: object, measurement
+    element: first, last, optional
+  }
+  class Binding {
+    set: str
+    quantifier: any, every, optional
+    alias: str, optional
+  }
+  class Bound {
+    anchor: Instant
+    offset: timedelta
+  }
+  class Instant {
+    kind: now, at, of, previous_run
+    at: datetime, optional
+    of: Subject, optional
+  }
+  class Region {
+    <<union>>
+  }
+  Region <|-- Cone
+  Region <|-- SkyMap
+  class Cone {
+    center: Position or Subject
+    radius: Quantity
+  }
+  class SkyMap {
+    of: Subject
+    level: float
+    version: str, optional
+    as_of: datetime, optional
+  }
+  class Expression {
+    operator: plus, minus, times, divide
+    operands: list
+  }
+  class Source {
+    origin: str, optional
+    broker: str, optional
+    producer: str, optional
+  }
+  Subject <|-- Binding
+  TemporalRelation --> Subject
+  TemporalRelation --> Bound
+  Bound --> Instant
+  SpatialRelation --> Subject
+  SpatialRelation --> Region
+  NativeQuery --> Source
+  ComparisonPredicate --> Expression
+```
+
+```mermaid
+classDiagram
+  direction TB
+  class Step {
+    <<abstract>>
+  }
+  class RetrieveStep {
+    <<abstract>>
+    sources: list of Source
+  }
+  class RetrievePopulationStep {
+    name: str, optional
+    target: TargetSelector, optional
+    where: Predicate, optional
+  }
+  class EnrichStep {
+    <<abstract>>
+    target: TargetSelector, optional
+    required_components
+    evidence_for: int, optional
+    where: Predicate, optional
+  }
+  class MonitorStep {
+    mode: live, batch
+    interval: timedelta, optional
+  }
+  class PruneStep {
+    where: Predicate
+  }
+  class ConfirmStep {
+    voices: list of Source
+    where: Predicate, optional
+    required_agreement: int
+  }
+  class RecencyStep {
+    count: int
+  }
+  class MatchStep {
+    bindings: list of Binding
+    where: Predicate
+  }
+  class DeriveStep {
+    <<abstract>>
+    method: str
+    window: TemporalRelation, optional
+  }
+  class AnalyzeStep {
+    <<abstract>>
+  }
+  class ActionStep {
+    <<abstract>>
+  }
+  Step <|-- RetrieveStep
+  RetrieveStep <|-- RetrievePopulationStep
+  RetrieveStep <|-- EnrichStep
+  RetrieveStep <|-- MonitorStep
+  EnrichStep <|-- RetrieveSummaryStep
+  EnrichStep <|-- RetrieveMeasurementStep
+  EnrichStep <|-- RetrieveLightcurveStep
+  EnrichStep <|-- RetrieveCrossmatchStep
+  EnrichStep <|-- RetrieveCutoutStep
+  EnrichStep <|-- RetrieveForcedPhotometryStep
+  EnrichStep <|-- RetrieveClassificationStep
+  EnrichStep <|-- RetrieveSpectrumStep
+  EnrichStep <|-- RetrieveDataProductStep
+  Step <|-- PruneStep
+  Step <|-- ConfirmStep
+  Step <|-- RecencyStep
+  Step <|-- MatchStep
+  Step <|-- DeriveStep
+  DeriveStep <|-- DeriveLightcurveStep
+  DeriveStep <|-- DeriveColorMagnitudeStep
+  DeriveStep <|-- DeriveColorColorStep
+  Step <|-- AnalyzeStep
+  AnalyzeStep <|-- MethodAnalysisStep
+  AnalyzeStep <|-- ClassifyStep
+  AnalyzeStep <|-- AggregateStep
+  AnalyzeStep <|-- CompareStep
+  AnalyzeStep <|-- UtilityScoreStep
+  Step <|-- ActionStep
+  ActionStep <|-- NotifyStep
+  ActionStep <|-- ExportStep
+  ActionStep <|-- FollowupRequestStep
+```
+
+Lowering produces one canonical IR, so equivalent programs compile to the same
+steps. Adjacent prunes fold into one conjunction. A prune directly after a
+retrieval folds into that retrieval's `where`, conjunct by conjunct: a conjunct
+moves only when the retrieval can evaluate it, and a native query of a broker
+outside the retrieval's sources stays behind as a prune, because a native query is
+run by its own broker. A `where` on an enrichment directly after the population
+moves to the population, where the planner can send it to a broker's search.
+Conditions are kept in a normal form with sorted operands. A prune never folds
+into a confirmation, match, derivation or analysis.
+
+A condition may test a product that no earlier step retrieved; lowering then adds
+the retrieval, marked with `evidence_for`, and its calls count against the
+evidence budget and appear in the receipt. A headline class condition reaches a
+broker's search only on a route the provider's classifier policy declares `exact`;
+a broker that cannot run the population's search is left out of it with a note in
+the result and still votes in `ConfirmStep`
+([classification policy](docs/classification_headline_policy.md)). Version 47 adds
+the derivation steps; their records are named `<product>@<method>:alertissimo`,
+and the composite light curve's rules are given in the
+[language reference](docs/language.md#5-products-and-computation).
+
+Version 48 lets a program select several populations, each named with `as` and
+planned on its own. A `MatchStep` holds a `Binding` for each member, a population
+or one of its measurements, and a `where` whose paths start from a binding; it
+uses the final material of each bound population. A population with no
+identifiers and no region stays a declaration: the match searches it in a cone
+around each position of the other member and owns those calls and their
+receipts. A pair's receipt stores the identities of both members together. A
+retrieval after a match keeps the pair view and reaches each member through the
+broker that found it. A pair's composite light curve groups points by survey
+before it matches epochs, and a band condition on it must name the survey, so
+that ZTF and Rubin bands are never compared as one band.
+
+Version 49 lowers arithmetic in a comparison to an `Expression`. Lowering
+resolves each operand's unit against the ontology and keeps the authored
+quantities, planning schedules the records the operands read, and the local
+evaluator computes on normalized values. An unknown operand makes the expression
+unknown.
+
+Version 50 adds gravitational-wave events. An event population is a
+`RetrievePopulationStep` with origin `lvk` and broker `gcn`; the GraceDB adapter
+reads the superevent, its notices and their VOEvents in one call and keeps the
+notice and VOEvent versions and the SHA-256 of each embedded map. Its nested HTTP
+calls count against the evidence budget. `SkyMap` is a `Region` bound to an
+event: it names the credible level and, optionally, a file version or an as-of
+time, and without either it means the latest map. Alertissimo computes credible
+levels locally from the retained map bytes, with astropy-healpix. A match with an
+open optical population chooses its route per broker: a declared search by sky
+map, else a cover of the credible region by the broker's cone searches, else a
+search of the time window with the credible level tested locally. The cover is
+greedy over cells of HEALPix order 7, counting a cell only when it lies wholly
+inside a cone, and a broker gets at most 50 cones (`skymap_max_cones` in
+`policy.yaml`). At a 5° radius the 90% region of S250206dm takes 23 cones for the
+offline map, 38 for `Bilby.multiorder.fits,1` and 57 to 90 for the earlier maps;
+the 50-cone cap admits the two later covers. A radius of 1,000 arcsec is below the
+order-7 cell bound, so it always uses the time window. Batch monitoring of
+events reuses the polling runner.
+
+Within version 50, `first` and `last` were corrected to bind the broker's
+detections only (decision D18). Before, they could bind a ZTF upper limit, which
+has no position, and on real data that emptied gravitational-wave matches: in the
+C14 capture each object's earliest record is an upper limit before the merger.
+The match step's note gives the number of upper limits skipped per element and
+broker. Stored runs from versions 48 to 50 that bind `first` or `last` to
+measurements are refused on continuation with the message to recompile. The C14
+fixtures (`tests/fixtures/gcn/c14`) replay the example programs for GW230529 and
+S250206dm with real ALeRCE data and three ways of choosing the map.
 
 ### Distance from the cone centre
 
@@ -65,6 +337,31 @@ uncertainties when assessing an association. Use the field in `where`,
 `filter`, or `order by`. For example, `order by
 summary@alertissimo:lasair.separation.total` selects Lasair's distance
 for display order.
+
+DSL version 47 uses `fetch` for broker products and `derive` for local
+products. `where` attaches to a search, `latest`, `confirm`, or `fetch`.
+Conditions and derivations acquire missing broker material as target-bound
+evidence steps. Derived-field conditions require their derivation ahead of
+selection. Native filters use ID-bound provider queries and date-only bounds
+cover UTC calendar days in a closed interval.
+
+DSL version 44 adds value quantifiers and channel-only qualifiers
+(`crossmatch@*:fink`). Value quantifiers and implicit array comparisons
+lower to count predicates with element scope. Unqualified counts and value
+quantifiers can combine matching products, with every member counted and
+completeness based on existing evidence for each collection. The photometric
+parameter is `{band}`. Saved workflows retain the earlier parameter spelling,
+extrema and non-pooling count representation.
+
+DSL version 43 accepts attached unit literals such as `2arcmin` in comparisons,
+including extrema and element conditions inside `count`. The compiler resolves
+the ontology unit for the field and uses Astropy to convert the threshold.
+For flux-density fields, a `mag` threshold gives the corresponding AB flux.
+The comparison operator stays as authored. WorkflowIR stores the canonical
+number in `value` and the exact input spelling in `authored_literal`, which
+travels with the workflow receipt. Planning and evaluation consume the number.
+Earlier serialized workflows keep their original version. A continuation
+that appends a unit comparison uses version 43 for the extended workflow.
 
 DSL version 41 stores an explicit `where native` or `where topic` as an
 opaque candidate source on the search step. A native query's text or the saved
@@ -174,14 +471,13 @@ for batch in monitor_dsl(program, state_path="lasair-ztf-monitor.json"):
     print(batch.end, len(batch.portfolios))
 ```
 
-Beta ranking composes `with <product> using <method>` (registered local derivation
+Beta ranking composes `derive <product> using <method>` (registered local derivation
 into a separate `@alertissimo` product) and ordinary `order by` on one produced
 attribute. `ranked by` remains in grammar/code as retained, unscoped future custom
 ranking intent, but validation rejects it as outside the beta DSL and NLP generation
 must never emit it. Top-N selection by score is post-beta.
 
-The beta DSL also excludes named element bindings, general expression arithmetic,
-nested aggregates, temporal matching and multi-messenger matching. Quantifiers
+Nested aggregates and arithmetic functions remain outside the beta DSL. Quantifiers
 may nest with distinct ontology parameters; sibling aggregates and existing
 field-versus-field comparisons remain admitted. Nested aggregate representation
 is retained, but DSL validation/lowering rejects it before execution. This is an
@@ -360,11 +656,13 @@ evaluate-then-rank. Current simple walk routes are ALeRCE/ZTF and ALeRCE/LSST
 taxon label streams. LSST routes declare their audited TAI comparison scale.
 Ordering is never inferred from physical parameter names. Lasair's walk compiles
 `ORDER BY objects.jdmax DESC, objects.objectId` only after all identity-ordered SQL
-fragments are conjoined; its existing identity-ordered scan remains the complete
-non-walk/fallback path. ALeRCE's API accepts one sort column, so the walk reads an
+fragments are conjoined. Its identity-ordered fallback scans explicit offset
+pages within the same walk call budget. ALeRCE's API accepts one sort column, so the walk reads an
 entire equal-MJD group before sorting survey/object IDs locally. Repeated IDs
 across pages or non-monotone received pages cause fallback, not trusted partial
-selection; a tie group exceeding a limit fails rather than being cut short.
+selection. When native paging splits an equal-epoch group, the receipt warns
+that objects may be missed. A tie group exceeding a limit fails rather than
+being cut short.
 
 Version 10 adds optional `StepRun.latest_walk`, omitted when unset. `completed`
 records `exhausted_plan_indexes` and the last examined `cutoff` (MJD, survey,
@@ -384,20 +682,13 @@ Compatible older runs load without a new refusal or implicit version upgrade;
 their completed prefix remains immutable. This is the completed item-4a contract;
 future route admission still needs its own ordering and completeness proof.
 
-`with` requirements use Portfolio record nouns and admitted abstract families.
-Ontology components and enum values do not become standalone request nouns. The
-`measurement` record, explicit `lightcurve` series product, `data_product` artifact
-and transient display projection remain distinct. Existing `GetLightcurveStep`
-retrieval remains separate from opt-in local `LightcurveStep` derivation.
-Version 13 admits `with lightcurve using photometry_v1` using that existing
-operation. Its registered name is defined once as `LIGHTCURVE_DERIVATION_METHOD`
-in `orchestration/ir/models.py`; no method field, registry or new operation is
-introduced. It requires earlier broker lightcurve material, makes no physical
-calls, and produces separate `lightcurve@alertissimo:<broker>` records with
-`--derived_from-->` edges carrying the method. Sources and historical views remain
-immutable. Staging and receipt replay derive before downstream Filters; continuation
-retains completed views. Completeness is inherited through those provenance edges
-using existing transient collection proofs, never fabricated persisted fields.
+`fetch` requirements use Portfolio record nouns and admitted abstract families.
+Ontology components retain their parent product. `derive lightcurve` makes one
+product per object and method, qualified as `lightcurve@<method>:alertissimo`.
+The default `photometry_v1` computes features from the composite of scoped
+broker curves. A preceding explicit fetch selects input brokers; otherwise
+lowering adds targeted lightcurve evidence. `--derived_from-->` edges retain
+input provenance and staged execution and replay evaluate the same pinned window.
 
 Array selectors now use mapping declarations, including the originating payload
 when known. Missing arrays remain candidates if declared; rate-only products do
@@ -423,7 +714,7 @@ and own-epoch forced values on detections without merging them with the forced
 series product. LSST precovery arrives through alerts after discovery and depends
 on retrieval time; missing magnitude/flux is never an ordinary limit flag.
 
-An ontology-valid `with <product>.<component>` records qualified semantic references
+An ontology-valid `fetch <product>.<component>` records qualified semantic references
 in the Get's `required_components`. The existing resolver promotes every producing
 call within that product's own recipe, without changing declarations or importing
 another operation's calls. References strengthen matching unexecuted Gets; completed
@@ -651,7 +942,7 @@ meaning, versions and headline precedence are never changed automatically.
 Unknown-kind classifiers remain issue-only, with three-label headline suggestions
 marked for kind review and carried forward even when later probes omit them.
 No kind is guessed and no PR auto-merges. The classifier policy guide owns the
-[credentials, probe coverage and review procedure](docs/classification_headline_policy.md#drift-checks-weekly-audit-and-review).
+[credentials, probe coverage and review procedure](docs/classification_headline_policy.md#10-drift-checks-weekly-audit-and-review).
 
 - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
   reviewed local extension. Explicit ancestry gives support/opposition/unknown;
@@ -694,7 +985,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 34; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 44; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.

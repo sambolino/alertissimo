@@ -14,6 +14,7 @@ import shutil
 import sqlite3
 
 import pytest
+from pydantic import ValidationError
 import yaml
 
 from alertissimo.api import execute_dsl, validate_dsl
@@ -23,9 +24,17 @@ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
 from alertissimo.data_layer.transforms.sql import enum_comparison, numeric_comparison
 from alertissimo.orchestration.binding import bind_endpoint
 from alertissimo.orchestration.ir import (
-    BooleanPredicate, ComparisonPredicate, NotPredicate, PredicateLiteral,
-    SearchSelection, SemanticReference, SemanticSearchStep, Source, TimeContext,
+    BooleanPredicate,
+    ComparisonPredicate,
+    NotPredicate,
+    PredicateLiteral,
+    SemanticReference,
+    Source,
 )
+from stored_ir_fixtures import stored_selection as SearchSelection
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import EndpointPlan, WorkflowExecutionError
@@ -107,9 +116,9 @@ def test_ineligible_or_partially_translated_conditions_defer_before_binding(grap
     {"time_context": TimeContext(window=timedelta(days=7))},
     {"criteria": {"limit": 10}},
 ])
-def test_invalid_window_and_criteria_are_not_relabelled_as_object_summary_search(graph, kwargs):
-    with pytest.raises(PlanningDeferredError):
-        plan_step(search(predicate=comparison(), **kwargs), graph)
+def test_invalid_window_and_criteria_are_not_relabelled_as_object_summary_search(kwargs):
+    with pytest.raises(ValidationError, match="cannot migrate|relative time requires"):
+        search(predicate=comparison(), **kwargs)
 
 
 class SmallPageRegistry(EndpointRegistry):
@@ -167,7 +176,7 @@ def replay(monkeypatch, rows, *, max_pages=4, **kwargs):
 
 def test_public_facade_exhausts_then_binds_only_survivors_and_retains_all_measurements(graph, monkeypatch):
     transport, registry, executor = replay(monkeypatch, recorded_and_synthetic_rows())
-    source = "objects from ztf via lasair\nwhere summary.time.last_mjd >= 59190 and summary.time.last_mjd <= 59196\nwith lightcurve via lasair\n"
+    source = "objects from ztf via lasair\nwhere summary.time.last_mjd >= 59190 and summary.time.last_mjd <= 59196\nfetch lightcurve via lasair\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     result = execute_dsl(source, graph=graph, registry=registry, executor=executor, continue_from=None)
@@ -201,7 +210,7 @@ def test_numeric_discovery_latest_respects_the_explicit_order_claim(graph, monke
     if not ordered:
         graph = replace(graph, latest_selection_capabilities=tuple(
             replace(binding, order=None) for binding in graph.latest_selection_capabilities))
-    result = execute_dsl("objects from ztf via lasair\nwhere summary.time.last_mjd >= 0\nlatest 1\nwith lightcurve via lasair\n",
+    result = execute_dsl("objects from ztf via lasair\nwhere summary.time.last_mjd >= 0\nlatest 1\nfetch lightcurve via lasair\n",
                          graph=graph, registry=registry, executor=executor, continue_from=None)
     expected = sorted(rows, key=lambda row: (-row["jdmax"], row["objectId"]))[0]["objectId"]
     assert {summary_object_identity(p)[1] for p in result.portfolios} == {expected}
@@ -393,7 +402,7 @@ def sherlock_replay(monkeypatch, label="AGN", *, max_pages=8, **kwargs):
 @pytest.mark.parametrize("reference", ["classification.best.class", "classification@sherlock:lasair.best.class"])
 def test_native_sherlock_join_matches_complete_local_filter(graph, monkeypatch, label, reference):
     transport, registry, executor = sherlock_replay(monkeypatch, label)
-    native = f'objects from ztf via lasair\nlast within 10d\nwhere {reference} = "{label}"\nwith lightcurve via lasair\n'
+    native = f'objects from ztf via lasair\nlast within 10d\nfetch classification from sherlock where {reference} = "{label}"\nfetch lightcurve via lasair\n'
     validation = validate_dsl(native, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     result = execute_dsl(native, graph=graph, registry=registry, executor=executor, reference_time=NOW, continue_from=None)
@@ -418,7 +427,7 @@ def test_native_sherlock_join_matches_complete_local_filter(graph, monkeypatch, 
     # A complete object-only scan followed by object-context retrieval has the
     # same surviving identities, including the same NULL/absent/case behavior.
     local_transport, local_registry, local_executor = sherlock_replay(monkeypatch, label)
-    local = f'objects from ztf via lasair\nlast within 10d\nwith classification from sherlock via lasair\nfilter {reference} = "{label}"\nwith lightcurve via lasair\n'
+    local = f'objects from ztf via lasair\nlast within 10d\nfetch classification from sherlock via lasair\nfilter {reference} = "{label}"\nfetch lightcurve via lasair\n'
     local_result = execute_dsl(local, graph=graph, registry=local_registry, executor=local_executor, reference_time=NOW, continue_from=None)
     assert {summary_object_identity(p) for p in local_result.portfolios} == identities
     assert all(p["tables"] == "objects" for name, p in local_transport.calls if name == "query")
@@ -433,14 +442,14 @@ def test_join_plan_keeps_conjunction_qualifiers_serialization_and_selection_orde
         graph = replace(graph, latest_selection_capabilities=tuple(
             replace(binding, order=None) for binding in graph.latest_selection_capabilities))
     context = "" if mode is None else f'{mode + " " if mode != "detection" else ""}within 10d\n'
-    source = ('objects from ztf via lasair\n' + context + 'latest 1\n'
-              'where classification@sherlock:lasair.best.class = "AGN" and summary.time.last_mjd >= 59010\n'
-              'with lightcurve via lasair\n')
+    source = ('objects from ztf via lasair\n' + context +
+              'fetch classification from sherlock where classification@sherlock:lasair.best.class = "AGN" and summary.time.last_mjd >= 59010\nlatest 1\n'
+              'fetch lightcurve via lasair\n')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     step = validation.compilation.workflow.steps[0]
     plan = EndpointPlan.model_validate_json(plan_step(step, graph)[0].model_dump_json())
-    assert plan.predicate_realization.residual == step.predicate
+    assert plan.predicate_realization.residual == step.condition
     assert "(objects.jdmax - 2400000.5) >= 59010" in plan.predicate_realization.params["conditions"]
     bound = bind_endpoint(step, plan, registry, reference_time=NOW)
     assert bound.params["conditions"].count(" ORDER BY ") == 1
@@ -490,14 +499,14 @@ def test_unsupported_or_unsafe_sherlock_literals_defer_before_io(graph, value):
 def test_join_coverage_failures_never_become_empty_success(graph, monkeypatch, failure, kwargs, message):
     transport, registry, executor = sherlock_replay(monkeypatch, **kwargs)
     with pytest.raises(WorkflowExecutionError, match=message):
-        execute_dsl('objects from ztf via lasair\nwhere classification.best.class = "AGN"\nwith lightcurve via lasair\n',
+        execute_dsl('objects from ztf via lasair\nfetch classification from sherlock where classification.best.class = "AGN"\nfetch lightcurve via lasair\n',
                     graph=graph, registry=registry, executor=executor, continue_from=None)
     assert all(name == "query" for name, _ in transport.calls)
 
 
 def test_join_residual_removes_wrong_missing_and_null_classes_before_retrieval(graph, monkeypatch):
     transport, registry, executor = sherlock_replay(monkeypatch, ignore_conditions=True)
-    result = execute_dsl('objects from ztf via lasair\nwhere classification.best.class = "AGN"\n',
+    result = execute_dsl('objects from ztf via lasair\nfetch classification from sherlock where classification.best.class = "AGN"\n',
                          graph=graph, registry=registry, executor=executor, continue_from=None)
     expected = {"ZTF20aaaaaaa", "ZTF20bbbbbbb", "ZTF20ggggggg", "ZTF20hhhhhhh"}
     assert {summary_object_identity(p)[1] for p in result.portfolios} == expected
@@ -507,11 +516,11 @@ def test_join_residual_removes_wrong_missing_and_null_classes_before_retrieval(g
 
 def test_join_continuation_retains_original_population_without_requery(graph, monkeypatch):
     transport, registry, executor = sherlock_replay(monkeypatch)
-    first = execute_dsl('objects from ztf via lasair\nlast within 10d\nwhere classification.best.class = "AGN"\n',
+    first = execute_dsl('objects from ztf via lasair\nlast within 10d\nfetch classification from sherlock where classification.best.class = "AGN"\n',
                         graph=graph, registry=registry, executor=executor, reference_time=NOW, continue_from=None)
     snapshot = deepcopy(first.to_dict())
     count = len(transport.calls)
-    second = execute_dsl('with lightcurve via lasair\n', graph=graph, registry=registry, executor=executor,
+    second = execute_dsl('fetch lightcurve via lasair\n', graph=graph, registry=registry, executor=executor,
                          reference_time=NOW + timedelta(days=99), continue_from=first)
     assert all(name == "lightcurves" for name, _ in transport.calls[count:])
     assert first.to_dict() == snapshot
@@ -603,16 +612,16 @@ def test_symbolic_sql_does_not_escape_or_interpolate_unadmitted_text(value):
 def test_complete_empty_join_is_distinct_from_failed_coverage(graph, monkeypatch, contexts):
     transport, registry, executor = sherlock_replay(monkeypatch)
     transport.contexts = contexts
-    result = execute_dsl('objects from ztf via lasair\nwhere classification.best.class = "AGN"\nwith lightcurve via lasair\n',
+    result = execute_dsl('objects from ztf via lasair\nfetch classification from sherlock where classification.best.class = "AGN"\nfetch lightcurve via lasair\n',
                          graph=graph, registry=registry, executor=executor, continue_from=None)
     assert result.portfolios == ()
     assert [name for name, _ in transport.calls] == ["query"]
 
 
 @pytest.mark.parametrize("tail", [
-    'where classification@sherlock:lasair.best.class = "AGN"\nlatest 1\n',
-    'latest 1\nwith classification from sherlock via lasair where best.class = "AGN"\n',
-    'with classification from sherlock via lasair where best.class = "AGN"\nlatest 1\n',
+    'fetch classification from sherlock where classification@sherlock:lasair.best.class = "AGN"\nlatest 1\n',
+    'latest 1\nfetch classification from sherlock via lasair where best.class = "AGN"\n',
+    'fetch classification from sherlock via lasair where best.class = "AGN"\nlatest 1\n',
 ])
 @pytest.mark.parametrize("ordered", [False, True])
 def test_native_join_preserves_scoped_class_conditions_and_latest_clause_order(graph, monkeypatch, tail, ordered):
@@ -621,8 +630,15 @@ def test_native_join_preserves_scoped_class_conditions_and_latest_clause_order(g
     if not ordered:
         graph = replace(graph, latest_selection_capabilities=tuple(
             replace(binding, order=None) for binding in graph.latest_selection_capabilities))
-    source = 'objects from ztf via lasair\nlast within 10d\n' + tail + 'with lightcurve via lasair\n'
+    source = 'objects from ztf via lasair\nlast within 10d\n' + tail + 'fetch lightcurve via lasair\n'
     result = execute_dsl(source, graph=graph, registry=registry, executor=executor, reference_time=NOW, continue_from=None)
+    if tail.startswith("latest"):
+        assert result.portfolios == ()
+        assert all(params["tables"] == "objects" for name, params in transport.calls if name == "query")
+        assert [(name, params["objectIds"]) for name, params in transport.calls if name != "query"] == [
+            ("objects", "ZTF20ddddddd"),
+        ]
+        return
     assert {summary_object_identity(p)[1] for p in result.portfolios} == {"ZTF20bbbbbbb"}
     queries = [p for name, p in transport.calls if name == "query"]
     assert [p["offset"] for p in queries] == ([0] if ordered else [0, 2])

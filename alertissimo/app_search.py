@@ -8,6 +8,8 @@ views remain local demos; DSL execution is live and uses provider credentials.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_cone
+
 import json
 from pathlib import Path
 from typing import Any
@@ -24,6 +26,7 @@ from alertissimo.dsl_block_canvas import render_dsl_block_canvas
 from alertissimo.dsl import (
     DSLParseError,
     SurfaceCapabilityStatus,
+    SurfaceCapabilityValidationError,
     SurfaceLoweringError,
     compile_surface,
     parse_surface_script,
@@ -34,9 +37,17 @@ from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     build_capability_graph,
 )
-from alertissimo.orchestration.ir import ConeSearchStep
+from alertissimo.orchestration.ir.steps import RetrievePopulationStep
 from alertissimo.orchestration.planner import PlanningError
 from alertissimo.orchestration.runtime import WorkflowExecutionError
+from alertissimo.ui_workflow_results import (
+    is_event_workflow,
+    render_composite_curve,
+    render_events,
+    render_named_pairs,
+    render_run_citations,
+    render_step_notes,
+)
 from alertissimo.ui_portfolios import (
     SEARCH_PORTFOLIOS,
     classification_card_summary,
@@ -386,7 +397,7 @@ def render_cone_search(candidates: list[dict[str, Any]], presets: dict[str, Any]
         render_cone_object_page(matches, str(selected_key))
 
 
-def compile_dsl_cone_preview(dsl_text: str) -> ConeSearchStep | None:
+def compile_dsl_cone_preview(dsl_text: str) -> RetrievePopulationStep | None:
     """Compile a DSL script and expose its cone selector for the local demo UI.
 
     The search page intentionally does not plan endpoints or execute providers.
@@ -396,7 +407,7 @@ def compile_dsl_cone_preview(dsl_text: str) -> ConeSearchStep | None:
 
     compilation = compile_surface(parse_surface_script(dsl_text))
     candidate_step = compilation.workflow.steps[0]
-    return candidate_step if isinstance(candidate_step, ConeSearchStep) else None
+    return candidate_step if is_cone(candidate_step) else None
 
 
 @st.cache_resource
@@ -408,7 +419,11 @@ def load_block_capability_graph() -> CapabilityGraph:
 def block_discovery_brokers(
     graph: CapabilityGraph, origins: tuple[str, ...]
 ) -> tuple[str, ...]:
-    """Return only brokers that can run a spatial summary search for every origin."""
+    """Return only brokers that can run a spatial summary search for every origin.
+
+    The editor composes object searches, so an origin the language refuses for
+    objects (LVK takes events) offers no broker.
+    """
     brokers = sorted({endpoint.broker for endpoint in graph.endpoint_capabilities})
     supported = []
     for broker in brokers:
@@ -422,7 +437,11 @@ def block_discovery_brokers(
                 radius_unit="arcsec",
             )
         )
-        if validate_surface_capabilities(surface, graph=graph).status is SurfaceCapabilityStatus.SUPPORTED:
+        try:
+            report = validate_surface_capabilities(surface, graph=graph)
+        except SurfaceCapabilityValidationError:
+            continue
+        if report.status is SurfaceCapabilityStatus.SUPPORTED:
             supported.append(broker)
     return tuple(supported)
 
@@ -458,15 +477,16 @@ def render_dsl_block_input(*, key: str, filter_only: bool = False) -> tuple[str,
     text_state_key = f"{key}_block_dsl"
     submit_state_key = f"{key}_block_last_submit"
     graph = load_block_capability_graph()
-    origins = sorted({endpoint.origin for endpoint in graph.endpoint_capabilities})
     brokers_by_origin = {
-        origin: block_discovery_brokers(graph, (origin,)) for origin in origins
+        origin: brokers
+        for origin in sorted({endpoint.origin for endpoint in graph.endpoint_capabilities})
+        if (brokers := block_discovery_brokers(graph, (origin,)))
     }
+    origins = list(brokers_by_origin)
     products = sorted(
         {
             record.semantic_record_type.partition("@")[0]
             for record in graph.semantic_record_capabilities
-            if record.semantic_record_type.partition("@")[0] != "summary"
         }
     )
     brokers = sorted({endpoint.broker for endpoint in graph.endpoint_capabilities})
@@ -487,6 +507,41 @@ def render_dsl_block_input(*, key: str, filter_only: bool = False) -> tuple[str,
             return event["text"], True
     dsl_text = str(st.session_state.get(text_state_key, ""))
     return dsl_text, False
+
+
+def _render_dsl_result(execution, *, key: str, selection_state_key: str) -> bool:
+    """Render the current result and report whether to offer continuation."""
+    render_step_notes(execution.run)
+    if getattr(execution, "pairs", None) is not None:
+        if render_named_pairs(execution, key=key):
+            return False
+        if is_event_workflow(execution):
+            render_events(execution, key=key)
+        if not execution.pairs:
+            return False
+    elif is_event_workflow(execution):
+        render_events(execution, key=key)
+        if not execution.portfolios:
+            return False
+    else:
+        if not execution.portfolios:
+            st.info("The live query completed successfully but returned no objects.")
+            return False
+        portfolios = apply_result_view(execution.portfolios, execution.view)
+        displays = []
+        for portfolio in portfolios:
+            display = load_lightcurve_document(portfolio_to_dict(portfolio))
+            display["evidenceLabel"] = "live broker execution"
+            displays.append(display)
+        selected = st.session_state.get(selection_state_key)
+        if selected is not None:
+            selected = int(selected)
+            render_live_portfolio_page(displays, selected, selection_state_key=selection_state_key, key=key)
+            if 0 <= selected < len(portfolios):
+                render_composite_curve(portfolios[selected], key=f"{key}_live_composite")
+            return False
+        render_live_portfolio_cards(displays, selection_state_key=selection_state_key)
+    return True
 
 
 def render_dsl_entry(
@@ -565,13 +620,14 @@ def render_dsl_entry(
                 for state_key in list(st.session_state):
                     if state_key.startswith(f"{key}_next_") and state_key.endswith((
                         "_dsl_execution", "_live_portfolio_selected", "_cone_results", "_cone_selected",
-                        "_dsl_submission_errors",
+                        "_dsl_submission_errors", "_pair_member",
                     )):
                         st.session_state.pop(state_key)
                 st.session_state[execution_state_key] = execution
                 st.session_state.pop(results_state_key, None)
                 st.session_state.pop(selection_state_key, None)
                 st.session_state.pop(live_selection_state_key, None)
+                st.session_state.pop(f"{key}_pair_member", None)
                 st.session_state.pop(error_state_key, None)
         except DSLParseError as error:
             reject(f"DSL syntax error: {error}")
@@ -608,41 +664,18 @@ def render_dsl_entry(
             "Results are normalized through the provider mappings. Raw broker payloads "
             "are not displayed."
         )
-        for step_run in execution.run.steps:
-            for warning in step_run.warnings:
-                st.warning(f"Supplementary data warning: {warning}")
-        if not execution.portfolios:
-            st.info("The live query completed successfully but returned no objects.")
+        can_continue = _render_dsl_result(execution, key=key, selection_state_key=live_selection_state_key)
+        render_run_citations(execution, key=key)
+        if not can_continue:
             return
-        displays = []
-        for portfolio in apply_result_view(execution.portfolios, execution.view):
-            display = load_lightcurve_document(portfolio_to_dict(portfolio))
-            display["evidenceLabel"] = "live broker execution"
-            displays.append(display)
-
-        selected_index = st.session_state.get(live_selection_state_key)
-        if selected_index is None:
-            render_live_portfolio_cards(
-                displays, selection_state_key=live_selection_state_key
-            )
-            st.divider()
-            render_dsl_entry(
-                candidates,
-                title="Continue this investigation",
-                context=(
-                    "Example: `filter classification.best.probability >= 0.8`. "
-                    "This is evaluated against the results above."
-                ),
-                key=f"{key}_next",
-                continue_from=execution,
-            )
-        else:
-            render_live_portfolio_page(
-                displays,
-                int(selected_index),
-                selection_state_key=live_selection_state_key,
-                key=key,
-            )
+        st.divider()
+        render_dsl_entry(
+            candidates,
+            title="Continue this investigation",
+            context="Add a filter or fetch more material for these results.",
+            key=f"{key}_next",
+            continue_from=execution,
+        )
         return
 
     matches = st.session_state.get(results_state_key)

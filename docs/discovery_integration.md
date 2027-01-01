@@ -22,7 +22,7 @@ version, class, probability and rank instead of selecting an implicit winner.
 
 ```text
 objects ZTF21abfmbix from ztf via alerce
-with classification via alerce
+fetch classification via alerce
 ```
 
 **Unsupported ALeRCE classifier argument:** a named classifier is selected locally
@@ -32,7 +32,7 @@ all retained; no match leaves the candidate's other material available.
 
 ```text
 objects ZTF21abfmbix from ztf via alerce
-with classification from lc_classifier via alerce
+fetch classification from lc_classifier via alerce
 ```
 
 **Fink class/time discovery:** the reported seven-day request now has a declared
@@ -41,9 +41,8 @@ class-index recipe, exact local time/class rechecking, and a saturation guard.
 ```text
 objects from ztf via fink
 within 7d
-where classification.best.class = "SN candidate"
-with lightcurve via fink
-with classification via fink
+fetch classification via fink where best.class = "SN candidate"
+fetch lightcurve via fink
 ```
 
 The public entry points are `validate_dsl(source, continue_from=None)` and
@@ -97,7 +96,7 @@ discovery, then request Fink evidence explicitly:
 ```text
 objects from lsst via alerce, lasair, fink
 inside (34.40, -4.40, 600arcsec)
-with classification via fink
+fetch classification via fink
 ```
 
 The complete brokers supply objects Fink's cone misses; Fink's evidence for the
@@ -152,7 +151,7 @@ Important provider limits:
   ```text
   objects from ztf via fink
   within 3d
-  where classification@anomaly_detection:fink.assessment.anomaly.flag = true
+  fetch classification from anomaly_detection where assessment.anomaly.flag = true
   ```
 
 - ANTARES semantic coordinates are numeric summary RA/Dec conditions, not arbitrary
@@ -176,13 +175,14 @@ stage. Unsupported/unbounded dependencies fail before calls.
 `within 7d` means at least one valid ordinary detection in the last seven days,
 ending at the execution occurrence's pinned reference time. It does not mean
 first or last detection, summary-interval overlap, recent processing, or a count
-of upper limits. `within ["start", "end"]` uses explicit closed bounds.
+of upper limits. `within "start", "end"` uses explicit closed bounds.
 `first within` and `last within` test the corresponding detection extrema only
 where the declared native summary or complete-history contract proves them.
 
-`latest N` selects candidates globally after residual/time membership, the whole
-initial condition, confirmation and object consolidation, using declared object
-recency. Simple ALeRCE/ZTF, ALeRCE/LSST, Lasair/ZTF and Lasair/LSST streams that all explicitly declare
+`latest N` ranks the objects that reach that clause by declared object recency.
+To select the newest objects satisfying a condition, attach it to `latest N where …`
+or put a `filter` first. A filter or confirmation after `latest` can reduce its
+result without refilling it. Simple ALeRCE/ZTF, ALeRCE/LSST, Lasair/ZTF and Lasair/LSST streams that all explicitly declare
 newest-first order can establish the result from an ordered prefix; other routes
 retain complete evaluation. Native temporal windows are rechecked before an
 examined candidate can fill a latest slot. ANTARES derives that recency from complete ordinary-detection history; ALeRCE/Lasair use their

@@ -43,3 +43,29 @@ def test_repository_skill_routes_resolve_and_remain_concise():
         assert meta["name"] == folder.name
         assert meta["description"] and len(body.splitlines()) < 100
         assert folder.name in (root / "AGENTS.md").read_text()
+
+
+def test_legacy_ir_is_imported_only_at_the_migration_boundary():
+    import ast
+    from pathlib import Path
+
+    package = Path(__file__).resolve().parents[1] / "alertissimo"
+    imports = []
+    for path in package.rglob("*.py"):
+        if path.relative_to(package).as_posix() == "orchestration/ir/migration.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                modules = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                base = node.module or ""
+                modules = [base, *(f"{base}.{alias.name}" for alias in node.names)]
+            else:
+                continue
+            if "alertissimo.orchestration.ir.legacy" in modules or (
+                isinstance(node, ast.ImportFrom) and node.level
+                and any(module.endswith(".legacy") or module == "legacy" for module in modules)
+                and (path.parent.name == "ir" or any("ir.legacy" in module for module in modules))
+            ):
+                imports.append(f"{path.relative_to(package)}:{node.lineno}")
+    assert not imports

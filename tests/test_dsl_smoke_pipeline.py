@@ -29,7 +29,7 @@ def test_dsl_pipeline_fixture_compiles_coalesces_executes_and_normalizes():
 
     assert result.dsl_source == DSL_PIPELINE_SOURCE
     assert [step.op for step in result.workflow.steps] == [
-        "cone_search",
+        "population",
         "get_classification",
     ]
 

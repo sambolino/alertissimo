@@ -53,6 +53,9 @@ class ReferenceExpression(ExpressionModel):
     channel: str | None = None
     record_type: str | None = None
     resolution: Literal["unresolved", "absolute", "scoped"] = "unresolved"
+    set_name: str | None = None
+    element_origin: str | None = None
+    element_broker: str | None = None
 
     @property
     def field_path(self) -> str:
@@ -63,10 +66,10 @@ class ReferenceExpression(ExpressionModel):
         if self.record_type is None:
             return None
         value = self.record_type
-        if self.producer is not None:
+        if self.channel is not None:
+            value += f"@{self.producer or '*'}:{self.channel}"
+        elif self.producer is not None:
             value += f"@{self.producer}"
-            if self.channel is not None:
-                value += f":{self.channel}"
         return value
 
 
@@ -75,21 +78,39 @@ class LiteralExpression(ExpressionModel):
     value: str | int | float | bool
 
 
+class UnitLiteralExpression(ExpressionModel):
+    kind: Literal["unit_literal"] = "unit_literal"
+    value: float
+    unit: str
+    text: str
+
+
 class AggregateExpression(ExpressionModel):
     kind: Literal["aggregate"] = "aggregate"
-    function: Literal["count", "min", "max"]
+    function: Literal["count"]
     reference: ReferenceExpression
     condition: "Expression | None" = None
 
-    @model_validator(mode="after")
-    def count_condition_only(self):
-        if self.condition is not None and self.function != "count":
-            raise ValueError("only count accepts an element condition")
-        return self
+
+class RelationExpression(ExpressionModel):
+    kind: Literal["relation"] = "relation"
+    subject: ReferenceExpression
+    relation: Literal["inside", "skymap", "before", "after", "of"]
+    anchor: ReferenceExpression | str
+    distance: UnitLiteralExpression | None = None
+    credible_level: float | None = None
+    skymap_version: str | None = None
+    skymap_as_of: str | None = None
+
+
+class ArithmeticExpression(ExpressionModel):
+    kind: Literal["arithmetic"] = "arithmetic"
+    operator: Literal["plus", "minus", "times", "divide"]
+    operands: tuple["OperandExpression", "OperandExpression"]
 
 
 OperandExpression: TypeAlias = Annotated[
-    ReferenceExpression | LiteralExpression | AggregateExpression,
+    ReferenceExpression | LiteralExpression | UnitLiteralExpression | AggregateExpression | ArithmeticExpression,
     Field(discriminator="kind"),
 ]
 
@@ -104,8 +125,9 @@ class ComparisonExpression(ExpressionModel):
     def numeric_aggregate_comparison(self):
         for aggregate, other in ((self.left, self.right), (self.right, self.left)):
             if isinstance(aggregate, AggregateExpression) and not (
-                isinstance(other, LiteralExpression)
-                and (type(other.value) is int or type(other.value) is float and math.isfinite(other.value))
+                isinstance(other, UnitLiteralExpression)
+                or (isinstance(other, LiteralExpression)
+                    and (type(other.value) is int or type(other.value) is float and math.isfinite(other.value)))
             ):
                 raise ValueError("an aggregate must be compared with a finite numeric literal")
         return self
@@ -136,7 +158,7 @@ class ExistsExpression(ExpressionModel):
 class QuantifierExpression(ExpressionModel):
     kind: Literal["quantifier"] = "quantifier"
     quantifier: Literal["any", "every"]
-    parameter: Literal["filter", "output"] | tuple[Literal["positive"], Literal["reference"]]
+    parameter: Literal["band", "output"] | tuple[Literal["positive"], Literal["reference"]]
     values: tuple[str, ...] | None = None
     operand: "Expression"
 
@@ -149,16 +171,31 @@ class QuantifierExpression(ExpressionModel):
         return self
 
 
+class ValueQuantifierExpression(ExpressionModel):
+    kind: Literal["value_quantifier"] = "value_quantifier"
+    quantifier: Literal["any", "every"]
+    collection: ReferenceExpression | None = None
+    operand: "Expression"
+
+    @model_validator(mode="after")
+    def prefix_operand(self):
+        if self.collection is None and not isinstance(self.operand, (ComparisonExpression, ExistsExpression)):
+            raise ValueError("a prefix value quantifier requires a comparison or existence test")
+        return self
+
+
 Expression: TypeAlias = Annotated[
-    ComparisonExpression | BooleanExpression | NotExpression | ExistsExpression | QuantifierExpression,
+    ComparisonExpression | BooleanExpression | NotExpression | ExistsExpression | QuantifierExpression | ValueQuantifierExpression | RelationExpression,
     Field(discriminator="kind"),
 ]
 
 AggregateExpression.model_rebuild()
+ArithmeticExpression.model_rebuild()
 ComparisonExpression.model_rebuild()
 BooleanExpression.model_rebuild()
 NotExpression.model_rebuild()
 QuantifierExpression.model_rebuild()
+ValueQuantifierExpression.model_rebuild()
 
 
 def expression_grammar_text() -> str:
@@ -191,7 +228,7 @@ def _reference(raw: str) -> ReferenceExpression:
     return ReferenceExpression(
         root=root,
         path=tuple(path),
-        producer=producer.lower() if producer else None,
+        producer=producer.lower() if producer and producer != "*" else None,
         channel=channel.lower() if channel else None,
     )
 
@@ -215,11 +252,68 @@ class _ExpressionTransformer(Transformer):
         )
         return LiteralExpression(value=value)
 
+    def unit_number(self, items):
+        text = str(items[0])
+        unit = re.search(r"[A-Za-z]+(?:/[A-Za-z]+)?$", text)
+        return UnitLiteralExpression(value=float(text[:unit.start()]), unit=unit.group(), text=text)
+
     def true(self, _items):
         return LiteralExpression(value=True)
 
     def false(self, _items):
         return LiteralExpression(value=False)
+
+    def before_direction(self, _items):
+        return "before"
+
+    def after_direction(self, _items):
+        return "after"
+
+    def of_direction(self, _items):
+        return "of"
+
+    def time_direction(self, items):
+        return items[0]
+
+    def quoted_time_anchor(self, items):
+        return literal_eval(str(items[0]))
+
+    def bare_time_anchor(self, items):
+        return str(items[0])
+
+    def spatial_relation(self, items):
+        subject, distance, anchor = items
+        return RelationExpression(subject=subject, relation="inside", anchor=anchor,
+                                  distance=self.unit_number([distance]))
+
+    def skymap_version(self, items):
+        return {"skymap_version": literal_eval(str(items[0]))}
+
+    def skymap_as_of(self, items):
+        timestamp = str(items[0])
+        return {"skymap_as_of": literal_eval(timestamp) if timestamp.startswith(('"', "'")) else timestamp}
+
+    def skymap_relation(self, items):
+        subject, anchor, *rest = items
+        pins = rest[0] if len(rest) == 2 else {}
+        return RelationExpression(subject=subject, relation="skymap", anchor=anchor,
+                                  credible_level=float(str(rest[-1])[:-1]) / 100, **pins)
+
+    def timed_relation(self, items):
+        subject, duration, direction, anchor = items
+        return RelationExpression(subject=subject, relation=direction, anchor=anchor,
+                                  distance=self.unit_number([duration]))
+
+    def one_sided_relation(self, items):
+        subject, direction, anchor = items
+        return RelationExpression(subject=subject, relation=direction, anchor=anchor)
+
+    def arithmetic(self, items):
+        operators = {"+": "plus", "-": "minus", "−": "minus", "*": "times", "/": "divide"}
+        left = items[0]
+        for operator, right in zip(items[1::2], items[2::2]):
+            left = ArithmeticExpression(operator=operators[str(operator)], operands=(left, right))
+        return left
 
     def comparison(self, items):
         return ComparisonExpression(
@@ -234,13 +328,17 @@ class _ExpressionTransformer(Transformer):
                           and not isinstance(item, ReferenceExpression)), None)
         return AggregateExpression(function="count", reference=reference, condition=condition)
 
-    def min_aggregate(self, items):
-        return AggregateExpression(function="min", reference=next(
-            item for item in items if isinstance(item, ReferenceExpression)))
+    def scoped_value_quantifier(self, items):
+        quantifier, collection, operand = items
+        return ValueQuantifierExpression(quantifier=quantifier, collection=collection, operand=operand)
 
-    def max_aggregate(self, items):
-        return AggregateExpression(function="max", reference=next(
-            item for item in items if isinstance(item, ReferenceExpression)))
+    def comparison_value_quantifier(self, items):
+        quantifier, comparison = items
+        return ValueQuantifierExpression(quantifier=quantifier, operand=comparison)
+
+    def existence_value_quantifier(self, items):
+        quantifier, operand = items
+        return ValueQuantifierExpression(quantifier=quantifier, operand=operand)
 
     def any_kind(self, _items):
         return "any"
@@ -298,8 +396,45 @@ class _ExpressionTransformer(Transformer):
 _TRANSFORMER = _ExpressionTransformer()
 
 
+@lru_cache(maxsize=1)
+def _native_slash_feature_names() -> frozenset[str]:
+    from alertissimo.data_layer.paths import PROVIDERS_ROOT
+    from alertissimo.data_layer.runtime.mapping_schema import _load_yaml
+
+    return frozenset(
+        name
+        for declaration in PROVIDERS_ROOT.glob("*/*/feature_names.yaml")
+        for names in _load_yaml(declaration)["names"].values()
+        for name in names
+        if "/" in name
+    )
+
+
 def _parse_tree(text: str) -> Tree:
     value = text.strip()
+    special_tokens = (
+        r"""(?P<skip>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\r\n]*)"""
+        r"|(?P<extremum>(?<![\w.@:])(min|max)(?:\s|\#[^\r\n]*(?:\r?\n|$))*\()"
+        r"|(?P<band>\{filter\})"
+        r"|(?<![\w@:-])feature\.(?P<native_feature>[A-Za-z0-9_-]+/[A-Za-z0-9_/-]+)(?![\w./-])"
+    )
+    for token in re.finditer(special_tokens, value, flags=re.IGNORECASE):
+        if token.group("extremum"):
+            raise ExpressionParseError(
+                "min/max are retired in DSL v44: use any x < c or every x > c for min. "
+                "use any x > c or every x < c for max"
+            )
+        if token.group("band"):
+            raise ExpressionParseError("use {band} in place of {filter} in DSL v44")
+        name = token.group("native_feature")
+        if name and name in _native_slash_feature_names():
+            # Preserve the surface parser's spelling hint for a known native
+            # feature such as Power_rate_1/2. A spaced slash remains division.
+            slash = token.start("native_feature") + name.index("/")
+            raise ExpressionParseError(
+                "invalid expression syntax", line=value.count("\n", 0, slash) + 1,
+                column=slash - value.rfind("\n", 0, slash),
+            )
     if not value:
         raise ExpressionParseError("expression cannot be empty")
     try:
@@ -314,7 +449,7 @@ def _parse_tree(text: str) -> Tree:
 
 def _parse_predicate_tree(tree: Tree) -> Expression:
     if next(tree.find_data("provider_selection"), None) is not None:
-        raise ExpressionParseError("native and topic are only allowed in the initial where")
+        raise ExpressionParseError("native and topic are only allowed in a search or filter")
     try:
         result = _TRANSFORMER.transform(tree)
     except VisitError as exc:
@@ -324,7 +459,7 @@ def _parse_predicate_tree(tree: Tree) -> Expression:
 
     if not isinstance(
         result,
-        (ComparisonExpression, BooleanExpression, NotExpression, ExistsExpression, QuantifierExpression),
+        (ComparisonExpression, BooleanExpression, NotExpression, ExistsExpression, QuantifierExpression, ValueQuantifierExpression, RelationExpression),
     ):
         raise ExpressionParseError("parser did not produce a predicate expression")
     return result
@@ -335,7 +470,7 @@ def parse_expression(text: str) -> Expression:
     return _parse_predicate_tree(_parse_tree(text))
 
 
-def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
+def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str, str | None] | None]:
     """Extract at most one provider selection and keep the local predicate text."""
     text = text.strip()
     tree = _parse_tree(text)
@@ -357,7 +492,8 @@ def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
     if not any(ungroup(term) is selection for term in terms):
         raise ExpressionParseError("native or topic must be a top-level and term in where",
                                    line=selection.meta.line, column=selection.meta.column)
-    kind, quoted = selection.children
+    kind, *qualification, quoted = selection.children
+    broker = str(qualification[0].children[0]).lower() if qualification else None
     try:
         if quoted.type == "SINGLE_QUOTED_STRING":
             # Only the delimiter and backslash are escaped at this layer. Keep
@@ -375,10 +511,11 @@ def parse_initial_where(text: str) -> tuple[str | None, tuple[str, str] | None]:
     for term in local_terms:
         _parse_predicate_tree(term)
     residual = " and ".join(text[term.meta.start_pos:term.meta.end_pos] for term in local_terms)
-    return residual or None, (str(kind).lower(), payload)
+    return residual or None, (str(kind).lower(), payload, broker)
 
 
-def iter_references(expression: ExpressionModel, _collection: ReferenceExpression | None = None):
+def iter_references(expression: ExpressionModel, _collection: ReferenceExpression | None = None, *,
+                    include_collections: bool = True):
     """Yield material references; element leaves inherit their aggregate's root."""
     if isinstance(expression, ReferenceExpression):
         if _collection is None:
@@ -387,31 +524,52 @@ def iter_references(expression: ExpressionModel, _collection: ReferenceExpressio
             yield _collection.model_copy(update={
                 "path": (*_collection.path, expression.root, *expression.path),
             })
-    elif isinstance(expression, AggregateExpression):
+    elif isinstance(expression, AggregateExpression) and include_collections:
         yield expression.reference
         if expression.condition is not None:
             yield from iter_references(expression.condition, expression.reference)
+    elif isinstance(expression, ValueQuantifierExpression) and include_collections:
+        if expression.collection is not None:
+            yield expression.collection
+        yield from iter_references(expression.operand, expression.collection or _collection)
     elif isinstance(expression, ComparisonExpression):
-        yield from iter_references(expression.left, _collection)
-        yield from iter_references(expression.right, _collection)
-    elif isinstance(expression, BooleanExpression):
+        yield from iter_references(expression.left, _collection, include_collections=include_collections)
+        yield from iter_references(expression.right, _collection, include_collections=include_collections)
+    elif isinstance(expression, (BooleanExpression, ArithmeticExpression)):
         for operand in expression.operands:
-            yield from iter_references(operand, _collection)
-    elif isinstance(expression, (NotExpression, QuantifierExpression)):
-        yield from iter_references(expression.operand, _collection)
+            yield from iter_references(operand, _collection, include_collections=include_collections)
+    elif isinstance(expression, NotExpression) or (
+        isinstance(expression, QuantifierExpression) and include_collections
+    ):
+        yield from iter_references(expression.operand, _collection, include_collections=include_collections)
     elif isinstance(expression, ExistsExpression):
-        yield from iter_references(expression.operand, _collection)
+        yield from iter_references(expression.operand, _collection, include_collections=include_collections)
 
 
 def contains_collection_expression(expression: ExpressionModel) -> bool:
-    if isinstance(expression, (AggregateExpression, QuantifierExpression)):
+    if isinstance(expression, (AggregateExpression, QuantifierExpression, ValueQuantifierExpression)):
         return True
     if isinstance(expression, ComparisonExpression):
         return any(contains_collection_expression(item) for item in (expression.left, expression.right))
-    if isinstance(expression, BooleanExpression):
+    if isinstance(expression, (BooleanExpression, ArithmeticExpression)):
         return any(contains_collection_expression(item) for item in expression.operands)
     if isinstance(expression, NotExpression):
         return contains_collection_expression(expression.operand)
+    return False
+
+
+
+def contains_quantity_expression(expression: ExpressionModel) -> bool:
+    if isinstance(expression, (UnitLiteralExpression, ArithmeticExpression)):
+        return True
+    if isinstance(expression, ComparisonExpression):
+        return contains_quantity_expression(expression.left) or contains_quantity_expression(expression.right)
+    if isinstance(expression, (BooleanExpression, ArithmeticExpression)):
+        return any(contains_quantity_expression(item) for item in expression.operands)
+    if isinstance(expression, (NotExpression, QuantifierExpression, ValueQuantifierExpression)):
+        return contains_quantity_expression(expression.operand)
+    if isinstance(expression, AggregateExpression) and expression.condition is not None:
+        return contains_quantity_expression(expression.condition)
     return False
 
 
@@ -419,7 +577,7 @@ def map_references(expression: ExpressionModel, mapper):
     """Map every syntactic reference, preserving aggregate and quantifier scope."""
     if isinstance(expression, ReferenceExpression):
         return mapper(expression)
-    if isinstance(expression, LiteralExpression):
+    if isinstance(expression, (LiteralExpression, UnitLiteralExpression, RelationExpression)):
         return expression
     if isinstance(expression, AggregateExpression):
         return expression.model_copy(update={
@@ -430,9 +588,14 @@ def map_references(expression: ExpressionModel, mapper):
     if isinstance(expression, ComparisonExpression):
         return expression.model_copy(update={"left": map_references(expression.left, mapper),
                                              "right": map_references(expression.right, mapper)})
-    if isinstance(expression, BooleanExpression):
+    if isinstance(expression, (BooleanExpression, ArithmeticExpression)):
         return expression.model_copy(update={"operands": tuple(map_references(item, mapper)
                                                                for item in expression.operands)})
+    if isinstance(expression, ValueQuantifierExpression):
+        return expression.model_copy(update={
+            "collection": mapper(expression.collection) if expression.collection is not None else None,
+            "operand": map_references(expression.operand, mapper),
+        })
     if isinstance(expression, (NotExpression, QuantifierExpression)):
         return expression.model_copy(update={"operand": map_references(expression.operand, mapper)})
     if isinstance(expression, ExistsExpression):
@@ -442,6 +605,7 @@ def map_references(expression: ExpressionModel, mapper):
 
 __all__ = [
     "AggregateExpression", "QuantifierExpression", "contains_collection_expression",
+    "ArithmeticExpression",
     "BooleanExpression",
     "ComparisonExpression",
     "ExistsExpression",
@@ -449,6 +613,7 @@ __all__ = [
     "ExpressionModel",
     "ExpressionParseError",
     "LiteralExpression",
+    "UnitLiteralExpression",
     "NotExpression",
     "OperandExpression",
     "ReferenceExpression",

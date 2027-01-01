@@ -1,0 +1,4 @@
+broker: gcn
+origin: lvk
+notes: Normalized adapter rows are mapped in full. Distance layers remain inside the FITS product.
+unmapped: []

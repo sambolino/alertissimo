@@ -164,10 +164,14 @@ def output_taxon_input(reference, field) -> bool:
 def headline_search_predicate(predicate, *, broker, origin, graph):
     """Back-translate a headline or named-model taxon into native label searches.
 
-    The existing non-exact class and producer bindings own the native contract.
-    Latest-observation policies and exact-version policies have separate unresolved
-    discovery audits and cannot borrow this rank-one label-contract realization.
-    No resolved code tuple or unreviewed label becomes a provider parameter.
+    A headline taxon reaches a broker's search only where the provider's
+    classifier policy declares its discovery route ``exact`` (decision D17):
+    the search then selects on the classifier and label field the headline
+    reads, and Alertissimo still verifies every candidate locally. Other routes
+    return the declared reason, and the planner leaves that broker out of
+    discovery with a note (D15). A named classifier keeps the rank-one
+    label-contract rule. No resolved code tuple or unreviewed label becomes a
+    provider parameter.
     """
     from alertissimo.orchestration.ir.predicates import (
         BooleanPredicate, ComparisonPredicate, PredicateLiteral, SemanticReference,
@@ -190,43 +194,47 @@ def headline_search_predicate(predicate, *, broker, origin, graph):
     methods = [method for method in policy["classifiers"] if method["producer"] in selected]
     if not methods:
         return None, "taxon discovery has no reviewed named classifier" if native else "taxon discovery has no headline classifiers"
-    if native and any(method["kind"] != "model" or not method.get("allow_rank_one", True)
-                      for method in methods):
-        return None, "native taxon discovery requires a non-conditional model with a rank-one label contract"
-    if any(method.get("latest_observation") for method in methods):
-        return None, "taxon discovery deferred: native class index searches historical alerts while the headline selects the latest supplied observation; no supporter-complete search audit"
-    if any(method.get("version_rule") != "label_contract" for method in methods):
-        return None, ("native taxon discovery has no reviewed rank-one label-contract search audit" if native else
-                      "taxon discovery deferred: native classifier search is not audited against the headline classifier versions")
+    route = policy.get("discovery") or {}
+    if native:
+        if any(method["kind"] != "model" or not method.get("allow_rank_one", True) for method in methods):
+            return None, "native taxon discovery requires a non-conditional model with a rank-one label contract"
+        if any(method.get("version_rule") != "label_contract" for method in methods):
+            return None, "native taxon discovery has no reviewed rank-one label-contract search audit"
+    elif route.get("status") != "exact":
+        return None, route.get("reason") or "taxon discovery: this broker's search has no reviewed route for its headline class"
+    # SQL bindings carry the headline field only where the route says its
+    # unqualified class column is the headline classifier's own field.
+    unqualified = not native and route.get("unqualified_class") is True
+    def usable(item):
+        return (item.operator == "=" and item.elasticsearch_field is None
+                and (item.sql_column is None or unqualified))
     translated = None
     for endpoint in endpoints:
         bindings = graph.request_constraints_for(broker, origin, endpoint.endpoint)
         producers = [item for item in bindings if item.semantic_path == "classification.provenance.producer.name"
-                     and item.operator == "=" and item.sql_column is None
-                     and item.elasticsearch_field is None]
+                     and usable(item)]
         leaves = []
         for method in methods:
             path = f"classification@{method['producer']}:{broker}.best.class"
-            classes = [item for item in bindings if item.semantic_path == path
-                       and item.operator == "=" and item.sql_column is None
-                       and item.elasticsearch_field is None]
+            classes = [item for item in bindings if item.semantic_path == path and usable(item)]
             qualified = bool(classes)
             if not classes:
                 classes = [item for item in bindings if item.semantic_path == "classification.best.class"
-                           and item.operator == "=" and item.sql_column is None
-                           and item.elasticsearch_field is None]
-            if len(classes) != 1 or not qualified and len(producers) != 1:
+                           and usable(item)]
+            if len(classes) != 1 or not qualified and not unqualified and len(producers) != 1:
                 break
             for row in method["vocabulary"]:
                 if not row.get("codes") or row["status"] != "candidate" or compare_taxa(tuple(row["codes"]), literal.value) is not True:
                     continue
                 if ((classes[0].values is not None and not any(type(value) is type(row["label"]) and value == row["label"] for value in classes[0].values))
-                    or not qualified and producers[0].values is not None and method["producer"] not in producers[0].values):
+                    or not qualified and not unqualified and producers[0].values is not None
+                    and method["producer"] not in producers[0].values):
                     owner = "classifier" if native else "headline"
                     return None, f"taxon discovery native bindings do not cover every reviewed {owner} label"
                 leaves.append(ComparisonPredicate(
                     left=SemanticReference(semantic_type="classification", field_path="best.class",
-                                           producer=method["producer"], channel=broker),
+                                           producer=None if unqualified and not qualified else method["producer"],
+                                           channel=broker),
                     operator="=", right=PredicateLiteral(value=row["label"]),
                 ))
         else:
@@ -603,7 +611,7 @@ def _key(value):
 
 def validate_taxonomy(taxonomy: Mapping) -> None:
     """Reject ambiguous identifiers and malformed explicit ancestry on load."""
-    if not isinstance(taxonomy, Mapping) or set(taxonomy) != {
+    if not isinstance(taxonomy, Mapping) or set(taxonomy) - {"external_taxonomies"} != {
         "schema_version", "taxonomy_id", "nodes", "aliases",
     } or type(taxonomy["schema_version"]) is not int or taxonomy["schema_version"] != 1:
         raise HeadlinePolicyError("invalid taxonomy schema")
@@ -611,6 +619,17 @@ def validate_taxonomy(taxonomy: Mapping) -> None:
         raise HeadlinePolicyError("taxonomy requires an identifier")
     if not isinstance(taxonomy["nodes"], list) or not taxonomy["nodes"]:
         raise HeadlinePolicyError("taxonomy requires nodes")
+    external = taxonomy.get("external_taxonomies", {})
+    if not isinstance(external, Mapping):
+        raise HeadlinePolicyError("external_taxonomies must be a dictionary")
+    for name, namespace in external.items():
+        if not isinstance(name, str) or not name or not isinstance(namespace, Mapping) or set(namespace) != {"classes", "properties"}:
+            raise HeadlinePolicyError("external taxonomy requires named classes and properties")
+        for labels in namespace.values():
+            if (not isinstance(labels, list) or not labels
+                    or any(not isinstance(label, str) or not label for label in labels)
+                    or len(labels) != len(set(labels))):
+                raise HeadlinePolicyError("invalid external taxonomy labels")
     nodes = {}
     for node in taxonomy["nodes"]:
         if not isinstance(node, dict) or not {"code", "name", "parent", "origin"} <= node.keys() or set(node) - {
@@ -756,14 +775,41 @@ def format_taxa(codes) -> str | None:
     )
 
 
+def _validate_discovery(route) -> None:
+    """A route declares whether its native class search tests the headline class.
+
+    ``exact``: the broker's search selects on the same classifier and label field
+    that the headline reads, so sending a headline taxon condition to it changes
+    speed, never the result (decision D17). It names the audit test that shows
+    this on a stored capture. ``none``: the broker is left out of discovery by
+    class and the reason is shown to the user. ``unqualified_class`` says that
+    the route's unqualified ``classification.best.class`` binding is the
+    headline classifier's own field, for brokers whose search has no producer
+    parameter.
+    """
+    if not isinstance(route, dict) or route.get("status") not in {"exact", "none"}:
+        raise HeadlinePolicyError("discovery must declare status exact or none")
+    allowed = {"status", "reason", "audit", "unqualified_class"}
+    if set(route) - allowed:
+        raise HeadlinePolicyError("unexpected discovery declaration keys")
+    if route["status"] == "exact" and (not isinstance(route.get("audit"), str) or not route["audit"].strip()):
+        raise HeadlinePolicyError("an exact discovery route names its audit test")
+    if route["status"] == "none" and (not isinstance(route.get("reason"), str) or not route["reason"].strip()):
+        raise HeadlinePolicyError("a discovery route of status none states its reason")
+    if "unqualified_class" in route and type(route["unqualified_class"]) is not bool:
+        raise HeadlinePolicyError("discovery unqualified_class must be a boolean")
+
+
 def validate_policy(policy: Mapping) -> None:
     """Validate the per-classifier vocabulary and explicit headline precedence."""
     if not isinstance(policy, Mapping):
         raise HeadlinePolicyError("classifier inventory must be a mapping")
     required = {"schema_version", "policy_id", "mapping_version", "broker", "origin",
                 "sources", "headline", "classifiers"}
-    if set(policy) - required - {"note", "audit"} or required - set(policy):
+    if set(policy) - required - {"note", "audit", "discovery"} or required - set(policy):
         raise HeadlinePolicyError("unexpected or missing classifier inventory keys")
+    if "discovery" in policy:
+        _validate_discovery(policy["discovery"])
     if "audit" in policy:
         audit = policy["audit"]
         if (not isinstance(audit, dict) or set(audit) != {"listing", "probes"}
@@ -791,7 +837,7 @@ def validate_policy(policy: Mapping) -> None:
         if (not isinstance(method, dict) or required_method - set(method)
             or set(method) - required_method - {
                 "versions", "version_rule", "basis", "input_survey_field",
-                "latest_observation", "allow_rank_one", "sources", "citation_sources",
+                "latest_observation", "allow_rank_one", "require_best_rank_one", "sources", "citation_sources",
             }):
             raise HeadlinePolicyError("invalid classifier declaration")
         producer = method["producer"]
@@ -822,7 +868,7 @@ def validate_policy(policy: Mapping) -> None:
             not isinstance(method["basis"], str) or method["basis"] not in {"model", "contextual", "broker_composite"}
         ):
             raise HeadlinePolicyError("unknown assessment basis")
-        for flag in ("latest_observation", "allow_rank_one"):
+        for flag in ("latest_observation", "allow_rank_one", "require_best_rank_one"):
             if flag in method and type(method[flag]) is not bool:
                 raise HeadlinePolicyError(f"{flag} must be boolean")
         if "input_survey_field" in method and (
@@ -943,8 +989,9 @@ def _producer(record: SemanticRecord) -> str | None:
     return qualifier.partition(":")[0] if noun == "classification" else None
 
 
-def _outputs(record: SemanticRecord, allow_rank_one: bool):
-    if record.get("best.class") is not None:
+def _outputs(record: SemanticRecord, allow_rank_one: bool, *, require_best_rank_one: bool = False):
+    rank = record.get("best.rank")
+    if record.get("best.class") is not None and (not require_best_rank_one or type(rank) in (int, float) and rank == 1):
         return [("best", record.get("best.class"))]
     if not allow_rank_one:
         return []
@@ -1006,7 +1053,8 @@ def derive_headline_fields(portfolio: Portfolio, *, broker: str, origin: str,
         method = next(item for item in policy["classifiers"] if item["producer"] == producer)
         records = [r for r in inputs if _producer(r) == method["producer"]]
         candidates = [(r, output, label) for r in records
-                      for output, label in _outputs(r, method.get("allow_rank_one", False))]
+                      for output, label in _outputs(r, method.get("allow_rank_one", False),
+                                                    require_best_rank_one=method.get("require_best_rank_one", False))]
         if not candidates:
             continue
         result.update({"best.source_method": method["producer"], "best.basis": method["basis"]})

@@ -20,7 +20,8 @@ from alertissimo.app_search import (
 from alertissimo.app_plot import summary_table_rows
 from alertissimo.dsl.blocks import BlockRequirement, render_block_dsl
 from alertissimo.dsl import parse_surface_script
-from alertissimo.orchestration.ir import ConeSearchStep
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.results import ResultViewSpec
 from alertissimo.ui_portfolios import load_ui_portfolio, portfolio_to_display, records_by_family
 import alertissimo.app_search as app_search
@@ -286,8 +287,8 @@ def test_dsl_cone_preview_uses_the_existing_dsl_compiler():
         "objects from ztf via antares\ninside (34, 33, 0.5deg)\n"
     )
 
-    assert isinstance(step, ConeSearchStep)
-    assert (step.ra, step.dec, step.radius) == (34.0, 33.0, 1800.0)
+    assert is_cone(step)
+    assert (step.cone.center.ra, step.cone.center.dec, step.cone.radius.value) == (34.0, 33.0, 1800.0)
 
 
 def test_dsl_without_cone_selector_has_no_local_results_preview():
@@ -312,16 +313,16 @@ def test_block_builder_generates_parser_ready_dsl_without_clause_indentation():
         "objects from lsst, ztf via alerce\n"
         "inside (150.12452, 0.87758, 300arcsec)\n"
         "latest 10\n"
-        "with lightcurve via fink\n"
+        "fetch lightcurve via fink\n"
     )
     assert parse_surface_script(script)
     step = compile_dsl_cone_preview(script)
-    assert isinstance(step, ConeSearchStep)
-    assert (step.ra, step.dec, step.radius) == (150.12452, 0.87758, 300.0)
+    assert is_cone(step)
+    assert (step.cone.center.ra, step.cone.center.dec, step.cone.radius.value) == (150.12452, 0.87758, 300.0)
     assert {(source.origin, source.broker) for source in step.sources} == {
         ("lsst", "alerce"), ("ztf", "alerce"),
     }
-    assert step.selection.latest == 10
+    assert step.recency.count == 10
 
 
 def test_block_builder_options_are_capability_supported():
@@ -438,6 +439,8 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, ou
     monkeypatch.setattr(app_search, "portfolio_to_dict", lambda _portfolio: {})
     monkeypatch.setattr(app_search, "load_lightcurve_document", lambda _payload: {})
     monkeypatch.setattr(app_search, "render_live_portfolio_cards", lambda *_args, **_kwargs: None)
+    citations = []
+    monkeypatch.setattr(app_search, "render_run_citations", lambda run, **_kwargs: citations.append(run))
     monkeypatch.setattr(
         app_search,
         "render_dsl_entry",
@@ -457,6 +460,7 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, ou
     assert calls == ([] if outcome == "validation-error" else expected_calls)
     displayed = previous_result if outcome == "success" else old_result
     assert nested[0]["continue_from"] is displayed
+    assert citations == [displayed]
     assert view_calls == [(displayed.portfolios, displayed.view)]
     assert FakeStreamlit.session_state["parent_dsl_execution"] is displayed
     assert ("parent_next_dsl_execution" in FakeStreamlit.session_state) == (outcome != "success")

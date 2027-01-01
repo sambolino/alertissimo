@@ -1155,35 +1155,35 @@ mappings:
   - locus_alerts#properties.ant_ra
   measurement@ztf:antares.position.dec:
   - locus_alerts#properties.ant_dec
-  measurement@ztf:antares.photometry.{filter}:
+  measurement@ztf:antares.photometry.{band}:
   - locus_alerts#properties.ant_passband
-  measurement@ztf:antares.photometry.{filter}.psf.mag:
+  measurement@ztf:antares.photometry.{band}.psf.mag:
   - locus_alerts#properties.ant_mag
-  measurement@ztf:antares.photometry.{filter}.psf.mag.error:
+  measurement@ztf:antares.photometry.{band}.psf.mag.error:
   - locus_alerts#properties.ant_magerr
-  measurement@ztf:antares.photometry.{filter}.limit.mag:
+  measurement@ztf:antares.photometry.{band}.limit.mag:
   - locus_alerts#properties.ant_maglim
-  measurement@ztf:antares.photometry.{filter}.upper_limit:
+  measurement@ztf:antares.photometry.{band}.upper_limit:
   - locus_alerts#properties.ant_survey
-  measurement@ztf:antares.photometry.{filter}.aperture.mag:
+  measurement@ztf:antares.photometry.{band}.aperture.mag:
   - locus_alerts#properties.ztf_magap
-  measurement@ztf:antares.photometry.{filter}.aperture.mag.error:
+  measurement@ztf:antares.photometry.{band}.aperture.mag.error:
   - locus_alerts#properties.ztf_sigmagap
-  measurement@ztf:antares.photometry.{filter}.aperture.large.mag:
+  measurement@ztf:antares.photometry.{band}.aperture.large.mag:
   - locus_alerts#properties.ztf_magapbig
-  measurement@ztf:antares.photometry.{filter}.aperture.large.mag.error:
+  measurement@ztf:antares.photometry.{band}.aperture.large.mag.error:
   - locus_alerts#properties.ztf_sigmagapbig
   measurement@ztf:antares.time.exposure:
   - locus_alerts#properties.ztf_exptime
-  measurement@ztf:antares.calibration.{filter}.zero_point:
+  measurement@ztf:antares.calibration.{band}.zero_point:
   - locus_alerts#properties.ztf_magzpsci
-  measurement@ztf:antares.calibration.{filter}.zero_point_uncertainty:
+  measurement@ztf:antares.calibration.{band}.zero_point_uncertainty:
   - locus_alerts#properties.ztf_magzpsciunc
-  measurement@ztf:antares.calibration.{filter}.zero_point_rms:
+  measurement@ztf:antares.calibration.{band}.zero_point_rms:
   - locus_alerts#properties.ztf_magzpscirms
-  measurement@ztf:antares.calibration.{filter}.color_coefficient:
+  measurement@ztf:antares.calibration.{band}.color_coefficient:
   - locus_alerts#properties.ztf_clrcoeff
-  measurement@ztf:antares.calibration.{filter}.color_coefficient_uncertainty:
+  measurement@ztf:antares.calibration.{band}.color_coefficient_uncertainty:
   - locus_alerts#properties.ztf_clrcounc
   measurement@ztf:antares.provenance.processing_id:
   - locus_alerts#properties.ztf_pid
@@ -1211,9 +1211,9 @@ mappings:
   - locus_alerts#properties.ztf_ranr
   measurement@ztf:antares.reference_image.nearest_source.position.dec:
   - locus_alerts#properties.ztf_decnr
-  measurement@ztf:antares.reference_image.nearest_source.photometry.{filter}.mag:
+  measurement@ztf:antares.reference_image.nearest_source.photometry.{band}.mag:
   - locus_alerts#properties.ztf_magnr
-  measurement@ztf:antares.reference_image.nearest_source.photometry.{filter}.mag.error:
+  measurement@ztf:antares.reference_image.nearest_source.photometry.{band}.mag.error:
   - locus_alerts#properties.ztf_sigmagnr
   measurement@ztf:antares.reference_image.nearest_source.image_metrics.fit_chi:
   - locus_alerts#properties.ztf_chinr
@@ -1227,23 +1227,23 @@ mappings:
   - locus_alerts#mjd
   lightcurve@ztf:antares.points.time.exposure:
   - locus_alerts#properties.ztf_exptime
-  lightcurve@ztf:antares.points.photometry.{filter}:
+  lightcurve@ztf:antares.points.photometry.{band}:
   - locus_alerts#properties.ant_passband
-  lightcurve@ztf:antares.points.photometry.{filter}.psf.mag:
+  lightcurve@ztf:antares.points.photometry.{band}.psf.mag:
   - locus_alerts#properties.ant_mag
-  lightcurve@ztf:antares.points.photometry.{filter}.psf.mag.error:
+  lightcurve@ztf:antares.points.photometry.{band}.psf.mag.error:
   - locus_alerts#properties.ant_magerr
-  lightcurve@ztf:antares.points.photometry.{filter}.limit.mag:
+  lightcurve@ztf:antares.points.photometry.{band}.limit.mag:
   - locus_alerts#properties.ant_maglim
-  lightcurve@ztf:antares.points.photometry.{filter}.upper_limit:
+  lightcurve@ztf:antares.points.photometry.{band}.upper_limit:
   - locus_alerts#properties.ant_survey
-  lightcurve@ztf:antares.points.photometry.{filter}.aperture.mag:
+  lightcurve@ztf:antares.points.photometry.{band}.aperture.mag:
   - locus_alerts#properties.ztf_magap
-  lightcurve@ztf:antares.points.photometry.{filter}.aperture.mag.error:
+  lightcurve@ztf:antares.points.photometry.{band}.aperture.mag.error:
   - locus_alerts#properties.ztf_sigmagap
-  lightcurve@ztf:antares.points.photometry.{filter}.aperture.large.mag:
+  lightcurve@ztf:antares.points.photometry.{band}.aperture.large.mag:
   - locus_alerts#properties.ztf_magapbig
-  lightcurve@ztf:antares.points.photometry.{filter}.aperture.large.mag.error:
+  lightcurve@ztf:antares.points.photometry.{band}.aperture.large.mag.error:
   - locus_alerts#properties.ztf_sigmagapbig
   lightcurve@ztf:antares.points.provenance.processing_id:
   - locus_alerts#properties.ztf_pid
@@ -1973,13 +1973,13 @@ mappings:
   measurement@ztf:antares.position.distance_to_edge:
   - locus_alerts#properties.ztf_mindtoedge
   # description: properties.ztf_chipsf. Dimensionless reduced chi-square of the candidate PSF fit. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  measurement@ztf:antares.photometry.{filter}.psf.reduced_chi2:
+  measurement@ztf:antares.photometry.{band}.psf.reduced_chi2:
   - locus_alerts#properties.ztf_chipsf
   # description: properties.ztf_magdiff. Aperture magnitude minus PSF-fit magnitude in mag. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  measurement@ztf:antares.photometry.{filter}.mag_minus_psf:
+  measurement@ztf:antares.photometry.{band}.mag_minus_psf:
   - locus_alerts#properties.ztf_magdiff
   # description: properties.ztf_magfromlim. Difference-image limit minus aperture magnitude in mag. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  measurement@ztf:antares.photometry.{filter}.limit.mag_minus_aperture:
+  measurement@ztf:antares.photometry.{band}.limit.mag_minus_aperture:
   - locus_alerts#properties.ztf_magfromlim
   # description: properties.ztf_jdstartref. JD of the earliest exposure used in the reference stack, expressed as MJD. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
   measurement@ztf:antares.reference_image.time.first_mjd:
@@ -2000,7 +2000,7 @@ mappings:
   measurement@ztf:antares.calibration.color_rms:
   - locus_alerts#properties.ztf_clrrms
   # description: properties.ztf_zpclrcov. Science-image zero-point and colour-coefficient covariance in mag squared. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  measurement@ztf:antares.calibration.{filter}.zero_point_covariance:
+  measurement@ztf:antares.calibration.{band}.zero_point_covariance:
   - locus_alerts#properties.ztf_zpclrcov
   # description: properties.ztf_rcid. ZTF readout channel identifier, 0 through 63. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
   measurement@ztf:antares.provenance.producer.rcid:
@@ -2265,11 +2265,11 @@ transforms:
     locus_alerts#properties.ztf_ypos: {skip_null: true}
   measurement@ztf:antares.position.distance_to_edge:
     locus_alerts#properties.ztf_mindtoedge: {skip_null: true}
-  measurement@ztf:antares.photometry.{filter}.psf.reduced_chi2:
+  measurement@ztf:antares.photometry.{band}.psf.reduced_chi2:
     locus_alerts#properties.ztf_chipsf: {skip_null: true}
-  measurement@ztf:antares.photometry.{filter}.mag_minus_psf:
+  measurement@ztf:antares.photometry.{band}.mag_minus_psf:
     locus_alerts#properties.ztf_magdiff: {skip_null: true}
-  measurement@ztf:antares.photometry.{filter}.limit.mag_minus_aperture:
+  measurement@ztf:antares.photometry.{band}.limit.mag_minus_aperture:
     locus_alerts#properties.ztf_magfromlim: {skip_null: true}
   measurement@ztf:antares.reference_image.time.first_mjd:
     locus_alerts#properties.ztf_jdstartref: {type: jd_to_mjd, skip_null: true}
@@ -2283,7 +2283,7 @@ transforms:
     locus_alerts#properties.ztf_clrmed: {skip_null: true}
   measurement@ztf:antares.calibration.color_rms:
     locus_alerts#properties.ztf_clrrms: {skip_null: true}
-  measurement@ztf:antares.calibration.{filter}.zero_point_covariance:
+  measurement@ztf:antares.calibration.{band}.zero_point_covariance:
     locus_alerts#properties.ztf_zpclrcov: {skip_null: true}
   measurement@ztf:antares.provenance.producer.rcid:
     locus_alerts#properties.ztf_rcid: {skip_null: true}
@@ -2341,7 +2341,7 @@ transforms:
     locus_by_id#properties.anomaly_mask: *antares_anomaly_mask
     search_loci#properties.anomaly_mask: *antares_anomaly_mask
     cone_loci#properties.anomaly_mask: *antares_anomaly_mask
-  lightcurve@ztf:antares.points.photometry.{filter}:
+  lightcurve@ztf:antares.points.photometry.{band}:
     locus_alerts#properties.ant_passband:
       type: value_map
       map:
@@ -2350,7 +2350,7 @@ transforms:
       default: null
       skip_null: true
       note: Strict authoritative ANTARES passband normalization.
-  lightcurve@ztf:antares.points.photometry.{filter}.upper_limit:
+  lightcurve@ztf:antares.points.photometry.{band}.upper_limit:
     locus_alerts#properties.ant_survey:
       type: value_map
       map:
@@ -2359,7 +2359,7 @@ transforms:
       default: null
       skip_null: true
       note: 'ANTARES survey discriminator: candidate=1, upper limit=2.'
-  measurement@ztf:antares.photometry.{filter}:
+  measurement@ztf:antares.photometry.{band}:
     locus_alerts#properties.ant_passband:
       type: value_map
       map:
@@ -2368,7 +2368,7 @@ transforms:
       default: null
       skip_null: true
       note: Strict authoritative ANTARES passband normalization.
-  measurement@ztf:antares.photometry.{filter}.upper_limit:
+  measurement@ztf:antares.photometry.{band}.upper_limit:
     locus_alerts#properties.ant_survey:
       type: value_map
       map:

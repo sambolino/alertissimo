@@ -31,8 +31,8 @@ from alertissimo.orchestration.runtime import PlanCandidateInputRef
 
 DSL = """objects from ztf via lasair
     inside (124.87996115142856, -6.0205001, 5arcsec)
-    with lightcurve via fink
-    with lightcurve via lasair
+    fetch lightcurve via fink
+    fetch lightcurve via lasair
     order by summary.time.last_mjd desc
 """
 

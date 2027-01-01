@@ -1,0 +1,300 @@
+{
+  "detections": [
+    {
+      "candid": "2901193333615015053",
+      "candid_alert": null,
+      "corrected": true,
+      "dec": 48.8639232,
+      "diffmaglim": 19.175116,
+      "distnr": 0.9616216,
+      "drb": 0.34989268,
+      "dubious": false,
+      "fid": 1,
+      "has_stamp": true,
+      "isdiffpos": 1,
+      "magap": 18.7864,
+      "magap_corr": null,
+      "magapbig": 18.9695,
+      "magpsf": 18.715,
+      "magpsf_corr": 14.944766,
+      "magpsf_corr_ext": null,
+      "mjd": 60655.19333329983,
+      "nid": 2901,
+      "parent_candid": null,
+      "phase": 0.0,
+      "pid": 2901193333615,
+      "ra": 34.3110263,
+      "rb": 0.43857142,
+      "rbversion": "t17_f5_c3",
+      "rfid": 739120136,
+      "sigmagap": 0.2331,
+      "sigmagap_corr": null,
+      "sigmagapbig": 0.3449,
+      "sigmapsf": 0.18142624,
+      "sigmapsf_corr": 100.0,
+      "sigmapsf_corr_ext": 0.005631271,
+      "step_id_corr": "25.0.0",
+      "tid": "ztf"
+    },
+    {
+      "candid": "3077490170415010037",
+      "candid_alert": null,
+      "corrected": true,
+      "dec": 48.8640028,
+      "diffmaglim": 18.037,
+      "distnr": 0.7036977,
+      "drb": 0.18155643,
+      "dubious": false,
+      "fid": 2,
+      "has_stamp": true,
+      "isdiffpos": -1,
+      "magap": 17.4882,
+      "magap_corr": null,
+      "magapbig": 17.4571,
+      "magpsf": 17.280691,
+      "magpsf_corr": 14.578586,
+      "magpsf_corr_ext": null,
+      "mjd": 60831.49017360015,
+      "nid": 3077,
+      "parent_candid": null,
+      "phase": 0.0,
+      "pid": 3077490170415,
+      "ra": 34.3106484,
+      "rb": 0.37285715,
+      "rbversion": "t17_f5_c3",
+      "rfid": 1777120204,
+      "sigmagap": 0.2504,
+      "sigmagap_corr": null,
+      "sigmagapbig": 0.3118,
+      "sigmapsf": 0.13957149,
+      "sigmapsf_corr": 100.0,
+      "sigmapsf_corr_ext": 0.011586565,
+      "step_id_corr": "27.5.6",
+      "tid": "ztf"
+    }
+  ],
+  "non_detections": [
+    {
+      "diffmaglim": 19.9506,
+      "fid": 1,
+      "mjd": 60625.28731480008,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.5563,
+      "fid": 2,
+      "mjd": 60625.31909719994,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.4196,
+      "fid": 1,
+      "mjd": 60627.19103009999,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.9082,
+      "fid": 2,
+      "mjd": 60627.277361100074,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.3134,
+      "fid": 2,
+      "mjd": 60631.34016200015,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.85,
+      "fid": 1,
+      "mjd": 60634.244131899904,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.9002,
+      "fid": 2,
+      "mjd": 60634.28414350003,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.5247,
+      "fid": 2,
+      "mjd": 60636.24254629994,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.4691,
+      "fid": 1,
+      "mjd": 60636.30761570018,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.5067,
+      "fid": 2,
+      "mjd": 60639.21900459984,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.753,
+      "fid": 1,
+      "mjd": 60639.34261569986,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 24.4879,
+      "fid": 1,
+      "mjd": 60643.2243170999,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.147,
+      "fid": 2,
+      "mjd": 60643.2396644,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.4761,
+      "fid": 2,
+      "mjd": 60645.322881899774,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.4219,
+      "fid": 1,
+      "mjd": 60647.25548609998,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.5504,
+      "fid": 2,
+      "mjd": 60649.24196759984,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.5696,
+      "fid": 1,
+      "mjd": 60649.254745400045,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.4481,
+      "fid": 2,
+      "mjd": 60651.1594560002,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.2377,
+      "fid": 1,
+      "mjd": 60651.22045140015,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.0063,
+      "fid": 1,
+      "mjd": 60653.199282399844,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.0968,
+      "fid": 2,
+      "mjd": 60653.21577550005,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 17.9405,
+      "fid": 2,
+      "mjd": 60820.49282409996,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.5516,
+      "fid": 2,
+      "mjd": 60822.48770829989,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.0973,
+      "fid": 2,
+      "mjd": 60822.49222220015,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.019,
+      "fid": 2,
+      "mjd": 60823.484375,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.6134,
+      "fid": 2,
+      "mjd": 60823.48876160011,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.2066,
+      "fid": 2,
+      "mjd": 60824.482580999844,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.7607,
+      "fid": 2,
+      "mjd": 60824.487071800046,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.2797,
+      "fid": 2,
+      "mjd": 60824.49162039999,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.9076,
+      "fid": 2,
+      "mjd": 60825.483680599835,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.4048,
+      "fid": 2,
+      "mjd": 60825.48811340006,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 17.6903,
+      "fid": 2,
+      "mjd": 60826.48182869982,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 15.4993,
+      "fid": 2,
+      "mjd": 60826.49152779998,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.8635,
+      "fid": 2,
+      "mjd": 60829.48236110015,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.3553,
+      "fid": 2,
+      "mjd": 60829.48728010012,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.137,
+      "fid": 2,
+      "mjd": 60831.48127309978,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.6204,
+      "fid": 2,
+      "mjd": 60831.485694400035,
+      "tid": "ztf"
+    }
+  ]
+}

@@ -38,7 +38,7 @@ def test_dsl_multi_provider_discovers_candidate_then_late_binds_enrichments():
 
     assert result.dsl_source == DSL_MULTI_PROVIDER_SOURCE
     assert [step.op for step in result.workflow.steps] == [
-        "cone_search",
+        "population",
         "get_lightcurve",
         "get_lightcurve",
     ]

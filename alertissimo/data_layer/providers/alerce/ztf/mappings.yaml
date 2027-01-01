@@ -72,10 +72,10 @@ payloads:
         value: value
         bindings:
           name: {field: name, identifier: preserve_case}
-      - path: photometry.{filter}.feature.{name}
+      - path: photometry.{band}.feature.{name}
         value: value
         bindings:
-          filter: {field: fid, map: {1: g, 2: r, 3: i}}
+          band: {field: fid, map: {1: g, 2: r, 3: i}}
           name: {field: name, identifier: preserve_case}
       - path: color.{filter1-filter2}.feature.{name}
         value: value
@@ -635,12 +635,12 @@ mappings:
   summary@ztf:alerce.time.last_mjd:
   - query_object#lastmjd
   - query_objects#lastmjd
-  measurement@ztf:alerce.photometry.{filter}:
+  measurement@ztf:alerce.photometry.{band}:
   - query_detections#fid
   - query_lightcurve.detections#fid
   - query_lightcurve.non_detections#fid
   - query_non_detections#fid
-  measurement@ztf:alerce.photometry.{filter}.upper_limit:
+  measurement@ztf:alerce.photometry.{band}.upper_limit:
   - query_detections#fid
   - query_lightcurve.detections#fid
   - query_lightcurve.non_detections#fid
@@ -698,36 +698,36 @@ mappings:
   - query_detections#dubious
   - query_lightcurve.detections#dubious
   - query_forced_photometry#dubious
-  measurement@ztf:alerce.photometry.{filter}.limit.mag:
+  measurement@ztf:alerce.photometry.{band}.limit.mag:
   - query_detections#diffmaglim
   - query_lightcurve.detections#diffmaglim
   - query_lightcurve.non_detections#diffmaglim
   - query_non_detections#diffmaglim
-  measurement@ztf:alerce.photometry.{filter}.psf.mag:
+  measurement@ztf:alerce.photometry.{band}.psf.mag:
   - query_detections#magpsf
   - query_lightcurve.detections#magpsf
-  measurement@ztf:alerce.photometry.{filter}.psf.mag.error:
+  measurement@ztf:alerce.photometry.{band}.psf.mag.error:
   - query_detections#sigmapsf
   - query_lightcurve.detections#sigmapsf
-  measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected:
+  measurement@ztf:alerce.photometry.{band}.psf.mag.corrected:
   - query_detections#magpsf_corr
   - query_lightcurve.detections#magpsf_corr
-  measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.error:
+  measurement@ztf:alerce.photometry.{band}.psf.mag.corrected.error:
   - query_detections#sigmapsf_corr
   - query_lightcurve.detections#sigmapsf_corr
-  measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component.error:
+  measurement@ztf:alerce.photometry.{band}.psf.mag.corrected.extended_component.error:
   - query_detections#sigmapsf_corr_ext
   - query_lightcurve.detections#sigmapsf_corr_ext
-  measurement@ztf:alerce.photometry.{filter}.aperture.mag:
+  measurement@ztf:alerce.photometry.{band}.aperture.mag:
   - query_detections#magap
   - query_lightcurve.detections#magap
-  measurement@ztf:alerce.photometry.{filter}.aperture.mag.error:
+  measurement@ztf:alerce.photometry.{band}.aperture.mag.error:
   - query_detections#sigmagap
   - query_lightcurve.detections#sigmagap
-  measurement@ztf:alerce.photometry.{filter}.aperture.large.mag:
+  measurement@ztf:alerce.photometry.{band}.aperture.large.mag:
   - query_detections#magapbig
   - query_lightcurve.detections#magapbig
-  measurement@ztf:alerce.photometry.{filter}.aperture.large.mag.error:
+  measurement@ztf:alerce.photometry.{band}.aperture.large.mag.error:
   - query_detections#sigmagapbig
   - query_lightcurve.detections#sigmagapbig
   measurement@ztf:alerce.provenance.producer.program.field:
@@ -738,43 +738,43 @@ mappings:
   measurement@ztf:alerce.provenance.producer.program.id:
   - query_lightcurve.detections#programid
   - query_forced_photometry#programid
-  measurement@ztf:alerce.forced_photometry.{filter}:
+  measurement@ztf:alerce.forced_photometry.{band}:
   - query_forced_photometry#fid
   measurement@ztf:alerce.provenance.processing_status:
   - query_forced_photometry#procstatus
-  measurement@ztf:alerce.forced_photometry.{filter}.limit.mag:
+  measurement@ztf:alerce.forced_photometry.{band}.limit.mag:
   - query_forced_photometry#diffmaglim
-  measurement@ztf:alerce.forced_photometry.{filter}.mag:
+  measurement@ztf:alerce.forced_photometry.{band}.mag:
   - query_forced_photometry#mag
-  measurement@ztf:alerce.forced_photometry.{filter}.mag.error:
+  measurement@ztf:alerce.forced_photometry.{band}.mag.error:
   - query_forced_photometry#e_mag
-  measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected:
+  measurement@ztf:alerce.forced_photometry.{band}.mag.corrected:
   - query_forced_photometry#mag_corr
-  measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.error:
+  measurement@ztf:alerce.forced_photometry.{band}.mag.corrected.error:
   - query_forced_photometry#e_mag_corr
-  measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component.error:
+  measurement@ztf:alerce.forced_photometry.{band}.mag.corrected.extended_component.error:
   - query_forced_photometry#e_mag_corr_ext
-  summary@ztf:alerce.photometry.{filter}:
+  summary@ztf:alerce.photometry.{band}:
   - query_magstats#fid
-  summary@ztf:alerce.photometry.{filter}.psf.mag.mean:
+  summary@ztf:alerce.photometry.{band}.psf.mag.mean:
   - query_magstats#magmean
-  summary@ztf:alerce.photometry.{filter}.psf.mag.median:
+  summary@ztf:alerce.photometry.{band}.psf.mag.median:
   - query_magstats#magmedian
-  summary@ztf:alerce.photometry.{filter}.psf.mag.minimum:
+  summary@ztf:alerce.photometry.{band}.psf.mag.minimum:
   - query_magstats#magmin
-  summary@ztf:alerce.photometry.{filter}.psf.mag.maximum:
+  summary@ztf:alerce.photometry.{band}.psf.mag.maximum:
   - query_magstats#magmax
-  summary@ztf:alerce.photometry.{filter}.psf.mag.sigma:
+  summary@ztf:alerce.photometry.{band}.psf.mag.sigma:
   - query_magstats#magsigma
-  summary@ztf:alerce.photometry.{filter}.psf.mag.first:
+  summary@ztf:alerce.photometry.{band}.psf.mag.first:
   - query_magstats#magfirst
-  summary@ztf:alerce.photometry.{filter}.psf.mag.first.mjd:
+  summary@ztf:alerce.photometry.{band}.psf.mag.first.mjd:
   - query_magstats#firstmjd
-  summary@ztf:alerce.photometry.{filter}.psf.mag.last:
+  summary@ztf:alerce.photometry.{band}.psf.mag.last:
   - query_magstats#maglast
-  summary@ztf:alerce.photometry.{filter}.psf.mag.last.mjd:
+  summary@ztf:alerce.photometry.{band}.psf.mag.last.mjd:
   - query_magstats#lastmjd
-  summary@ztf:alerce.photometry.{filter}.psf.mag.measurement_count:
+  summary@ztf:alerce.photometry.{band}.psf.mag.measurement_count:
   - query_magstats#ndet
   summary@ztf:alerce.position.ra.error:
   - query_object#sigmara
@@ -820,10 +820,10 @@ mappings:
   measurement@ztf:alerce.reference_image.nearest_source.position.dec:
   - query_lightcurve.detections#decnr
   - query_forced_photometry#decnr
-  measurement@ztf:alerce.reference_image.nearest_source.photometry.{filter}.mag:
+  measurement@ztf:alerce.reference_image.nearest_source.photometry.{band}.mag:
   - query_lightcurve.detections#magnr
   - query_forced_photometry#magnr
-  measurement@ztf:alerce.reference_image.nearest_source.photometry.{filter}.mag.error:
+  measurement@ztf:alerce.reference_image.nearest_source.photometry.{band}.mag.error:
   - query_lightcurve.detections#sigmagnr
   - query_forced_photometry#sigmagnr
   measurement@ztf:alerce.reference_image.nearest_source.image_metrics.fit_chi:
@@ -834,16 +834,16 @@ mappings:
   - query_forced_photometry#sharpnr
   measurement@ztf:alerce.time.exposure:
   - query_forced_photometry#exptime
-  measurement@ztf:alerce.calibration.{filter}.zero_point:
+  measurement@ztf:alerce.calibration.{band}.zero_point:
   - query_forced_photometry#magzpsci
-  measurement@ztf:alerce.calibration.{filter}.zero_point_uncertainty:
+  measurement@ztf:alerce.calibration.{band}.zero_point_uncertainty:
   - query_forced_photometry#magzpsciunc
-  measurement@ztf:alerce.calibration.{filter}.zero_point_rms:
+  measurement@ztf:alerce.calibration.{band}.zero_point_rms:
   - query_forced_photometry#magzpscirms
-  measurement@ztf:alerce.calibration.{filter}.color_coefficient:
+  measurement@ztf:alerce.calibration.{band}.color_coefficient:
   - query_forced_photometry#clrcoeff
   - query_lightcurve.detections#clrcoeff
-  measurement@ztf:alerce.calibration.{filter}.color_coefficient_uncertainty:
+  measurement@ztf:alerce.calibration.{band}.color_coefficient_uncertainty:
   - query_forced_photometry#clrcounc
   - query_lightcurve.detections#clrcounc
   measurement@ztf:alerce.position.ra.error:
@@ -870,10 +870,10 @@ mappings:
   - query_probabilities#probability
   classification@{producer}:alerce.assessment.{output}.rank:
   - query_probabilities#ranking
-  lightcurve@ztf:alerce.points.photometry.{filter}:
+  lightcurve@ztf:alerce.points.photometry.{band}:
   - query_lightcurve.detections#fid
   - query_lightcurve.non_detections#fid
-  lightcurve@ztf:alerce.points.photometry.{filter}.upper_limit:
+  lightcurve@ztf:alerce.points.photometry.{band}.upper_limit:
   - query_lightcurve.detections#fid
   - query_lightcurve.non_detections#fid
   lightcurve@ztf:alerce.points.identity.source_id:
@@ -896,26 +896,26 @@ mappings:
   - query_lightcurve.detections#corrected
   lightcurve@ztf:alerce.points.quality.dubious:
   - query_lightcurve.detections#dubious
-  lightcurve@ztf:alerce.points.photometry.{filter}.limit.mag:
+  lightcurve@ztf:alerce.points.photometry.{band}.limit.mag:
   - query_lightcurve.detections#diffmaglim
   - query_lightcurve.non_detections#diffmaglim
-  lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag:
+  lightcurve@ztf:alerce.points.photometry.{band}.psf.mag:
   - query_lightcurve.detections#magpsf
-  lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.error:
+  lightcurve@ztf:alerce.points.photometry.{band}.psf.mag.error:
   - query_lightcurve.detections#sigmapsf
-  lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected:
+  lightcurve@ztf:alerce.points.photometry.{band}.psf.mag.corrected:
   - query_lightcurve.detections#magpsf_corr
-  lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.error:
+  lightcurve@ztf:alerce.points.photometry.{band}.psf.mag.corrected.error:
   - query_lightcurve.detections#sigmapsf_corr
-  lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component.error:
+  lightcurve@ztf:alerce.points.photometry.{band}.psf.mag.corrected.extended_component.error:
   - query_lightcurve.detections#sigmapsf_corr_ext
-  lightcurve@ztf:alerce.points.photometry.{filter}.aperture.mag:
+  lightcurve@ztf:alerce.points.photometry.{band}.aperture.mag:
   - query_lightcurve.detections#magap
-  lightcurve@ztf:alerce.points.photometry.{filter}.aperture.mag.error:
+  lightcurve@ztf:alerce.points.photometry.{band}.aperture.mag.error:
   - query_lightcurve.detections#sigmagap
-  lightcurve@ztf:alerce.points.photometry.{filter}.aperture.large.mag:
+  lightcurve@ztf:alerce.points.photometry.{band}.aperture.large.mag:
   - query_lightcurve.detections#magapbig
-  lightcurve@ztf:alerce.points.photometry.{filter}.aperture.large.mag.error:
+  lightcurve@ztf:alerce.points.photometry.{band}.aperture.large.mag.error:
   - query_lightcurve.detections#sigmagapbig
   lightcurve@ztf:alerce.points.provenance.producer.program.field:
   - query_lightcurve.detections#field
@@ -951,21 +951,21 @@ mappings:
   - query_forced_photometry#rcid
   lightcurve@ztf:alerce.forced_photometry_points.provenance.producer.program.id:
   - query_forced_photometry#programid
-  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}:
+  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}:
   - query_forced_photometry#fid
   lightcurve@ztf:alerce.forced_photometry_points.provenance.processing_status:
   - query_forced_photometry#procstatus
-  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.limit.mag:
+  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.limit.mag:
   - query_forced_photometry#diffmaglim
-  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag:
+  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag:
   - query_forced_photometry#mag
-  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.error:
+  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag.error:
   - query_forced_photometry#e_mag
-  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected:
+  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag.corrected:
   - query_forced_photometry#mag_corr
-  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.error:
+  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag.corrected.error:
   - query_forced_photometry#e_mag_corr
-  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component.error:
+  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag.corrected.extended_component.error:
   - query_forced_photometry#e_mag_corr_ext
   lightcurve@ztf:alerce.forced_photometry_points.time.exposure:
   - query_forced_photometry#exptime
@@ -2307,7 +2307,7 @@ transforms:
       type: catalogue_identifier
       skip_null: true
       note: Native APASS Name, retained as supplied; no coordinate-derived identity.
-  measurement@ztf:alerce.photometry.{filter}:
+  measurement@ztf:alerce.photometry.{band}:
     query_detections#fid:
       type: value_map
       map:
@@ -2348,7 +2348,7 @@ transforms:
         3: i
         '3': i
       default: unknown
-  measurement@ztf:alerce.forced_photometry.{filter}:
+  measurement@ztf:alerce.forced_photometry.{band}:
     query_forced_photometry#fid:
       type: value_map
       map:
@@ -2359,7 +2359,7 @@ transforms:
         3: i
         '3': i
       default: unknown
-  summary@ztf:alerce.photometry.{filter}:
+  summary@ztf:alerce.photometry.{band}:
     query_magstats#fid:
       type: value_map
       map:
@@ -2371,25 +2371,25 @@ transforms:
         '3': i
       default: null
       skip_null: true
-  summary@ztf:alerce.photometry.{filter}.psf.mag.mean:
+  summary@ztf:alerce.photometry.{band}.psf.mag.mean:
     query_magstats#magmean: {skip_null: true}
-  summary@ztf:alerce.photometry.{filter}.psf.mag.median:
+  summary@ztf:alerce.photometry.{band}.psf.mag.median:
     query_magstats#magmedian: {skip_null: true}
-  summary@ztf:alerce.photometry.{filter}.psf.mag.minimum:
+  summary@ztf:alerce.photometry.{band}.psf.mag.minimum:
     query_magstats#magmin: {skip_null: true}
-  summary@ztf:alerce.photometry.{filter}.psf.mag.maximum:
+  summary@ztf:alerce.photometry.{band}.psf.mag.maximum:
     query_magstats#magmax: {skip_null: true}
-  summary@ztf:alerce.photometry.{filter}.psf.mag.sigma:
+  summary@ztf:alerce.photometry.{band}.psf.mag.sigma:
     query_magstats#magsigma: {skip_null: true}
-  summary@ztf:alerce.photometry.{filter}.psf.mag.first:
+  summary@ztf:alerce.photometry.{band}.psf.mag.first:
     query_magstats#magfirst: {skip_null: true}
-  summary@ztf:alerce.photometry.{filter}.psf.mag.first.mjd:
+  summary@ztf:alerce.photometry.{band}.psf.mag.first.mjd:
     query_magstats#firstmjd: {skip_null: true}
-  summary@ztf:alerce.photometry.{filter}.psf.mag.last:
+  summary@ztf:alerce.photometry.{band}.psf.mag.last:
     query_magstats#maglast: {skip_null: true}
-  summary@ztf:alerce.photometry.{filter}.psf.mag.last.mjd:
+  summary@ztf:alerce.photometry.{band}.psf.mag.last.mjd:
     query_magstats#lastmjd: {skip_null: true}
-  summary@ztf:alerce.photometry.{filter}.psf.mag.measurement_count:
+  summary@ztf:alerce.photometry.{band}.psf.mag.measurement_count:
     query_magstats#ndet: {skip_null: true}
   measurement@ztf:alerce.image_metrics.is_positive:
     query_detections#isdiffpos:
@@ -2419,7 +2419,7 @@ transforms:
         -1: false
       default: null
       skip_null: true
-  lightcurve@ztf:alerce.points.photometry.{filter}:
+  lightcurve@ztf:alerce.points.photometry.{band}:
     query_lightcurve.detections#fid:
       type: value_map
       map:
@@ -2440,7 +2440,7 @@ transforms:
         3: i
         '3': i
       default: unknown
-  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}:
+  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}:
     query_forced_photometry#fid:
       type: value_map
       map:
@@ -2451,7 +2451,7 @@ transforms:
         3: i
         '3': i
       default: unknown
-  measurement@ztf:alerce.photometry.{filter}.upper_limit:
+  measurement@ztf:alerce.photometry.{band}.upper_limit:
     query_detections#fid:
       type: value_map
       map: {}
@@ -2468,7 +2468,7 @@ transforms:
       type: value_map
       map: {}
       default: true
-  lightcurve@ztf:alerce.points.photometry.{filter}.upper_limit:
+  lightcurve@ztf:alerce.points.photometry.{band}.upper_limit:
     query_lightcurve.detections#fid:
       type: value_map
       map: {}

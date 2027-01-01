@@ -103,7 +103,7 @@ def _object_ids(step_output) -> tuple[str, ...]:
 def test_plural_lookup_owns_candidates_fans_out_filters_and_binds_survivors():
     source = f"""objects {OBJECT_A}, {OBJECT_B} from ztf via antares
 filter summary@ztf:antares.position.ra >= 40
-with lightcurve via lasair
+fetch lightcurve via lasair
 """
     graph = build_capability_graph()
     workflow = compile_surface_to_ir(
@@ -112,16 +112,15 @@ with lightcurve via lasair
     run = plan_workflow(workflow, graph)
 
     assert [step.op for step in workflow.steps] == [
-        "lookup",
-        "filter",
+        "population",
         "get_lightcurve",
     ]
     lookup = workflow.steps[0]
     assert lookup.target.kind == "object"
     assert lookup.target.ids == [OBJECT_A, OBJECT_B]
-    assert run.steps[1].candidate_input_from == CandidateInputRef(step_index=0)
-    assert run.steps[2].endpoint_plans[0].candidate_input_from == CandidateInputRef(
-        step_index=1
+    assert lookup.where is not None
+    assert run.steps[1].endpoint_plans[0].candidate_input_from == CandidateInputRef(
+        step_index=0
     )
 
     executor = _LookupFlowExecutor()
@@ -144,6 +143,5 @@ with lightcurve via lasair
     ]
     assert staged.bindings[0].plan_indexes == (0, 0)
     assert staged.run.steps[0].execution_plan_indexes == (0, 0)
-    assert _object_ids(staged.normalized.steps[0]) == (OBJECT_A, OBJECT_B)
+    assert _object_ids(staged.normalized.steps[0]) == (OBJECT_A,)
     assert _object_ids(staged.normalized.steps[1]) == (OBJECT_A,)
-    assert _object_ids(staged.normalized.steps[2]) == (OBJECT_A,)

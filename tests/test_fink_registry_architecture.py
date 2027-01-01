@@ -108,7 +108,7 @@ def test_valid_fink_semantic_paths_are_preserved():
     for path in (
         "measurement@ztf:fink.position.image_x", "measurement@ztf:fink.position.image_y",
         "measurement@ztf:fink.position.distance_to_edge",
-        "measurement@ztf:fink.calibration.{filter}.zero_point", "measurement@ztf:fink.time.exposure",
+        "measurement@ztf:fink.calibration.{band}.zero_point", "measurement@ztf:fink.time.exposure",
         "measurement@ztf:fink.quality.real_bogus",
     ):
         assert path in ztf

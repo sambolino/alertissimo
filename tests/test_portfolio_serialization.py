@@ -133,3 +133,22 @@ def test_completed_query_context_offsets_remain_in_historical_receipts():
     portfolio = Portfolio(InternalPortfolioId('historical:query-offset'), (record,))
     assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
     assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
+
+
+def test_loading_v46_intent_leaves_native_execution_parameters_in_portfolio_receipts():
+    from alertissimo.orchestration.ir import WorkflowIRV46
+
+    text = "  SELECT objects.objectId\nFROM objects "
+    portfolio = Portfolio(InternalPortfolioId("native"), executions=(InternalExecutionProvenance(
+        InternalExecutionId("exec:native"), "lasair", "ztf", "query",
+        {"query": text}, status="success",
+    ),))
+    before = portfolio_to_json(portfolio)
+    upgraded = WorkflowIRV46.model_validate({"dsl_version": 45, "steps": [{
+        "op": "sql_query", "semantic_type": "summary", "query": text,
+        "sources": [{"broker": "lasair", "origin": "ztf"}],
+    }]})
+
+    assert upgraded.steps[0].where.text == text
+    assert portfolio_to_json(portfolio) == before
+    assert json.loads(before)["executions"][0]["params"]["query"] == text

@@ -167,7 +167,7 @@ expected_sources = {
     for origin in ("lsst", "ztf")
 }
 recipe_sources = {(recipe.broker, recipe.origin) for recipe in graph.recipe_capabilities}
-if recipe_sources != expected_sources:
+if recipe_sources != expected_sources | {("gcn", "lvk")}:
     raise RuntimeError(f"unexpected packaged recipe providers: {sorted(recipe_sources)!r}")
 
 for broker, origin in sorted(expected_sources):
@@ -184,6 +184,10 @@ for broker, origin in sorted(expected_sources):
     if not plans or any(plan.parameter_sources is None for plan in plans):
         raise RuntimeError(f"installed-wheel cone did not produce recipe bindings for {broker}/{origin}")
 
+events = validate_dsl("event S250206dm from lvk via gcn", graph=graph, continue_from=None)
+if not events.is_runnable or events.plan.steps[0].endpoint_plans[0].endpoint != "superevent":
+    raise RuntimeError("installed-wheel LVK event lookup did not plan the GraceDB route")
+
 dsl = """objects from ztf via alerce
 inside (124.87996115142856, -6.0205001, 1arcsec)
 latest 1
@@ -193,24 +197,27 @@ if not validation.is_valid or not validation.is_runnable:
     raise RuntimeError(f"installed-wheel DSL validation failed: {validation!r}")
 
 family = validate_dsl(
-    "objects ZTF21abfmbix from ztf via fink\nwith enrichment\n",
+    "objects ZTF21abfmbix from ztf via fink\nfetch enrichment\n",
     graph=graph, continue_from=None,
 )
 if not family.is_runnable:
     raise RuntimeError(f"installed-wheel enrichment validation failed: {family!r}")
 if {step.op for step in family.compilation.workflow.steps} != {
-    "lookup", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
+    "population", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
 }:
     raise RuntimeError("installed-wheel enrichment expansion lost supported concrete retrievals")
 plan_workflow(family.compilation.workflow, graph)
 
 taxon = validate_dsl(
-    'objects from ztf via alerce\nwhere classification.best.taxon = "supernova"',
+    'objects from ztf via alerce\nfetch classification where classification.best.taxon = "supernova"',
     graph=graph, continue_from=None,
 )
 if not taxon.is_runnable:
     raise RuntimeError(f"installed-wheel taxon discovery failed: {taxon!r}")
-if [step.op for step in taxon.compilation.workflow.steps] != ["semantic_search", "get_classification", "filter"]:
+if ([step.op for step in taxon.compilation.workflow.steps] != ["population", "get_classification"]
+    or taxon.compilation.workflow.steps[0].condition is None
+    or taxon.compilation.workflow.steps[1].where is not None
+    or taxon.compilation.workflow.steps[1].evidence_for != 0):
     raise RuntimeError("installed-wheel taxon discovery lost shared evidence/local verification")
 taxon_run = plan_workflow(taxon.compilation.workflow, graph)
 if len(taxon_run.steps[0].endpoint_plans) != 5:

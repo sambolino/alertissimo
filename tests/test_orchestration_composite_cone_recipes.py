@@ -10,7 +10,9 @@ from alertissimo.data_layer.execution import EndpointRegistry
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint_calls
-from alertissimo.orchestration.ir import ConeSearchStep, Source, WorkflowIR
+from alertissimo.orchestration.ir import Source, WorkflowIR
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.planner import (
     PlanningDeferredError, UnsupportedStepError, plan_step, plan_workflow,
 )
@@ -108,7 +110,14 @@ def test_optional_output_mapping_does_not_prove_requested_discovery_family(tmp_p
     edit_yaml(destination / "mappings.yaml", add_optional_mapping)
     graph = build_capability_graph(root)
     assert graph.fields_for_endpoint("lasair", "ztf", "query", semantic_record_noun="classification")
-    result = validate_step_capabilities(cone(semantic_type="classification"), graph)
+    # A v46 cone discovers summaries. Classification on an optional call is
+    # enrichment material, not a second discoverable population.
+    recipes = []
+    for recipe in graph.recipe_capabilities:
+        if (recipe.broker, recipe.origin, recipe.op) == ("lasair", "ztf", "cone_search"):
+            recipe = replace(recipe, calls=(replace(recipe.calls[0], outputs=()), *recipe.calls[1:]))
+        recipes.append(recipe)
+    result = validate_step_capabilities(cone(), replace(graph, recipe_capabilities=tuple(recipes)))
     assert result.status == "unsupported"
     assert result.candidates == ()
 

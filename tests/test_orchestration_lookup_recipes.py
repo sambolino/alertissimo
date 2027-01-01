@@ -9,7 +9,7 @@ from alertissimo.data_layer.execution import EndpointRegistry
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint_calls
-from alertissimo.orchestration.ir import GetLightcurveStep, LookupStep, Source, TargetSelector, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveLightcurveStep, RetrievePopulationStep, Source, TargetSelector, WorkflowIR
 from alertissimo.orchestration.planner import (
     PlanningAmbiguityError, PlanningDeferredError, UnsupportedStepError,
     plan_step, plan_workflow,
@@ -23,7 +23,7 @@ def graph():
 
 
 def lookup(broker="lasair", origin="ztf", ids=("1",), kind="object"):
-    return LookupStep(
+    return RetrievePopulationStep(
         target=TargetSelector(ids=list(ids), kind=kind),
         sources=[Source(broker=broker, origin=origin)],
     )
@@ -102,7 +102,7 @@ def test_registry_validates_lookup_namespace_with_the_existing_ir(tmp_path, kind
     def invalid_kind(doc):
         doc["recipes"]["lookup"][0]["target_kind"] = kind
     edit_yaml(destination / "capabilities.yaml", invalid_kind)
-    with pytest.raises(CapabilityGraphError, match="valid LookupStep target kind"):
+    with pytest.raises(CapabilityGraphError, match="valid RetrievePopulationStep target kind"):
         build_capability_graph(root)
 
 
@@ -145,7 +145,7 @@ def test_lookup_reuse_requires_matching_request_constants(tmp_path, columns):
         edit_yaml(destination / "capabilities.yaml", narrower_lookup)
     step = lookup("fink", "ztf")
     workflow = WorkflowIR(steps=[
-        step, GetLightcurveStep(sources=step.sources),
+        step, RetrieveLightcurveStep(sources=step.sources),
     ])
     run = plan_workflow(workflow, build_capability_graph(root))
     consumer, = run.steps[1].endpoint_plans

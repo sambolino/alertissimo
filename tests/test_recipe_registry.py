@@ -14,7 +14,8 @@ from alertissimo.data_layer.runtime.recipes import (
     CallValueSource, ConstantValueSource, EncoderValueSource, StepValueSource,
 )
 from alertissimo.orchestration.binding import ParameterBindingError, bind_endpoint
-from alertissimo.orchestration.ir import ConeSearchStep
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.runtime import EndpointPlan
 
 
@@ -284,9 +285,10 @@ def test_predicate_constants_use_existing_declared_constant_validation(tmp_path,
 @pytest.mark.parametrize("source", ["another_binding", "recipe", "selection"])
 def test_conflicting_binding_constants_fail_planning(tmp_path, source):
     from alertissimo.api import validate_dsl
-    from alertissimo.orchestration.ir import (
-        ComparisonPredicate, PredicateLiteral, SemanticReference, SemanticSearchStep, Source, SearchSelection,
-    )
+    from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference, Source
+    from stored_ir_fixtures import stored_search as SemanticSearchStep
+    from stored_ir_fixtures import stored_selection as SearchSelection
+    from alertissimo.orchestration.ir.steps import is_semantic_search
     from alertissimo.orchestration.planner import PlanningError, plan_step
 
     root, destination = provider(tmp_path, "alerce", "ztf")
@@ -312,7 +314,7 @@ def test_conflicting_binding_constants_fail_planning(tmp_path, source):
                               selection=SearchSelection(latest=1) if source == "selection" else None)
     with pytest.raises(PlanningError, match="conflicting planned parameter"):
         plan_step(step, graph)
-    text = 'objects from ztf via alerce\nwhere classification@lc_classifier:alerce.best.class = "SNIa"'
+    text = 'objects from ztf via alerce\nfetch classification from lc_classifier where classification@lc_classifier:alerce.best.class = "SNIa"'
     if source == "selection":
         text += "\nlatest 1"
     validation = validate_dsl(text, graph=graph, continue_from=None)
@@ -330,7 +332,7 @@ def test_equal_constants_agree_and_unrealized_bindings_send_nothing(tmp_path):
     (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
     graph = build_capability_graph(root)
     validation = validate_dsl('objects from ztf via alerce\n'
-                              'where classification@lc_classifier:alerce.best.class = "SNIa"',
+                              'fetch classification from lc_classifier where classification@lc_classifier:alerce.best.class = "SNIa"',
                               graph=graph, continue_from=None)
     assert validation.is_runnable, validation
     plan, = validation.plan.steps[0].endpoint_plans
@@ -376,7 +378,29 @@ def test_qualified_constants_cannot_override_a_conflicting_recipe_rank(tmp_path)
         "ranking": {"value": 2}}
     (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
     validation = validate_dsl('objects from ztf via alerce\n'
-                              'where classification@lc_classifier_bhrf_forced_phot:alerce.best.class = "TDE"',
+                              'fetch classification from lc_classifier_bhrf_forced_phot where classification@lc_classifier_bhrf_forced_phot:alerce.best.class = "TDE"',
                               graph=build_capability_graph(root), continue_from=None)
     assert not validation.is_runnable
     assert "conflicting planned parameter" in str(validation.lowering_error)
+
+
+def test_temporal_event_evidence_depends_on_the_search_target_kind(tmp_path):
+    root, destination = provider(tmp_path, "gcn", "lvk")
+    declarations = yaml.safe_load((PROVIDERS_ROOT / "gcn/lvk/capabilities.yaml").read_text())
+    temporal, = [recipe for recipe in declarations["recipes"]["semantic_search"]
+                 if "time_selection" in recipe]
+    temporal.pop("target_kind")
+    write_recipes(destination, declarations["recipes"])
+    with pytest.raises(CapabilityGraphError, match="detection evidence must map ordinary photometry"):
+        build_capability_graph(root)
+
+    temporal["target_kind"] = "event"
+    write_recipes(destination, declarations["recipes"])
+    path = destination / "mappings.yaml"
+    mappings = yaml.safe_load(path.read_text())
+    del mappings["mappings"]["measurement@lvk:gcn.gravitational_wave.superevent_id"]
+    path.write_text(yaml.safe_dump(mappings, sort_keys=False))
+    graph = build_capability_graph(root)
+    declared, = [recipe for recipe in graph.query_recipes(op="semantic_search")
+                 if recipe.time_selection is not None]
+    assert declared.target_kind == "event"

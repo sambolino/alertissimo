@@ -8,25 +8,26 @@ from alertissimo.orchestration.binding import bind_endpoint_calls
 from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph, EndpointCapability, SemanticRecordCapability, build_capability_graph,
 )
-from alertissimo.orchestration.ir.models import (
+from alertissimo.orchestration.ir import (
     ClassifyStep,
-    ColorMagnitudeStep,
-    ConeSearchStep,
-    FilterStep,
-    GetClassificationStep,
-    GetCutoutStep,
-    GetCrossmatchStep,
-    GetDataProductStep,
-    GetForcedPhotometryStep,
-    GetLightcurveStep,
-    GetSpectrumStep,
-    LightcurveStep,
-    LookupStep,
+    DeriveColorMagnitudeStep,
+    PruneStep,
+    RetrieveClassificationStep,
+    RetrieveCutoutStep,
+    RetrieveCrossmatchStep,
+    RetrieveDataProductStep,
+    RetrieveForcedPhotometryStep,
+    RetrieveLightcurveStep,
+    RetrieveSpectrumStep,
+    DeriveLightcurveStep,
+    RetrievePopulationStep,
     MatchStep,
     Source,
-    SqlQueryStep,
     WorkflowIR,
 )
+from stored_ir_fixtures import identity_prune, stored_cone as ConeSearchStep
+from stored_ir_fixtures import stored_sql as SqlQueryStep
+from alertissimo.orchestration.ir.steps import is_cone, is_sql_search
 from alertissimo.orchestration.planner import (
     EndpointPlan,
     PlanningAmbiguityError,
@@ -57,7 +58,7 @@ def _assert_resolves(plans):
 
 
 def test_explicit_lasair_ztf_lightcurve_selects_registered_endpoint(graph):
-    step = GetLightcurveStep(
+    step = RetrieveLightcurveStep(
         target=TargetSelector(ids=["ZTF20abc"], kind="object"),
         sources=[Source(broker="lasair", origin="ztf")],
     )
@@ -73,7 +74,7 @@ def test_explicit_lasair_ztf_lightcurve_selects_registered_endpoint(graph):
 
 def test_explicit_alerce_lsst_forced_photometry(graph):
     plans = plan_step(
-        GetForcedPhotometryStep(sources=[Source(broker="alerce", origin="lsst")]), graph
+        RetrieveForcedPhotometryStep(sources=[Source(broker="alerce", origin="lsst")]), graph
     )
     assert [(p.broker, p.origin, p.endpoint) for p in plans] == [
         ("alerce", "lsst", "query_forced_photometry")
@@ -92,7 +93,9 @@ def test_explicit_cone_plans_and_untranslated_sql_defers(graph):
         ),
         graph,
     )
-    with pytest.raises(PlanningDeferredError, match="whole-query binding"):
+    from alertissimo.orchestration.planner import UnsupportedStepError
+
+    with pytest.raises(UnsupportedStepError, match="take only conditions"):
         plan_step(SqlQueryStep(
             semantic_type="summary",
             query="select * from objects",
@@ -108,7 +111,7 @@ def test_explicit_cone_plans_and_untranslated_sql_defers(graph):
 
 
 def test_classification_uses_semantic_candidates_without_guessing(graph):
-    step = GetClassificationStep(sources=[Source(broker="alerce", origin="lsst")])
+    step = RetrieveClassificationStep(sources=[Source(broker="alerce", origin="lsst")])
     candidates = validate_step_capabilities(step, graph).candidates
     if len(candidates) == 1:
         plans = plan_step(step, graph)
@@ -120,7 +123,7 @@ def test_classification_uses_semantic_candidates_without_guessing(graph):
 
 
 def test_multiple_explicit_sources_each_select_one_primary_endpoint(graph):
-    unconstrained = validate_step_capabilities(GetLightcurveStep(), graph).candidates
+    unconstrained = validate_step_capabilities(RetrieveLightcurveStep(), graph).candidates
     by_source = {}
     for item in unconstrained:
         by_source.setdefault((item.broker, item.origin), []).append(item)
@@ -132,7 +135,7 @@ def test_multiple_explicit_sources_each_select_one_primary_endpoint(graph):
     sources = [
         Source(broker=broker, origin=origin) for broker, origin in selected_sources
     ]
-    plans = plan_step(GetLightcurveStep(sources=sources), graph)
+    plans = plan_step(RetrieveLightcurveStep(sources=sources), graph)
 
     assert {(p.broker, p.origin) for p in plans} == set(selected_sources)
     for broker, origin in selected_sources:
@@ -142,13 +145,13 @@ def test_multiple_explicit_sources_each_select_one_primary_endpoint(graph):
         assert source_plans[0].endpoint == by_source[(broker, origin)][0].endpoint
     _assert_resolves(plans)
 
-    run = plan_workflow(WorkflowIR(steps=[GetLightcurveStep(sources=sources)]), graph)
+    run = plan_workflow(WorkflowIR(steps=[RetrieveLightcurveStep(sources=sources)]), graph)
     assert len(run.steps) == 1
     assert run.steps[0].endpoint_plans == plans
 
 
 def test_unconstrained_multiple_candidates_are_ambiguous_and_deterministic(graph):
-    step = GetLightcurveStep()
+    step = RetrieveLightcurveStep()
     with pytest.raises(PlanningAmbiguityError) as first:
         plan_step(step, graph)
     with pytest.raises(PlanningAmbiguityError) as second:
@@ -159,15 +162,15 @@ def test_unconstrained_multiple_candidates_are_ambiguous_and_deterministic(graph
 
 def test_unsupported_deferred_and_local_statuses_are_distinct(graph):
     with pytest.raises(UnsupportedStepError, match="get_spectrum"):
-        plan_step(GetSpectrumStep(), graph)
-    lookup = LookupStep(
+        plan_step(RetrieveSpectrumStep(), graph)
+    lookup = RetrievePopulationStep(
         target=TargetSelector(ids=["ZTF20abc"], kind="object"),
         sources=[Source(broker="antares", origin="ztf")],
     )
     assert plan_step(lookup, graph)[0].endpoint == "get_by_ztf_object_id"
     with pytest.raises(UnsupportedStepError, match="lookup"):
         plan_step(
-            LookupStep(
+            RetrievePopulationStep(
                 target=TargetSelector(ids=["123"], kind="alert"),
                 sources=[Source(broker="antares", origin="ztf")],
             ),
@@ -175,15 +178,14 @@ def test_unsupported_deferred_and_local_statuses_are_distinct(graph):
         )
     for step in (
         ClassifyStep(),
-        FilterStep(criteria={}),
-        MatchStep(),
+        identity_prune(),
     ):
         with pytest.raises(PlanningNotApplicableError):
             plan_step(step, graph)
 
-    assert plan_step(LightcurveStep(), graph) == ()
+    assert plan_step(DeriveLightcurveStep(method="photometry_v1"), graph) == ()
     assert plan_step(
-        ColorMagnitudeStep(color="g-r", magnitude_field="photometry.r.psf.mag"),
+        DeriveColorMagnitudeStep(method="color_magnitude", color="g-r", magnitude_field="photometry.r.psf.mag"),
         graph,
     ) == ()
 
@@ -191,15 +193,15 @@ def test_unsupported_deferred_and_local_statuses_are_distinct(graph):
 def test_workflow_planning_preserves_step_boundaries_and_fails_on_local_steps(graph):
     workflow = WorkflowIR(
         steps=[
-            LookupStep(
+            RetrievePopulationStep(
                 target=TargetSelector(ids=["ZTF20abc"], kind="object"),
                 sources=[Source(broker="lasair", origin="ztf")],
             ),
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=["ZTF20abc"], kind="object"),
                 sources=[Source(broker="lasair", origin="ztf")],
             ),
-            ColorMagnitudeStep(
+            DeriveColorMagnitudeStep(method="color_magnitude",
                 color="g-r", magnitude_field="photometry.r.psf.mag"
             ),
         ]
@@ -219,11 +221,11 @@ def test_workflow_planning_preserves_step_boundaries_and_fails_on_local_steps(gr
         tuple(plan for step_run in run.steps for plan in step_run.endpoint_plans)
     )
     with pytest.raises(PlanningNotApplicableError):
-        plan_workflow(WorkflowIR(steps=[FilterStep(criteria={})]), graph)
+        plan_workflow(WorkflowIR(steps=[identity_prune()]), graph)
 
 
 def test_fink_lsst_lightcurve_includes_forced_photometry_by_default(graph):
-    step = GetLightcurveStep(
+    step = RetrieveLightcurveStep(
         target=TargetSelector(ids=["A", "B"], kind="object"),
         sources=[Source(broker="fink", origin="lsst")],
     )
@@ -238,9 +240,9 @@ def test_fink_lsst_lightcurve_includes_forced_photometry_by_default(graph):
 
 def test_multi_target_planning_uses_collection_capable_endpoints(graph):
     cases = [
-        (GetForcedPhotometryStep, "fink", "lsst", "fp"),
-        (GetLightcurveStep, "fink", "ztf", "objects"),
-        (GetLightcurveStep, "lasair", "ztf", "lightcurves"),
+        (RetrieveForcedPhotometryStep, "fink", "lsst", "fp"),
+        (RetrieveLightcurveStep, "fink", "ztf", "objects"),
+        (RetrieveLightcurveStep, "lasair", "ztf", "lightcurves"),
     ]
     for step_type, broker, origin, endpoint in cases:
         plans = plan_step(
@@ -254,7 +256,7 @@ def test_multi_target_planning_uses_collection_capable_endpoints(graph):
         assert plans[0].endpoint == endpoint
 
     fanout = plan_step(
-        GetLightcurveStep(
+        RetrieveLightcurveStep(
             target=TargetSelector(ids=["1", "2"], kind="object"),
             sources=[Source(broker="alerce", origin="lsst")],
         ),
@@ -264,7 +266,7 @@ def test_multi_target_planning_uses_collection_capable_endpoints(graph):
 
 
 def test_multi_target_multiple_sources_remain_one_plan_each_without_supplements(graph):
-    step = GetLightcurveStep(
+    step = RetrieveLightcurveStep(
         target=TargetSelector(ids=["A", "B"], kind="object"),
         sources=[
             Source(broker="fink", origin="ztf"),
@@ -295,7 +297,7 @@ def test_legacy_lightcurve_does_not_invent_a_supplement_from_multiple_endpoints(
         ("target_id",), ("target_id",),
     )
     graph = CapabilityGraph((primary, forced_a, forced_b), (), (), (), ())
-    step = GetLightcurveStep(
+    step = RetrieveLightcurveStep(
         target=TargetSelector(ids=["A", "B"], kind="object"),
         sources=[Source(broker="test", origin="lsst")],
     )
@@ -322,19 +324,19 @@ def test_legacy_lightcurve_does_not_invent_a_supplement_for_any_target_cardinali
     assert [
         p.endpoint
         for p in plan_step(
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=["A"], kind="object"), sources=source
             ),
             graph,
         )
     ] == ["lightcurve"]
-    assert [p.endpoint for p in plan_step(GetLightcurveStep(sources=source), graph)] == [
+    assert [p.endpoint for p in plan_step(RetrieveLightcurveStep(sources=source), graph)] == [
         "lightcurve"
     ]
     assert [
         p.endpoint
         for p in plan_step(
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=["A", "B"], kind="object"), sources=source
             ),
             graph,
@@ -354,7 +356,7 @@ def test_legacy_constrained_lightcurve_does_not_invent_a_supplement():
         ("target_id",), ("target_id",),
     )
     graph = CapabilityGraph((primary, forced), (), (), (), ())
-    step = GetLightcurveStep(
+    step = RetrieveLightcurveStep(
         target=TargetSelector(ids=["A"], kind="object"),
         sources=[Source(broker="test", origin="lsst")],
         bands=["g"],
@@ -368,7 +370,7 @@ def test_legacy_constrained_lightcurve_does_not_invent_a_supplement():
 def test_verified_cutout_json_mode_plans_for_one_or_many_object_targets(graph):
     source = [Source(broker="fink", origin="ztf")]
     for ids in (["A"], ["A", "B"]):
-        plan, = plan_step(GetCutoutStep(
+        plan, = plan_step(RetrieveCutoutStep(
             target=TargetSelector(ids=ids, kind="object"), sources=source,
         ), graph)
         assert plan.endpoint == "cutouts_array"
@@ -383,7 +385,7 @@ def test_singular_data_product_can_be_fanned_out_for_multiple_targets():
         ("target_id",), (),
     )
     graph = CapabilityGraph((capability,), (), (), (), ())
-    step = GetDataProductStep(
+    step = RetrieveDataProductStep(
         target=TargetSelector(ids=["A", "B"], kind="object"),
         sources=[Source(broker="test")],
     )
@@ -394,7 +396,7 @@ def test_singular_data_product_can_be_fanned_out_for_multiple_targets():
 def test_multi_target_spectrum_planning_reports_missing_capability(graph):
     with pytest.raises(UnsupportedStepError) as caught:
         plan_step(
-            GetSpectrumStep(
+            RetrieveSpectrumStep(
                 target=TargetSelector(ids=["A", "B"], kind="object")
             ),
             graph,
@@ -404,8 +406,8 @@ def test_multi_target_spectrum_planning_reports_missing_capability(graph):
 
 
 @pytest.mark.parametrize(("step_type", "noun"), [
-    (GetClassificationStep, "classification"),
-    (GetCrossmatchStep, "crossmatch"),
+    (RetrieveClassificationStep, "classification"),
+    (RetrieveCrossmatchStep, "crossmatch"),
 ])
 def test_semantic_target_planning_uses_only_collection_candidate(step_type, noun):
     singular = EndpointCapability(
@@ -447,7 +449,7 @@ def test_lasair_crossmatch_plans_full_recipe_with_survey_target_encoding(graph, 
         ("objects", "sherlock_objects", "objectIds") if origin == "ztf"
         else ("object", "sherlock_object", "objectId")
     )
-    step = GetCrossmatchStep(
+    step = RetrieveCrossmatchStep(
         target=TargetSelector(ids=list(ids), kind="object"),
         sources=[Source(broker="lasair", origin=origin)],
     )
@@ -475,20 +477,18 @@ def test_lasair_crossmatch_plans_full_recipe_with_survey_target_encoding(graph, 
             assert all(call.params["lite"] is False for call in calls)
 
 
-@pytest.mark.parametrize("match,reason", [
-    (MatchStep(sources=[Source(origin="ztf", broker="fink")],
-               params={"candidate_origins": ["ztf"], "counterpart_origin": "ztf",
-                       "predicate": "position inside 1arcsec"}), "opposite ZTF/LSST"),
-    (MatchStep(params={"candidate_origins": ["ztf"], "max_time_delta": 3,
-                       "predicate": "position inside 1arcsec"}), "object-level time anchors"),
-    (MatchStep(params={"candidate_origins": ["ztf"], "predicate": "probability above 0.9"}), "position inside"),
-    (MatchStep(method="position", params={"candidate_origins": ["ztf"],
-                                         "max_angular_separation_arcsec": 0}), "must be positive"),
-])
-def test_canonical_workflow_admission_reuses_the_match_runtime_contract(graph, match, reason):
+def test_canonical_workflow_admission_reuses_the_match_runtime_contract(graph):
+    from alertissimo.orchestration.ir import Binding, Cone, Quantity, SpatialRelation, Subject
+
+    source = Source(broker="alerce", origin="ztf")
     workflow = WorkflowIR(steps=[
-        LookupStep(target=TargetSelector(ids=["ZTF20abc"], kind="object"),
-                   sources=[Source(broker="alerce", origin="ztf")]), match,
+        RetrievePopulationStep(name="primary", sources=[source],
+                               target=TargetSelector(ids=["ZTF20abc"], kind="object")),
+        RetrievePopulationStep(name="counterpart", sources=[Source(broker="fink", origin="ztf")]),
+        MatchStep(bindings=[Binding(set="primary", grain="object"), Binding(set="counterpart", grain="object")],
+                  where=SpatialRelation(subject=Subject(set="counterpart", grain="object"),
+                                        region=Cone(center=Subject(set="primary", grain="object"),
+                                                    radius=Quantity(value=1, unit="arcsec")))),
     ])
-    with pytest.raises(PlanningDeferredError, match=reason):
+    with pytest.raises(PlanningDeferredError, match="opposite ZTF/LSST"):
         plan_workflow(workflow, graph)

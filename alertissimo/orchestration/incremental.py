@@ -13,13 +13,15 @@ Step or its plan, continuation is refused rather than silently re-running provid
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import retrieval_sources
+
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
 from alertissimo.data_layer.execution.models import OUTPUT_WARNING_PREFIXES
-from alertissimo.orchestration.ir import GetStep, MatchStep
+from alertissimo.orchestration.ir.steps import EnrichStep, MatchStep
 from alertissimo.orchestration.pipeline import (
     EndpointExecutor,
     StagedWorkflowResult,
@@ -90,8 +92,8 @@ def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
             successful.setdefault(index, []).append(execution)
         pending = {index: iter(executions) for index, executions in successful.items()}
         step = previous.run.step_at(step_run.step_index)
-        automatic = (isinstance(step, MatchStep) and bool(step.sources)
-                     or isinstance(step, GetStep) and step.evidence_for is not None
+        automatic = (isinstance(step, MatchStep) and bool(retrieval_sources(step))
+                     or isinstance(step, EnrichStep) and step.evidence_for is not None
                      or any(plan.discovery_evidence_from for plan in step_run.endpoint_plans))
         automatic_pending = {index: list(executions) for index, executions in successful.items()}
         if binding.plan_indexes:
@@ -173,6 +175,8 @@ def _require_extension_prefix(
     extended_run: WorkflowRun,
 ) -> None:
     previous_run = previous.run
+    if reason := previous_run.workflow.continuation_refusal():
+        raise IncrementalExecutionError(reason)
     previous_count = len(previous_run.workflow.steps)
     if len(extended_run.workflow.steps) < previous_count:
         raise IncrementalExecutionError(
@@ -201,15 +205,20 @@ def _require_extension_prefix(
                 raise IncrementalExecutionError(
                     f"previous temporal reference is inconsistent at step_index {index}"
                 )
-        if any(not (warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith((
+        if any(not (warning in extended_step_run.warnings or warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith((
                     "ambiguous_product:", "terminal_value_conflict:",
                     "candidate_position_ambiguous:", "candidate_position_missing:",
                     "candidate_survey_identity_missing:",
                     )) or
                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
-                    ((isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None)
-                     or isinstance(previous_steps[index], MatchStep) and bool(previous_steps[index].sources))
+                    previous_step_run.latest_walk is not None and previous_step_run.latest_walk.status == "budget_exhausted"
+                    and warning.startswith("latest walk reached its call budget;") or
+                    ((isinstance(previous_steps[index], EnrichStep) and previous_steps[index].evidence_for is not None)
+                     or isinstance(previous_steps[index], MatchStep) and bool(retrieval_sources(previous_steps[index])))
                     and warning.startswith("evidence_unavailable:") or
+                    (isinstance(previous_steps[index], MatchStep)
+                     and previous_steps[index].binds_measurement_extremum
+                     and warning.startswith(("first counts detections as ", "last counts detections as "))) or
                     any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
                     and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):
             # Fixed caveats and abstention preserve the explicitly returned prefix.
@@ -297,8 +306,10 @@ def execute_incremental_workflow_run(
     _require_extension_prefix(previous, run)
     prior_count = len(previous.run.steps)
     run = run.model_copy(update={"steps": tuple(
-        step.model_copy(update={"warnings": previous.run.steps[index].warnings})
-        if index < prior_count else step for index, step in enumerate(run.steps)
+        step.model_copy(update={
+            "warnings": previous.run.steps[index].warnings,
+            "skymap_computations": previous.run.steps[index].skymap_computations,
+        }) if index < prior_count else step for index, step in enumerate(run.steps)
     )})
     if any(step.latest_walk is not None for step in previous.run.steps):
         return execute_staged_workflow_run(

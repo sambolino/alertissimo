@@ -85,7 +85,7 @@ def test_first_pass_rejects_unplanned_executor_calls():
     executor = fixture_executor(None)
     first = execute_dsl("""objects from ztf via lasair
 inside (124.87996115142856, -6.0205001, 5arcsec)
-with lightcurve via fink
+fetch lightcurve via fink
 """, executor=executor)
     calls = tuple(live_dsl_continuation.RecordedCall(*call) for call in executor.calls)
     live_dsl_continuation._assert_first_pass_calls(first, calls)

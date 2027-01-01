@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from alertissimo.orchestration.ir import WorkflowIR
+from alertissimo.orchestration.ir.models import WorkflowIR
 
 from .surface import CandidateSet, SurfaceFragment, SurfaceScript
 

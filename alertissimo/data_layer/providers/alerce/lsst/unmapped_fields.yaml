@@ -1144,3 +1144,96 @@ unmapped:
 - get_stamps_array#detections:
     reason: bookkeeping
     note: Native source history retained to prove latest detection and stamp ownership.
+
+# Additional native leaves observed in the 12 and 17 December 2026 captures.
+- query_object#dec: &p6_diaobject_summary
+    reason: "specialist detail: kept raw, mapped on request"
+    note: DiaObject astrometry or history statistic. Review equivalence with the established Rubin object summary.
+- query_object#decErr: *p6_diaobject_summary
+- query_object#firstDiaSourceMjdTai: &p6_diaobject_history_epochs
+    reason: unestablished meaning
+    note: Null in the representative capture. Verify the epoch scope against the ordinary object summary.
+- query_object#g_fpFluxMean: &p6_legacy_forced_flux
+    reason: unestablished meaning
+    note: Verify the image, units and relation to scienceFluxMean for the legacy forced-flux columns.
+- query_object#g_fpFluxMeanErr: *p6_legacy_forced_flux
+- query_object#g_psfFluxErrMean: &p6_diaobject_flux_statistics
+    reason: "specialist detail: kept raw, mapped on request"
+    note: DiaObject per-band flux statistic. Review endpoint parity with the established Rubin summary mappings.
+- query_object#g_psfFluxMax: *p6_diaobject_flux_statistics
+- query_object#g_psfFluxMaxSlope: *p6_diaobject_flux_statistics
+- query_object#g_psfFluxMean: *p6_diaobject_flux_statistics
+- query_object#g_psfFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#g_psfFluxMin: *p6_diaobject_flux_statistics
+- query_object#g_psfFluxNdata: *p6_diaobject_flux_statistics
+- query_object#g_psfFluxSigma: *p6_diaobject_flux_statistics
+- query_object#g_scienceFluxMean: *p6_diaobject_flux_statistics
+- query_object#g_scienceFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#i_fpFluxMean: *p6_legacy_forced_flux
+- query_object#i_fpFluxMeanErr: *p6_legacy_forced_flux
+- query_object#i_psfFluxErrMean: *p6_diaobject_flux_statistics
+- query_object#i_psfFluxMax: *p6_diaobject_flux_statistics
+- query_object#i_psfFluxMaxSlope: *p6_diaobject_flux_statistics
+- query_object#i_psfFluxMean: *p6_diaobject_flux_statistics
+- query_object#i_psfFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#i_psfFluxMin: *p6_diaobject_flux_statistics
+- query_object#i_psfFluxNdata: *p6_diaobject_flux_statistics
+- query_object#i_psfFluxSigma: *p6_diaobject_flux_statistics
+- query_object#i_scienceFluxMean: *p6_diaobject_flux_statistics
+- query_object#i_scienceFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#lastDiaSourceMjdTai: *p6_diaobject_history_epochs
+- query_object#nDiaSources: *p6_diaobject_summary
+- query_object#r_fpFluxMean: *p6_legacy_forced_flux
+- query_object#r_fpFluxMeanErr: *p6_legacy_forced_flux
+- query_object#r_psfFluxErrMean: *p6_diaobject_flux_statistics
+- query_object#r_psfFluxMax: *p6_diaobject_flux_statistics
+- query_object#r_psfFluxMaxSlope: *p6_diaobject_flux_statistics
+- query_object#r_psfFluxMean: *p6_diaobject_flux_statistics
+- query_object#r_psfFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#r_psfFluxMin: *p6_diaobject_flux_statistics
+- query_object#r_psfFluxNdata: *p6_diaobject_flux_statistics
+- query_object#r_psfFluxSigma: *p6_diaobject_flux_statistics
+- query_object#r_scienceFluxMean: *p6_diaobject_flux_statistics
+- query_object#r_scienceFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#ra: *p6_diaobject_summary
+- query_object#raErr: *p6_diaobject_summary
+- query_object#ra_dec_Cov: *p6_diaobject_summary
+- query_object#u_fpFluxMean: *p6_legacy_forced_flux
+- query_object#u_fpFluxMeanErr: *p6_legacy_forced_flux
+- query_object#u_psfFluxErrMean: *p6_diaobject_flux_statistics
+- query_object#u_psfFluxMax: *p6_diaobject_flux_statistics
+- query_object#u_psfFluxMaxSlope: *p6_diaobject_flux_statistics
+- query_object#u_psfFluxMean: *p6_diaobject_flux_statistics
+- query_object#u_psfFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#u_psfFluxMin: *p6_diaobject_flux_statistics
+- query_object#u_psfFluxNdata: *p6_diaobject_flux_statistics
+- query_object#u_psfFluxSigma: *p6_diaobject_flux_statistics
+- query_object#u_scienceFluxMean: *p6_diaobject_flux_statistics
+- query_object#u_scienceFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#validityStartMjdTai: &p6_diaobject_validity_epoch
+    reason: bookkeeping
+    note: DiaObject version validity start in TAI MJD. It describes the summary row's validity.
+- query_object#y_fpFluxMean: *p6_legacy_forced_flux
+- query_object#y_fpFluxMeanErr: *p6_legacy_forced_flux
+- query_object#y_psfFluxErrMean: *p6_diaobject_flux_statistics
+- query_object#y_psfFluxMax: *p6_diaobject_flux_statistics
+- query_object#y_psfFluxMaxSlope: *p6_diaobject_flux_statistics
+- query_object#y_psfFluxMean: *p6_diaobject_flux_statistics
+- query_object#y_psfFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#y_psfFluxMin: *p6_diaobject_flux_statistics
+- query_object#y_psfFluxNdata: *p6_diaobject_flux_statistics
+- query_object#y_psfFluxSigma: *p6_diaobject_flux_statistics
+- query_object#y_scienceFluxMean: *p6_diaobject_flux_statistics
+- query_object#y_scienceFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#z_fpFluxMean: *p6_legacy_forced_flux
+- query_object#z_fpFluxMeanErr: *p6_legacy_forced_flux
+- query_object#z_psfFluxErrMean: *p6_diaobject_flux_statistics
+- query_object#z_psfFluxMax: *p6_diaobject_flux_statistics
+- query_object#z_psfFluxMaxSlope: *p6_diaobject_flux_statistics
+- query_object#z_psfFluxMean: *p6_diaobject_flux_statistics
+- query_object#z_psfFluxMeanErr: *p6_diaobject_flux_statistics
+- query_object#z_psfFluxMin: *p6_diaobject_flux_statistics
+- query_object#z_psfFluxNdata: *p6_diaobject_flux_statistics
+- query_object#z_psfFluxSigma: *p6_diaobject_flux_statistics
+- query_object#z_scienceFluxMean: *p6_diaobject_flux_statistics
+- query_object#z_scienceFluxMeanErr: *p6_diaobject_flux_statistics

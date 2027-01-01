@@ -50,6 +50,7 @@ payloads:
   skymap:
     endpoint: skymap
     path: "[]"
+    object_partition: {mode: field, field: "r:diaObjectId"}
   statistics:
     endpoint: statistics
     path: "[]"
@@ -58,11 +59,40 @@ payloads:
   tags:
     endpoint: tags
     path: "[]"
+  tag_most_likely_sn:
+    endpoint: tag_most_likely_sn
+    path: "[]"
+    object_partition: {mode: field, field: "r:diaObjectId"}
+  tag_early_snia_candidate:
+    endpoint: tag_early_snia_candidate
+    path: "[]"
+    object_partition: {mode: field, field: "r:diaObjectId"}
+  tag_extragalactic_new_candidate:
+    endpoint: tag_extragalactic_new_candidate
+    path: "[]"
+    object_partition: {mode: field, field: "r:diaObjectId"}
+  tag_sn_near_galaxy_candidate:
+    endpoint: tag_sn_near_galaxy_candidate
+    path: "[]"
+    object_partition: {mode: field, field: "r:diaObjectId"}
 mappings:
+  classification@most_likely_sn:fink.assessment.tag.flag:
+  - tag_most_likely_sn#r:diaObjectId
+  classification@early_snia_candidate:fink.assessment.tag.flag:
+  - tag_early_snia_candidate#r:diaObjectId
+  classification@extragalactic_new_candidate:fink.assessment.tag.flag:
+  - tag_extragalactic_new_candidate#r:diaObjectId
+  classification@sn_near_galaxy_candidate:fink.assessment.tag.flag:
+  - tag_sn_near_galaxy_candidate#r:diaObjectId
   crossmatch@milliquas:fink.classification.assessment.catalogue.class:
   - sources#f:xm_milliquas_type
   - conesearch#f:xm_milliquas_type
   summary@lsst:fink.identity.object_id:
+  - tag_most_likely_sn#r:diaObjectId
+  - tag_early_snia_candidate#r:diaObjectId
+  - tag_extragalactic_new_candidate#r:diaObjectId
+  - tag_sn_near_galaxy_candidate#r:diaObjectId
+  - skymap#r:diaObjectId
   - objects#r:diaObjectId
   - conesearch#r:diaObjectId
   summary@lsst:fink.identity.latest_source_id:
@@ -290,11 +320,21 @@ mappings:
   - objects#r:y_scienceFluxMeanErr
   - conesearch#r:y_scienceFluxMeanErr
   measurement@lsst:fink.identity.source_id:
+  - tag_most_likely_sn#r:diaSourceId
+  - tag_early_snia_candidate#r:diaSourceId
+  - tag_extragalactic_new_candidate#r:diaSourceId
+  - tag_sn_near_galaxy_candidate#r:diaSourceId
+  - skymap#r:diaSourceId
   - sources#r:diaSourceId
   - conesearch#r:diaSourceId
   - sso#r:diaSourceId
   - fp#r:diaForcedSourceId
   measurement@lsst:fink.identity.object_id:
+  - tag_most_likely_sn#r:diaObjectId
+  - tag_early_snia_candidate#r:diaObjectId
+  - tag_extragalactic_new_candidate#r:diaObjectId
+  - tag_sn_near_galaxy_candidate#r:diaObjectId
+  - skymap#r:diaObjectId
   - sources#r:diaObjectId
   - conesearch#r:diaObjectId
   - sso#r:diaObjectId
@@ -312,6 +352,11 @@ mappings:
   - sso#r:detector
   - fp#r:detector
   measurement@lsst:fink.time.mjd:
+  - tag_most_likely_sn#r:midpointMjdTai
+  - tag_early_snia_candidate#r:midpointMjdTai
+  - tag_extragalactic_new_candidate#r:midpointMjdTai
+  - tag_sn_near_galaxy_candidate#r:midpointMjdTai
+  - skymap#r:midpointMjdTai
   - sources#r:midpointMjdTai
   - conesearch#r:midpointMjdTai
   - sso#r:midpointMjdTai
@@ -327,11 +372,13 @@ mappings:
   - sso#r:timeWithdrawnMjdTai
   - fp#r:timeWithdrawnMjdTai
   measurement@lsst:fink.position.ra:
+  - skymap#r:ra
   - sources#r:ra
   - conesearch#r:ra
   - sso#r:ra
   - fp#r:ra
   measurement@lsst:fink.position.dec:
+  - skymap#r:dec
   - sources#r:dec
   - conesearch#r:dec
   - sso#r:dec
@@ -365,98 +412,110 @@ mappings:
   measurement@lsst:fink.provenance.producer.schema_version:
   - sources#f:lsst_schema_version
   - conesearch#f:lsst_schema_version
-  measurement@lsst:fink.photometry.{filter}:
+  measurement@lsst:fink.photometry.{band}:
+  - tag_most_likely_sn#r:band
+  - tag_early_snia_candidate#r:band
+  - tag_extragalactic_new_candidate#r:band
+  - tag_sn_near_galaxy_candidate#r:band
   - sources#r:band
   - conesearch#r:band
   - sso#r:band
-  measurement@lsst:fink.photometry.{filter}.upper_limit:
+  measurement@lsst:fink.photometry.{band}.upper_limit:
+  - tag_most_likely_sn#r:band
+  - tag_early_snia_candidate#r:band
+  - tag_extragalactic_new_candidate#r:band
+  - tag_sn_near_galaxy_candidate#r:band
   - sources#r:band
   - conesearch#r:band
   - sso#r:band
-  measurement@lsst:fink.photometry.{filter}.psf.flux:
+  measurement@lsst:fink.photometry.{band}.psf.flux:
+  - tag_most_likely_sn#r:psfFlux
+  - tag_early_snia_candidate#r:psfFlux
+  - tag_extragalactic_new_candidate#r:psfFlux
+  - tag_sn_near_galaxy_candidate#r:psfFlux
   - sources#r:psfFlux
   - conesearch#r:psfFlux
   - sso#r:psfFlux
-  measurement@lsst:fink.photometry.{filter}.psf.flux.error:
+  measurement@lsst:fink.photometry.{band}.psf.flux.error:
   - sources#r:psfFluxErr
   - conesearch#r:psfFluxErr
   - sso#r:psfFluxErr
-  measurement@lsst:fink.photometry.{filter}.psf.fit_chi2:
+  measurement@lsst:fink.photometry.{band}.psf.fit_chi2:
   - sources#r:psfChi2
   - conesearch#r:psfChi2
   - sso#r:psfChi2
-  measurement@lsst:fink.photometry.{filter}.psf.fit_ndata:
+  measurement@lsst:fink.photometry.{band}.psf.fit_ndata:
   - sources#r:psfNdata
   - conesearch#r:psfNdata
   - sso#r:psfNdata
-  measurement@lsst:fink.photometry.{filter}.psf.flags.failed:
+  measurement@lsst:fink.photometry.{band}.psf.flags.failed:
   - sources#r:psfFlux_flag
   - conesearch#r:psfFlux_flag
   - sso#r:psfFlux_flag
-  measurement@lsst:fink.photometry.{filter}.psf.flags.edge:
+  measurement@lsst:fink.photometry.{band}.psf.flags.edge:
   - sources#r:psfFlux_flag_edge
   - conesearch#r:psfFlux_flag_edge
   - sso#r:psfFlux_flag_edge
-  measurement@lsst:fink.photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:fink.photometry.{band}.psf.flags.no_good_pixels:
   - sources#r:psfFlux_flag_noGoodPixels
   - conesearch#r:psfFlux_flag_noGoodPixels
   - sso#r:psfFlux_flag_noGoodPixels
-  measurement@lsst:fink.photometry.{filter}.aperture.flux:
+  measurement@lsst:fink.photometry.{band}.aperture.flux:
   - sources#r:apFlux
   - conesearch#r:apFlux
   - sso#r:apFlux
-  measurement@lsst:fink.photometry.{filter}.aperture.flux.error:
+  measurement@lsst:fink.photometry.{band}.aperture.flux.error:
   - sources#r:apFluxErr
   - conesearch#r:apFluxErr
   - sso#r:apFluxErr
-  measurement@lsst:fink.photometry.{filter}.aperture.flags.failed:
+  measurement@lsst:fink.photometry.{band}.aperture.flags.failed:
   - sources#r:apFlux_flag
   - conesearch#r:apFlux_flag
   - sso#r:apFlux_flag
-  measurement@lsst:fink.photometry.{filter}.aperture.flags.aperture_truncated:
+  measurement@lsst:fink.photometry.{band}.aperture.flags.aperture_truncated:
   - sources#r:apFlux_flag_apertureTruncated
   - conesearch#r:apFlux_flag_apertureTruncated
   - sso#r:apFlux_flag_apertureTruncated
-  measurement@lsst:fink.forced_photometry.{filter}:
+  measurement@lsst:fink.forced_photometry.{band}:
   - fp#r:band
-  measurement@lsst:fink.science_image.forced_photometry.{filter}:
+  measurement@lsst:fink.science_image.forced_photometry.{band}:
   - sources#r:band
   - conesearch#r:band
   - sso#r:band
   - fp#r:band
   # DiaForcedSource difference-image psfFlux and psfFluxErr. https://sdm-schemas.lsst.io/ppdb.html
-  measurement@lsst:fink.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:fink.forced_photometry.{band}.psf.flux:
   - fp#r:psfFlux
   # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
-  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:fink.science_image.forced_photometry.{band}.psf.flux:
   - sources#r:scienceFlux
   - conesearch#r:scienceFlux
   - sso#r:scienceFlux
   - fp#r:scienceFlux
-  measurement@lsst:fink.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:fink.forced_photometry.{band}.psf.flux.error:
   - fp#r:psfFluxErr
-  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:fink.science_image.forced_photometry.{band}.psf.flux.error:
   - sources#r:scienceFluxErr
   - conesearch#r:scienceFluxErr
   - sso#r:scienceFluxErr
   - fp#r:scienceFluxErr
-  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flags.failed:
+  measurement@lsst:fink.science_image.forced_photometry.{band}.psf.flags.failed:
   - sources#r:forced_PsfFlux_flag
   - conesearch#r:forced_PsfFlux_flag
   - sso#r:forced_PsfFlux_flag
-  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:fink.science_image.forced_photometry.{band}.psf.flags.edge:
   - sources#r:forced_PsfFlux_flag_edge
   - conesearch#r:forced_PsfFlux_flag_edge
   - sso#r:forced_PsfFlux_flag_edge
-  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:fink.science_image.forced_photometry.{band}.psf.flags.no_good_pixels:
   - sources#r:forced_PsfFlux_flag_noGoodPixels
   - conesearch#r:forced_PsfFlux_flag_noGoodPixels
   - sso#r:forced_PsfFlux_flag_noGoodPixels
-  measurement@lsst:fink.reference_image.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:fink.reference_image.forced_photometry.{band}.psf.flux:
   - sources#r:templateFlux
   - conesearch#r:templateFlux
   - sso#r:templateFlux
-  measurement@lsst:fink.reference_image.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:fink.reference_image.forced_photometry.{band}.psf.flux.error:
   - sources#r:templateFluxErr
   - conesearch#r:templateFluxErr
   - sso#r:templateFluxErr
@@ -932,7 +991,7 @@ mappings:
   - sources#r:exposureTime
   - conesearch#r:exposureTime
   - sso#r:exposureTime
-  measurement@lsst:fink.photometry.{filter}.psf.fit_log_likelihood:
+  measurement@lsst:fink.photometry.{band}.psf.fit_log_likelihood:
   - sources#r:psfLnL
   - conesearch#r:psfLnL
   - sso#r:psfLnL
@@ -998,31 +1057,31 @@ mappings:
   - sources#f:fink_science_version
   lightcurve@lsst:fink.points.provenance.producer.schema_version:
   - sources#f:lsst_schema_version
-  lightcurve@lsst:fink.points.photometry.{filter}:
+  lightcurve@lsst:fink.points.photometry.{band}:
   - sources#r:band
-  lightcurve@lsst:fink.points.photometry.{filter}.upper_limit:
+  lightcurve@lsst:fink.points.photometry.{band}.upper_limit:
   - sources#r:band
-  lightcurve@lsst:fink.points.photometry.{filter}.psf.flux:
+  lightcurve@lsst:fink.points.photometry.{band}.psf.flux:
   - sources#r:psfFlux
-  lightcurve@lsst:fink.points.photometry.{filter}.psf.flux.error:
+  lightcurve@lsst:fink.points.photometry.{band}.psf.flux.error:
   - sources#r:psfFluxErr
-  lightcurve@lsst:fink.points.photometry.{filter}.psf.fit_chi2:
+  lightcurve@lsst:fink.points.photometry.{band}.psf.fit_chi2:
   - sources#r:psfChi2
-  lightcurve@lsst:fink.points.photometry.{filter}.psf.fit_ndata:
+  lightcurve@lsst:fink.points.photometry.{band}.psf.fit_ndata:
   - sources#r:psfNdata
-  lightcurve@lsst:fink.points.photometry.{filter}.psf.flags.failed:
+  lightcurve@lsst:fink.points.photometry.{band}.psf.flags.failed:
   - sources#r:psfFlux_flag
-  lightcurve@lsst:fink.points.photometry.{filter}.psf.flags.edge:
+  lightcurve@lsst:fink.points.photometry.{band}.psf.flags.edge:
   - sources#r:psfFlux_flag_edge
-  lightcurve@lsst:fink.points.photometry.{filter}.psf.flags.no_good_pixels:
+  lightcurve@lsst:fink.points.photometry.{band}.psf.flags.no_good_pixels:
   - sources#r:psfFlux_flag_noGoodPixels
-  lightcurve@lsst:fink.points.photometry.{filter}.aperture.flux:
+  lightcurve@lsst:fink.points.photometry.{band}.aperture.flux:
   - sources#r:apFlux
-  lightcurve@lsst:fink.points.photometry.{filter}.aperture.flux.error:
+  lightcurve@lsst:fink.points.photometry.{band}.aperture.flux.error:
   - sources#r:apFluxErr
-  lightcurve@lsst:fink.points.photometry.{filter}.aperture.flags.failed:
+  lightcurve@lsst:fink.points.photometry.{band}.aperture.flags.failed:
   - sources#r:apFlux_flag
-  lightcurve@lsst:fink.points.photometry.{filter}.aperture.flags.aperture_truncated:
+  lightcurve@lsst:fink.points.photometry.{band}.aperture.flags.aperture_truncated:
   - sources#r:apFlux_flag_apertureTruncated
   lightcurve@lsst:fink.points.quality.signal_to_noise:
   - sources#r:snr
@@ -1032,7 +1091,7 @@ mappings:
   - sources#r:reliabilityVersion
   lightcurve@lsst:fink.points.time.exposure:
   - sources#r:exposureTime
-  lightcurve@lsst:fink.points.photometry.{filter}.psf.fit_log_likelihood:
+  lightcurve@lsst:fink.points.photometry.{band}.psf.fit_log_likelihood:
   - sources#r:psfLnL
   lightcurve@lsst:fink.forced_photometry_points.identity.source_id:
   - fp#r:diaForcedSourceId
@@ -1046,11 +1105,11 @@ mappings:
   - fp#r:timeProcessedMjdTai
   lightcurve@lsst:fink.forced_photometry_points.time.invalidated_mjd:
   - fp#r:timeWithdrawnMjdTai
-  lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{filter}:
+  lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{band}:
   - fp#r:band
-  lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{filter}.psf.flux:
+  lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{band}.psf.flux:
   - fp#r:psfFlux
-  lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{filter}.psf.flux.error:
+  lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{band}.psf.flux.error:
   - fp#r:psfFluxErr
   classification@cats:fink.assessment.{output}:
   - sources#f:clf_cats_class
@@ -1074,6 +1133,15 @@ mappings:
   - sources#r:templateMjdMax
   - conesearch#r:templateMjdMax
 transforms:
+  classification@most_likely_sn:fink.assessment.tag.flag:
+    tag_most_likely_sn#r:diaObjectId: &tag_membership
+      {type: value_map, map: {}, default: true, skip_null: true, skip_empty: true}
+  classification@early_snia_candidate:fink.assessment.tag.flag:
+    tag_early_snia_candidate#r:diaObjectId: *tag_membership
+  classification@extragalactic_new_candidate:fink.assessment.tag.flag:
+    tag_extragalactic_new_candidate#r:diaObjectId: *tag_membership
+  classification@sn_near_galaxy_candidate:fink.assessment.tag.flag:
+    tag_sn_near_galaxy_candidate#r:diaObjectId: *tag_membership
   summary@lsst:fink.provenance.position_basis:
     conesearch#r:ra: {type: value_map, map: {}, default: representative_detection}
   data_product@lsst:fink.payload:
@@ -1297,7 +1365,11 @@ transforms:
       type: boolean_not
   lightcurve@lsst:fink.points.quality.reliability.version:
     sources#r:reliabilityVersion: *fink_reliability_version
-  measurement@lsst:fink.photometry.{filter}.upper_limit:
+  measurement@lsst:fink.photometry.{band}.upper_limit:
+    tag_most_likely_sn#r:band: &tag_detection {type: value_map, map: {}, default: false}
+    tag_early_snia_candidate#r:band: *tag_detection
+    tag_extragalactic_new_candidate#r:band: *tag_detection
+    tag_sn_near_galaxy_candidate#r:band: *tag_detection
     sources#r:band:
       type: value_map
       map: {}
@@ -1310,7 +1382,7 @@ transforms:
       type: value_map
       map: {}
       default: false
-  lightcurve@lsst:fink.points.photometry.{filter}.upper_limit:
+  lightcurve@lsst:fink.points.photometry.{band}.upper_limit:
     sources#r:band:
       type: value_map
       map: {}

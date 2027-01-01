@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Citing a run · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Broker diversity</p><ul>
+<li><a href="diversity.html">Broker diversity</a></li>
+<li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
+<li><a href="classification-diversity.html">Classification diversity</a></li>
+<li><a href="measurement-diversity.html">Light, time and completeness</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="language.html">Language reference</a></li>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+<li><a href="limits.html">Provider limits</a></li>
+<li><a href="cone-distance.html">Distance from the cone centre</a></li>
+<li><a href="monitoring.html">Monitoring, native queries and delivery</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="citing.html" aria-current="page">Citing a run</a></li>
+<li><a href="unmapped-fields.html">Unmapped broker fields</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="science-decisions.html">Scientific decisions</a></li>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#an-example">An example</a></li>
+<li><a href="#what-a-run-credits">What a run credits</a></li>
+<li><a href="#what-it-cannot-credit">What it cannot credit</a></li>
+<li><a href="#the-forms">The forms</a></li>
+<li><a href="#citing-alertissimo-itself">Citing Alertissimo itself</a></li>
+<li><a href="#the-registry">The registry</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="citing-a-run">Citing a run<a class="headerlink" href="#citing-a-run" title="Link to this section">#</a></h1>
+<p>A result from Alertissimo rests on the work of many others: the surveys that took the images, the brokers that processed the alerts, the classifiers and catalogues the brokers applied, and, for gravitational-wave events, the detectors and the codes that made the sky maps. When you publish a result, these deserve credit, and the list differs from run to run. Alertissimo keeps a record of every call a run made, so it can tell you whom that run relied on.</p>
+<p><code>cite_run</code> takes a completed run and returns its credits. It reads only the run's own records and the citation registry that ships with Alertissimo, and it makes no network call.</p>
+<div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">alertissimo.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">execute_dsl</span><span class="p">,</span> <span class="n">cite_run</span>
+
+<span class="n">result</span> <span class="o">=</span> <span class="n">execute_dsl</span><span class="p">(</span><span class="n">program</span><span class="p">,</span> <span class="n">continue_from</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">cite_run</span><span class="p">(</span><span class="n">result</span><span class="p">))</span>                    <span class="c1"># readable text</span>
+<span class="n">bibtex</span> <span class="o">=</span> <span class="n">cite_run</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"bibtex"</span><span class="p">)</span>
+<span class="n">report</span> <span class="o">=</span> <span class="n">cite_run</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"json"</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<p>In the search page, <strong>Cite this run</strong> below each result shows the same text and offers the BibTeX and JSON forms for download.</p>
+<h2 id="an-example">An example<a class="headerlink" href="#an-example" title="Link to this section">#</a></h2>
+<p>The program below matches two public ZTF objects with the gravitational-wave event GW230529 (it is the example of <a href="language.html#8-gravitational-wave-events-and-sky-maps">section 8 of the language reference</a>):</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF18aaeuutz</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF23aajgzkt</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">optical</span>
+<span class="n">event</span><span class="w"> </span><span class="n">S230529ay</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lvk</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">gcn</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">merger</span>
+<span class="k">match</span><span class="w"> </span><span class="n">merger</span><span class="p">,</span><span class="w"> </span><span class="k">first</span><span class="w"> </span><span class="n">optical.measurement</span><span class="w"> </span><span class="n">as</span><span class="w"> </span><span class="n">a</span>
+<span class="w">  </span><span class="k">where</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="k">inside</span><span class="w"> </span><span class="n">merger.skymap</span><span class="w"> </span><span class="s2">"Bilby.multiorder.fits,0"</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="m">95</span>%
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="k">within</span><span class="w"> </span><span class="m">2d</span><span class="w"> </span><span class="n">after</span><span class="w"> </span><span class="n">merger</span>
+</code></pre></div>
+</div>
+<p>Its credits begin like this (the list of ALeRCE's classifiers is shortened):</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>Citation registry SHA-256: e509d63cb2ff94c625006f36c1d08f593da6a36d1b9c9a7906616f5b2718f4cf
+
+Alertissimo
+- alertissimo: vujcic2026alertissimo
+
+Surveys
+- lvk: lvk_alerts
+- ztf: bellm2019ztf, graham2019ztf, masci2019ztf
+
+Brokers
+- alerce: forster2021alerce
+- gcn: ligo_gracedb
+
+Services and software
+- astropy_healpix: astropy2013, astropy2018, astropy2022
+- gracedb: ligo_gracedb
+- healpix: gorski2005healpix
+
+Classifiers
+- lc_classifier: sanchezsaez2021lightcurve
+- stamp_classifier: carrascodavis2021stamp
+- …
+
+Gravitational-wave detectors
+- L1: aasi2015advancedligo
+
+Sky-map producers
+- bilby: ashton2019bilby
+
+References
+- aasi2015advancedligo: Aasi et al. (2015). Advanced LIGO. Class. Quantum Grav. 32, 074001.
+  arxiv: 1411.4547, doi: 10.1088/0264-9381/32/7/074001
+- …
+</code></pre></div>
+</div>
+<p>Each line names a source and the references to cite for it, and the references follow in full, with their identifiers and any acknowledgement text the source asks for. GW230529 was observed by one detector, LIGO Livingston, so only the Advanced LIGO paper appears; the map the match used was made by Bilby, so Bilby is credited; and the credible levels were computed with HEALPix through astropy-healpix, so both are credited too.</p>
+<h2 id="what-a-run-credits">What a run credits<a class="headerlink" href="#what-a-run-credits" title="Link to this section">#</a></h2>
+<p>Alertissimo's own paper comes first in every run.</p>
+<p>Every call that received an answer is credited, including an answer with no objects, an error response from the service, and the calls made for candidates that a later step removed. The reasoning is simple: the run used those services, whatever it kept. A call that received no response at all, because it timed out or the connection failed, credits nothing.</p>
+<p>For each answered call, the run credits the survey and the broker, and everything the registry says that route can deliver: the services behind it, and the classifiers and catalogues whose results it returns. This credits a classifier whose results the route returned even if the program never read them. Alertissimo prefers to credit too much rather than too little, and it cannot know which records a reader of the result will rely on.</p>
+<p>Work done locally is credited when the run records it. A match with a sky map, or a search that covers a sky map with cones, stores what it computed on its step, with the map's name and checksum. The run then credits HEALPix and astropy-healpix (with the Astropy papers), and the code that produced the map, recognised from the map's file name: BAYESTAR for <code>bayestar.multiorder.fits</code>, Bilby for <code>Bilby…</code>. These records stay with the run when it is saved, so a saved run gives the same credits.</p>
+<p>A run that reads LVK alerts credits the LIGO-Virgo-KAGRA collaboration, as the LVK asks, and the instrument paper of each detector named in the notices the run read: Advanced LIGO, Advanced Virgo or KAGRA.</p>
+<p>A run made by <code>monitor batch</code> is cited the same way, over all its deliveries. Programs that used a broker's own query language, or a Kafka topic, list those routes at the top of the credits, because the registry cannot know what such a query reached.</p>
+<h2 id="what-it-cannot-credit">What it cannot credit<a class="headerlink" href="#what-it-cannot-credit" title="Link to this section">#</a></h2>
+<p>Some sources are not credited because nobody has yet established who they are. A broker may report a class from a model it does not name, or a catalogue under a native name with no published reference. The registry records such a source with the reason it is not credited, rather than guessing, and a test requires every classifier and catalogue a route can deliver to have either references or such a reason. When a reference has not yet been checked against its source, it is printed with the mark <code>[unverified]</code> in the text form and a note in the BibTeX form; at present 23 of the 113 references carry it.</p>
+<p>Alertissimo credits what it called and what it computed. It does not credit the work behind a broker's own results, such as the catalogues a broker crossmatched against before answering, unless the broker's route declares them. If your result leans on such work, cite it from the broker's documentation.</p>
+<h2 id="the-forms">The forms<a class="headerlink" href="#the-forms" title="Link to this section">#</a></h2>
+<p>The text form is for reading, and its order is fixed: Alertissimo, surveys, brokers, services and software, catalogues, classifiers, detectors, sky-map producers, then the references.</p>
+<p>The BibTeX form gives one entry per reference, grouped under comments in the same order, so it can go straight into a bibliography file.</p>
+<p>The JSON form adds what a program needs to check the credits: the answered routes (broker, survey and endpoint), the recorded sky-map computations with their maps and checksums, the groups, and the full reference records.</p>
+<p>Every form begins with the SHA-256 digest of the citation registry it was rendered from. The registry changes as references are verified and sources are added; the digest says exactly which version produced a given list.</p>
+<h2 id="citing-alertissimo-itself">Citing Alertissimo itself<a class="headerlink" href="#citing-alertissimo-itself" title="Link to this section">#</a></h2>
+<p>Cite the paper first: Vujčić, V., Srećković, V. A. &amp; Babarogić, S. (2026), <em>Contributions of the Astronomical Observatory Skalnaté Pleso</em>, 56(1), 186–193, <a href="https://doi.org/10.31577/caosp.2026.56.1.186">doi:10.31577/caosp.2026.56.1.186</a>. As a second reference, cite the archived release you used; its Zenodo DOI will be added once the first release is archived. <a href="https://github.com/sambolino/alertissimo/blob/main/CITATION.cff"><code>CITATION.cff</code></a> holds the same metadata for GitHub's <strong>Cite this repository</strong>.</p>
+<h2 id="the-registry">The registry<a class="headerlink" href="#the-registry" title="Link to this section">#</a></h2>
+<p>The credits come from <code>alertissimo/data_layer/semantic_model/citations.yaml</code>. It has a section for each kind of source (software, surveys, brokers, services, detectors, sky-map producers, and producers for classifiers and catalogues), each entry naming the references that credit it, and a <code>references</code> section with the references themselves: authors, year, title, journal, identifiers, any acknowledgement text, the page where the source says how to cite it, and whether the entry has been verified and when. A route's declaration in the provider files says which services it uses; its mappings say which classifiers and catalogues it returns.</p>
+<p>To add a source, add its entry and its references, with <code>verified: true</code> only after checking them against the source's own citation page, and run <code>tests/test_run_citations.py</code>.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/citing.md"><code>docs/citing.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

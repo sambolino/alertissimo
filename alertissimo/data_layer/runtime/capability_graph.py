@@ -8,7 +8,7 @@ always grounded in the same ontology paths used by response mappings.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from functools import lru_cache
+from functools import cached_property, lru_cache
 import hashlib
 from pathlib import Path
 from types import MappingProxyType
@@ -237,6 +237,18 @@ class CapabilityGraph:
                 )
             )
         )
+
+    @cached_property
+    def _fields_by_source_and_noun(self):
+        index = {}
+        for field in self.field_mapping_capabilities:
+            key = field.origin, field.broker, canonical_semantic_noun(field.semantic_record_type)
+            index.setdefault(key, []).append(field)
+        return MappingProxyType({key: tuple(fields) for key, fields in index.items()})
+
+    def fields_for_source(self, origin: str, broker: str, noun: str) -> tuple[FieldMappingCapability, ...]:
+        """Look up possible fields across endpoints of one broker/survey pair."""
+        return self._fields_by_source_and_noun.get((origin, broker, noun), ())
 
     def fields_for_record(self, semantic_record_type: str) -> tuple[FieldMappingCapability, ...]:
         return tuple(

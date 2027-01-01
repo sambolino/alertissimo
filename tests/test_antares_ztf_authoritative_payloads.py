@@ -74,7 +74,7 @@ def test_strict_unknown_encodings_are_omitted():
     fields=dict(records(build('get_by_ztf_object_id',payload),'measurement@ztf:antares')[0].fields)
     assert 'image_metrics.is_positive' not in fields
     assert not any(k.endswith('upper_limit') for k in fields)
-    assert not any('photometry.X' in k or '{filter}' in k for k in fields)
+    assert not any('photometry.X' in k or '{band}' in k for k in fields)
     assert not any(k.startswith('photometry.') for k in fields)
     calibration = {k for k in fields if k.startswith('calibration.')}
     assert calibration <= {'calibration.nmatches', 'calibration.color_median', 'calibration.color_rms'}

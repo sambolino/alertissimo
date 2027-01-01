@@ -8,16 +8,24 @@ supplementary plans may fail without failing an otherwise satisfied semantic Ste
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import filters_retrieved_population, is_sql_search, retrieval_sources
+
 from dataclasses import dataclass, replace
 
 from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor, EndpointPaginationError, ExecutionPolicyLimitError
-from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, load_execution_policy
+from alertissimo.data_layer.execution.policy import ANTARES_SEARCH_RESULT_CEILING, charge_evidence_call, load_execution_policy, physical_evidence_budget
 from alertissimo.data_layer.execution.models import ExecutionResult
 from alertissimo.orchestration.binding.models import (
     BoundEndpointCall,
     StepBindingResult,
 )
-from alertissimo.orchestration.ir.models import ConfirmStep, DeriveStep, GetStep, MatchStep, SearchStep
+from alertissimo.orchestration.ir.steps import (
+    ConfirmStep,
+    DeriveStep,
+    EnrichStep,
+    MatchStep,
+    RetrievePopulationStep,
+)
 
 from .models import EndpointPlan, StepRun, StepRunState, WorkflowRun
 
@@ -64,25 +72,24 @@ def execute_bound_call(
 
     plan = call.endpoint_plan
     if evidence_budget is not None:
-        if evidence_budget["calls"] >= evidence_budget["limit"]:
-            raise ExecutionPolicyLimitError(
-                "evidence calls would exceed execution-policy limit "
-                f"evidence_max_calls={evidence_budget['limit']}; narrow your search. "
-                f"Policy source: {evidence_budget['source']}"
-            )
-        # Failed attempts consume the budget too; a bound ID-list batch is one.
-        evidence_budget["calls"] += 1
-    return executor.execute(
-        broker=plan.broker,
-        origin=plan.origin,
-        endpoint=plan.endpoint,
-        params=call.params,
-    )
+        charge_evidence_call(evidence_budget)
+    token = physical_evidence_budget.set(evidence_budget)
+    try:
+        return executor.execute(
+            broker=plan.broker,
+            origin=plan.origin,
+            endpoint=plan.endpoint,
+            params=call.params,
+        )
+    finally:
+        physical_evidence_budget.reset(token)
 
 
 def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
     """Shared accounting hook for Gets, confirmation and discovery follow-ups."""
-    return (isinstance(step, (ConfirmStep, GetStep)) or isinstance(step, MatchStep) and bool(step.sources)
+    return (plan.native_filter_text is not None or isinstance(step, (ConfirmStep, EnrichStep)) or getattr(step, "op", None) == "prune" and bool(step.native_query)
+            or isinstance(step, MatchStep) and bool(retrieval_sources(step))
+            or isinstance(step, RetrievePopulationStep) and step.entity == "event"
             or plan.candidate_input_from_plan is not None)
 
 
@@ -99,21 +106,22 @@ def _native_receipt(step, call, result):
     provenance = result.execution_provenance
     return replace(result, execution_provenance=replace(
         provenance, params={**dict(call.params), **dict(provenance.params),
-                            "native_text": step.provider_selection.text},
+                            "native_text": plan.native_filter_text or step.native_query_for(plan.broker, plan.origin).text},
     ))
 
 
 def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cache=None,
-                           validate_semantic_model=True):
+                           validate_semantic_model=True, allow_unknown=True):
     """One acquisition path for strict confirmation/Gets and automatic evidence."""
     automatic = call.endpoint_plan.required and (
-        isinstance(step, GetStep) and step.evidence_for is not None or bool(call.endpoint_plan.discovery_evidence_from)
-        or isinstance(step, MatchStep) and bool(step.sources)
+        isinstance(step, EnrichStep) and step.evidence_for is not None or bool(call.endpoint_plan.discovery_evidence_from)
+        or isinstance(step, MatchStep) and bool(retrieval_sources(step))
     )
     try:
         result = execute_bound_call(call, executor, **({"evidence_budget": budget} if budget is not None else {}))
-        if (isinstance(step, SearchStep) and step.provider_selection is not None
-            and step.provider_selection.kind == "native"):
+        if (call.endpoint_plan.native_filter_text is not None
+            or step.native_query is not None and step.native_query.form == "query"
+            and not filters_retrieved_population(step) and not is_sql_search(step)):
             result = _native_receipt(step, call, result)
         if automatic:
             # Bound parameters are actual invocation evidence even when a fake or
@@ -132,7 +140,7 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
     except (EndpointPaginationError, ExecutionPolicyLimitError):
         raise  # Limits and unverified/truncated populations are always fatal.
     except Exception:
-        if not automatic:
+        if not automatic or not allow_unknown:
             raise
         return ()  # Missing required receipts identify failed candidates on replay.
 
@@ -339,6 +347,8 @@ def execute_workflow_run(
 
             if produced:
                 warnings.extend(message for message in call.endpoint_spec.output_warnings if message not in warnings)
+            for item in produced:
+                warnings.extend(message for message in item.warnings if message not in warnings)
             executions.extend(produced)
             execution_plan_indexes.extend([plan_index] * len(produced))
             if reference is None:

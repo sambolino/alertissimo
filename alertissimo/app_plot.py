@@ -232,7 +232,7 @@ def lightcurve_chart(
         color=color,
     )
 
-    points = base.mark_point(filled=True, size=95, cursor="pointer" if selection_name is not None else None).encode(
+    points = base.mark_point(filled=True, size=95, cursor="pointer" if selection_name is not None else alt.Undefined).encode(
         x=x_axis,
         y=y_axis,
         color=color,
@@ -246,6 +246,7 @@ def lightcurve_chart(
             alt.Tooltip("measurement_kind:N", title="Kind"),
             alt.Tooltip("is_upper_limit:N", title="Upper limit"),
             alt.Tooltip("band:N", title="Filter"),
+            *([alt.Tooltip("filled_from:N", title="Filled from")] if "filled_from" in frame else []),
             *([
                 alt.Tooltip("broker:N", title="Broker"),
                 alt.Tooltip("origin:N", title="Survey"),
@@ -303,7 +304,7 @@ def render_lightcurve_table(
     # tables cannot hash nested dictionaries.
     table = table[[column for column in (
         "date", "mjd", "broker", "origin", "endpoint", "band", "quantity", "measurement_kind",
-        "value", "error", "is_upper_limit", "real_bogus", "record_id"
+        "value", "error", "is_upper_limit", "filled_from", "real_bogus", "record_id"
     ) if column in table]]
     st.subheader("Light curve data")
 

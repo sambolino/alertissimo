@@ -12,7 +12,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
 from alertissimo.orchestration.binding import bind_endpoint_calls
-from alertissimo.orchestration.ir import GetCutoutStep, GetDataProductStep, Source, TargetSelector
+from alertissimo.orchestration.ir import RetrieveCutoutStep, RetrieveDataProductStep, Source, TargetSelector
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -59,7 +59,7 @@ def executor(transport):
     return RegistryEndpointExecutor(transports={"rest": transport})
 
 
-@pytest.mark.parametrize("step_type", [GetCutoutStep, GetDataProductStep])
+@pytest.mark.parametrize("step_type", [RetrieveCutoutStep, RetrieveDataProductStep])
 def test_json_mode_preserves_object_fanout_and_has_no_dynamic_format_selection(graph, step_type):
     step = step_type(target=TargetSelector(ids=list(IDS), kind="object"),
                      sources=[Source(broker="fink", origin="ztf")])
@@ -74,7 +74,7 @@ def test_json_mode_preserves_object_fanout_and_has_no_dynamic_format_selection(g
 
 def test_public_data_product_retains_all_stamps_under_the_correct_candidate(graph):
     transport = ReplayTransport()
-    source = SOURCE + "with data_product via fink\n"
+    source = SOURCE + "fetch data_product via fink\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     result = execute_dsl(source, graph=graph, executor=executor(transport), continue_from=None)
@@ -100,10 +100,10 @@ def test_public_data_product_retains_all_stamps_under_the_correct_candidate(grap
 def test_enrichment_family_executes_concrete_steps_and_replays_without_new_calls(graph):
     transport = ReplayTransport()
     endpoint_executor = executor(transport)
-    first = execute_dsl(SOURCE + "with enrichment\n", graph=graph,
+    first = execute_dsl(SOURCE + "fetch enrichment\n", graph=graph,
                         executor=endpoint_executor, continue_from=None)
     assert {step.op for step in first.workflow.steps} == {
-        "lookup", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
+        "population", "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve",
     }
     assert {summary_object_identity(p)[1] for p in first.portfolios} == set(IDS)
     for portfolio in first.portfolios:
@@ -111,7 +111,7 @@ def test_enrichment_family_executes_concrete_steps_and_replays_without_new_calls
         assert {"measurement", "lightcurve", "data_product"} <= families
         assert not {"detection", "enrichment"} & families
     calls = deepcopy(transport.calls)
-    second = execute_dsl("with enrichment via fink\n", graph=graph,
+    second = execute_dsl("fetch enrichment via fink\n", graph=graph,
                          executor=endpoint_executor, continue_from=first)
     assert second.workflow.steps == first.workflow.steps
     assert transport.calls == calls
@@ -121,16 +121,16 @@ def test_enrichment_family_executes_concrete_steps_and_replays_without_new_calls
 
 def test_admitted_family_member_failure_is_not_silently_ignored(graph):
     with pytest.raises(WorkflowExecutionError, match="required matri"):
-        execute_dsl(SOURCE + "with enrichment\n", graph=graph,
+        execute_dsl(SOURCE + "fetch enrichment\n", graph=graph,
                     executor=executor(ReplayTransport({})), continue_from=None)
 
 
 def test_continuation_fetches_images_only_for_filter_survivors(graph):
     transport = ReplayTransport()
     endpoint_executor = executor(transport)
-    first = execute_dsl(SOURCE, graph=graph, executor=endpoint_executor, continue_from=None)
+    first = execute_dsl(SOURCE + "fetch measurement via fink\n", graph=graph, executor=endpoint_executor, continue_from=None)
     before = deepcopy(transport.calls)
-    second = execute_dsl("filter measurement@ztf:fink.quality.real_bogus >= 0.9\nwith data_product via fink\n",
+    second = execute_dsl("filter measurement@ztf:fink.quality.real_bogus >= 0.9\nfetch data_product via fink\n",
                          graph=graph, executor=endpoint_executor, continue_from=first)
     assert transport.calls[:len(before)] == before
     assert [(endpoint, params["objectId"]) for endpoint, params in transport.calls[len(before):]] == [
@@ -150,13 +150,13 @@ def test_continuation_fetches_images_only_for_filter_survivors(graph):
 def test_missing_archive_binary_or_malformed_stamps_fail_the_required_call(graph, payload):
     transport = ReplayTransport(payload)
     with pytest.raises(WorkflowExecutionError, match="required matri"):
-        execute_dsl(SOURCE + "with data_product via fink\n", graph=graph,
+        execute_dsl(SOURCE + "fetch data_product via fink\n", graph=graph,
                     executor=executor(transport), continue_from=None)
 
 
 @pytest.mark.parametrize("step", [
-    GetCutoutStep(format="FITS"), GetCutoutStep(format="PNG"), GetCutoutStep(size=5),
-    GetDataProductStep(product_type="spectrum"),
+    RetrieveCutoutStep(format="FITS"), RetrieveCutoutStep(format="PNG"), RetrieveCutoutStep(size=5),
+    RetrieveDataProductStep(product_type="spectrum"),
 ])
 def test_array_activation_does_not_ignore_unsupported_product_selectors(graph, step):
     step = step.model_copy(update={"sources": [Source(broker="fink", origin="ztf")],

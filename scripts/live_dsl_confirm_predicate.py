@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Live acceptance for adjacent ``where P`` proposition-quorum Confirm.
+"""Live acceptance for ``confirm by N where P`` proposition quorum.
 
 This complements ``live_dsl_confirm.py``:
 
 * ``live_dsl_confirm.py`` exercises bare existence quorum;
-* this script exercises proposition quorum attached by immediate ``where`` adjacency.
+* this script exercises proposition quorum with an attached ``where``.
 
 The proposition deliberately uses the already-supported existence predicate syntax::
 
-    where exists classification.best.class
+    confirm by 2 via fink, lasair where exists classification.best.class
 
 That asks whether each Confirm broker independently materializes a classification
 ``best.class`` field for the exact candidate. It does not require Fink and Lasair
@@ -47,10 +47,11 @@ def build_dsl(*, ra: float, dec: float, radius_arcsec: float, quorum: int) -> st
     return (
         "objects from ztf via alerce\n"
         f"inside ({ra}, {dec}, {radius_arcsec}arcsec)\n"
+        "fetch classification via fink\n"
+        "fetch classification via lasair\n"
+        f"confirm by {quorum} via {brokers} where {PREDICATE_TEXT}\n"
         "latest 1\n"
-        f"where {PREDICATE_TEXT}\n"
-        f"confirm by {quorum} via {brokers}\n"
-        "with lightcurve via fink\n"
+        "fetch lightcurve via fink\n"
     )
 
 
@@ -73,23 +74,19 @@ def compile_and_plan(*, ra: float, dec: float, radius_arcsec: float, quorum: int
 
 def assert_plan_contract(workflow, run) -> None:
     operations = [step.op for step in workflow.steps]
-    if operations != ["cone_search", "confirm", "get_lightcurve"]:
+    if operations != ["population", "get_classification", "get_classification", "confirm", "latest", "get_lightcurve"]:
         raise RuntimeError(f"unexpected workflow operations: {operations!r}")
 
-    search_step, confirm_step, _downstream_step = workflow.steps
-    if not isinstance(confirm_step, ConfirmStep):
-        raise RuntimeError("Step 1 is not ConfirmStep")
-    if search_step.predicate is None:
-        raise RuntimeError("Search predicate was lost during lowering")
-    if confirm_step.predicate is None:
-        raise RuntimeError("adjacent where did not attach a proposition to Confirm")
-    if confirm_step.predicate != search_step.predicate:
-        raise RuntimeError("Confirm proposition differs from the canonical Search predicate")
+    search_step, confirm_step = workflow.steps[0], workflow.steps[3]
+    if not isinstance(confirm_step, ConfirmStep) or confirm_step.condition is None:
+        raise RuntimeError("Confirm has no proposition")
+    if search_step.condition is not None or workflow.steps[4].op != "latest":
+        raise RuntimeError("Latest must rank after candidate confirmation")
 
-    _search_run, confirm_run, downstream_run = run.steps
+    confirm_run, _, downstream_run = run.steps[3:]
     if confirm_run.candidate_input_from is not None:
         raise RuntimeError("Confirm StepRun must not carry physical candidate lineage")
-    if confirm_run.material_input_from != MaterialInputRef(step_index=0):
+    if confirm_run.material_input_from != MaterialInputRef(step_index=2):
         raise RuntimeError(
             f"Confirm material input mismatch: {confirm_run.material_input_from!r}"
         )
@@ -108,10 +105,10 @@ def assert_plan_contract(workflow, run) -> None:
             )
 
     if downstream_run.endpoint_plans[0].candidate_input_from != CandidateInputRef(
-        step_index=1
+        step_index=4
     ):
         raise RuntimeError("downstream physical plan does not bind Confirm survivors")
-    if downstream_run.material_input_from != MaterialInputRef(step_index=1):
+    if downstream_run.material_input_from != MaterialInputRef(step_index=4):
         raise RuntimeError("downstream Step does not inherit Confirm material")
 
 
@@ -136,7 +133,7 @@ def _predicate_attesting_brokers(
     confirm_output,
     identity: tuple[str, str],
 ) -> set[str]:
-    if confirm_step.predicate is None:
+    if confirm_step.condition is None:
         raise RuntimeError("predicate acceptance received bare ConfirmStep")
 
     votes: set[str] = set()
@@ -144,7 +141,7 @@ def _predicate_attesting_brokers(
         broker = _execution_broker(execution_group)
         if any(
             summary_object_identity(portfolio) == identity
-            and evaluate_portfolio_predicate(portfolio, confirm_step.predicate)
+            and evaluate_portfolio_predicate(portfolio, confirm_step.condition)
             for portfolio in execution_group.portfolios
         ):
             votes.add(broker)
@@ -167,12 +164,12 @@ def assert_live_contract(
             f"{PREDICATE_TEXT!r}"
         )
 
-    confirm_step = workflow.steps[1]
-    if not isinstance(confirm_step, ConfirmStep) or confirm_step.predicate is None:
-        raise RuntimeError("workflow Step 1 is not proposition Confirm")
+    confirm_step = workflow.steps[3]
+    if not isinstance(confirm_step, ConfirmStep) or confirm_step.condition is None:
+        raise RuntimeError("workflow Step 3 is not proposition Confirm")
 
-    confirm_run = finalized.run.steps[1]
-    confirm_output = finalized.steps[1]
+    confirm_run = finalized.run.steps[3]
+    confirm_output = finalized.steps[3]
     if confirm_run.state is not StepRunState.SUCCEEDED:
         raise RuntimeError(
             f"Confirm runtime state is {confirm_run.state.value!r}, expected succeeded"
@@ -196,8 +193,9 @@ def assert_live_contract(
             f"retained {identity!r}"
         )
 
-    downstream_map = existence_live._identity_map(finalized.steps[2])
-    downstream_binding = staged.bindings[2]
+    downstream_output = finalized.steps[-1]
+    downstream_map = existence_live._identity_map(downstream_output)
+    downstream_binding = staged.bindings[downstream_output.step_index]
     if not confirmed:
         if downstream_binding.bound_calls or downstream_map:
             raise RuntimeError("downstream was non-vacuous below proposition quorum")

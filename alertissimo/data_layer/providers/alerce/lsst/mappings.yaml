@@ -41,10 +41,10 @@ payloads:
         value: value
         bindings:
           name: {field: name, identifier: preserve_case}
-      - path: photometry.{filter}.feature.{name}
+      - path: photometry.{band}.feature.{name}
         value: value
         bindings:
-          filter: {field: band, map: {1: g, 2: r, 3: i, 4: z, 5: y, 6: u}}
+          band: {field: band, map: {1: g, 2: r, 3: i, 4: z, 5: y, 6: u}}
           name: {field: name, identifier: preserve_case}
       - path: color.{filter1-filter2}.feature.{name}
         value: value
@@ -762,10 +762,10 @@ mappings:
   - query_probabilities#probability
   classification@{producer}:alerce.assessment.{output}.rank:
   - query_probabilities#ranking
-  measurement@lsst:alerce.photometry.{filter}:
+  measurement@lsst:alerce.photometry.{band}:
   - query_detections#band_name
   - query_lightcurve.detections#band_name
-  measurement@lsst:alerce.photometry.{filter}.upper_limit:
+  measurement@lsst:alerce.photometry.{band}.upper_limit:
   - query_detections#band_name
   - query_lightcurve.detections#band_name
   measurement@lsst:alerce.identity.object_id:
@@ -841,40 +841,40 @@ mappings:
   measurement@lsst:alerce.quality.signal_to_noise:
   - query_detections#snr
   - query_lightcurve.detections#snr
-  measurement@lsst:alerce.photometry.{filter}.psf.flux:
+  measurement@lsst:alerce.photometry.{band}.psf.flux:
   - query_detections#psfFlux
   - query_lightcurve.detections#psfFlux
-  measurement@lsst:alerce.photometry.{filter}.psf.flux.error:
+  measurement@lsst:alerce.photometry.{band}.psf.flux.error:
   - query_detections#psfFluxErr
   - query_lightcurve.detections#psfFluxErr
-  measurement@lsst:alerce.photometry.{filter}.psf.fit_chi2:
+  measurement@lsst:alerce.photometry.{band}.psf.fit_chi2:
   - query_detections#psfChi2
   - query_lightcurve.detections#psfChi2
-  measurement@lsst:alerce.photometry.{filter}.psf.fit_log_likelihood:
+  measurement@lsst:alerce.photometry.{band}.psf.fit_log_likelihood:
   - query_detections#psfLnL
   - query_lightcurve.detections#psfLnL
-  measurement@lsst:alerce.photometry.{filter}.psf.fit_ndata:
+  measurement@lsst:alerce.photometry.{band}.psf.fit_ndata:
   - query_detections#psfNdata
   - query_lightcurve.detections#psfNdata
-  measurement@lsst:alerce.photometry.{filter}.psf.flags.failed:
+  measurement@lsst:alerce.photometry.{band}.psf.flags.failed:
   - query_detections#psfFlux_flag
   - query_lightcurve.detections#psfFlux_flag
-  measurement@lsst:alerce.photometry.{filter}.psf.flags.edge:
+  measurement@lsst:alerce.photometry.{band}.psf.flags.edge:
   - query_detections#psfFlux_flag_edge
   - query_lightcurve.detections#psfFlux_flag_edge
-  measurement@lsst:alerce.photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:alerce.photometry.{band}.psf.flags.no_good_pixels:
   - query_detections#psfFlux_flag_noGoodPixels
   - query_lightcurve.detections#psfFlux_flag_noGoodPixels
-  measurement@lsst:alerce.photometry.{filter}.aperture.flux:
+  measurement@lsst:alerce.photometry.{band}.aperture.flux:
   - query_detections#apFlux
   - query_lightcurve.detections#apFlux
-  measurement@lsst:alerce.photometry.{filter}.aperture.flux.error:
+  measurement@lsst:alerce.photometry.{band}.aperture.flux.error:
   - query_detections#apFluxErr
   - query_lightcurve.detections#apFluxErr
-  measurement@lsst:alerce.photometry.{filter}.aperture.flags.failed:
+  measurement@lsst:alerce.photometry.{band}.aperture.flags.failed:
   - query_detections#apFlux_flag
   - query_lightcurve.detections#apFlux_flag
-  measurement@lsst:alerce.photometry.{filter}.aperture.flags.aperture_truncated:
+  measurement@lsst:alerce.photometry.{band}.aperture.flags.aperture_truncated:
   - query_detections#apFlux_flag_apertureTruncated
   - query_lightcurve.detections#apFlux_flag_apertureTruncated
   measurement@lsst:alerce.image_metrics.bbox_size:
@@ -1054,50 +1054,50 @@ mappings:
   measurement@lsst:alerce.image_metrics.is_positive:
   - query_detections#isNegative
   - query_lightcurve.detections#isNegative
-  measurement@lsst:alerce.forced_photometry.{filter}:
+  measurement@lsst:alerce.forced_photometry.{band}:
   - query_forced_photometry#band_name
   - query_lightcurve.forced_photometry#band_name
-  measurement@lsst:alerce.science_image.forced_photometry.{filter}:
+  measurement@lsst:alerce.science_image.forced_photometry.{band}:
   - query_detections#band_name
   - query_lightcurve.detections#band_name
   - query_forced_photometry#band_name
   - query_lightcurve.forced_photometry#band_name
   # DiaForcedSource difference-image psfFlux and psfFluxErr. https://sdm-schemas.lsst.io/ppdb.html
-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:alerce.forced_photometry.{band}.psf.flux:
   - query_forced_photometry#psfFlux
   - query_lightcurve.forced_photometry#psfFlux
   # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
-  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:alerce.science_image.forced_photometry.{band}.psf.flux:
   - query_detections#scienceFlux
   - query_lightcurve.detections#scienceFlux
   - query_forced_photometry#scienceFlux
   - query_lightcurve.forced_photometry#scienceFlux
-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:alerce.forced_photometry.{band}.psf.flux.error:
   - query_forced_photometry#psfFluxErr
   - query_lightcurve.forced_photometry#psfFluxErr
-  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:alerce.science_image.forced_photometry.{band}.psf.flux.error:
   - query_detections#scienceFluxErr
   - query_lightcurve.detections#scienceFluxErr
   - query_forced_photometry#scienceFluxErr
   - query_lightcurve.forced_photometry#scienceFluxErr
-  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.failed:
+  measurement@lsst:alerce.science_image.forced_photometry.{band}.psf.flags.failed:
   - query_detections#forced_PsfFlux_flag
   - query_lightcurve.detections#forced_PsfFlux_flag
-  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:alerce.science_image.forced_photometry.{band}.psf.flags.edge:
   - query_detections#forced_PsfFlux_flag_edge
   - query_lightcurve.detections#forced_PsfFlux_flag_edge
-  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:alerce.science_image.forced_photometry.{band}.psf.flags.no_good_pixels:
   - query_detections#forced_PsfFlux_flag_noGoodPixels
   - query_lightcurve.detections#forced_PsfFlux_flag_noGoodPixels
-  measurement@lsst:alerce.reference_image.forced_photometry.{filter}.psf.flux:
+  measurement@lsst:alerce.reference_image.forced_photometry.{band}.psf.flux:
   - query_detections#templateFlux
   - query_lightcurve.detections#templateFlux
-  measurement@lsst:alerce.reference_image.forced_photometry.{filter}.psf.flux.error:
+  measurement@lsst:alerce.reference_image.forced_photometry.{band}.psf.flux.error:
   - query_detections#templateFluxErr
   - query_lightcurve.detections#templateFluxErr
-  lightcurve@lsst:alerce.points.photometry.{filter}:
+  lightcurve@lsst:alerce.points.photometry.{band}:
   - query_lightcurve.detections#band_name
-  lightcurve@lsst:alerce.points.photometry.{filter}.upper_limit:
+  lightcurve@lsst:alerce.points.photometry.{band}.upper_limit:
   - query_lightcurve.detections#band_name
   lightcurve@lsst:alerce.points.identity.source_id:
   - query_lightcurve.detections#measurement_id
@@ -1117,29 +1117,29 @@ mappings:
   - query_lightcurve.detections#reliability
   lightcurve@lsst:alerce.points.quality.signal_to_noise:
   - query_lightcurve.detections#snr
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.flux:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.flux:
   - query_lightcurve.detections#psfFlux
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.flux.error:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.flux.error:
   - query_lightcurve.detections#psfFluxErr
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.fit_chi2:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.fit_chi2:
   - query_lightcurve.detections#psfChi2
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.fit_log_likelihood:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.fit_log_likelihood:
   - query_lightcurve.detections#psfLnL
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.fit_ndata:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.fit_ndata:
   - query_lightcurve.detections#psfNdata
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.flags.failed:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.flags.failed:
   - query_lightcurve.detections#psfFlux_flag
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.flags.edge:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.flags.edge:
   - query_lightcurve.detections#psfFlux_flag_edge
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.flags.no_good_pixels:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.flags.no_good_pixels:
   - query_lightcurve.detections#psfFlux_flag_noGoodPixels
-  lightcurve@lsst:alerce.points.photometry.{filter}.aperture.flux:
+  lightcurve@lsst:alerce.points.photometry.{band}.aperture.flux:
   - query_lightcurve.detections#apFlux
-  lightcurve@lsst:alerce.points.photometry.{filter}.aperture.flux.error:
+  lightcurve@lsst:alerce.points.photometry.{band}.aperture.flux.error:
   - query_lightcurve.detections#apFluxErr
-  lightcurve@lsst:alerce.points.photometry.{filter}.aperture.flags.failed:
+  lightcurve@lsst:alerce.points.photometry.{band}.aperture.flags.failed:
   - query_lightcurve.detections#apFlux_flag
-  lightcurve@lsst:alerce.points.photometry.{filter}.aperture.flags.aperture_truncated:
+  lightcurve@lsst:alerce.points.photometry.{band}.aperture.flags.aperture_truncated:
   - query_lightcurve.detections#apFlux_flag_apertureTruncated
   lightcurve@lsst:alerce.forced_photometry_points.identity.source_id:
   - query_forced_photometry#measurement_id
@@ -1156,13 +1156,13 @@ mappings:
   lightcurve@lsst:alerce.forced_photometry_points.provenance.producer.name:
   - query_forced_photometry#survey_id
   - query_lightcurve.forced_photometry#survey_id
-  lightcurve@lsst:alerce.forced_photometry_points.forced_photometry.{filter}:
+  lightcurve@lsst:alerce.forced_photometry_points.forced_photometry.{band}:
   - query_forced_photometry#band_name
   - query_lightcurve.forced_photometry#band_name
-  lightcurve@lsst:alerce.forced_photometry_points.forced_photometry.{filter}.psf.flux:
+  lightcurve@lsst:alerce.forced_photometry_points.forced_photometry.{band}.psf.flux:
   - query_forced_photometry#psfFlux
   - query_lightcurve.forced_photometry#psfFlux
-  lightcurve@lsst:alerce.forced_photometry_points.forced_photometry.{filter}.psf.flux.error:
+  lightcurve@lsst:alerce.forced_photometry_points.forced_photometry.{band}.psf.flux.error:
   - query_forced_photometry#psfFluxErr
   - query_lightcurve.forced_photometry#psfFluxErr
 transforms:
@@ -2631,30 +2631,30 @@ transforms:
       map: {0: null}
       skip_null: true
     query_lightcurve.detections#ssObjectId: *optional_ss_object_id
-  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.failed:
+  measurement@lsst:alerce.science_image.forced_photometry.{band}.psf.flags.failed:
     query_detections#forced_PsfFlux_flag: &strict_forced_psf_flag
       type: value_map
       map: {0: false, 1: true}
       default: null
       skip_null: true
     query_lightcurve.detections#forced_PsfFlux_flag: *strict_forced_psf_flag
-  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:alerce.science_image.forced_photometry.{band}.psf.flags.edge:
     query_detections#forced_PsfFlux_flag_edge: *strict_forced_psf_flag
     query_lightcurve.detections#forced_PsfFlux_flag_edge: *strict_forced_psf_flag
-  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:alerce.science_image.forced_photometry.{band}.psf.flags.no_good_pixels:
     query_detections#forced_PsfFlux_flag_noGoodPixels: *strict_forced_psf_flag
     query_lightcurve.detections#forced_PsfFlux_flag_noGoodPixels: *strict_forced_psf_flag
-  measurement@lsst:alerce.photometry.{filter}.psf.flags.failed:
+  measurement@lsst:alerce.photometry.{band}.psf.flags.failed:
     query_detections#psfFlux_flag: &strict_psf_flag
       type: value_map
       map: {0: false, 1: true}
       default: null
       skip_null: true
     query_lightcurve.detections#psfFlux_flag: *strict_psf_flag
-  measurement@lsst:alerce.photometry.{filter}.psf.flags.edge:
+  measurement@lsst:alerce.photometry.{band}.psf.flags.edge:
     query_detections#psfFlux_flag_edge: *strict_psf_flag
     query_lightcurve.detections#psfFlux_flag_edge: *strict_psf_flag
-  measurement@lsst:alerce.photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:alerce.photometry.{band}.psf.flags.no_good_pixels:
     query_detections#psfFlux_flag_noGoodPixels: *strict_psf_flag
     query_lightcurve.detections#psfFlux_flag_noGoodPixels: *strict_psf_flag
   measurement@lsst:alerce.image_metrics.is_positive:
@@ -2662,13 +2662,13 @@ transforms:
       type: boolean_not
     query_lightcurve.detections#isNegative:
       type: boolean_not
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.flags.failed:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.flags.failed:
     query_lightcurve.detections#psfFlux_flag: *strict_psf_flag
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.flags.edge:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.flags.edge:
     query_lightcurve.detections#psfFlux_flag_edge: *strict_psf_flag
-  lightcurve@lsst:alerce.points.photometry.{filter}.psf.flags.no_good_pixels:
+  lightcurve@lsst:alerce.points.photometry.{band}.psf.flags.no_good_pixels:
     query_lightcurve.detections#psfFlux_flag_noGoodPixels: *strict_psf_flag
-  measurement@lsst:alerce.photometry.{filter}.upper_limit:
+  measurement@lsst:alerce.photometry.{band}.upper_limit:
     query_detections#band_name:
       type: value_map
       map: {}
@@ -2677,7 +2677,7 @@ transforms:
       type: value_map
       map: {}
       default: false
-  lightcurve@lsst:alerce.points.photometry.{filter}.upper_limit:
+  lightcurve@lsst:alerce.points.photometry.{band}.upper_limit:
     query_lightcurve.detections#band_name:
       type: value_map
       map: {}

@@ -17,6 +17,9 @@ from pathlib import Path
 import shutil
 
 import pytest
+
+from alertissimo.orchestration.ir.steps import endpoint_time_context, with_condition
+from alertissimo.orchestration.ir import RecencyStep, WorkflowIR
 import yaml
 
 from alertissimo.api import execute_dsl, validate_dsl
@@ -26,7 +29,7 @@ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
 from alertissimo.data_layer.runtime import classification_headline
 from alertissimo.dsl import SurfaceLoweringError
 from alertissimo.orchestration.binding import bind_endpoint
-from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SearchSelection, SemanticReference, TimeContext
+from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step, realize_predicate
@@ -48,7 +51,7 @@ def graph():
 
 
 def program(label="SN candidate", reference="classification.best.class"):
-    return f'objects from ztf via fink\nwithin 7d\nwhere {reference} = "{label}"\n'
+    return f'objects from ztf via fink\nwithin 7d\nfetch classification where {reference} = "{label}"\n'
 
 
 def recorded(name):
@@ -97,12 +100,12 @@ def test_exact_required_query_validates_and_binds_without_sampling_a_clock(graph
         validation = validate_dsl(program(), graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     step = validation.compilation.workflow.steps[0]
-    assert step.time_context.window == timedelta(days=7)
+    assert endpoint_time_context(step)["window"] == timedelta(days=7)
     plan, = plan_step(step, graph)
     plan = EndpointPlan.model_validate_json(plan.model_dump_json())
     assert plan.endpoint == "latests"
     assert plan.predicate_realization.params == {"class": "SN candidate"}
-    assert plan.predicate_realization.residual == step.predicate
+    assert plan.predicate_realization.residual == step.condition
     bound = bind_endpoint(step, plan, EndpointRegistry(), reference_time=NOW)
     assert bound.params == {
         "class": "SN candidate", "startdate": "2021-11-17T21:00:00.000000Z",
@@ -121,8 +124,7 @@ def test_recorded_class_response_partitions_objects_and_rechecks_qualified_evide
     discovery = result.result.steps[0].portfolios
     assert sum(record.semantic_type == "measurement@ztf:fink" for p in discovery for record in p.records) == 10
     assert sum(endpoint == "latests" for endpoint, _ in transport.calls) == 1
-    # General where clauses also emit the DSL's classification requirement.
-    # Its fresh objects retrieval is distinct from the class-index discovery.
+    # The explicit classification clause can use a separate objects retrieval.
     expected_ids = {row["i:objectId"] for row in rows}
     assert all(set(params["objectId"].split(",")) == expected_ids
                for endpoint, params in transport.calls if endpoint == "objects")
@@ -200,7 +202,7 @@ def test_exact_sn_query_retrieves_all_measurements_after_candidate_selection(gra
     discovery = [row for row in rows if stop_jd - 7 <= row["i:jd"] < stop_jd and row["v:classification"] == "SN candidate"]
     assert 0 < len(discovery) < len(rows)
     transport = ReplayTransport(discovery, objects=rows)
-    source = program() + "with lightcurve via fink\nwith classification via fink\n"
+    source = program() + "fetch lightcurve via fink\nfetch classification via fink\n"
     result = execute_dsl(source, graph=graph, executor=executor(transport), continue_from=None, reference_time=SN_NOW)
     assert identities(result.portfolios) == {("ztf", "ZTF21abfmbix")}
     assert transport.calls[0][1]["startdate"] == "2021-06-24T21:00:00.000000Z"
@@ -222,15 +224,14 @@ def test_residual_selection_feeds_only_survivor_ids_to_downstream_retrieval(grap
     transport = ReplayTransport(rows)
     source = program("Early SN Ia candidate")
     condition = "measurement@ztf:fink.position.ra > 30"
-    source = source + f"filter {condition}\n" if filter_step else source.rstrip() + f" and {condition}\n"
-    # An explicit classification clause after selection avoids the DSL's
-    # implicit retrieval being inserted ahead of the filter.
-    result = execute_dsl(source + "with lightcurve via fink\nwith classification via fink\n", graph=graph,
+    measurement = f"fetch measurement\nfilter {condition}\n" if filter_step else f"fetch measurement where {condition}\n"
+    result = execute_dsl(source + measurement + "fetch lightcurve via fink\n", graph=graph,
                          executor=executor(transport), continue_from=None, reference_time=NOW)
     expected = {row["i:objectId"] for row in rows if row["i:ra"] > 30}
     assert identities(result.portfolios) == {("ztf", oid) for oid in expected}
-    calls = [params for endpoint, params in transport.calls if endpoint == "objects"]
-    assert calls and all(set(params["objectId"].split(",")) == expected for params in calls)
+    lightcurve_step = next(i for i, step in enumerate(result.workflow.steps) if step.op == "get_lightcurve")
+    calls = result.staged.bindings[lightcurve_step].bound_calls
+    assert calls and all(set(call.params["objectId"].split(",")) == expected for call in calls)
 
 
 @pytest.mark.parametrize("kind", ["empty", "different-class", "missing-class", "saturated"])
@@ -245,7 +246,7 @@ def test_empty_or_unproven_populations_do_not_trigger_downstream_calls(graph, ki
     else:
         rows = rows * 10  # synthetic saturation counts alerts, not unique objects
     transport = ReplayTransport(rows)
-    source = program("Early SN Ia candidate") + "with lightcurve via fink\n"
+    source = program("Early SN Ia candidate") + "fetch lightcurve via fink\n"
     if kind == "saturated":
         with pytest.raises(WorkflowExecutionError, match=r"incomplete result.*n=100"):
             execute_dsl(source, graph=graph, executor=executor(transport), continue_from=None, reference_time=NOW)
@@ -270,7 +271,7 @@ def test_empty_or_unproven_populations_do_not_trigger_downstream_calls(graph, ki
 def test_missing_or_ineligible_class_is_rejected_before_transport(graph, condition):
     source = "objects from ztf via fink\nwithin 7d\n"
     if condition:
-        source += f"where {condition}\n"
+        source += f"fetch classification where {condition}\n"
     transport = ReplayTransport([])
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     with pytest.raises(SurfaceLoweringError):
@@ -281,23 +282,22 @@ def test_missing_or_ineligible_class_is_rejected_before_transport(graph, conditi
 def test_absolute_windows_and_no_window_keep_physical_contract_defaults(graph):
     validation = validate_dsl(program(), graph=graph, continue_from=None)
     step = validation.compilation.workflow.steps[0]
-    absolute = step.model_copy(update={"time_context": TimeContext(
-        start_time="2021-11-18T02:00:00+02:00", end_time="2021-11-25T02:00:00+02:00")})
+    absolute = validate_dsl(program().replace('within 7d',
+        'within "2021-11-18T02:00:00+02:00", "2021-11-25T02:00:00+02:00"'),
+        graph=graph, continue_from=None).compilation.workflow.steps[0]
     call = bind_endpoint(absolute, plan_step(absolute, graph)[0], EndpointRegistry())
     assert call.params["startdate"] == "2021-11-17T21:00:00.000000Z"
     assert call.params["stopdate"] == "2021-11-25T03:00:00.000000Z"
-    unbounded = step.model_copy(update={"time_context": None})
+    unbounded = step.model_copy(update={"where": step.condition})
     call = bind_endpoint(unbounded, plan_step(unbounded, graph)[0], EndpointRegistry())
     assert call.params == {"class": "SN candidate"}
     physical = RegistryEndpointExecutor._validated_params(call.endpoint_spec, call.params)
     assert physical["startdate"] == "2019-11-01 00:00:00" and "stopdate" not in physical
     with pytest.raises(PlanningDeferredError, match="latest requires"):
-        plan_step(step.model_copy(update={"selection": SearchSelection(latest=1)}), graph)
-    with pytest.raises(PlanningDeferredError, match="criteria"):
-        plan_step(step.model_copy(update={"criteria": {"trend": "rising"}}), graph)
-    wrong_literal = step.predicate.model_copy(update={"right": PredicateLiteral(value=1)})
+        plan_step(WorkflowIR(steps=[step, RecencyStep(count=1)]).steps[0], graph)
+    wrong_literal = step.condition.model_copy(update={"right": PredicateLiteral(value=1)})
     with pytest.raises(PlanningDeferredError, match="admitted literal values"):
-        plan_step(step.model_copy(update={"predicate": wrong_literal}), graph)
+        plan_step(with_condition(step, wrong_literal), graph)
 
 
 def test_fink_continuation_replays_the_original_window_and_fresh_search_resolves_again(graph):
@@ -307,7 +307,7 @@ def test_fink_continuation_replays_the_original_window_and_fresh_search_resolves
                         continue_from=None, reference_time=NOW)
     before = list(transport.calls)
     later = NOW + timedelta(days=1)
-    second = execute_dsl("with lightcurve via fink", graph=graph, executor=endpoint_executor,
+    second = execute_dsl("fetch lightcurve via fink", graph=graph, executor=endpoint_executor,
                          continue_from=first, reference_time=later)
     assert second.staged.bindings[0].reference_time == NOW
     assert transport.calls[:len(before)] == before
@@ -376,7 +376,8 @@ def test_invalid_binding_domains_fail_during_registry_compilation(tmp_path, key,
 
 
 def test_rubin_tag_search_does_not_inherit_ztf_class_equality(graph):
-    assert graph.query_recipes(broker="fink", origin="lsst", op="semantic_search") == ()
+    recipes = graph.query_recipes(broker="fink", origin="lsst", op="semantic_search")
+    assert recipes and all(recipe.calls[0].endpoint.startswith("tag_") for recipe in recipes)
     source = program().replace("from ztf", "from lsst")
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
 
@@ -414,13 +415,13 @@ def test_additional_ordinary_class_labels_bind_their_exact_native_value_and_keep
     step = validation.compilation.workflow.steps[0]
     plan, = plan_step(step, graph)
     assert plan.predicate_realization.params == {"class": label}
-    assert plan.predicate_realization.residual == step.predicate
+    assert plan.predicate_realization.residual == step.condition
     restored = EndpointPlan.model_validate_json(plan.model_dump_json())
     call = bind_endpoint(step, restored, EndpointRegistry(), reference_time=NOW)
     assert call.params == {"class": label, "startdate": "2021-11-17T21:00:00.000000Z",
                            "stopdate": "2021-11-25T03:00:00.000000Z"}
     with pytest.raises(PlanningDeferredError, match="latest requires"):
-        plan_step(step.model_copy(update={"selection": SearchSelection(latest=1)}), graph)
+        plan_step(WorkflowIR(steps=[step, RecencyStep(count=1)]).steps[0], graph)
 
 
 @pytest.mark.parametrize("label", ADDITIONAL_NATIVE_LABELS)
@@ -433,9 +434,9 @@ def test_native_selection_and_complete_local_recheck_agree_with_duplicate_object
         # The second replay deliberately returns the entire controlled
         # population. Local evaluation must select the same scientific objects.
         transport = ReplayTransport(discovery, objects=history)
-        source = (f'objects from ztf via fink\nwithin 7d\nwith classification via fink where best.class = "{label}"\n'
+        source = (f'objects from ztf via fink\nwithin 7d\nfetch classification via fink where best.class = "{label}"\n'
                   if scoped else program(label))
-        result = execute_dsl(source + "with lightcurve via fink\nwith classification via fink\n",
+        result = execute_dsl(source + "fetch lightcurve via fink\nfetch classification via fink\n",
                              graph=graph, executor=executor(transport), continue_from=None, reference_time=NOW)
         assert identities(result.portfolios) == {("ztf", "ZTF21aaaaaaa")}
         assert identities(result.result.steps[0].portfolios) == identities(result.portfolios)
@@ -470,7 +471,7 @@ def test_additional_label_does_not_bypass_missing_evidence_or_alert_cap(graph, l
         rows = [{**row, "v:classification": "Unknown"}] * 100
     transport = ReplayTransport(rows)
     kwargs = dict(graph=graph, executor=executor(transport), continue_from=None, reference_time=NOW)
-    source = program(label) + "with lightcurve via fink\n"
+    source = program(label) + "fetch lightcurve via fink\n"
     if kind == "saturated":
         with pytest.raises(WorkflowExecutionError, match=r"incomplete result.*n=100"):
             execute_dsl(source, **kwargs)
@@ -487,7 +488,7 @@ def test_additional_native_class_continuation_keeps_population_clock_and_executi
     first = execute_dsl(program(label), graph=graph, executor=endpoint_executor,
                         continue_from=None, reference_time=NOW)
     before, snapshot = deepcopy(transport.calls), first.to_dict()
-    second = execute_dsl("with lightcurve via fink\n", graph=graph, executor=endpoint_executor,
+    second = execute_dsl("fetch lightcurve via fink\n", graph=graph, executor=endpoint_executor,
                          continue_from=first, reference_time=NOW + timedelta(days=20))
     assert identities(second.portfolios) == identities(first.portfolios) == {("ztf", "ZTF21aaaaaaa")}
     assert first.to_dict() == snapshot

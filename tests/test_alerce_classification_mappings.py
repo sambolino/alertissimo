@@ -108,8 +108,8 @@ def test_only_declared_identifier_placeholders_are_slugified():
         "assessment.{output}.probability": 0.82,
     }) == {"assessment.SN_Ia.probability": 0.82}
     assert _resolve_dynamic_field_paths({
-        "photometry.{filter}": "g",
-        "photometry.{filter}.mag": 19.1,
+        "photometry.{band}": "g",
+        "photometry.{band}.mag": 19.1,
     }) == {"photometry.g.mag": 19.1}
     assert _resolve_dynamic_field_paths({
         "result.{method}": "Human Label",

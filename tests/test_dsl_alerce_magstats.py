@@ -57,7 +57,7 @@ def test_magstats_recipe_preserves_lookup_receipts_and_supports_replay(survey, o
     assert receipt.payload == {"oid": oid}
     assert executor.calls == [("query_object", {"oid": oid})]
 
-    child = execute_dsl(f"with summary.{path}", executor=executor, continue_from=plain)
+    child = execute_dsl(f"fetch summary.{path}", executor=executor, continue_from=plain)
     assert executor.calls == [("query_object", {"oid": oid}), ("query_magstats", {"oid": oid})]
     magstats_receipt, = child.staged.execution.steps[1].executions
     assert magstats_receipt.payload == rows == original
@@ -77,7 +77,7 @@ def test_magstats_recipe_preserves_lookup_receipts_and_supports_replay(survey, o
     assert executor.calls == calls
 
     mixed = validate_dsl(
-        source + f"with summary.{path}\nwith summary.feature\nwith summary.position",
+        source + f"fetch summary.{path}\nfetch summary.feature\nfetch summary.position",
         continue_from=None,
     )
     assert [item.endpoint for item in mixed.plan.steps[1].endpoint_plans] == [

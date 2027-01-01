@@ -28,7 +28,7 @@ PAIRS = [(broker, origin) for broker in ("fink", "lasair") for origin in ("ztf",
 IDS = {"ztf": "ZTF20acpwljl", "lsst": "3069424811013379278"}
 TNS_REVIEW = [
     ("SN IIb", (2224,), "IIb"), ("CV", (2234, 2231), None), ("Nova", (2231,), None),
-    ("Varstar", (2320, 2233, 2234, 2331), None), ("M dwarf", (2233,), None),
+    ("Varstar", (2231, 2233, 2234, 2320, 2331), None), ("M dwarf", (2233,), None),
     ("SN I", (2222, 2223), None),
 ]
 TNS_UNREVIEWED = ("Afterglow", "FRB", "Galaxy", "Light-Echo", "Other", "ILRT", "LRN", "LBV",
@@ -92,7 +92,7 @@ def test_captured_fink_tns_label_keeps_a_separate_catalogue_assessment(graph):
     assert candidate.get('best.class') == matched.get('classification.assessment.catalogue.class') == 'SN Ia'
     assert matched.get('identity.object_id') == 'SN 2025mbp' and matched.get('redshift') == 0.04616
     assert not matched.has('classification.best.class')
-    program = f'object {oid} from lsst via fink\nwith crossmatch from tns via fink\n'
+    program = f'object {oid} from lsst via fink\nfetch crossmatch from tns via fink\n'
     condition = 'filter crossmatch@tns:fink.classification.assessment.catalogue.class = "SN Ia"'
     validation = validate_dsl(program + condition, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
@@ -128,7 +128,7 @@ def test_reported_classification_is_a_native_candidate_but_never_a_headline(brok
 @pytest.mark.parametrize("field,label", [("best.taxon", "tde"), ("best.class", "TDE")])
 def test_native_tns_query_executes_and_continues_without_more_calls(graph, broker, origin, field, label):
     condition = f'classification@tns:{broker}.{field} = "{label}"'
-    source = f'object {IDS[origin]} from {origin} via {broker}\nwhere {condition}'
+    source = f'object {IDS[origin]} from {origin} via {broker}\nfetch classification from tns where {condition}'
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     executor = Executor(label="TDE")
@@ -157,19 +157,19 @@ def test_missing_or_unreviewed_tns_is_unknown_under_not(broker, origin):
 @pytest.mark.parametrize("voice,expected", [("tns:lasair", 1), ("lasair", 0)])
 def test_explicit_tns_voice_votes_but_default_lasair_never_borrows_it(graph, voice, expected):
     source = (f'object {IDS["ztf"]} from ztf via fink\n'
-              'where classification.best.taxon = "supernova"\n'
-              f'confirm by 2 via fink, {voice}')
+              'fetch classification\n'
+              f'confirm by 2 via fink, {voice} where classification.best.taxon = "supernova"')
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert len(result.portfolios) == expected
-    assert [(s.broker, s.producer) for s in result.workflow.steps[-1].sources] == [
+    assert [(s.broker, s.producer) for s in result.workflow.steps[-1].voices] == [
         ("fink", None), ("lasair", "tns" if expected else None)]
 
 
 def test_fink_composite_tns_label_cannot_double_count_reported_evidence(graph):
     source = (f'object {IDS["ztf"]} from ztf via lasair\n'
-              'where classification.best.taxon = "supernova"\n'
-              'confirm by 2 via fink, tns:lasair')
+              'fetch classification\n'
+              'confirm by 2 via fink, tns:lasair where classification.best.taxon = "supernova"')
     result = execute_dsl(source, graph=graph, executor=Executor(
         fink_class="(TNS) SN Ia", sherlock_class="SN"), continue_from=None)
     assert result.portfolios == ()
@@ -181,15 +181,15 @@ def test_fink_composite_tns_label_cannot_double_count_reported_evidence(graph):
 
 def test_explicit_fink_tns_voice_uses_its_report_instead_of_its_composite(graph):
     source = (f'object {IDS["ztf"]} from ztf via lasair\n'
-              'where classification.best.taxon = "supernova"\n'
-              'confirm by 2 via lasair, tns:fink')
+              'fetch classification\n'
+              'confirm by 2 via lasair, tns:fink where classification.best.taxon = "supernova"')
     result = execute_dsl(source, graph=graph, executor=Executor(
         fink_class="(TNS) SN Ia", sherlock_class="SN"), continue_from=None)
     assert len(result.portfolios) == 1
     example = validate_dsl(
         f'object {IDS["ztf"]} from ztf via fink\n'
-        'where classification.best.taxon = "supernova"\n'
-        'confirm by 2 via alerce, tns:lasair', graph=graph, continue_from=None)
+        'fetch classification\n'
+        'confirm by 2 via alerce, tns:lasair where classification.best.taxon = "supernova"', graph=graph, continue_from=None)
     assert example.is_runnable, example.lowering_error
 
 
@@ -250,7 +250,7 @@ def test_tns_meaning_review_leaves_headline_outcomes_and_digest_unchanged(broker
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 def test_qualified_tns_cv_taxon_is_true_for_a_cv_report(graph, origin):
     condition = 'classification@tns:lasair.best.taxon = "cataclysmic_variable"'
-    executed = execute_dsl(f'object {IDS[origin]} from {origin} via lasair\nwhere {condition}',
+    executed = execute_dsl(f'object {IDS[origin]} from {origin} via lasair\nfetch classification from tns where {condition}',
                            graph=graph, executor=Executor(label="CV"), continue_from=None)
     assert [summary_object_identity(p) for p in executed.portfolios] == [(origin, IDS[origin])]
     predicate = lower_expression_predicate(condition, frozenset({"classification"}))

@@ -5,6 +5,10 @@ from datetime import datetime, timedelta, timezone
 import shutil
 
 import pytest
+from pydantic import ValidationError
+
+from alertissimo.orchestration.ir.predicates import measurement_interval
+from alertissimo.orchestration.ir.steps import endpoint_time_context
 import yaml
 
 from alertissimo.api import execute_dsl, validate_dsl
@@ -15,7 +19,10 @@ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
 from alertissimo.data_layer.transforms.request import apply_binding_adapter
 from alertissimo.orchestration.binding import bind_endpoint, bind_endpoint_calls, bind_workflow_run
 from alertissimo.orchestration.incremental import IncrementalExecutionError, execute_incremental_workflow_run
-from alertissimo.orchestration.ir import GetLightcurveStep, SemanticSearchStep, Source, TargetSelector, TimeContext, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveLightcurveStep, Source, TargetSelector, WorkflowIR
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step, plan_workflow
 from alertissimo.orchestration.runtime import EndpointPlan, WorkflowExecutionError
 
@@ -61,8 +68,7 @@ def contract(tmp_path, *, origins=("lsst",), encoding="utc_iso", ranged=False, f
             ]
             for op in ("semantic_search", "cone_search"):
                 doc["recipes"][op] = [item for item in doc["recipes"][op] if "time_selection" not in item]
-            operations = ("semantic_search", "cone_search", "get_lightcurve") if fanout else ("semantic_search", "cone_search")
-            for op in operations:
+            for op in ("semantic_search", "cone_search"):
                 for parameter in bounds:
                     doc["recipes"][op][0]["calls"][0].setdefault("params", {})[parameter] = {"from": "step.time_context"}
 
@@ -108,8 +114,8 @@ def test_public_validation_keeps_relative_intent_and_never_reads_the_binding_clo
     monkeypatch.setattr("alertissimo.orchestration.pipeline.datetime", NoClock)
     validation = validate_dsl(DSL, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    context = validation.compilation.workflow.steps[0].time_context
-    assert context.window == timedelta(days=7) and context.start_time is None
+    context = endpoint_time_context(validation.compilation.workflow.steps[0])
+    assert context["window"] == timedelta(days=7) and "start_time" not in context
     plan, = plan_step(validation.compilation.workflow.steps[0], graph)
     assert plan.request_params == {}
     assert plan.parameter_sources["window_start"] == ("time_context",)
@@ -199,8 +205,7 @@ def test_static_binding_and_fanout_share_the_same_occurrence_clock(tmp_path, mon
     binding, = bind_workflow_run(run, registry, reference_time=NOW)
     assert binding.reference_time == NOW
     assert binding.bound_calls[0].params["window_end"] == STOP
-    step = GetLightcurveStep(target=TargetSelector(ids=["1", "2"], kind="object"),
-                            time_context=TimeContext(window=timedelta(days=7), relative_to="now"))
+    step = search().model_copy(update={"target": TargetSelector(ids=["1", "2"], kind="object")})
     plan = EndpointPlan(broker="alerce", origin="lsst", endpoint="query_lightcurve", parameter_sources={
         "oid": ("target", "ids"), "window_start": ("time_context",), "window_end": ("time_context",),
     })
@@ -265,8 +270,13 @@ def test_changed_temporal_prefix_or_clock_metadata_cannot_replay_stale_results(t
 ])
 def test_unrepresentable_time_context_is_deferred_without_sampling_a_clock(tmp_path, context):
     root = contract(tmp_path)
-    with pytest.raises(PlanningDeferredError, match="time_context"):
-        plan_step(search(context=context), build_capability_graph(root))
+    try:
+        step = search(context=context)
+    except ValidationError as exc:
+        assert any(text in str(exc) for text in ("cannot migrate", "timezone-aware", "relative time requires", "window must be positive"))
+    else:
+        with pytest.raises(PlanningDeferredError, match="time_context"):
+            plan_step(step, build_capability_graph(root))
 
 
 def test_missing_window_and_naive_reference_fail_before_provider_execution(tmp_path):
@@ -308,7 +318,9 @@ def test_continuation_cannot_change_time_membership_mode(tmp_path, mode):
     graph, registry, executor = build_capability_graph(root), EndpointRegistry(root), FixtureExecutor()
     first = execute_dsl(DSL, graph=graph, registry=registry, executor=executor, continue_from=None, reference_time=NOW)
     previous_step = first.workflow.steps[0]
-    changed_step = previous_step.model_copy(update={"time_context": previous_step.time_context.model_copy(update={"mode": mode})})
+    relation = previous_step.interval
+    changed = relation.model_copy(update={"subject": relation.subject.model_copy(update={"element": mode})})
+    changed_step = previous_step.model_copy(update={"where": measurement_interval(changed)})
     # Isolate the prefix guard from provider admission: even a constructed run
     # cannot change the semantic meaning of a previously executed occurrence.
     changed = first.run.model_copy(update={"workflow": WorkflowIR(steps=[changed_step])})

@@ -202,7 +202,7 @@ def graph():
     return build_capability_graph()
 
 
-@pytest.mark.parametrize("window", ["10d", "[2020-06-10T02:00:00+02:00, 2020-06-20T02:00:00+02:00]"])
+@pytest.mark.parametrize("window", ["10d", "2020-06-10T02:00:00+02:00, 2020-06-20T02:00:00+02:00"])
 @pytest.mark.parametrize("cone", [False, True], ids=["coordinate", "cone"])
 def test_membership_uses_detections_closed_edges_and_keeps_full_histories(graph, monkeypatch, window, cone):
     client = NativeClient()
@@ -231,7 +231,7 @@ def test_full_history_reuse_and_continuation_cannot_resurrect_rejected_ids(graph
     endpoint_executor = executor(monkeypatch, client)
     first = execute_dsl(program(cone=cone), graph=graph, executor=endpoint_executor, continue_from=None, reference_time=NOW)
     original_calls = deepcopy(client.calls)
-    second = execute_dsl("with lightcurve via antares\n", graph=graph, executor=endpoint_executor,
+    second = execute_dsl("fetch lightcurve via antares\n", graph=graph, executor=endpoint_executor,
                          continue_from=first, reference_time=NOW + timedelta(days=1))
     assert client.calls == original_calls
     assert second.run.steps[1].endpoint_plans[0].execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=1)
@@ -249,7 +249,7 @@ def test_full_history_reuse_and_continuation_cannot_resurrect_rejected_ids(graph
 @pytest.mark.parametrize("cone", [False, True], ids=["coordinate", "cone"])
 def test_inline_history_reuse_fetches_no_second_lightcurve(graph, monkeypatch, cone):
     client = NativeClient()
-    result = execute_dsl(program(cone=cone, tail="with lightcurve via antares\n"), graph=graph,
+    result = execute_dsl(program(cone=cone, tail="fetch lightcurve via antares\n"), graph=graph,
                          executor=executor(monkeypatch, client), continue_from=None, reference_time=NOW)
     assert len(client.calls) == 1 + len(IDS)
     assert result.run.steps[1].endpoint_plans[0].execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=1)
@@ -330,14 +330,14 @@ def test_a_time_window_alone_does_not_replace_the_required_discovery_condition(g
     ("first", {IDS[1], IDS[2], IDS[3]}, "min"),
     ("last", {IDS[0], IDS[2], IDS[3]}, "max"),
 ])
-@pytest.mark.parametrize("window", ["10d", "[2020-06-10T00:00:00Z, 2020-06-20T00:00:00Z]"])
+@pytest.mark.parametrize("window", ["10d", "2020-06-10T00:00:00Z, 2020-06-20T00:00:00Z"])
 @pytest.mark.parametrize("cone", [False, True], ids=["coordinate", "cone"])
 def test_first_last_reduce_complete_unsorted_detection_history_and_ignore_limits(graph, monkeypatch, mode, expected, reduction, window, cone):
     histories = {IDS[0]: [59012, 59005], IDS[1]: [59025, 59015],
                  IDS[2]: [59010], IDS[3]: [59020], IDS[4]: []}
     client = NativeClient(histories=histories, limit_times=(58900, 59100))
     endpoint_executor = executor(monkeypatch, client)
-    source = program(window, cone=cone, mode=mode, tail="with lightcurve via antares\n")
+    source = program(window, cone=cone, mode=mode, tail="fetch lightcurve via antares\n")
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     result = execute_dsl(source, graph=graph, executor=endpoint_executor, continue_from=None, reference_time=NOW)
@@ -492,7 +492,7 @@ def test_latest_continuation_replays_all_history_and_fetches_only_selected_ids(g
                         continue_from=None, reference_time=NOW)
     assert identities(first.portfolios) == {IDS[0], IDS[3]}
     calls = deepcopy(client.calls)
-    second = execute_dsl("filter summary.position.ra >= 50.03\nwith lightcurve via antares\n",
+    second = execute_dsl("filter summary.position.ra >= 50.03\nfetch lightcurve via antares\n",
                          graph=graph, executor=endpoint_executor, continue_from=first,
                          reference_time=NOW + timedelta(days=2))
     # Selection is a reuse barrier: the new retrieval is explicitly bound to D.
@@ -506,7 +506,8 @@ def test_latest_continuation_replays_all_history_and_fetches_only_selected_ids(g
 
 @pytest.mark.parametrize("change,message", [
     (lambda r: r["latest_selection"].update(complete=False), "complete finite discovery"),
-    (lambda r: r["latest_selection"].update(call=0), "complete finite discovery"),
+    # call 0 is the same-call form; ANTARES's discovery is not a complete client summary array.
+    (lambda r: r["latest_selection"].update(call=0), "same-call latest requires a complete client summary array"),
     (lambda r: r["latest_selection"]["history"].update(detection_identity=None), "reduction requires"),
     (lambda r: r["latest_selection"]["history"].update(payload="locus"), "mapped time evidence"),
     (lambda r: r["latest_selection"]["history"].update(time_scale="tt"), "time_scale"),
@@ -650,7 +651,7 @@ def test_native_cone_uses_the_unchanged_316_alert_capture(graph, monkeypatch):
     start = epoch + timedelta(days=min(a["mjd"] for a in alerts) - 1)
     end = epoch + timedelta(days=max(a["mjd"] for a in alerts) + 1)
     source = (f'objects from ztf via antares\ninside ({native["ra"]},{native["dec"]},300arcsec)\n'
-              f'within ["{start.isoformat()}","{end.isoformat()}"]\nlatest 1\n')
+              f'within "{start.isoformat()}","{end.isoformat()}"\nlatest 1\n')
     result = execute_dsl(source, graph=graph, executor=executor(monkeypatch, CapturedClient()), continue_from=None)
     assert identities(result.portfolios) == {oid}
     records = [r for r in result.portfolios[0].records if r.semantic_type == "measurement@ztf:antares"]

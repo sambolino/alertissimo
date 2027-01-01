@@ -15,32 +15,58 @@ start: expression
      | provider_selection
      | exists_expr
      | comparison
+     | relation
      | quantifier
+     | value_quantifier
 
 // Accepted only by the initial WHERE parser, outside the ontology expression.
-provider_selection: PROVIDER_SELECTION (ESCAPED_STRING | SINGLE_QUOTED_STRING)
-PROVIDER_SELECTION.3: /(?:native|topic)(?=\s+["'])/i
+provider_selection: PROVIDER_SELECTION provider_channel? (ESCAPED_STRING | SINGLE_QUOTED_STRING)
+provider_channel: "via"i /[A-Za-z][A-Za-z0-9_.-]*/
+PROVIDER_SELECTION.3: /(?:native|topic)(?=\s+(?:via\s+|["']))/i
 
 exists_expr: EXISTS reference                   -> exists_prefix
            | reference EXISTS                   -> exists_suffix
 
 comparison: operand COMP_OP operand
+relation: reference "inside"i UNIT_NUMBER "of"i reference -> spatial_relation
+        | reference "inside"i reference skymap_pin? "at"i PERCENT -> skymap_relation
+        | reference "within"i UNIT_NUMBER time_direction time_anchor -> timed_relation
+        | reference time_limit time_anchor -> one_sided_relation
+skymap_pin: STRING -> skymap_version
+          | "as"i "of"i (ISO_TIME | STRING) -> skymap_as_of
+PERCENT: /(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%/
+time_direction: time_limit
+              | "of"i -> of_direction
+time_limit: "before"i -> before_direction
+          | "after"i -> after_direction
+?time_anchor: reference
+            | STRING -> quoted_time_anchor
+            | ISO_TIME -> bare_time_anchor
+ISO_TIME.4: /\d{4}-\d{2}-\d{2}(?:T[0-9:.]+(?:Z|[+-]\d{2}:\d{2})?)?/
 
-?operand: reference
-        | literal
-        | aggregate
+
+?operand: sum
+?sum: product (ADD_OP product)* -> arithmetic
+?product: factor (MUL_OP factor)* -> arithmetic
+?factor: reference
+       | literal
+       | aggregate
+       | "(" operand ")"
+ADD_OP: "+" | "-" | "−"
+MUL_OP: "*" | "/"
 
 aggregate: COUNT "(" reference (WHERE expression)? ")" -> count_aggregate
-         | MIN "(" reference ")"                     -> min_aggregate
-         | MAX "(" reference ")"                     -> max_aggregate
+value_quantifier: quantifier_kind reference ":" "(" expression ")" -> scoped_value_quantifier
+                | quantifier_kind comparison                       -> comparison_value_quantifier
+                | quantifier_kind exists_expr                       -> existence_value_quantifier
 quantifier: FOR quantifier_kind PARAMETER ("," PARAMETER)? domain_restriction? ":" "(" expression ")"
-quantifier_kind: "any"i -> any_kind
-               | "every"i -> every_kind
+quantifier_kind: ANY -> any_kind
+               | EVERY -> every_kind
+ANY.3: /any(?=\s|#)/i
+EVERY.3: /every(?=\s|#)/i
 domain_restriction: "in"i "[" [DOMAIN_VALUE ("," DOMAIN_VALUE)*] "]"
 
 COUNT.3: /count(?=(?:\s|#[^\r\n]*(?:\r?\n|$))*\()/i
-MIN.3: /min(?=(?:\s|#[^\r\n]*(?:\r?\n|$))*\()/i
-MAX.3: /max(?=(?:\s|#[^\r\n]*(?:\r?\n|$))*\()/i
 WHERE.3: "where"i
 FOR.3: /for(?=(?:\s|#[^\r\n]*(?:\r?\n|$))+(?:any|every)(?:\s|#[^\r\n]*(?:\r?\n|$))+\{)/i
 PARAMETER: /\{[A-Za-z][A-Za-z0-9_-]*\}/
@@ -48,6 +74,7 @@ DOMAIN_VALUE: /[A-Za-z][A-Za-z0-9_-]*/
 reference: REFERENCE
 
 ?literal: STRING                                -> string
+        | UNIT_NUMBER                           -> unit_number
         | SIGNED_NUMBER                         -> number
         | TRUE                                  -> true
         | FALSE                                 -> false
@@ -64,9 +91,14 @@ COMP_OP: ">=" | "<=" | "!=" | "=" | ">" | "<"
 // unambiguously begins the semantic field path.
 // Scope digit-leading names to the first qualifier; roots/channels stay unchanged.
 PRODUCER_NAME: /(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9_-]*/
-REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" PRODUCER_NAME (":" /[A-Za-z][A-Za-z0-9_-]*/)?)? /(?:\.[A-Za-z0-9_{}-]+)*/
+CHANNEL_NAME: /[A-Za-z][A-Za-z0-9_-]*/
+QUALIFIER: "@" (PRODUCER_NAME (":" CHANNEL_NAME)? | "*" ":" CHANNEL_NAME)
+REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ QUALIFIER? (/\.[A-Za-z0-9_{}-]+/ QUALIFIER?)*
 STRING: /"(?:\\.|[^"\\])*"/ | SINGLE_QUOTED_STRING
 SINGLE_QUOTED_STRING: /'(?:\\.|[^'\\])*'/
+
+// The number and unit form a single token. Leave bare exponents and Boolean operators to their own tokens.
+UNIT_NUMBER.2: SIGNED_NUMBER /(?![eE][+-][0-9]|(?i:and|or))(?:km\/s|mas\/yr|[A-Za-z]+)(?![A-Za-z0-9_])/
 
 %import common.SIGNED_NUMBER
 %import common.ESCAPED_STRING

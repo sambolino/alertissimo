@@ -2,7 +2,7 @@
 
 A search inside a radius (`inside`) asks what is near a position. The first thing to read in the answer is how far each object lies from that position: it separates the source being looked for from unrelated neighbours, and it is how a candidate is compared with a localization, such as a gamma-ray burst, neutrino or gravitational-wave error region, or with a host galaxy's position.
 
-Only Fink returns such a distance itself, in degrees and from its own position. Alertissimo computes it for every broker, in one unit and with one formula, and keeps one value per broker, because the brokers report different positions for the same object. This chapter describes the computation, why it is done per broker, and how to read the result against positional uncertainty, with examples from the documentation captures.
+Only Fink returns such a distance itself, in degrees and from its own position. Alertissimo computes it for every broker, in one unit and with one formula, and keeps one value per broker, because the brokers report different positions for the same object. This chapter describes the computation, why it is done per broker, and how to read the result against positional uncertainty, with examples from the documentation captures. The [register of scientific decisions](science_decisions.md#31-distance-from-a-cone-centre) lists this choice beside the others.
 
 ## 1. What Alertissimo records
 

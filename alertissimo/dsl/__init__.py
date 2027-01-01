@@ -11,6 +11,7 @@ from .capability_validation import (
 )
 from .expression import (
     AggregateExpression,
+    ArithmeticExpression,
     QuantifierExpression,
     BooleanExpression,
     ComparisonExpression,
@@ -19,6 +20,7 @@ from .expression import (
     ExpressionModel,
     ExpressionParseError,
     LiteralExpression,
+    UnitLiteralExpression,
     NotExpression,
     OperandExpression,
     ReferenceExpression,
@@ -73,6 +75,7 @@ from .validation import (
 
 __all__ = (
     "AngularRadius",
+    "ArithmeticExpression",
     "BooleanExpression",
     "CandidateSet",
     "ComparisonExpression",
@@ -89,6 +92,7 @@ __all__ = (
     "LatestClause",
     "LookupCandidateSet",
     "LiteralExpression",
+    "UnitLiteralExpression",
     "MatchClause",
     "MonitorClause",
     "NotExpression",

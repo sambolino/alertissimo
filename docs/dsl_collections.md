@@ -17,8 +17,8 @@ over every band remains unknown when it reaches those null values, including
 under `NOT`. To address the photographic bands explicitly, use, for example:
 
 ```text
-filter for every {filter} in [Fpg, Jpg]: (
-    crossmatch@gsc:antares.photometry.{filter}.mag < 20
+filter for every {band} in [Fpg, Jpg]: (
+    crossmatch@gsc:antares.photometry.{band}.mag < 20
 )
 ```
 
@@ -28,34 +28,34 @@ symbols and literal band components preserve their spelling from version 22;
 `crossmatch@gsc:antares.photometry.Fpg.mag` is also a valid literal reference.
 
 ```text
-where count(measurement@ztf:fink
+filter count(measurement@ztf:fink
             where quality.real_bogus > 0.9) >= 5
 ```
 
 ```text
-where for every {filter}: (
+filter for every {band}: (
     count(lightcurve.points
-          where photometry.{filter}.psf.mag exists
-            and photometry.{filter}.upper_limit = false) >= 5
+          where photometry.{band}.psf.mag exists
+            and photometry.{band}.upper_limit = false) >= 5
 )
 ```
 
 ```text
-where for every {filter} in [g, r]: (
+filter for every {band} in [g, r]: (
     count(lightcurve.points
-          where photometry.{filter}.psf.mag exists
-            and photometry.{filter}.upper_limit = false) >= 5
+          where photometry.{band}.psf.mag exists
+            and photometry.{band}.upper_limit = false) >= 5
 )
 ```
 
 ```text
-where for any {filter}: (
-    min(lightcurve.points.photometry.{filter}.psf.mag) < 19
+filter for any {band}: (
+    any lightcurve.points.photometry.{band}.psf.mag < 19
 )
 ```
 
 ```text
-where for any {output}: (
+filter for any {output}: (
     classification.assessment.{output}.probability >= 0.8
 )
 ```
@@ -91,21 +91,29 @@ DSL v31 adds paired `any` and stores both parameter names in the quantifier's
 their string shape. A continuation raises the version when a new quantifier
 requires it and keeps the completed prefix.
 
-Magnitude examples do not imply automatic conversion of flux-only/negative values.
-`max(<projection path>) <op> <number>` is admitted by the design symmetrically
-with `min`. Quantifiers may nest, but an inner parameter may not shadow an outer
-one. Parenthesized bodies/aggregate arguments may span lines with `#` comments;
-indentation is cosmetic and error coordinates must refer to the original text.
+A value quantifier can use a single comparison or existence test. A scoped
+body keeps several tests on the same member.
+
+```text
+filter any lightcurve@*:fink.points: (
+    photometry.g.psf.mag < 19 and photometry.g.upper_limit = false
+)
+```
+
+Use a parameter quantifier around a value quantifier to test multiple bands.
+A scoped value quantifier can also contain a parameter quantifier. Inner
+parameter bindings may use distinct names. Parenthesized bodies and count
+arguments can span lines and include `#` comments.
 
 An admitted example is a later filter over requested material:
 
 ```text
 objects ZTF20aaaaaaa, ZTF20bbbbbbb from ztf via alerce
-with lightcurve via fink
-filter for every {filter} in [g, r]: (
+fetch lightcurve via fink
+filter for every {band} in [g, r]: (
     count(lightcurve@ztf:fink.points
-          where photometry.{filter}.psf.mag exists
-            and photometry.{filter}.upper_limit = false) >= 5
+          where photometry.{band}.psf.mag exists
+            and photometry.{band}.upper_limit = false) >= 5
 )
 ```
 
@@ -125,7 +133,7 @@ on the scheduling rules below.
 - Work within the current candidate's material view, not across candidates or all
   historical snapshots. Preserve producer/channel qualifiers and output-local
   label/metric association.
-- `{filter}` uses the referenced catalogue producer's declared bands for
+- `{band}` uses the referenced catalogue producer's declared bands for
   crossmatch records, and the candidate origin's declared filters for native
   products. Observed bands are not a substitute. `in [g, r]` restricts a native
   domain deliberately.
@@ -141,7 +149,7 @@ Its declared domain also includes `Grvs`, which exists only for bright stars;
 an absent Grvs magnitude remains unknown rather than disappearing from the domain.
 
 AllWISE declares `[W1, W2, W3, W4]` on either candidate survey. Its profile-fit
-magnitude is `photometry.{filter}.psf.mag`; native fluxes use `.flux.native` in DN.
+magnitude is `photometry.{band}.psf.mag`; native fluxes use `.flux.native` in DN.
 Literal references such as `crossmatch@allwise:antares.photometry.W1.psf.mag`
 retain the native band spelling. Explicit `in` restrictions select a subset of
 bands; they are not a case-preservation workaround. A new DSL quantifier over an
@@ -157,9 +165,9 @@ describes its standard aperture, using only aperture flag bit 32; one limit flag
 must never stand in for the other.
 
 ```text
-with crossmatch from gaia_dr3 via antares
-filter for every {filter} in [G, BP, RP]: (
-    crossmatch@gaia_dr3:antares.photometry.{filter}.mag exists
+fetch crossmatch from gaia_dr3 via antares
+filter for every {band} in [G, BP, RP]: (
+    crossmatch@gaia_dr3:antares.photometry.{band}.mag exists
 )
 ```
 
@@ -175,7 +183,7 @@ quality or classifier policies. Runtime results still depend on available eviden
 <!-- item7-example: detection-band -->
 ```text
 object ZTF17aaabasp from ztf via alerce
-with lightcurve via lasair
+fetch lightcurve via lasair
 filter count(lightcurve@ztf:lasair.points
              where photometry.g.upper_limit = false) >= 5
 ```
@@ -190,7 +198,7 @@ separate collections; never add their counts as if they were distinct observatio
 <!-- item7-example: vetted-measurements -->
 ```text
 object ZTF17aaabasp from ztf via alerce
-with measurement via fink
+fetch measurement via fink
 filter count(measurement@ztf:fink
              where photometry.g.upper_limit = false
                and image_metrics.elongation < 1.5) >= 2
@@ -208,8 +216,8 @@ General correlated epoch selection still needs deferred named element bindings.
 For the already specified consecutive-epoch question, opt in to the
 [derived lightcurve method](#derived-lightcurve-products). A limit-preceded rate
 records the preceding constraint and interval, subject to completeness; it does
-not by itself identify the first-ever detection. Min/max still have no filtered
-argument, and aggregate-to-aggregate comparisons remain outside the language.
+not by itself identify the first-ever detection. Value quantifiers can restrict
+membership through an element-relative condition.
 
 The existing language can instead ask for two witnesses around a chosen literal
 UTC MJD boundary. This does not establish that they are the last limit and first
@@ -218,7 +226,7 @@ detection in the broker's history:
 <!-- item7-example: temporal-witnesses -->
 ```text
 object ZTF17aaabasp from ztf via alerce
-with lightcurve via lasair
+fetch lightcurve via lasair
 filter (
     count(lightcurve@ztf:lasair.points
           where photometry.g.upper_limit = true and time.mjd < 60000) >= 1
@@ -238,7 +246,7 @@ one-sigma witness uses an existing field-to-field comparison, with positive erro
 <!-- item7-example: forced-one-sigma -->
 ```text
 object ZTF17aaabasp from ztf via alerce
-with lightcurve.forced_photometry_points via lasair
+fetch lightcurve.forced_photometry_points via lasair
 filter count(lightcurve@ztf:lasair.forced_photometry_points
              where forced_photometry.r.flux.error > 0
                and forced_photometry.r.flux >= forced_photometry.r.flux.error) >= 1
@@ -257,7 +265,7 @@ ALeRCE/LSST measurements can have a `forced_photometry.<filter>` branch without 
 ordinary `photometry.<filter>` branch. These are forced-only epochs. A detection
 can also carry its own-epoch forced values. Neither case merges measurements with
 `lightcurve.forced_photometry_points`, and neither creates two observations merely
-because two branches exist. `with measurement.forced_photometry` requests the
+because two branches exist. `fetch measurement.forced_photometry` requests the
 eligible calls; a predicate separately requires supplied values for selection.
 
 The [audited Rubin schema snapshot](https://github.com/lsst/alert_packet/tree/eb8d19e65416c3fb378f00d350f388fe8cb2df42/python/lsst/alert/packet/schema)
@@ -274,7 +282,7 @@ This is an availability limitation, not LSST collection-completeness evidence.
 
 ```text
 object ZTF18abbuksn from ztf via alerce
-with lightcurve.forced_photometry_points
+fetch lightcurve.forced_photometry_points
 ```
 
 This requires the producing calls in the lightcurve recipe and keeps an object
@@ -283,12 +291,12 @@ select those that actually have it, use either:
 
 ```text
 object ZTF18abbuksn from ztf via alerce
-with lightcurve where forced_photometry_points exists
+fetch lightcurve where forced_photometry_points exists
 ```
 
 ```text
 object ZTF18abbuksn from ztf via alerce
-with lightcurve
+fetch lightcurve
 filter count(lightcurve@ztf:alerce.forced_photometry_points where time.mjd > 60000) >= 1
 ```
 
@@ -301,7 +309,7 @@ explicitly in a new retrieval if the prefix did not guarantee it; identical earl
 required calls may be reused, while an earlier optional call is not a guarantee.
 
 The same rule applies to other ontology components, including
-`with measurement.forced_photometry` on ALeRCE/LSST. Every matching producer call in
+`fetch measurement.forced_photometry` on ALeRCE/LSST. Every matching producer call in
 that Get's own recipe becomes required. Another product's recipe cannot supply a
 missing route. Unknown paths and no-route brokers are rejected. Plain requests
 retain their recipe policy, including optional supplements and cardinality guards.
@@ -314,27 +322,16 @@ prove empty. No empty observation or product record is invented. This proof does
 not close a nonempty history, a measurement record collection, or an unavailable
 band. Band delivery is separately declared for the audited detection routes below.
 
-Sibling arrays returned in separate records of the same qualified product do not
-compete for the named array: Fink/LSST `points` and `forced_photometry_points` remain
-separate. Multiple records carrying the requested array, multiple qualified
-products, and malformed competing arrays retain `ambiguous_product` handling.
+Ordinary and forced point arrays retain their declared paths. A query over
+`lightcurve.points` pools ordinary points across matching products. The same
+detection can be counted once per broker. Use `lightcurve@ztf:fink.points`
+to select one product or `lightcurve@*:fink.points` to select Fink's products.
+Distinct counts of observations need a reviewed identity rule.
 
-`count` counts named collection elements. Records, values and distinct observations
-are not interchangeable. One record containing ordinary and forced values is not
-automatically two observations; neither may its measurement and lightcurve
-representations be silently added together. Distinct counting needs a reviewed,
-trustworthy identity rule.
-
-Keep `lightcurve.points` and `lightcurve.forced_photometry_points` distinct. Scalar
-paths crossing arrays project the values used by min; they do not silently apply
-a quality/censoring policy. “Valid” requires explicit criteria or a reviewed named
-rule; no universal `measurement.valid = true` is defined.
-
-Known complete empty can count as zero; unavailable material cannot. Missing fields
-and upper-limit flags remain unknown. Empty min has no fabricated numeric value.
-Five established qualifying witnesses can prove at least five without proving
-exactly five when further membership is unknown. None of this bypasses required
-retrieval failures or current execution-policy completeness failures.
+Paths that cross an array project values for the comparison. Specify quality
+and censoring criteria explicitly. A missing leaf on a member stays unknown,
+and a known complete empty collection counts as zero. Five established
+witnesses prove at least five even when the total is still open.
 
 ## D3 decisions
 
@@ -350,28 +347,40 @@ placement rules below without changing these scientific decisions.
    Equality is true only for an exact singleton. Completeness must come from
    existing, applicable execution/selection evidence, never mere response success.
    Incidentally present measurement records retain open completeness (item 7b).
-2. **Quantifiers use Kleene logic.** `any` is OR; `every` is AND. A true witness
-   proves `any` despite unknowns; a false witness disproves `every` despite
-   unknowns. Otherwise an unknown member leaves the result unknown. NOT must
-   preserve `not every B = any not B` and its dual exactly.
-3. **Empty domains.** Static `in []` is invalid and a declared domain is nonempty.
-   Both quantifiers over an empty data-derived domain, including `{output}`,
-   produce unknown, also under NOT. Express emptiness with existence/counts.
-4. **Extrema are ranges.** A known minimum is an upper bound; unknown members or
-   open completeness open its lower bound to minus infinity. Max is symmetric.
-   A complete empty collection has no extremum and comparisons are unknown.
-   Thus one 18.5 witness proves `min < 19`; proving `min > 19` needs a complete
-   collection with all values known and above 19. No silent censoring/quality
-   policy applies; a limit point without `psf.mag` contributes unknown to that
-   projection.
-5. **Projection membership is branch-local.** A point belongs to a filter only
-   when its `photometry.<filter>` branch exists. A g point is not an r point;
-   a missing leaf within an existing branch is unknown. In an element condition,
-   a reference to an absent parameterized branch is false, preventing another
-   band's point from contributing to the count.
+2. **Value quantifiers use Kleene logic.** `any C: (P)` means
+   `count(C where P) >= 1`. `every C: (P)` means
+   `count(C where not P) = 0`. A true witness establishes `any`, and a false
+   witness disproves `every`. Open membership or a missing leaf can leave the
+   result unknown. Existing completeness proofs apply to each contributing
+   collection. Negation preserves the duality of the two quantifiers.
+3. **Empty domains.** An explicit parameter domain must be nonempty. Empty
+   data-derived parameter domains remain unknown. A value collection proven
+   empty is treated the same way: `any` and `every` are both unknown, so an
+   empty set qualifies for neither, and `not every P = any not P` holds. The
+   g detections of an object detected only in r are such a set. `count` stays
+   exact and gives 0, so `count(C) = 0` states absence.
+4. **Threshold comparisons replace extrema.** One bright g value establishes
+   `any lightcurve.points.photometry.g.psf.mag < 19`. Use
+   `every lightcurve.points.photometry.g.psf.mag > 19` to require every known
+   member to be fainter than 19, with a completeness proof. The opposite
+   comparison operators express maximum-threshold questions. Saved workflows
+   with extrema retain their original meaning. A ZTF non-detection with
+   limiting magnitude L shows that the source was fainter than L at that epoch,
+   so a limit of 19 or deeper contradicts "always brighter than 19", while a
+   shallower limit decides nothing. To take limits into account, state it:
+   `every lightcurve.points.photometry.g.psf.mag < 19mag and not any lightcurve.points: (photometry.g.upper_limit = true and photometry.g.limit.mag >= 19mag)`.
+5. **Projection membership is branch-local.** An array element belongs to a
+   quantification or count over a leaf when the branch holding that leaf
+   exists: `photometry.g.psf` for `photometry.g.psf.mag`. A g point and an r
+   point belong to their own band branches, and a ZTF non-detection, which
+   carries `photometry.g.limit` and no `photometry.g.psf`, takes no part in a
+   condition on `photometry.g.psf.mag`. A missing or null leaf inside an
+   existing branch contributes unknown. A record is eligible when its
+   mappings can deliver the referenced path.
+
 6. **Declared and delivered bands differ.** The default filter domain is the
    origin's declaration (`ztf: [g, r, i]`, `lsst: [u, g, r, i, z, y]`) on
-   `<photometry>.<{filter}>` in `ontology.yaml`. `in [...]` restricts it. A complete
+   `<photometry>.<{band}>` in `ontology.yaml`. `in [...]` restricts it. A complete
    route delivering a band with no members gives [0, 0]; an undelivered band gives
    [0, infinity). Delivery must be declared per lightcurve route in the existing
    `capabilities.yaml`; undeclared routes make all bands unavailable. Observed
@@ -379,29 +388,27 @@ placement rules below without changing these scientific decisions.
    ANTARES/ZTF declare g/r delivery; Lasair/ZTF declares g/r/i.
    The existing recipe loader retains these as immutable call metadata.
    Delivery alone never closes a count.
-7. **Bind one product.** An aggregate/quantifier collection selector binds one
-   qualified product and named array per candidate, without pooling or first-match
-   selection. Candidate products are selected from mapping declarations, not response contents.
-   A product whose mappings cannot produce that array does not compete, even across
-   producer qualifiers. A declared producer still competes if its array is missing
-   or empty in this response; missing data cannot resolve ambiguity.
-   Statically visible ambiguity requires an existing qualifier, for example
-   `lightcurve@ztf:fink.points`. Multiple runtime records carrying the requested
-   array produce unknown and a visible `ambiguous_product` diagnostic, not an exception. Never combine
-   measurement records with lightcurve points into one count.
+7. **Pool matching products.** Counts and value quantifiers combine members
+   across all matching arrays and records. Fully qualifying the producer and
+   channel selects one product. A channel-only selector such as `@*:fink`
+   includes every Fink producer in scope. Two broker representations of the
+   same detection each contribute a member. Completeness holds only when the
+   applicable evidence closes every contributing collection.
+
 8. **Data-derived domains use one assertion at a time.** `every {output}` and
    `every {positive}, {reference}` require qualification to one producer.
    Multiple matches give unknown with `ambiguous_product` outside an
    element-relative count. Unqualified `any {output}` and either qualification
    of paired `any` use the implicit any-record binding.
-9. **Scalar compatibility.** Scalar predicates on multi-record nouns keep their
-   existing implicit any-record meaning, including under NOT. Use counts or
-   `every` for all/none. Scalar, existence, Boolean, taxon and broker-local voting
-   semantics stay unchanged; version 5 changes the ordering of latest and initial confirmation.
-10. **Language version.** No text marker is added. Newly constructed WorkflowIR
-    defaults to integer `dsl_version: 34`; serialized IR missing the field loads
-    as pre-collection version 1, including within a WorkflowRun. A runtime refuses
-    a newer version. Scalar continuation preserves the existing version. Version
+9. **Implicit `any`.** Comparisons and leaf existence tests use `any` when
+   omitted in `where`, `filter` or a scoped `with … where`. Scalar conditions
+   preserve the existing record witness rules. A path through arrays reaches
+   every matching element across all eligible records. Use a scoped body to
+   require several tests on one element.
+10. **Language version.** Newly compiled workflows use `dsl_version: 44`.
+    Unversioned serialized IR loads as version 1, including within a WorkflowRun.
+    A runtime refuses newer versions. Continuation raises the version when new
+    syntax requires it and keeps earlier steps intact. Version
     2 remains sufficient for collection syntax; `get_measurement` and nonempty
     `required_components` require version 3; automatic initial evidence requires
     version 4. Every later stored-shape or meaning change gets a separate bump:
@@ -413,7 +420,7 @@ placement rules below without changing these scientific decisions.
     containing both confirm and latest fails with "this workflow's meaning changed
     in version 5; recompile from its DSL text". Other compatible older workflows
     keep their version and behavior; native-interpretation/digest guards are in the
-    [classifier policy](classification_headline_policy.md#native-record-taxon-c3-dsl-version-6).
+    [classifier policy](classification_headline_policy.md#3-from-a-label-to-a-class).
     Version 33 retires the old ANTARES photometry leaves. Recompile affected
     workflows from their DSL text using the
     [ANTARES feature names](provider_field_coverage.md#antares-locus-statistics-version-33-8-december-2026).
@@ -425,12 +432,11 @@ The existing comparison keeps its `left`, `operator` and `right` fields. One sid
 may be an aggregate; the other must be a finite numeric literal. Aggregate-to-
 aggregate/reference comparisons and aggregates inside existence tests are invalid.
 A count condition uses explicit element-reference nodes, bound to its innermost
-count. Absolute record references in that condition are rejected. Min/max require
-a scalar-valued field below an array boundary; scalar fields may themselves have
-uncertainty/metadata children in the ontology. Count requires an array or concrete
-record collection.
+count. Element conditions use paths relative to their named collection. A comparison
+on an array leaf uses the innermost enclosing array. Count accepts an array or
+a concrete record collection.
 
-Only `{filter}` and `{output}` are quantified. Parameters must occupy their ontology
+Parameter quantifiers support `{band}`, `{output}` and paired contests. Parameters must occupy their ontology
 scope, may not shadow an enclosing binding, and must be bound inside element paths.
 Explicit restrictions are nonempty and duplicate-free and must belong to a declared
 finite domain. Thus filter restrictions use the origin's declared filters; a named
@@ -463,7 +469,7 @@ when normalization emits no point record; it proves zero only in delivered bands
 Missing/malformed arrays, normalization losses, summary counts and observed bands
 do not establish completeness.
 
-Competing array products or qualified classification versions yield unknown and
+Competing versions of a fully qualified array product or qualified classification assertion yield unknown and
 `ambiguous_product` messages in the existing StepRun `warnings`. Messages retain
 candidate and selector identity even when selection removes that candidate, and
 survive run serialization. Physical audit groups follow the material decision;
@@ -486,77 +492,43 @@ A later `filter` is admitted only when every candidate origin has guaranteed
 preceding mapped material for the entire predicate. Required outputs are checked
 per feasible route and authored projection; optional calls, endpoint-wide mappings
 outside the route, future retrievals and another origin's fields are not proof.
-Matching a bound `{filter}`/`{output}` path proves possible mapped material, not
+Matching a bound `{band}`/`{output}` path proves possible mapped material, not
 that every branch or value is present. Missing values remain unknown at evaluation.
 Classification method selection removes other methods from the material proof.
 
-Initial measurement, product and classification conditions can schedule existing
-Get recipes per origin/broker pair for missing mapped material, before a
-whole-condition Filter, initial confirmation where admitted, and global `latest`.
-A cone, supported temporal population or native narrowing must establish the
-population; this never opens an unbounded collection/taxon archive scan.
-Guaranteed discovery material avoids an additional retrieval. Fields already
-mapped but insufficient to prove a collection claim keep their existing unknown
-semantics; this slice does not infer history completeness or add repeated fetches.
-Other placements without guaranteed material retain their route/material
-diagnostic; a legacy item-4a diagnostic does not authorize an unsupported route.
-A later filter after latest refines the selected population without refilling it.
+Missing broker material is retrieved at the condition that needs it when a registered route can supply it. Use `fetch` to include a product explicitly or choose its broker or producer. A condition on a local product requires an earlier `derive`.
 
 ```text
 objects from ztf via alerce
 inside (10, 20, 30arcsec)
-where count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3
-latest 1
+fetch measurement via alerce
+latest 1 where count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3
 ```
-
-Only automatically added Gets carry `evidence_for`, the index of their later
-initial Filter. An explicit `with measurement` or component request that supplies
-the needed evidence wins without a second Get, keeps strict failure behavior and
-has no marker. One failed automatic required call excludes that candidate with a
-bounded `evidence_unavailable:` warning naming the Filter, route, count and at
-most ten IDs; failure across every requested candidate is fatal. Policy limits
-remain fatal. Empty success is distinguished from failure by existing bound-request
-receipts. Normalization replay derives the same exclusions without new result
-fields; continuation preserves indices and the selected immutable prefix.
-
-Classification-only initial evidence uses the same policy, including bounded
-headline/taxon selection. Every required call of its classification recipe must
-succeed for the candidate; failure is not evidence for fallback to another method.
-Successful empty material stays unknown. Explicit classification remains strict,
-and existing producer/channel and method-selection guards remain. For example:
 
 ```text
 objects from ztf via alerce
 inside (10, 20, 30arcsec)
-where classification@lc_classifier:alerce.assessment.SNIa.probability >= 0.8
+fetch classification from lc_classifier where assessment.SNIa.probability >= 0.8
 latest 1
 ```
 
-Latest ranks after initial confirmation, independently of clause order. Saved
-workflows through version 4 containing both confirm and latest are refused on
-load and must be recompiled from their DSL text. Other older workflows retain
-their existing execution and continuation behavior.
-An explicit later filter does not refill the confirmed/ranked population.
-Searches may schedule missing non-collection evidence per pair before attached
-confirmation. The whole initial condition selects first;
-each voter must then support the proposition from its own evidence. Confirmation
-routes are validated, explicit retrievals and confirmation stay strict, and only
-automatic initial evidence uses per-candidate outage exclusion. Already-admitted
-search and lookup questions retain their existing behavior. For example:
+A saved v44 workflow can contain automatic Gets with an `evidence_for` marker
+pointing to the Filter they served. Receipt replay keeps their recorded
+per-candidate exclusions and warnings. Explicit retrievals remain strict.
+
+Place confirmation before `latest` to rank only confirmed survivors.
 
 ```text
 objects from ztf via alerce
 inside (10, 20, 30arcsec)
-where classification.best.taxon = "supernova"
-confirm by 1 via fink
+fetch classification via fink
+confirm by 1 via fink where classification.best.taxon = "supernova"
 latest 1
 ```
 
-The cone establishes the bounded population. Positive ALeRCE/ZTF headline-taxon
-equality can also use its separately audited native class-label union; other
-pairs retain their own search audits. Multi-broker/origin discovery forms explicit
-pairs and requires every pair to plan. Lookup statements still name one survey.
-See [item 4a closeout and examples](next_functional_work.md#4-semantic-discovery).
+Saved workflows through version 4 containing both confirm and latest are
+refused on load and must be recompiled from their DSL text. See
+[item 4a closeout and examples](next_functional_work.md#4-semantic-discovery).
 
 For admitted latest, every discovery stream must explicitly declare newest-first
 order before the runtime can walk an ordered prefix. Temporal membership is
@@ -615,7 +587,7 @@ limits; only count conditions entailing `upper_limit = false` can close.
 
 ```text
 object ZTF18abbuksn from ztf via alerce
-with lightcurve
+fetch lightcurve
 filter count(lightcurve@ztf:alerce.points
              where photometry.g.upper_limit = false
                and quality.real_bogus >= 0.8) = 2
@@ -666,26 +638,20 @@ establishes completeness by itself.
 
 ## Derived lightcurve products
 
-Derivation is explicit and never retrieves source material:
+Derivation is explicit. Missing broker light curves are retrieved as evidence before the local step:
 
 ```text
 objects ZTF18abbuksn from ztf via alerce
-with lightcurve via alerce
-with lightcurve using photometry_v1
-filter count(lightcurve@alertissimo:alerce.magnitude_rate_points
+derive lightcurve
+filter count(lightcurve@photometry_v1:alertissimo.magnitude_rate_points
              where from_upper_limit = true) >= 1
 ```
 
-`using` names an Alertissimo method, without an `alertissimo:` prefix. The only
-registered lightcurve method is `photometry_v1`; unknown names are rejected with
-the registered names. It requires an earlier `with lightcurve via <broker>` or
-inherited continuation material, and cannot combine with `from`/`via`. It derives
-one separate `lightcurve@alertissimo:<broker>` record per usable source lightcurve,
-linked to that source by `--derived_from-->` with `method = photometry_v1`. Brokers
-are never pooled, sources are untouched, and replay/continuation make no new calls.
-Without `using`, no local lightcurve is derived: existing unqualified counts keep
-their result. After derivation, both products can declare `points`, so an
-unqualified `lightcurve.points` is ambiguous and requires a producer/broker qualifier.
+`photometry_v1` is the default. It computes features on composite points and
+emits one `lightcurve@photometry_v1:alertissimo` per object. Use `using composite`
+for the merged measurements alone. Provenance edges identify the contributing
+broker records. After derivation, both native and derived products can declare
+`points`. Qualify the selection to count just one product.
 
 The fixed method's conventions are:
 
@@ -707,8 +673,7 @@ The fixed method's conventions are:
   Rate points use the later epoch as primary, so their delta is negative. Colour
   points use g as primary, so their delta is r−g.
 - Supplied flux and flux error are retained; signed SNR is finite flux divided by
-  positive finite flux error. Missing inputs stay unknown: magnitude alone does
-  not supply calibrated signed flux, and limits never become measured flux. Ordinary values use
+  positive finite flux error. Missing inputs stay unknown: AB magnitude can supply a positive flux estimate, and limits remain limits. Ordinary values use
   `points.photometry.<band>.psf.snr`. Forced values keep the ontology's forced noun:
   `forced_photometry_points.forced_photometry.<band>.psf.snr`.
 
@@ -731,9 +696,9 @@ Version 13 also changes array selection to use declarations across producers.
 `lightcurve.points` and `lightcurve.forced_photometry_points` can now ignore Fink's
 rate/colour/feature-only products; same-qualified sibling payloads are likewise
 selected by their declared arrays rather than delivered contents. An unqualified
-`lightcurve.magnitude_rate_points` remains ambiguous when both native methods can
-produce it, including when one array is absent. Existing qualifiers disambiguate.
-There is no new refusal of older saved workflows or runs.
+`lightcurve.magnitude_rate_points` ranges over both products when both methods
+supply it. Use a qualifier to select the desired product. Older saved workflows
+retain their original count semantics.
 
 ## Deferred extension
 
@@ -741,7 +706,8 @@ The beta DSL excludes named element bindings, general arithmetic, nested
 aggregates, temporal match, multi-messenger match and top-N selection by score.
 `ranked by` is retained future intent and is rejected as outside the beta DSL.
 
-A `count(... where ...)` condition cannot contain another `count`, `min` or `max`.
+A count or scoped value body binds one element and can contain parameter
+quantifiers.
 Nested aggregates are rejected with "nested aggregates are not part of the beta DSL".
 This does not ban several aggregates combined with AND/OR, or nested quantifiers
 with distinct ontology parameters. Existing field-versus-field comparisons remain
@@ -780,8 +746,8 @@ the required-component rule above.
 | Provider mappings and route metadata | Item 7 adds status mappings, measurement recipes, Lasair forced rows and audited delivery metadata; endpoints, transports and execution policy stay unchanged. |
 
 With admitted material and open completeness, witnesses can prove
-lower bounds (`count >= N`), a bright minimum (`min < x`) and `any`. Exact counts,
-zero-count claims, `min > x`, and an `every` failure based only on a short band stay
+lower bounds (`count >= N`) and bright witnesses (`any … < x`). Exact counts,
+zero-count claims and universal magnitude thresholds with open membership stay
 unknown until applicable collection completeness exists. An explicit empty-array
 receipt for a required component can prove its zero count; it does not prove band
 delivery or close a nonempty history. The audited ZTF detection subsets are

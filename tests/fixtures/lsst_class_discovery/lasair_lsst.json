@@ -1,0 +1,811 @@
+{
+ "captured_at": "2026-12-28T21:55:39.399860+00:00",
+ "maxTai_probe": {
+  "body": "{\n  \"error\": \"Your query:<br/><b>SELECT objects.diaObjectId,objects.maxTai,sherlock_classifications.classification \\nFROM objects, sherlock_classifications \\nWHERE\\n objects.diaObjectId=sherlock_classifications.diaObjectId AND\\n /* excluding your hidden objects */ AND\\n objects.diaObjectId=sherlock_",
+  "params": {
+   "conditions": "objects.diaObjectId=sherlock_classifications.diaObjectId AND sherlock_classifications.classification = 'SN' ORDER BY objects.maxTai DESC",
+   "limit": 10,
+   "offset": 0,
+   "selected": "objects.diaObjectId,objects.maxTai,sherlock_classifications.classification",
+   "tables": "objects,sherlock_classifications"
+  },
+  "status": 400
+ },
+ "query": {
+  "conditions": "objects.diaObjectId=sherlock_classifications.diaObjectId AND sherlock_classifications.classification = 'SN' ORDER BY objects.lastDiaSourceMjdTai DESC",
+  "limit": 100,
+  "offset": 0,
+  "selected": "objects.diaObjectId,objects.lastDiaSourceMjdTai,sherlock_classifications.classification,sherlock_classifications.classificationReliability",
+  "tables": "objects,sherlock_classifications"
+ },
+ "rows": [
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171387531306730310,
+   "lastDiaSourceMjdTai": 61402.307844475334
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171387531670061482,
+   "lastDiaSourceMjdTai": 61402.307844475334
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391935568151096,
+   "lastDiaSourceMjdTai": 61402.307844475334
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171387531494949693,
+   "lastDiaSourceMjdTai": 61402.307844475334
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171387531305156766,
+   "lastDiaSourceMjdTai": 61402.307844475334
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171387531496521807,
+   "lastDiaSourceMjdTai": 61402.307844475334
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 3,
+   "diaObjectId": 171387531892359704,
+   "lastDiaSourceMjdTai": 61402.30742372644
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 3,
+   "diaObjectId": 171391934827331863,
+   "lastDiaSourceMjdTai": 61402.30742372644
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 3,
+   "diaObjectId": 171387531876631067,
+   "lastDiaSourceMjdTai": 61402.30742372644
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 3,
+   "diaObjectId": 171387531892883930,
+   "lastDiaSourceMjdTai": 61402.30742372644
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 3,
+   "diaObjectId": 171387531893932505,
+   "lastDiaSourceMjdTai": 61402.30742372644
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 3,
+   "diaObjectId": 171387531891835477,
+   "lastDiaSourceMjdTai": 61402.30742372644
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 3,
+   "diaObjectId": 171391934825759147,
+   "lastDiaSourceMjdTai": 61402.30742372644
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171387531858805213,
+   "lastDiaSourceMjdTai": 61402.30742372644
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934302519326,
+   "lastDiaSourceMjdTai": 61402.30693107197
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171387532004557389,
+   "lastDiaSourceMjdTai": 61402.30693107197
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391935924666394,
+   "lastDiaSourceMjdTai": 61402.30693107197
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171387531981488574,
+   "lastDiaSourceMjdTai": 61402.30693107197
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934886052131,
+   "lastDiaSourceMjdTai": 61402.30693107197
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171400736292733354,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934016782415,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934322442550,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934296228141,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171400736295354504,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934200283325,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934033035330,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934344986752,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934298325129,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934214440230,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171400736293257527,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934171447421,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934016782500,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934325063974,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934296752238,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171400736296927404,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934200807798,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934033035610,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934224924853,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171400736293257646,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934176166266,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934021500950,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934298325030,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171400736317374681,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934201856134,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934016258280,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934305140996,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934238557300,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171400736294305935,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934180884670,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934344462405,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934298325088,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934201856301,
+   "lastDiaSourceMjdTai": 61402.30649653804
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934439358472,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934727717388,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934372774213,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934426776044,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934751834363,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934424678573,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934434640038,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934352851202,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934771757393,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934425202842,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934329258289,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171400736014860496,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934438310183,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934718281572,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934361239700,
+   "lastDiaSourceMjdTai": 61402.306056465284
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391917390561409,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934622859294,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391917370638524,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934614995260,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391916715802759,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934643830829,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391917387940095,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934620237863,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934592974889,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391910602080739,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391910549127836,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391909871747174,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391917391085608,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934626529392,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391909853397259,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391917371686938,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934618140808,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391917537887995,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391910574817624,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391916718949146,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934643831051,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391909867028712,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391917390037011,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934620238061,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934594547846,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391910603128889,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391910558040360,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391909888000742,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391917398425776,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934637539542,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391909853921443,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391917373260000,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  },
+  {
+   "classification": "SN",
+   "classificationReliability": 2,
+   "diaObjectId": 171391934618140819,
+   "lastDiaSourceMjdTai": 61402.30562650805
+  }
+ ],
+ "script": "scripts/evidence/capture_lsst_class_search.py",
+ "sherlock_lite": {
+  "171387531305156766": {
+   "classifications": {
+    "171387531305156766": [
+     "SN",
+     "The transient is possibly associated with <em>10000,83303,5257</em>; an r=20.90 mag galaxy found in the DESI catalogue. It's located 0.07\" S, 0.20\" E from the galaxy centre."
+    ]
+   },
+   "crossmatches": [
+    {
+     "Mag": 20.903,
+     "MagErr": 0.022,
+     "MagFilter": "r",
+     "association_type": "SN",
+     "best_distance": null,
+     "best_distance_flag": null,
+     "best_distance_source": null,
+     "catalogue_object_id": "10000,83303,5257",
+     "catalogue_object_type": "galaxy",
+     "catalogue_table_name": "DESI",
+     "classificationReliability": 2,
+     "decDeg": -48.60174371606624,
+     "direct_distance": null,
+     "eastSeparationArcsec": "-0.1995019442",
+     "northSeparationArcsec": "0.0703550163",
+     "photoZ": null,
+     "photoZErr": null,
+     "physical_separation_kpc": null,
+     "raDeg": 112.70047545425535,
+     "separationArcsec": 0.212,
+     "sm_axis_arcsec": 1.188,
+     "transient_object_id": "171387531305156766",
+     "z": null
+    }
+   ]
+  },
+  "171387531306730310": {
+   "classifications": {
+    "171387531306730310": [
+     "SN",
+     "The transient is possibly associated with <em>10000,82349,1452</em>; an r=21.72 mag galaxy found in the DESI catalogue. It's located 0.01\" S, 0.00\" W from the galaxy centre."
+    ]
+   },
+   "crossmatches": [
+    {
+     "Mag": 21.724,
+     "MagErr": 0.034,
+     "MagFilter": "r",
+     "association_type": "SN",
+     "best_distance": null,
+     "best_distance_flag": null,
+     "best_distance_source": null,
+     "catalogue_object_id": "10000,82349,1452",
+     "catalogue_object_type": "galaxy",
+     "catalogue_table_name": "DESI",
+     "classificationReliability": 2,
+     "decDeg": -48.84997298203619,
+     "direct_distance": null,
+     "eastSeparationArcsec": "0.00402058626",
+     "northSeparationArcsec": "0.00819029757",
+     "photoZ": null,
+     "photoZErr": null,
+     "physical_separation_kpc": null,
+     "raDeg": 112.40129879477425,
+     "separationArcsec": 0.009,
+     "sm_axis_arcsec": 0.585,
+     "transient_object_id": "171387531306730310",
+     "z": null
+    }
+   ]
+  },
+  "171387531494949693": {
+   "classifications": {
+    "171387531494949693": [
+     "SN",
+     "The transient is possibly associated with <em>10000,80450,4289</em>; an r=21.40 mag galaxy found in the DESI catalogue. It's located 0.01\" N, 0.08\" W from the galaxy centre."
+    ]
+   },
+   "crossmatches": [
+    {
+     "Mag": 21.402,
+     "MagErr": 0.038,
+     "MagFilter": "r",
+     "association_type": "SN",
+     "best_distance": null,
+     "best_distance_flag": null,
+     "best_distance_source": null,
+     "catalogue_object_id": "10000,80450,4289",
+     "catalogue_object_type": "galaxy",
+     "catalogue_table_name": "DESI",
+     "classificationReliability": 2,
+     "decDeg": -49.12998305534785,
+     "direct_distance": null,
+     "eastSeparationArcsec": "0.081884586",
+     "northSeparationArcsec": "-0.014690492",
+     "photoZ": null,
+     "photoZErr": null,
+     "physical_separation_kpc": null,
+     "raDeg": 110.90915271664782,
+     "separationArcsec": 0.083,
+     "sm_axis_arcsec": 0.614,
+     "transient_object_id": "171387531494949693",
+     "z": null
+    }
+   ]
+  },
+  "171387531670061482": {
+   "classifications": {
+    "171387531670061482": [
+     "SN",
+     "The transient is possibly associated with <em>10000,82344,924</em>; an r=20.90 mag galaxy found in the DESI catalogue. It's located 0.03\" N, 0.00\" W from the galaxy centre."
+    ]
+   },
+   "crossmatches": [
+    {
+     "Mag": 20.897,
+     "MagErr": 0.036,
+     "MagFilter": "r",
+     "association_type": "SN",
+     "best_distance": null,
+     "best_distance_flag": null,
+     "best_distance_source": null,
+     "catalogue_object_id": "10000,82344,924",
+     "catalogue_object_type": "galaxy",
+     "catalogue_table_name": "DESI",
+     "classificationReliability": 2,
+     "decDeg": -48.73127612934334,
+     "direct_distance": null,
+     "eastSeparationArcsec": "0.0002397685",
+     "northSeparationArcsec": "-0.0281973889",
+     "photoZ": null,
+     "photoZErr": null,
+     "physical_separation_kpc": null,
+     "raDeg": 110.50218106710831,
+     "separationArcsec": 0.028,
+     "sm_axis_arcsec": 0.693,
+     "transient_object_id": "171387531670061482",
+     "z": null
+    }
+   ]
+  },
+  "171391935568151096": {
+   "classifications": {
+    "171391935568151096": [
+     "SN",
+     "The transient is possibly associated with <em>10000,81397,1273</em>; an r=21.21 mag galaxy found in the DESI catalogue. It's located 0.07\" N, 0.01\" W from the galaxy centre."
+    ]
+   },
+   "crossmatches": [
+    {
+     "Mag": 21.21,
+     "MagErr": 0.026,
+     "MagFilter": "r",
+     "association_type": "SN",
+     "best_distance": null,
+     "best_distance_flag": null,
+     "best_distance_source": null,
+     "catalogue_object_id": "10000,81397,1273",
+     "catalogue_object_type": "galaxy",
+     "catalogue_table_name": "DESI",
+     "classificationReliability": 2,
+     "decDeg": -48.91897527586315,
+     "direct_distance": null,
+     "eastSeparationArcsec": "0.0068687711",
+     "northSeparationArcsec": "-0.0654158120",
+     "photoZ": null,
+     "photoZErr": null,
+     "physical_separation_kpc": null,
+     "raDeg": 111.35198371006904,
+     "separationArcsec": 0.066,
+     "sm_axis_arcsec": 0.461,
+     "transient_object_id": "171391935568151096",
+     "z": null
+    }
+   ]
+  }
+ },
+ "ztf_without_window": {
+  "params": {
+   "conditions": "objects.objectId=sherlock_classifications.objectId AND sherlock_classifications.classification = 'SN' ORDER BY objects.jdmax DESC",
+   "limit": 100,
+   "offset": 0,
+   "selected": "objects.objectId,objects.jdmax,sherlock_classifications.classification,sherlock_classifications.classificationReliability",
+   "tables": "objects,sherlock_classifications"
+  },
+  "status": 504
+ }
+}

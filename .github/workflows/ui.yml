@@ -9,6 +9,7 @@ on:
       - 'alertissimo/**'
       - 'tests/test_app_*.py'
       - 'tests/test_ui_fixtures.py'
+      - 'tests/test_ui_docs.py'
       - 'tests/test_api_continuation.py'
       - 'tests/test_application_portfolio_access.py'
       - 'tests/test_portfolio_lightcurve.py'
@@ -58,11 +59,13 @@ jobs:
           pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
           'streamlit==1.47.0' 'streamlit-aggrid==1.2.1.post2'
           'pandas==2.2.3' 'altair==5.5.0' 'numpy>=2.0.0,<2.1.0' 'pyarrow>=7.0,<25'
-          'astropy>=6.1.4'
+          'astropy>=6.1.4' 'astropy-healpix>=1.1,<2'
       - name: Run offline UI and continuation contracts
         if: steps.scope.outputs.run_backend == 'true'
         run: |
           PYTHONPATH=. python -m pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
+            tests/test_app_workflow_results.py \
+            tests/test_ui_docs.py \
             tests/test_app_search_portfolios.py \
             tests/test_app_plot_semantic_records.py \
             tests/test_app_classification_comparison.py \

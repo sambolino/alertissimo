@@ -1,18 +1,22 @@
-# Alertissimo DSL — UI builder guide
+# Using the Alertissimo search page
 
-Generate the existing DSL and validate it through the backend. Blocks are editing
-aids; canonical WorkflowIR, ontology and capabilities own scientific meaning.
-Keep the generated text visible and editable. Do not maintain another provider
-matrix, query model or executor in the UI.
+The search page lets you look up an object, search an area of the sky, or start
+an investigation with a short program. Choose **DSL** to type a program or insert
+a clause from the editor. You can edit any inserted text before you select
+**Validate and run DSL**. Object searches offer the surveys and brokers that
+support cones. LVK searches and lookups are listed under **Events**.
 
-## Validation levels
+The editor sends the program to the same backend used by Python clients. It
+checks syntax, field names, broker capabilities and whether a plan can be made
+before it contacts providers. After a successful run, **Continue this
+investigation** appends clauses to the visible result. A failed submission keeps
+the last successful view available.
 
-1. Parsing accepts the surface syntax.
-2. Semantic/capability checks establish known references and admitted operations.
-3. Lowering and offline planning establish a runnable physical workflow.
-
-None proves provider availability or successful execution. Prefer the public
-facade, which composes these checks without provider calls:
+For a client that builds programs, use the public validator with the same
+capability graph and parent result that will be used to execute the program.
+Pass `continue_from=None` for a fresh program or the visible execution result
+for a continuation. Check `is_runnable` before calling the executor and use
+the semantic or lowering diagnostics to give feedback on a clause.
 
 ```python
 from alertissimo.api import validate_dsl
@@ -20,174 +24,100 @@ from alertissimo.data_layer.runtime.capability_graph import build_capability_gra
 
 graph = build_capability_graph()
 validation = validate_dsl(text, graph=graph, continue_from=None)
-# Inspect is_valid, is_runnable, parse_error and lowering_error.
 ```
 
-Use the same visible parent execution for validation and execution of a fragment.
-Explicit `None` requires a complete fresh program; an explicit `DSLExecutionResult`
-continues that result. Omitted `continue_from` retains compatibility active state
-and is unsuitable for selecting a UI editor's parent. Failures retain the last
-successful view; replacing a parent clears old descendant results.
+## Search and retrieve material
 
-Low-level parser, semantic/capability reports and compiler diagnostics remain
-available for block feedback. `validate_surface_semantics` reports severity, code,
-message and clause index; capability checks distinguish supported, unsupported,
-deferred and not_applicable with source evidence. `SurfaceLoweringError` retains
-code/clause metadata. Suggest providers/fields from those owners, not endpoint
-names or physical parameters.
+A cone needs a centre and a radius with an angle unit. In this example,
+Alertissimo selects the latest objects in the cone, loads their light curves and
+computes a composite from the available points.
 
-## Candidate population and clauses
-
-`from` on the initial candidate statement means survey; `via` means broker:
-
-```text
-objects from lsst, ztf via alerce
-inside (150.124522, 0.877582, 300arcsec)
-match on position inside 1arcsec
-with lightcurve via fink
-```
-
-Match retains candidates participating in a successful relation; only survivors
-feed later retrievals. Named lookup uses the same canonical pipeline:
-
-```text
-object ZTF21abfmbix from ztf via alerce
-with classification via alerce
-```
-
-Lookup does not admit initial inside/within/latest. Continuation cannot change the
-initial population or its constraints; use later `filter` and retrieval clauses.
-
-| Intent | Surface form |
-| --- | --- |
-| Spatial selection | `inside (RA, DEC, 5arcsec)` |
-| Temporal selection | `within 7d`, `first within 7d`, `last within 7d` |
-| Global latest | `latest 10` |
-| Initial condition | `where <expression>` |
-| Later candidate refinement | `filter <expression>` |
-| Material | `with <record noun> via <broker>` |
-| Matching | `match on position inside 1arcsec` |
-| Display ordering | `order by <expression> [asc\|desc]` |
-
-Emit explicit angle units (`arcsec`, `arcmin`, `deg`). Unitless angles may parse
-but do not lower safely. Temporal/latest admission differs by route; consult the
-[discovery matrix](../discovery_integration.md). In particular, Fink cone latest
-is deferred. `order by` is display intent, not a candidate-selection Step.
-
-```text
+```dsl
 objects from ztf via alerce
-inside (124.87996, -6.02050, 1arcsec)
-latest 10
-with classification via fink
-filter classification@snn:fink.contest.supernova.all.probability >= 0.5
-```
-
-Here the explicit later filter refines the selected latest population and never
-refills it. An initial `where` instead precedes global latest evaluation, even
-when required evidence must first be retrieved. Its placement among initial
-clauses is declarative; `where`/inside/within/latest after an explicit `filter`
-are rejected. Unbounded or unproven evidence dependencies defer before calls.
-
-Multiple retrievals accumulate material for each candidate:
-
-```text
-objects from ztf via lasair
 inside (124.87996, -6.02050, 5arcsec)
-latest 1
-with lightcurve via fink
-with lightcurve via alerce
+latest 10
+fetch lightcurve
+derive lightcurve using composite
 ```
 
-## Predicates and qualifications
+Use `fetch` for products delivered by providers and `derive` for locally computed
+products. A condition on a derived product goes after its `derive` line. For
+example, this lookup requests the classification available through the
+ALeRCE/Rubin object route and keeps the object if its headline class
+belongs to the supernova taxon.
 
-Comparisons are `=`, `!=`, `>`, `<`, `>=`, `<=`; combine them with AND, OR, NOT,
-exists and parentheses. Keywords are case-insensitive. Indentation is cosmetic;
-newlines and a trailing colon do not imply grouping, scope or AND.
-
-```text
-classification@fink:fink.best.class = "SN candidate" AND classification@snn:fink.contest.supernova.all.probability >= 0.5
-```
-
-References have the forms `record.field`, `record@producer.field`, and
-`record@producer:channel.field`. A measurement producer is normally the survey;
-a classification producer is its method, not automatically a survey or broker.
-Suggest actual mapped fields: Fink's named probabilities are not a generic
-`best.probability`. Unknown evidence stays unknown under NOT. Class/metric
-conditions on one selector require one assertion witness; qualification does not
-calibrate different methods. Candidate filtering retains other survivor evidence.
-The two explicitly different producers in the example may use different native
-assertions. Two conditions on the same SNN producer still need one SNN assertion;
-the model split does not allow borrowing values from different rows of that model.
-
-## Material requirements
-
-The lexical form is:
-
-```text
-with PRODUCT [from PRODUCER] [via BROKER] [using METHOD]
-```
-
-Products must be Portfolio record nouns or admitted family members. Typical
-retrieval nouns are classification, crossmatch, lightcurve and data_product.
-Recognition alone is not retrieval support. `with measurement` has no current
-retrieval lowering; `with forced_photometry` and `with cutout` fail the current
-Portfolio noun gate, despite programmatic IR operations. A cutout is a data_product
-type, not a new request noun. Spectrum requires an actual admitted retrieval.
-
-`with enrichment` expands to supported concrete Gets using the supplied graph;
-unsupported/deferred members do not become enabled. Family-wide predicates and
-producer/method restrictions are rejected rather than copied onto unlike children.
-See [architecture](../../ARCHITECTURE.md) for family and required-call rules.
-
-`from` in a requirement is contextual: classifier for classification, catalogue
-for crossmatch. It never changes the candidate survey. Therefore
-`with lightcurve from ztf via fink` does not select ZTF candidates.
-
-A scoped condition occupies the same physical line as its requirement:
-
-```text
+```dsl
 object 170587117485817955 from lsst via alerce
-with classification from stamp_classifier_rubin_beta_20260421 where best.class = "SN" AND best.probability >= 0.5
+fetch classification
+filter classification.best.taxon = "supernova"
 ```
 
-Do not emit Python-like `with ...:` blocks or indent a separate `where` to imply
-scope. A general initial `where` may occur before or after initial requirements;
-its scope ends at a later refinement boundary.
+A `where` attaches to the preceding discovery, `fetch`, `latest`, or
+`confirm` clause. A discovery condition affects the population before
+`latest`. A later `filter` narrows the working set. `order by` sorts
+the returned view after selection. Use `confirm by N` for a broker quorum
+and `via` to choose the brokers taking part. Review the step notes for
+any provider route that was unavailable or replaced during discovery.
 
-Every retrieval product accepts a broker list drawn from the candidate's brokers.
+A `fetch` can include a component, such as `measurement.forced_photometry`,
+and a broker list from the candidate's sources. An inline condition applies
+to each listed broker on its own. The `from` qualifier on classification
+selects a classifier, and on crossmatch it selects a catalogue. Class and
+score comparisons on the same selector use the same assertion as evidence.
 
-```text
-object ZTF21abfmbix from ztf via alerce, fink
-with classification via alerce, fink
+References can be written as `record.field`, `record@producer.field`, or
+`record@producer:channel.field`. Comparisons can be combined with
+`and`, `or`, `not`, and parentheses. Missing evidence propagates as unknown.
+Time and recency support depends on the route. See the
+[discovery matrix](../discovery_integration.md).
+
+## Pairs, events and sky maps
+
+Name two populations with `as` to compare them in a match. The pair table
+shows the member names and identifiers alongside the relation values. To
+inspect a member's observations, select it below the table to open its portfolio.
+
+```dsl
+object ZTF18acurdih from ztf via fink as optical
+object 313936986529333309 from lsst via fink as rubin
+match optical, rubin where optical inside 1arcsec of rubin
+fetch lightcurve
+derive lightcurve using composite
 ```
 
-The list requests each broker's material; it is not quorum. An inline condition
-is scoped wholly to one listed broker at a time and those alternatives are ORed.
-A class at one broker and score at another cannot jointly witness that condition.
-Explicitly qualified references retain their qualifiers. Duplicate brokers fail;
-unavailable/ambiguous members are not silently dropped. Use Confirm for quorum.
-A `from` model applies to every listed broker; it does not define model aliases.
+The composite view reports the primary broker and the brokers that filled
+missing values on each point. Downward triangles mark upper limits. A condition
+can restrict a composite point to one survey with a qualifier such as
+`points@ztf`.
 
-## Deferred syntax and future work
+LVK event cards show the UTC and MJD epoch, reported false alarm rate,
+significance, source probabilities, and notice and map versions. An event match
+shows the credible region of the map selected by the program. The map view
+uses the retained FITS bytes and supports an all-sky view and a view centred on
+the matched member positions. Step notes record the search route and any upper
+limits skipped when binding the first or last detection.
 
-`ranked by` is retained in grammar and code as an unscoped mechanism for possible
-future custom ranking, outside the beta DSL. Validation rejects it. Beta ranking
-uses two existing clauses: `with <product> using <method>` derives a separate
-`@alertissimo` product, then `order by <attribute path> asc|desc` sorts by one of
-its attributes. This requires a registered, executable derivation method; it does
-not admit arbitrary method names. Keeping only the best N by score is post-beta.
-Named element bindings, general expression arithmetic, nested aggregates,
-temporal match, multi-messenger match and top-N selection by score are post-beta.
-Nested quantifiers and sibling aggregates remain supported within the existing
-scope rules. `latest N` selects by recency; `order by` changes presentation only,
-so combining them never selects the N best scores.
-NLP generation must never emit `ranked by`. Unsupported selectors,
-local construction methods or products must remain visibly deferred/unsupported;
-parsing is not execution support. Collection aggregates/quantifiers and optional
-element bindings follow the [collection contract](../dsl_collections.md); do not
-advertise them as implemented or infer grouping from indentation.
+```dsl
+objects ZTF17aaauuaw, ZTF25aaidavh from ztf via alerce as optical
+event S250206dm from lvk via gcn as merger
+match merger, first optical.measurement as a
+  where a inside merger.skymap "Bilby.multiorder.fits,1" at 95%
+    and a within 2d after merger
+```
 
-Use grammar for possible next blocks and ontology/capability evidence for legal
-values. Show incomplete, supported, deferred and rejected states distinctly.
-Physical calls and detailed planning evidence belong in expandable technical
-views, not ordinary scientific controls.
+Omit the version to use the latest map, or put `as of` and a UTC timestamp
+between `skymap` and `at`. To browse events independently of a match, start
+with an event search.
+
+```dsl
+events from lvk via gcn within 30d
+where measurement.gravitational_wave.significant = true
+```
+
+## How to cite
+
+Open **Cite this run** below the result to read its credits or download them as
+BibTeX or JSON. The list covers answered calls, including those that returned
+no objects, and the run's recorded sky-map computations. For LVK runs it also
+credits the collaboration and the detectors named in the notices Alertissimo
+read. A match or cone cover credits the producer of the map it used.

@@ -97,6 +97,17 @@ documents:
     title: Provider field coverage
     group: Data and semantics
     summary: Per-pair evidence for what each broker delivers and how it is mapped.
+  - source: docs/citing.md
+    output: citing.html
+    title: Citing a run
+    group: Data and semantics
+    summary: Whom a run relied on, how Alertissimo works out its credits, and the forms it gives them in.
+
+  - source: docs/unmapped_fields.md
+    output: unmapped-fields.html
+    title: Unmapped broker fields
+    group: Data and semantics
+    summary: Every broker field that is not mapped, with the reason, and the open questions that keep fields unmapped.
   - source: docs/recipe_runtime.md
     output: recipe-runtime.html
     title: Recipe runtime
@@ -118,6 +129,12 @@ documents:
     title: UI state and remaining work
     group: Interface
     summary: Current state of the user interface and its open work.
+
+  - source: docs/science_decisions.md
+    output: science-decisions.html
+    title: Scientific decisions
+    group: Project
+    summary: Every scientific choice Alertissimo makes, with its reasons, sources, what was set aside and where it is implemented.
 
   - source: docs/next_functional_work.md
     output: next-functional-work.html

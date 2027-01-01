@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Live Search -> Get evidence -> Filter -> downstream Get acceptance.
+"""Live candidate discovery, filtered evidence, and downstream enrichment.
 
 The scenario is the live counterpart of ``test_dsl_filter_candidate_flow``:
 
     objects from ztf via lasair
         inside (...)
-        with lightcurve via fink
-        filter measurement@ztf:fink.quality.real_bogus >= <threshold>
-        with lightcurve via lasair
+        fetch lightcurve via fink
+        filter any lightcurve@ztf:fink.points.quality.real_bogus >= <threshold>
+        fetch lightcurve via lasair
 
-The local FilterStep must own no provider endpoint, must consume the materialized
-Fink semantic view, and the downstream Lasair call must bind only surviving
-candidate identities. Live data may legitimately make the selection empty or
+The condition evaluates against the Fink material, and the downstream Lasair
+call must bind only surviving candidate identities. Live data may legitimately make the selection empty or
 unchanged; those cases are reported INCONCLUSIVE rather than as architecture
 failures.
 """
@@ -73,9 +72,9 @@ def main() -> int:
 
     dsl = f"""objects from ztf via lasair
     inside ({args.ra}, {args.dec}, {args.radius_arcsec}arcsec)
-    with lightcurve via fink
-    filter measurement@ztf:fink.quality.real_bogus >= {args.threshold}
-    with lightcurve via lasair
+    fetch lightcurve via fink
+    filter any lightcurve@ztf:fink.points.quality.real_bogus >= {args.threshold}
+    fetch lightcurve via lasair
 """
 
     print("=== DSL ===")
@@ -105,9 +104,8 @@ def main() -> int:
     print()
 
     if [step.op for step in workflow.steps] != [
-        "cone_search",
+        "population",
         "get_lightcurve",
-        "filter",
         "get_lightcurve",
     ]:
         raise RuntimeError(
@@ -126,26 +124,22 @@ def main() -> int:
     if evidence_plan.candidate_input_from != CandidateInputRef(step_index=0):
         raise RuntimeError("Fink evidence is not bound from search candidates")
 
-    filter_run = run.steps[2]
-    if filter_run.endpoint_plans:
-        raise RuntimeError("FilterStep fabricated a provider endpoint")
-    if filter_run.candidate_input_from != CandidateInputRef(step_index=1):
-        raise RuntimeError("FilterStep does not consume the Fink materialized view")
+    if workflow.steps[1].where is None:
+        raise RuntimeError("Fink retrieval does not include the filter condition")
 
-    if len(run.steps[3].endpoint_plans) != 1:
+    if len(run.steps[2].endpoint_plans) != 1:
         raise RuntimeError("expected one downstream Lasair plan")
-    downstream_plan = run.steps[3].endpoint_plans[0]
+    downstream_plan = run.steps[2].endpoint_plans[0]
     if (
         downstream_plan.broker,
         downstream_plan.origin,
         downstream_plan.endpoint,
     ) != ("lasair", "ztf", "lightcurves"):
         raise RuntimeError("expected Lasair/ZTF lightcurves downstream")
-    if downstream_plan.candidate_input_from != CandidateInputRef(step_index=2):
+    if downstream_plan.candidate_input_from != CandidateInputRef(step_index=1):
         raise RuntimeError("downstream Lasair plan does not bind Filter survivors")
 
-    print("OK: Search -> Fink evidence -> local Filter -> Lasair downstream planned")
-    print("OK: Filter owns no physical endpoint")
+    print("OK: Population, filtered Fink retrieval, and downstream Lasair retrieval planned")
     print("OK: candidate dependency chain is occurrence-aligned")
     print()
 
@@ -174,26 +168,24 @@ def main() -> int:
             )
     print()
 
-    before_ids = _object_ids(staged.normalized.steps[1])
-    survivor_ids = _object_ids(staged.normalized.steps[2])
-    downstream_ids = _object_ids(staged.normalized.steps[3])
+    before_ids = _object_ids(staged.normalized.steps[0])
+    survivor_ids = _object_ids(staged.normalized.steps[1])
+    downstream_ids = _object_ids(staged.normalized.steps[2])
 
     print("=== CANDIDATE FLOW ===")
-    print(f"Fink materialized candidates: {len(before_ids)} {list(before_ids)}")
+    print(f"Discovered candidates:         {len(before_ids)} {list(before_ids)}")
     print(f"Filter survivors:             {len(survivor_ids)} {list(survivor_ids)}")
     print(f"Lasair normalized objects:    {len(downstream_ids)} {list(downstream_ids)}")
     print()
 
-    if staged.run.steps[2].execution_ids:
-        raise RuntimeError("local FilterStep fabricated a physical execution")
     if not set(survivor_ids).issubset(before_ids):
         raise RuntimeError("Filter introduced candidate identities not present in its input")
 
-    downstream_calls = staged.bindings[3].bound_calls
+    downstream_calls = staged.bindings[2].bound_calls
     if not survivor_ids:
         if downstream_calls:
             raise RuntimeError("empty Filter result still invoked downstream provider")
-        if staged.run.steps[3].execution_ids:
+        if staged.run.steps[2].execution_ids:
             raise RuntimeError("empty downstream candidate set fabricated an execution")
         print("OK: empty Filter result made downstream Get vacuous")
         print("INCONCLUSIVE: live filter selected zero objects; non-empty survivor binding not exercised")

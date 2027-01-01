@@ -9,12 +9,14 @@ import pytest
 
 from alertissimo.api import cite_run, execute_dsl, validate_dsl
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+from alertissimo.data_layer.execution.models import SkyMapComputation
 from alertissimo.data_layer.execution.registry import endpoint_citation_subjects
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime import safe_load_yaml
 from alertissimo.data_layer.runtime.classification_headline import _interpretation_digest, load_policy
-from alertissimo.data_layer.runtime.serialization import CITATIONS_PATH
+from alertissimo.data_layer.runtime.serialization import CITATIONS_PATH, SKYMAP_SERVICES
+from alertissimo.orchestration.runtime.models import WorkflowRun
 from alertissimo.orchestration.runtime.runner import StepExecutionResult, WorkflowExecutionResult
 
 
@@ -29,6 +31,9 @@ def test_citation_registry_covers_every_shipped_endpoint_and_producer():
     document = safe_load_yaml(CITATIONS_PATH.read_bytes())
     used = {group: set() for group in ("software", "surveys", "brokers", "services", "producers")}
     used["software"].add("alertissimo")
+    used["services"].update(SKYMAP_SERVICES)
+    used["detectors"] = {"H1", "L1", "V1", "K1"}
+    used["skymap_producers"] = {"bayestar", "bilby"}
     for path in sorted(PROVIDERS_ROOT.glob("*/*/endpoints.yaml")):
         broker, origin = path.parts[-3:-1]
         used["surveys"].add(origin)
@@ -39,7 +44,8 @@ def test_citation_registry_covers_every_shipped_endpoint_and_producer():
             assert set(spec.citations) == subjects["services"] and spec.citations, (broker, origin, endpoint)
             used["services"].update(subjects["services"])
             catalogue_or_classifier.update(subjects["catalogues"], subjects["classifiers"])
-        assert {method["producer"] for method in load_policy(broker, origin)["classifiers"]} <= catalogue_or_classifier
+        if (path.parent / "classifiers.yaml").is_file():
+            assert {method["producer"] for method in load_policy(broker, origin)["classifiers"]} <= catalogue_or_classifier
         used["producers"].update(catalogue_or_classifier)
 
     used_references = set()
@@ -94,7 +100,7 @@ def test_empty_catshtm_call_is_credited_after_the_candidate_is_filtered_out():
                        if endpoint == "query_object" else [])
             return receipt(broker, origin, endpoint, payload=payload, params=params)
 
-    source = ('objects ZTF23aaklqou from ztf via alerce\nwith crossmatch from xmm_dr7 via alerce\n'
+    source = ('objects ZTF23aaklqou from ztf via alerce\nfetch crossmatch from xmm_dr7 via alerce\n'
               'filter summary.detection_count > 5')
     result = execute_dsl(source, executor=Executor(), continue_from=None)
     assert result.portfolios == ()
@@ -146,3 +152,81 @@ def test_alertissimo_paper_is_credited_first_in_every_format():
     bibtex = format_run_citations(receipts, format="bibtex")
     assert bibtex.index("@article{vujcic2026alertissimo") < bibtex.index("% Surveys")
     assert format_run_citations([], format="json").count("vujcic2026alertissimo") >= 1
+
+
+@pytest.mark.parametrize("empty", [False, True])
+def test_gw230529_credits_receipted_detectors_and_the_map_used(monkeypatch, empty):
+    from test_gcn_lvk_events import c14_capture
+
+    capture, executor = c14_capture(monkeypatch, "S230529ay")
+    program = capture["programs"]["pin"]
+    # A smaller contour still uses the same map when every candidate is rejected.
+    source = program["dsl"].replace("at 95%", "at 1%") if empty else program["dsl"]
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    assert [pair.receipt()[1][2] for pair in result.pairs] == ([] if empty else program["pairs"])
+    match = result.run.steps[-1]
+    assert match.execution_ids == ()
+    calculation, = match.skymap_computations
+    assert calculation.operation == "credible_level"
+    assert calculation.map_name == capture["maps"]["pin"]
+    assert calculation.map_checksum
+    restored = WorkflowRun.model_validate_json(result.run.model_dump_json())
+    assert restored.steps[-1].skymap_computations == (calculation,)
+
+    report = json.loads(cite_run(result, format="json"))
+    assert report["groups"]["surveys"]["lvk"] == ["lvk_alerts"]
+    assert report["groups"]["detectors"] == {"L1": ["aasi2015advancedligo"]}
+    assert report["groups"]["skymap_producers"] == {"bilby": ["ashton2019bilby"]}
+    assert report["groups"]["services"]["astropy_healpix"] == ["astropy2013", "astropy2018", "astropy2022"]
+    assert report["groups"]["services"]["healpix"] == ["gorski2005healpix"]
+    assert report["references"]["gorski2005healpix"]["citation_page"] == "https://healpix.sourceforge.io/"
+    assert {row["operation"] for row in report["skymap_computations"]} == {"credible_area", "credible_level"}
+    assert all("credible_level" != row["endpoint"] for row in report["answered_routes"])
+    bibtex = cite_run(result, format="bibtex")
+    assert "author = {{LIGO-Virgo-KAGRA Collaboration}}" in bibtex
+    assert "url = {https://healpix.sourceforge.io/}" in bibtex
+    assert "doi = {10.3847/1538-4365/ab06fc}" in bibtex
+
+    # The computation credit lives on the stored step, without any portfolios
+    # or physical receipts supplied to the citation formatter.
+    local = json.loads(cite_run(WorkflowExecutionResult(restored, ()), format="json"))
+    assert local["answered_routes"] == []
+    assert local["groups"]["skymap_producers"] == {"bilby": ["ashton2019bilby"]}
+    assert set(local["groups"]["services"]) == SKYMAP_SERVICES
+
+
+def test_cover_credits_bayestar_and_detector_credits_follow_notice_codes():
+    plan = validate_dsl("event S230529ay from lvk via gcn", continue_from=None).plan
+    records = (
+        receipt("gcn", "lvk", "superevent", params={
+            "lvk_instruments": ["H1", "L1", "V1", "K1"],
+            "sky_maps": [{"name": "Bilby.multiorder.fits,0"}],
+        }),
+    )
+    computation = SkyMapComputation("cone_cover", "bayestar.multiorder.fits,2", None)
+    workflow = plan.model_copy(update={"steps": (plan.steps[0].model_copy(update={
+        "skymap_computations": (computation,),
+    }),)})
+    run = WorkflowExecutionResult(workflow, (StepExecutionResult(0, records),))
+    report = json.loads(cite_run(run, format="json"))
+    assert report["groups"]["detectors"] == {
+        "H1": ["aasi2015advancedligo"], "L1": ["aasi2015advancedligo"],
+        "V1": ["acernese2015advancedvirgo"], "K1": ["akutsu2021kagra"],
+    }
+    assert report["groups"]["skymap_producers"] == {"bayestar": ["singer2016bayestar"]}
+    bibtex = cite_run(run, format="bibtex")
+    assert bibtex.count("@article{aasi2015advancedligo,") == 1
+    assert "eprint = {1508.03634}" in bibtex
+
+
+def test_gw230529_continuation_preserves_computation_receipts(monkeypatch):
+    from test_gcn_lvk_events import c14_capture
+
+    capture, executor = c14_capture(monkeypatch, "S230529ay")
+    result = execute_dsl(capture["programs"]["latest"]["dsl"], executor=executor, continue_from=None)
+    calls = executor.calls
+    continued = execute_dsl(
+        "order by optical.summary.identity.object_id", executor=executor, continue_from=result,
+    )
+    assert executor.calls == calls
+    assert cite_run(continued, format="json") == cite_run(result, format="json")

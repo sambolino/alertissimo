@@ -44,11 +44,11 @@ def ztf(*ids):
 
 
 LOOKUP = 'objects ZTF18abbuksn from ztf via alerce\n'
-GET = 'with lightcurve via alerce\n'
+GET = 'fetch lightcurve via alerce\n'
 LC = 'lightcurve@ztf:alerce'
-LOCAL = 'lightcurve@alertissimo:alerce'
-USING = f'with lightcurve using {METHOD}\n'
-COLLECTION_LOOKUP = f'objects {", ".join(COLLECTION_IDS)} from ztf via alerce\nwith lightcurve via fink\n'
+LOCAL = 'lightcurve@photometry_v1:alertissimo'
+USING = f'derive lightcurve using {METHOD}\n'
+COLLECTION_LOOKUP = f'objects {", ".join(COLLECTION_IDS)} from ztf via alerce\nfetch lightcurve via fink\n'
 FINK_LC = 'lightcurve@ztf:fink'
 CONE = 'inside (120, -6, 5arcsec)\n'
 # This is a literal UTC-MJD boundary, not a correlated first/last-epoch query.
@@ -69,22 +69,22 @@ class NoCalls:
 CASES = (
     Showcase('01-object-lookup', LOOKUP, RecordedExecutor, ztf('ZTF18abbuksn')),
     Showcase('02-broker-lightcurve', LOOKUP + GET, RecordedExecutor, ztf('ZTF18abbuksn')),
-    Showcase('03-measurement-retrieval', LOOKUP + 'with measurement via alerce', RecordedExecutor, ztf('ZTF18abbuksn')),
-    Showcase('04-required-forced-component', LOOKUP + 'with lightcurve.forced_photometry_points via alerce',
+    Showcase('03-measurement-retrieval', LOOKUP + 'fetch measurement via alerce', RecordedExecutor, ztf('ZTF18abbuksn')),
+    Showcase('04-required-forced-component', LOOKUP + 'fetch lightcurve.forced_photometry_points via alerce',
              RecordedExecutor, ztf('ZTF18abbuksn')),
     Showcase('05-summary-filter', LOOKUP + 'filter summary.detection_count >= 1', RecordedExecutor, ztf('ZTF18abbuksn')),
     Showcase('06-point-count', LOOKUP + GET + f'filter count({LC}.points) >= 1', RecordedExecutor, ztf('ZTF18abbuksn')),
-    Showcase('07-scoped-component-existence', LOOKUP + 'with lightcurve via alerce where forced_photometry_points exists',
+    Showcase('07-scoped-component-existence', LOOKUP + 'fetch lightcurve via alerce where forced_photometry_points exists',
              RecordedExecutor, ztf('ZTF18abbuksn')),
     Showcase('08-limit-then-detection', LOOKUP + GET + LIMIT_THEN_DETECTION, PhotometryExecutor, ztf('ZTF18abbuksn')),
     Showcase('09-every-band', COLLECTION_LOOKUP +
-             f'filter for every {{filter}} in [g, r]: (count({FINK_LC}.points where '
-             'photometry.{filter}.psf.mag exists and photometry.{filter}.upper_limit = false) >= 5)',
+             f'filter for every {{band}} in [g, r]: (count({FINK_LC}.points where '
+             'photometry.{band}.psf.mag exists and photometry.{band}.upper_limit = false) >= 5)',
              CollectionExecutor, ztf(COLLECTION_IDS[0])),
     Showcase('10-ten-measured-points', COLLECTION_LOOKUP + f'filter count({FINK_LC}.points) >= 10',
              CollectionExecutor, ztf(COLLECTION_IDS[0])),
     Showcase('11-any-band-extremum', COLLECTION_LOOKUP +
-             f'filter for any {{filter}} in [g, r]: (min({FINK_LC}.points.photometry.{{filter}}.psf.mag) < 19)',
+             f'filter for any {{band}} in [g, r]: (any {FINK_LC}.points.photometry.{{band}}.psf.mag < 19)',
              CollectionExecutor, ztf(*COLLECTION_IDS)),
     Showcase('12-boolean-band-witnesses', COLLECTION_LOOKUP +
              f'filter count({FINK_LC}.points where photometry.g.psf.mag exists) >= 5 '
@@ -102,10 +102,10 @@ CASES = (
     Showcase('17-two-survey-two-broker-cone', 'objects from lsst, ztf via fink, alerce\n' + CONE,
              PairExecutor, frozenset((survey, oid) for survey in ('lsst', 'ztf') for oid in (SHARED, FINK_ONLY, ALERCE_ONLY))),
     Showcase('18-two-broker-taxon-quorum', 'objects from ztf via fink, alerce\n' + CONE +
-             'where classification.best.taxon = "supernova"\nconfirm by 2', EvidenceExecutor, ztf(SHARED)),
+             'fetch classification via fink, alerce\nconfirm by 2 where classification.best.taxon = "supernova"', EvidenceExecutor, ztf(SHARED)),
     Showcase('19-confirm-latest-lightcurve', 'objects from ztf via alerce\n'
              'inside (124.87996115142856, -6.0205001, 1arcsec)\nlatest 1\n'
-             'confirm by 2 via fink, lasair\nwith lightcurve via fink',
+             'confirm by 2 via fink, lasair\nfetch lightcurve via fink',
              lambda: _ConfirmThenGetExecutor(lasair_attests=True), ztf(TARGET)),
     Showcase('20-multi-key-result-view', 'objects ZTF20bbbbbbb, ZTF20aaaaaaa from ztf via alerce\n'
              'order by summary.detection_count asc, summary.time.last_mjd desc',
@@ -120,10 +120,10 @@ CASES = (
     Showcase('24-fink-ztf-position-deferred', 'objects 123456789123456789 from lsst via alerce\n'
              'match from ztf via fink on position inside 1arcsec', NoCalls,
              deferred_reason='measurement positions cannot substitute'),
-    Showcase('25-unaudited-taxon-discovery', 'objects from ztf via fink\nwhere classification.best.taxon = "supernova"',
-             NoCalls, deferred_reason='no supporter-complete search audit'),
+    Showcase('25-unaudited-taxon-discovery', 'objects from ztf via fink\nfetch classification where classification.best.taxon = "supernova"',
+             NoCalls, deferred_reason='class index covers past alerts'),  # D17 declared reason
     Showcase('26-literal-catalogue-bands', 'objects ZTF20aafqubg from ztf via antares\n'
-             'with crossmatch from gaia_dr3 via antares\nwith crossmatch from allwise via antares\n'
+             'fetch crossmatch from gaia_dr3 via antares\nfetch crossmatch from allwise via antares\n'
              'filter crossmatch@gaia_dr3:antares.photometry.G.mag < 30 AND '
              'crossmatch@allwise:antares.photometry.W1.psf.mag < 30',
              CatalogueExecutor, ztf('ZTF20aafqubg')),
@@ -157,7 +157,7 @@ def test_showcase_status_agrees_with_offline_execution(case, graph):
     if case.name == '15-limit-predecessor-unknown':
         # Prove this is unknown, not false, using the actual unfiltered fixture view.
         portfolio, = result.result.steps[-2].portfolios
-        assert evaluate_portfolio_predicate_truth(portfolio, result.workflow.steps[-1].predicate, graph=graph) is None
+        assert evaluate_portfolio_predicate_truth(portfolio, result.workflow.steps[-1].condition, graph=graph) is None
     if case.name == '20-multi-key-result-view':
         assert len(result.view.order_by) == 2
         assert [summary_object_identity(p)[1] for p in apply_result_view(result.portfolios, result.view)] == [

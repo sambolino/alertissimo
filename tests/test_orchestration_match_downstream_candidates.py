@@ -22,7 +22,7 @@ from alertissimo.orchestration.runtime import (
 DSL = """objects from ztf via alerce
 inside (10, 20, 5arcsec)
 match on position inside 1arcsec
-with lightcurve via fink
+fetch lightcurve via fink
 """
 
 
@@ -61,7 +61,7 @@ class _MatchThenLightcurveExecutor:
         elif (broker, origin, endpoint) == ("fink", "ztf", "objects"):
             assert self.matched
             assert params["objectId"] == "ZTF20matcha,ZTF20matchb"
-            # Deliberately return no semantic rows. The final GetStep Portfolio view
+            # Deliberately return no semantic rows. The final EnrichStep Portfolio view
             # must still inherit the matched semantic material rather than collapse
             # to an empty provider-response snapshot.
             payload = []
@@ -104,7 +104,7 @@ def _summary_ids(step_view):
 def test_downstream_get_binds_only_match_survivors_and_inherits_match_material():
     workflow, run = _planned_workflow()
     assert [step.op for step in workflow.steps] == [
-        "cone_search",
+        "population",
         "match",
         "get_lightcurve",
     ]
@@ -115,7 +115,7 @@ def test_downstream_get_binds_only_match_survivors_and_inherits_match_material()
     assert len(get_run.endpoint_plans) == 1
 
     # The physical call takes candidate IDs from Match. Independently, the semantic
-    # GetStep extends the Match material snapshot. They point at the same occurrence
+    # EnrichStep extends the Match material snapshot. They point at the same occurrence
     # here, although Search -> Get -> Get workflows demonstrate that they need not.
     assert get_run.endpoint_plans[0].candidate_input_from == CandidateInputRef(
         step_index=1

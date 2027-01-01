@@ -4,16 +4,17 @@ from dataclasses import replace
 import shutil
 
 import pytest
+from pydantic import ValidationError
 import yaml
 
 from alertissimo.data_layer.execution import EndpointRegistry
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint
-from alertissimo.orchestration.ir import (
-    ComparisonPredicate, PredicateLiteral, SemanticReference, SemanticSearchStep,
-    Source, TimeContext,
-)
+from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference, Source
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.planner import (
     PlanningAmbiguityError, PlanningDeferredError, UnsupportedStepError, plan_step,
 )
@@ -63,13 +64,8 @@ def test_semantic_recipe_survives_removal_of_legacy_operation_tags(origin):
     {"time_context": TimeContext(start_time="2026-01-01T00:00:00", end_time="2026-01-02T00:00:00")},
 ])
 def test_untranslated_discovery_inputs_defer_before_binding(kwargs):
-    graph = build_capability_graph()
-    step = search(**kwargs)
-    evidence = validate_step_capabilities(step, graph)
-    assert evidence.status == "deferred"
-    assert not candidate_capabilities(step, graph)
-    with pytest.raises(PlanningDeferredError, match="inputs have no declared translation"):
-        plan_step(step, graph)
+    with pytest.raises(ValidationError, match="cannot migrate|timezone-aware"):
+        search(**kwargs)
 
 
 @pytest.mark.parametrize("operator, expected", [(">=", {"classifier": "lc_classifier", "probability": 0.8}), ("<", {})])

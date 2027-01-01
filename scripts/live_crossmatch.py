@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Live semantic GetCrossmatchStep acceptance against ANTARES/ZTF.
+"""Live semantic RetrieveCrossmatchStep acceptance against ANTARES/ZTF.
 
 This exercises the full provider-facing semantic path:
 
-    GetCrossmatchStep(catalog="gaia_dr3")
+    RetrieveCrossmatchStep(catalog="gaia_dr3")
         -> capability validation
         -> planning
         -> target binding
@@ -21,7 +21,7 @@ from __future__ import annotations
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding import bind_workflow_run
-from alertissimo.orchestration.ir import GetCrossmatchStep, Source, TargetSelector, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveCrossmatchStep, Source, TargetSelector, WorkflowIR
 from alertissimo.orchestration.normalization import normalize_workflow_execution
 from alertissimo.orchestration.planner import plan_workflow
 from alertissimo.orchestration.runtime import execute_workflow_run
@@ -35,7 +35,7 @@ EXPECTED_SEMANTIC_TYPE = "crossmatch@gaia_dr3:antares"
 def main() -> int:
     workflow = WorkflowIR(
         steps=[
-            GetCrossmatchStep(
+            RetrieveCrossmatchStep(
                 target=TargetSelector(ids=[TARGET], kind="object"),
                 catalog=CATALOG,
                 sources=[Source(broker="antares", origin="ztf")],

@@ -164,14 +164,16 @@ def _keys(value: dict, allowed: set[str], required: set[str], where: str) -> Non
 
 def _step_models() -> dict[str, type[BaseModel]]:
     # Lazy: registries without recipes retain their current import footprint.
-    from alertissimo.orchestration.ir.models import StepUnion
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep, StepUnion
 
     union = get_args(StepUnion)[0]
-    return {
+    models = {
         op: model
         for model in get_args(union)
         for op in get_args(model.model_fields["op"].annotation)
     }
+    models.update(dict.fromkeys(("lookup", "semantic_search", "cone_search", "sql_query"), RetrievePopulationStep))
+    return models
 
 
 def _model_types(annotation: Any) -> tuple[type[BaseModel], ...]:
@@ -198,6 +200,10 @@ def _step_source(value: str, model: type[BaseModel], where: str) -> StepValueSou
     path = tuple(relative.split("."))
     if prefix != "step" or not separator or any(not part.isidentifier() for part in path):
         raise RecipeRegistryError(f"{where}: expected a direct step field path")
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep
+    # Registry input roles for population acquisition are projections of where.
+    if model is RetrievePopulationStep and path in {("ra",), ("dec",), ("radius",), ("time_context",), ("query",), ("selection", "latest")}:
+        return StepValueSource(path)
     current = model
     for index, part in enumerate(path):
         field = current.model_fields.get(part)
@@ -598,7 +604,6 @@ def _latest_selections(
     *, broker: str, origin: str, defaults: Mapping[str, Any],
     predicates: tuple[RequestConstraintCapability, ...],
 ) -> tuple[LatestSelectionCapability, ...]:
-    from alertissimo.orchestration.ir.models import SearchSelection
     from .capability_graph import canonical_semantic_path
 
     compiled = []
@@ -608,8 +613,6 @@ def _latest_selections(
             raise RecipeRegistryError(f"{where}: unknown endpoint")
         selectors = _mapping(raw_selectors, where)
         _keys(selectors, {"latest"}, {"latest"}, where)
-        if "latest" not in SearchSelection.model_fields:
-            raise RecipeRegistryError(f"{where}: latest is not an IR selector")
         latest = _mapping(selectors["latest"], where)
         _keys(latest, {"path", "params", "order", "time_scale"}, {"path", "params"}, where)
         if "order" in latest and latest["order"] != "newest_first":
@@ -697,14 +700,31 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
     proof = _mapping(raw, where)
     _keys(proof, {"call", "complete", "history"}, {"call", "complete"}, where)
     index = proof["call"]
-    if proof["complete"] is not True or type(index) is not int or not 0 < index < len(calls):
-        raise RecipeRegistryError(f"{where}: latest evidence requires complete finite discovery and a later call")
+    if proof["complete"] is not True or type(index) is not int or not 0 <= index < len(calls):
+        raise RecipeRegistryError(f"{where}: latest evidence requires a complete finite discovery or evidence call")
     root, evidence = calls[0], calls[index]
     if not root.required or not evidence.required:
         raise RecipeRegistryError(f"{where}: latest discovery and summary must be required")
     root_spec, spec = endpoint_defs[root.endpoint], endpoint_defs[evidence.endpoint]
     if any(p.get("role") in {"pagination", "result_limit"} for p in root_spec.get("params", {}).values()):
         raise RecipeRegistryError(f"{where}: material latest requires an uncapped finite discovery contract")
+    if index == 0:
+        if ("history" in proof or root_spec.get("output", {}).get("type") != "array"
+                or not (root_spec.get("transport") or {}).get("kind") == "python_client"):
+            raise RecipeRegistryError(f"{where}: same-call latest requires a complete client summary array")
+        def field(path):
+            fields = tuple(f for f in root.outputs
+                           if canonical_semantic_path(f.semantic_path) == path and f.payload_path == "[]"
+                           and f.semantic_record_type == f"summary@{f.origin}:{f.broker}")
+            if len(fields) != 1:
+                raise RecipeRegistryError(f"{where}: missing unique latest field {path}")
+            return fields[0]
+
+        identity = field("summary.identity.object_id")
+        recency = field("summary.time.last_mjd")
+        return LatestSelectionCapability(identity.broker, identity.origin, root.endpoint,
+                                         "summary.time.last_mjd", (), 0,
+                                         identity.raw_field, identity.raw_field, recency.raw_field)
     if "history" in proof:
         history = _mapping(proof["history"], f"{where}.history")
         _keys(history, {"payload", "time_scale", "detection_identity"},
@@ -783,7 +803,10 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
                                      time_scale=selection.time_scale if selection is not None else "utc")
 
 
-def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any], graph: CapabilityGraph, where: str) -> TimeSelectionCapability:
+def _time_selection(
+    raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any],
+    graph: CapabilityGraph, where: str, *, target_kind: str | None = None,
+) -> TimeSelectionCapability:
     """Compile evidence in the existing recipe; mapping possibility is not coverage."""
     from .capability_graph import canonical_semantic_path
 
@@ -832,7 +855,7 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
         or not any(canonical_semantic_path(item.semantic_path) == detection_identity for item in fields)
     ):
         raise RecipeRegistryError(f"{where}: detection_identity requires a mapped source identity in the detection evidence payload")
-    if noun == "measurement" and not any(
+    if noun == "measurement" and target_kind != "event" and not any(
         canonical_semantic_path(item.semantic_path).startswith("measurement.photometry.")
         and item.relative_field_path.endswith((".mag", ".flux"))
         and "limit" not in item.relative_field_path.split(".") for item in fields
@@ -937,8 +960,8 @@ def _delivered_bands(document, graph, endpoint_defs, *, broker, origin):
                 or not any(field.semantic_path.startswith(path + ".")
                            for field in graph.fields_for_endpoint(broker, origin, endpoint))):
                 raise RecipeRegistryError(f"delivered_bands: endpoint does not produce collection {path!r}")
-            domain = (model.parameter_domain(path + ".photometry.{filter}", origin)
-                      or model.parameter_domain(path + ".forced_photometry.{filter}", origin))
+            domain = (model.parameter_domain(path + ".photometry.{band}", origin)
+                      or model.parameter_domain(path + ".forced_photometry.{band}", origin))
             if (not isinstance(bands, list) or not bands
                 or any(not isinstance(band, str) for band in bands)
                 or len(set(bands)) != len(bands) or domain is None or not set(bands) <= set(domain)):
@@ -984,7 +1007,6 @@ def load_provider_capabilities(
         ):
             raise RecipeRegistryError("selection parameters conflict with predicate bindings")
         models = _step_models()
-        from alertissimo.orchestration.ir.models import SearchStep
         compiled = []
         for op, alternatives in sorted(recipes.items()):
             if op not in models:
@@ -996,7 +1018,9 @@ def load_provider_capabilities(
                 recipe = _mapping(raw_recipe, where)
                 targeted = op in {"lookup", "get_cutout", "get_data_product", "get_summary"}
                 required_keys = {"calls", "target_kind"} if targeted else {"calls"}
-                keys = required_keys | ({"time_selection", "latest_selection"} if issubclass(models[op], SearchStep) else set())
+                keys = required_keys | ({"time_selection", "latest_selection"} if op in {"cone_search", "semantic_search", "sql_query"} else set())
+                if op == "semantic_search":
+                    keys.add("target_kind")
                 _keys(recipe, keys, required_keys, where)
                 raw_temporal = _mapping(recipe["time_selection"], where) if "time_selection" in recipe else {}
                 target_kind = None
@@ -1014,6 +1038,10 @@ def load_provider_capabilities(
                         raise RecipeRegistryError(
                             f"{where}: target_kind must be an explicit {models[op].__name__} target kind"
                         )
+                elif "target_kind" in recipe:
+                    target_kind = recipe["target_kind"]
+                    if target_kind not in ("object", "event"):
+                        raise RecipeRegistryError(f"{where}: semantic search target_kind must be 'object' or 'event'")
                 raw_calls = recipe["calls"]
                 if not isinstance(raw_calls, list) or not raw_calls:
                     raise RecipeRegistryError(f"{where}: calls must be a non-empty list")
@@ -1059,7 +1087,7 @@ def load_provider_capabilities(
                         raise RecipeRegistryError(f"{call_where}: only one candidate owner is supported")
                     if required and any(not calls[owner].required for owner in dependencies):
                         raise RecipeRegistryError(f"{call_where}: required call depends on an optional call")
-                    if index == 0 and issubclass(models[op], SearchStep):
+                    if index == 0 and op in {"cone_search", "semantic_search", "sql_query"}:
                         bounds = set()
                         padded = False
                         for assignment in assignments:
@@ -1087,7 +1115,7 @@ def load_provider_capabilities(
                             raise RecipeRegistryError(f"{call_where}: discovery time_context must encode both start and end")
                     call_bindings = tuple(
                         item for item in predicates if item.endpoint == endpoint
-                    ) if index == 0 and required and issubclass(models[op], SearchStep) else ()
+                    ) if index == 0 and required and op in {"cone_search", "semantic_search", "sql_query"} else ()
                     sql_join = None
                     if "sql_join" in call:
                         join = _mapping(call["sql_join"], call_where)
@@ -1164,7 +1192,7 @@ def load_provider_capabilities(
                             raise RecipeRegistryError(f"{call_where}: SQL discovery requires automatic limit/offset pagination")
                     latest_selection = next((
                         item for item in selections if item.endpoint == endpoint
-                    ), None) if index == 0 and required and issubclass(models[op], SearchStep) else None
+                    ), None) if index == 0 and required and op in {"cone_search", "semantic_search", "sql_query"} else None
                     if latest_selection is not None and any(
                         item.parameter in params for item in latest_selection.params
                     ):
@@ -1206,7 +1234,8 @@ def load_provider_capabilities(
                     ))
                 if not any(call.required for call in calls):
                     raise RecipeRegistryError(f"{where}: recipe must contain a required call")
-                temporal = _time_selection(recipe["time_selection"], calls, endpoint_defs, graph, where) if "time_selection" in recipe else None
+                temporal = (_time_selection(recipe["time_selection"], calls, endpoint_defs, graph, where,
+                                            target_kind=target_kind) if "time_selection" in recipe else None)
                 if temporal is None and any(
                     any(isinstance(source, StepValueSource) and source.path == ("time_context",)
                         for source in (tuple(value for _, value in item.source.inputs)

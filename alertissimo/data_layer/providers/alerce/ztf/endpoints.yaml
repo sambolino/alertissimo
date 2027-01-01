@@ -49,6 +49,7 @@ endpoints:
       note: The seven top-level fields are pagination/service metadata plus items;
         the flat count includes those seven wrapper fields and the 23-field union
         of the object summaries in items.
+    cone_response_position: [meanra, meandec]
     transport:
       kind: python
       module: alerce.core

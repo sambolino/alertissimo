@@ -12,7 +12,8 @@ from alertissimo.data_layer.execution import ExecutionResult
 from alertissimo.data_layer.execution.policy import ExecutionPolicy
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
-from alertissimo.orchestration.ir import FilterStep, GetMeasurementStep, LookupStep, Source, TargetSelector, WorkflowIR
+from stored_ir_fixtures import v45_snapshot
+from alertissimo.orchestration.ir import PruneStep, RetrieveMeasurementStep, RetrieveSummaryStep, RetrievePopulationStep, Source, TargetSelector, WorkflowIR
 from alertissimo.orchestration.ir.predicates import ComparisonPredicate, PredicateLiteral, SemanticReference
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -21,6 +22,7 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError
 IDS = ("ZTF20aaaaaaa", "ZTF20bbbbbbb", "ZTF20ccccccc")
 MAG = "measurement@ztf:alerce.photometry.g.psf.mag < 19"
 COUNT = "count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3"
+MEAN = "summary.photometry.g.psf.mag.mean < 19mag"
 CONE = "objects from ztf via alerce\ninside (10, 20, 30arcsec)\n"
 LOOKUP = "objects " + ", ".join(IDS) + " from ztf via alerce\n"
 
@@ -52,6 +54,14 @@ class Executor:
             payload = {"items": [summary(oid) for oid in reversed(chosen)], "total": len(chosen)}
         elif endpoint == "query_object":
             payload = summary(params["oid"])
+        elif endpoint == "query_magstats":
+            oid = params["oid"]
+            if oid in self.fail:
+                raise RuntimeError("controlled evidence outage")
+            payload = [{"fid": 1, "magmean": 20. if self.ids.index(oid) == 1 else 18.}]
+        elif endpoint == "query_probabilities":
+            payload = [{"classifier_name": "lc_classifier", "class_name": "SNII",
+                        "classifier_version": "fixture", "ranking": 1, "probability": 0.9}]
         elif endpoint == "query_lightcurve":
             oid = params["oid"]
             if oid in self.fail:
@@ -78,24 +88,25 @@ def ids(result):
 
 
 @pytest.mark.parametrize("population", [CONE, LOOKUP])
-@pytest.mark.parametrize("condition", [MAG, COUNT])
+@pytest.mark.parametrize("condition", [MEAN, MEAN + " and summary.position.ra > 5"])
 def test_initial_missing_material_is_retrieved_then_the_whole_condition_selects(graph, population, condition):
     source = population + "where " + condition
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
-    retrieval, = (step for step in workflow.steps if isinstance(step, GetMeasurementStep))
+    retrieval, = (step for step in workflow.steps if isinstance(step, RetrieveSummaryStep))
     assert retrieval.evidence_for == len(workflow.steps) - 1
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert set(ids(result)) == {IDS[0], IDS[2]}
-    assert sorted(params["oid"] for endpoint, params in executor.calls if endpoint == "query_lightcurve") == list(IDS)
+    assert sorted(params["oid"] for endpoint, params in executor.calls if endpoint == "query_magstats") == list(IDS)
     replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
     assert {summary_object_identity(p)[1] for p in replayed.steps[-1].portfolios} == {IDS[0], IDS[2]}
 
 
 def test_native_class_narrows_but_count_stays_local(graph):
-    source = 'objects from ztf via alerce\nwhere classification.best.class = "SNII" and ' + COUNT
+    source = ('objects from ztf via alerce\nfetch classification from lc_classifier\nfetch measurement\n'
+              'filter classification@lc_classifier:alerce.best.class = "SNII" and ' + COUNT)
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert set(ids(result)) == {IDS[0], IDS[2]}
@@ -105,7 +116,7 @@ def test_native_class_narrows_but_count_stays_local(graph):
 
 
 def test_automatic_evidence_retains_bound_params_when_executor_omits_them(graph):
-    source = f"object {IDS[0]} from ztf via alerce\nwhere {MAG}"
+    source = f"object {IDS[0]} from ztf via alerce\nwhere {MEAN}"
     result = execute_dsl(source, graph=graph, executor=Executor(omit_params=True), continue_from=None)
     assert ids(result) == [IDS[0]]
     retrieval = result.staged.execution.steps[1]
@@ -115,35 +126,37 @@ def test_automatic_evidence_retains_bound_params_when_executor_omits_them(graph)
 
 def test_latest_ranks_only_after_all_initial_evidence(graph):
     executor = Executor()
-    result = execute_dsl(CONE + "where " + COUNT + "\nlatest 1", graph=graph,
+    result = execute_dsl(CONE + "latest 1 where " + MEAN, graph=graph,
                          executor=executor, continue_from=None)
     assert ids(result) == [IDS[0]]  # Newest B fails; A outranks the other supporter C.
-    assert len([1 for endpoint, _ in executor.calls if endpoint == "query_lightcurve"]) == 3
-    assert result.compilation.workflow.steps[0].selection.after_step == len(result.run.steps) - 1
+    assert len([1 for endpoint, _ in executor.calls if endpoint == "query_magstats"]) == 3
+    assert result.compilation.workflow.steps[-1].op == "latest"
+    assert result.compilation.workflow.steps[-2].where is not None
 
 
 def test_one_failed_candidate_is_excluded_with_bounded_route_warning_and_replay(graph):
     executor = Executor(fail=[IDS[0]])
-    result = execute_dsl(CONE + "where " + COUNT, graph=graph, executor=executor, continue_from=None)
+    result = execute_dsl(CONE + "where " + MEAN, graph=graph, executor=executor, continue_from=None)
     assert ids(result) == [IDS[2]]
     warnings = [warning for step in result.run.steps for warning in step.warnings
                 if warning.startswith("evidence_unavailable:")]
     assert len(warnings) == 1
-    assert "count=1" in warnings[0] and IDS[0] in warnings[0] and "initial Filter" in warnings[0]
+    assert "count=1" in warnings[0] and IDS[0] in warnings[0] and "for Filter" in warnings[0]
     replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
     assert [summary_object_identity(p)[1] for p in replayed.steps[-1].portfolios] == [IDS[2]]
 
 
-def test_all_failed_is_a_workflow_failure(graph):
-    with pytest.raises(WorkflowExecutionError, match="all requested candidates"):
-        execute_dsl(CONE + "where " + COUNT, graph=graph, executor=Executor(fail=IDS), continue_from=None)
+def test_all_failed_summary_calls_leave_the_condition_unknown(graph):
+    result = execute_dsl(CONE + "where " + MEAN, graph=graph, executor=Executor(fail=IDS), continue_from=None)
+    assert not result.portfolios
+    assert any("evidence_unavailable:" in warning for step in result.run.steps for warning in step.warnings)
 
 
 def test_route_warning_has_a_full_count_and_at_most_ten_ids(graph):
     from ast import literal_eval
     population = tuple(f"ZTF20test{index:03d}" for index in range(20))
     executor = Executor(fail=population[:12], ids=population)
-    source = "objects " + ", ".join(population) + " from ztf via alerce\nwhere " + COUNT
+    source = "objects " + ", ".join(population) + " from ztf via alerce\nwhere " + MEAN
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     warning, = (warning for step in result.run.steps for warning in step.warnings
                 if warning.startswith("evidence_unavailable:"))
@@ -153,20 +166,20 @@ def test_route_warning_has_a_full_count_and_at_most_ten_ids(graph):
 
 
 def test_boolean_branches_are_verified_whole_and_outages_never_become_positive_not(graph):
-    either = execute_dsl(CONE + "where " + MAG + " or summary.detection_count >= 1", graph=graph,
+    either = execute_dsl(CONE + "where " + MEAN + " or summary.detection_count >= 1", graph=graph,
                          executor=Executor(), continue_from=None)
     assert set(ids(either)) == set(IDS)
-    negated = execute_dsl(CONE + "where not (" + MAG + ")", graph=graph,
+    negated = execute_dsl(CONE + "where not (" + MEAN + ")", graph=graph,
                          executor=Executor(fail=[IDS[0]]), continue_from=None)
     assert ids(negated) == [IDS[1]]
 
 
-@pytest.mark.parametrize("requirement", ["with measurement", "with measurement.photometry"])
+@pytest.mark.parametrize("requirement", ["fetch measurement", "fetch measurement.photometry"])
 def test_explicit_retrieval_wins_without_duplicate_calls_and_stays_strict(graph, requirement):
     source = f"object {IDS[0]} from ztf via alerce\n{requirement}\nwhere {MAG}"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    retrievals = [step for step in validation.compilation.workflow.steps if isinstance(step, GetMeasurementStep)]
+    retrievals = [step for step in validation.compilation.workflow.steps if isinstance(step, RetrieveMeasurementStep)]
     assert len(retrievals) == 1 and retrievals[0].evidence_for is None
     executor = Executor()
     assert ids(execute_dsl(source, graph=graph, executor=executor, continue_from=None)) == [IDS[0]]
@@ -179,12 +192,12 @@ def test_explicit_retrieval_wins_without_duplicate_calls_and_stays_strict(graph,
 
 def test_roundtrip_and_continuation_preserve_the_evidence_index_without_new_calls(graph):
     executor = Executor(fail=[IDS[0]])
-    parent = execute_dsl(LOOKUP + "where " + COUNT, graph=graph, executor=executor, continue_from=None)
+    parent = execute_dsl(LOOKUP + "where " + MEAN, graph=graph, executor=executor, continue_from=None)
     saved, calls = parent.to_dict(), deepcopy(executor.calls)
     workflow = WorkflowIR.model_validate_json(parent.compilation.workflow.model_dump_json())
     assert workflow == parent.compilation.workflow
-    assert next(step.evidence_for for step in workflow.steps if isinstance(step, GetMeasurementStep)) == 2
-    child = execute_dsl("filter " + MAG, graph=graph, executor=executor, continue_from=parent)
+    assert next(step.evidence_for for step in workflow.steps if isinstance(step, RetrieveSummaryStep)) == 1
+    child = execute_dsl("filter " + MEAN, graph=graph, executor=executor, continue_from=parent)
     assert ids(child) == [IDS[2]] and executor.calls == calls
     assert parent.to_dict() == saved
     assert child.compilation.workflow.steps[:len(workflow.steps)] == workflow.steps
@@ -193,10 +206,10 @@ def test_roundtrip_and_continuation_preserve_the_evidence_index_without_new_call
 def evidence_workflow():
     predicate = ComparisonPredicate(left=SemanticReference(semantic_type="measurement", field_path="time.mjd"),
                                     operator=">", right=PredicateLiteral(value=60000))
-    return WorkflowIR(steps=[LookupStep(target=TargetSelector(ids=[IDS[0]], kind="object"),
+    return WorkflowIR(steps=[RetrievePopulationStep(target=TargetSelector(ids=[IDS[0]], kind="object"),
                                         sources=[Source(broker="alerce", origin="ztf")]),
-                             GetMeasurementStep(sources=[Source(broker="alerce", origin="ztf")], evidence_for=2),
-                             FilterStep(predicate=predicate)])
+                             RetrieveMeasurementStep(sources=[Source(broker="alerce", origin="ztf")], evidence_for=2),
+                             PruneStep(where=predicate)])
 
 
 @pytest.mark.parametrize("target", [0, 1, 9, -1, True, 2.0])
@@ -207,11 +220,11 @@ def test_evidence_index_rejects_invalid_targets(target):
         WorkflowIR.model_validate(raw)
 
 
-def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+def test_evidence_index_cannot_skip_a_condition_and_only_gets_accept_it():
     raw = evidence_workflow().model_dump()
     raw["steps"].append(deepcopy(raw["steps"][-1]))
     raw["steps"][1]["evidence_for"] = 3
-    with pytest.raises(ValidationError, match="initial-condition"):
+    with pytest.raises(ValidationError, match="evidence_for must serve the next condition of its population"):
         WorkflowIR.model_validate(raw)
     raw = evidence_workflow().model_dump()
     raw["steps"][0]["evidence_for"] = 2
@@ -222,10 +235,9 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
 def test_evidence_version_and_unset_serialization(monkeypatch):
     from alertissimo.orchestration.ir import models
     workflow = evidence_workflow()
-    assert workflow.dsl_version == 42
-    assert "evidence_for" not in GetMeasurementStep().model_dump()
-    raw = workflow.model_dump()
-    raw["dsl_version"] = 3
+    assert workflow.dsl_version == 50
+    assert "evidence_for" not in RetrieveMeasurementStep().model_dump()
+    raw = v45_snapshot(workflow, 3)
     with pytest.raises(ValidationError, match="initial evidence requires dsl_version 4"):
         WorkflowIR.model_validate(raw)
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 3)

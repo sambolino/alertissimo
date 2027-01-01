@@ -22,7 +22,10 @@ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.dsl import SurfaceLoweringError
 from alertissimo.orchestration.binding import ParameterBindingError, UnsupportedParameterBindingError, bind_endpoint
-from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference, SemanticSearchStep, Source, TimeContext
+from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference, Source
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from stored_ir_fixtures import stored_time_context as TimeContext
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import EndpointPlan, EndpointPlanRef, PredicateRealization, WorkflowExecutionError
@@ -150,7 +153,9 @@ def test_recorded_ztf_time_range_prunes_before_global_latest_selection(graph, mo
     assert plan.predicate_realization.pushdown == predicate(value=61000)
     # Native selection identifies objects, not a particular summary assertion.
     # Keep both bounds for one-record rechecking before global latest.
-    assert plan.predicate_realization.residual == result.workflow.steps[0].predicate
+    assert plan.predicate_realization.residual == result.workflow.steps[0].condition
+    assert {item.operator for item in result.workflow.steps[0].condition.operands} == {">=", "<="}
+    assert result.workflow.steps[1].op == "latest"
 
 
 def test_rubin_reported_mjd_residuals_preserve_two_classifier_rows_for_one_object(graph, monkeypatch):
@@ -171,10 +176,10 @@ def test_ztf_class_and_model_are_pushed_while_probability_is_rechecked_locally(g
     data = [{**row, "classifier": "lc_classifier", "class": "SN", "probability": 0.95}
             for row in rows("ztf")]
     client = RecordedClient("ztf", data)
-    source = ('objects from ztf via alerce\nwhere classification@lc_classifier.best.class = "SN" '
+    source = ('objects from ztf via alerce\nfetch classification from lc_classifier where classification@lc_classifier.best.class = "SN" '
               'and classification@lc_classifier.best.probability >= 0.8 '
               'and summary.time.last_mjd >= 61000 and summary.time.last_mjd <= 61100\n'
-              'with lightcurve via alerce\n')
+              'fetch lightcurve via alerce\n')
     result = execute_dsl(source, graph=graph, executor=install_client(monkeypatch, client), continue_from=None)
     assert {summary_object_identity(p) for p in result.portfolios} == {("ztf", "ZTF18abbuksn")}
     reused, = result.run.steps[1].endpoint_plans
@@ -198,7 +203,7 @@ def test_ztf_class_and_model_are_pushed_while_probability_is_rechecked_locally(g
 
 def test_ztf_selector_does_not_manufacture_class_evidence_from_null_capture_fields(graph, monkeypatch):
     client = RecordedClient("ztf", ignore_class_filter=True)
-    source = 'objects from ztf via alerce\nwhere classification@lc_classifier.best.class = "SN"\nwith lightcurve via alerce\n'
+    source = 'objects from ztf via alerce\nfetch classification from lc_classifier where classification@lc_classifier.best.class = "SN"\nfetch lightcurve via alerce\n'
     result = execute_dsl(source, graph=graph, executor=install_client(monkeypatch, client), continue_from=None)
     assert result.portfolios == ()
     assert all(endpoint == "query_objects" for endpoint, _ in client.calls)
@@ -232,14 +237,13 @@ def test_wrong_channel_classification_is_rejected_before_transport(graph, monkey
     with pytest.raises(PlanningDeferredError, match="classification@lc_classifier:fink.best.class"):
         plan_step(search("ztf", predicate=condition), graph)
     client = RecordedClient("ztf")
-    # Public compilation rejects the unavailable classifier recipe before the
-    # planner's residual-material guard is reached.
-    with pytest.raises(SurfaceLoweringError, match="no classification recipe maps the requested classifier") as caught:
+    # The public DSL verifies mapped material before the planner is called.
+    with pytest.raises(SurfaceLoweringError, match=r"classification@lc_classifier:fink\.best\.class") as caught:
         execute_dsl(
-            population + 'where classification@lc_classifier:fink.best.class = "SN"\n',
+            population + 'fetch classification from lc_classifier where classification@lc_classifier:fink.best.class = "SN"\n',
             graph=graph, executor=install_client(monkeypatch, client), continue_from=None,
         )
-    assert caught.value.code == "unsupported_capability"
+    assert caught.value.code == "ontology_undeliverable_condition_path"
     assert caught.value.clause_index == clause_index
     assert client.calls == []
 
@@ -247,7 +251,7 @@ def test_wrong_channel_classification_is_rejected_before_transport(graph, monkey
 def test_operational_pagination_limit_is_not_silent_search_truncation(graph, monkeypatch):
     client = RecordedClient("ztf")
     endpoint_executor = install_client(monkeypatch, client, page_size=1, max_pages=1)
-    source = "objects from ztf via alerce\nwhere summary.time.last_mjd >= 61000\nwith lightcurve via alerce\n"
+    source = "objects from ztf via alerce\nwhere summary.time.last_mjd >= 61000\nfetch lightcurve via alerce\n"
     with pytest.raises(WorkflowExecutionError, match="execution-policy limit"):
         execute_dsl(source, graph=graph, executor=endpoint_executor, continue_from=None)
     assert len(client.calls) == 1 and client.calls[0][0] == "query_objects"
@@ -260,7 +264,7 @@ def test_malformed_numeric_literal_fails_at_binding_before_any_transport(graph, 
     # Keep the required semantic evidence so this fixture reaches the binder's
     # numeric encoder, rather than failing the runtime model's content guard.
     malformed = plan.model_copy(update={"predicate_realization": PredicateRealization(
-        pushdown=step.predicate, params={"lastmjd": value},
+        pushdown=step.condition, params={"lastmjd": value},
     )})
     with pytest.raises(ParameterBindingError, match="finite numeric literal"):
         bind_endpoint(step, malformed, EndpointRegistry())

@@ -167,38 +167,38 @@ mappings:
   - candidates#dec
   - lightcurve_candidates#dec
   - objects_candidates#dec
-  measurement@ztf:lasair.photometry.{filter}:
+  measurement@ztf:lasair.photometry.{band}:
   - candidates#fid
   - lightcurve_candidates#fid
   - objects_candidates#fid
-  measurement@ztf:lasair.photometry.{filter}.upper_limit:
+  measurement@ztf:lasair.photometry.{band}.upper_limit:
   - candidates#candid
   - candidates#diffmaglim
   - lightcurve_candidates#candid
   - lightcurve_candidates#diffmaglim
   - objects_candidates#candid
   - objects_candidates#diffmaglim
-  measurement@ztf:lasair.photometry.{filter}.psf.mag:
+  measurement@ztf:lasair.photometry.{band}.psf.mag:
   - candidates#magpsf
   - lightcurve_candidates#magpsf
   - objects_candidates#magpsf
-  measurement@ztf:lasair.photometry.{filter}.psf.mag.error:
+  measurement@ztf:lasair.photometry.{band}.psf.mag.error:
   - candidates#sigmapsf
   - lightcurve_candidates#sigmapsf
   - objects_candidates#sigmapsf
-  measurement@ztf:lasair.photometry.{filter}.limit.mag:
+  measurement@ztf:lasair.photometry.{band}.limit.mag:
   - candidates#diffmaglim
   - lightcurve_candidates#diffmaglim
   - objects_candidates#diffmaglim
-  measurement@ztf:lasair.reference_image.nearest_source.photometry.{filter}.mag:
+  measurement@ztf:lasair.reference_image.nearest_source.photometry.{band}.mag:
   - candidates#magnr
   - lightcurve_candidates#magnr
   - objects_candidates#magnr
-  measurement@ztf:lasair.reference_image.nearest_source.photometry.{filter}.mag.error:
+  measurement@ztf:lasair.reference_image.nearest_source.photometry.{band}.mag.error:
   - candidates#sigmagnr
   - lightcurve_candidates#sigmagnr
   - objects_candidates#sigmagnr
-  measurement@ztf:lasair.calibration.{filter}.zero_point:
+  measurement@ztf:lasair.calibration.{band}.zero_point:
   - candidates#magzpsci
   - lightcurve_candidates#magzpsci
   - objects_candidates#magzpsci
@@ -500,10 +500,10 @@ mappings:
   crossmatch@tns:lasair.separation.total:
   - object#TNS.arcsec
   - objects#TNS.arcsec
-  crossmatch@tns:lasair.photometry.{filter}:
+  crossmatch@tns:lasair.photometry.{band}:
   - object#TNS.disc_mag_filter
   - objects#TNS.disc_mag_filter
-  crossmatch@tns:lasair.photometry.{filter}.mag:
+  crossmatch@tns:lasair.photometry.{band}.mag:
   - object#TNS.disc_mag
   - objects#TNS.disc_mag
   crossmatch@{producer}:lasair.photometry.unbanded.mag:
@@ -518,19 +518,19 @@ mappings:
   - sherlock_position_crossmatches#MagFilter
   - sherlock_object_crossmatches#MagFilter
   - sherlock_objects_crossmatches#MagFilter
-  crossmatch@{producer}:lasair.photometry.{filter}:
+  crossmatch@{producer}:lasair.photometry.{band}:
   - object#sherlock.MagFilter
   - objects#sherlock.MagFilter
   - sherlock_position_crossmatches#MagFilter
   - sherlock_object_crossmatches#MagFilter
   - sherlock_objects_crossmatches#MagFilter
-  crossmatch@{producer}:lasair.photometry.{filter}.mag:
+  crossmatch@{producer}:lasair.photometry.{band}.mag:
   - object#sherlock.Mag
   - objects#sherlock.Mag
   - sherlock_position_crossmatches#Mag
   - sherlock_object_crossmatches#Mag
   - sherlock_objects_crossmatches#Mag
-  crossmatch@{producer}:lasair.photometry.{filter}.mag.error:
+  crossmatch@{producer}:lasair.photometry.{band}.mag.error:
   - object#sherlock.MagErr
   - objects#sherlock.MagErr
   - sherlock_position_crossmatches#MagErr
@@ -542,16 +542,16 @@ mappings:
   - lightcurve_candidates#nid
   lightcurve@ztf:lasair.points.time.mjd:
   - lightcurve_candidates#jd
-  lightcurve@ztf:lasair.points.photometry.{filter}:
+  lightcurve@ztf:lasair.points.photometry.{band}:
   - lightcurve_candidates#fid
-  lightcurve@ztf:lasair.points.photometry.{filter}.upper_limit:
+  lightcurve@ztf:lasair.points.photometry.{band}.upper_limit:
   - lightcurve_candidates#candid
   - lightcurve_candidates#diffmaglim
-  lightcurve@ztf:lasair.points.photometry.{filter}.psf.mag:
+  lightcurve@ztf:lasair.points.photometry.{band}.psf.mag:
   - lightcurve_candidates#magpsf
-  lightcurve@ztf:lasair.points.photometry.{filter}.psf.mag.error:
+  lightcurve@ztf:lasair.points.photometry.{band}.psf.mag.error:
   - lightcurve_candidates#sigmapsf
-  lightcurve@ztf:lasair.points.photometry.{filter}.limit.mag:
+  lightcurve@ztf:lasair.points.photometry.{band}.limit.mag:
   - lightcurve_candidates#diffmaglim
   lightcurve@ztf:lasair.points.quality.real_bogus:
   - lightcurve_candidates#drb
@@ -561,16 +561,16 @@ mappings:
   lightcurve@ztf:lasair.forced_photometry_points.time.mjd:
   - forcedphot#jd
   - lightcurve_forcedphot#jd
-  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{filter}:
+  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{band}:
   - forcedphot#fid
   - lightcurve_forcedphot#fid
-  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{filter}.flux:
+  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{band}.flux:
   - forcedphot#forcediffimflux
   - lightcurve_forcedphot#forcediffimflux
-  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{filter}.flux.error:
+  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{band}.flux.error:
   - forcedphot#forcediffimfluxunc
   - lightcurve_forcedphot#forcediffimfluxunc
-  lightcurve@ztf:lasair.forced_photometry_points.calibration.{filter}.zero_point:
+  lightcurve@ztf:lasair.forced_photometry_points.calibration.{band}.zero_point:
   - forcedphot#magzpsci
   - lightcurve_forcedphot#magzpsci
 transforms:
@@ -592,7 +592,7 @@ transforms:
       type: jd_to_mjd
     objects_candidates#jd:
       type: jd_to_mjd
-  measurement@ztf:lasair.photometry.{filter}:
+  measurement@ztf:lasair.photometry.{band}:
     candidates#fid:
       type: value_map
       map:
@@ -1040,14 +1040,14 @@ transforms:
   lightcurve@ztf:lasair.points.time.mjd:
     lightcurve_candidates#jd:
       type: jd_to_mjd
-  lightcurve@ztf:lasair.points.photometry.{filter}:
+  lightcurve@ztf:lasair.points.photometry.{band}:
     lightcurve_candidates#fid:
       type: value_map
       map:
         1: g
         2: r
         3: i
-  measurement@ztf:lasair.photometry.{filter}.upper_limit:
+  measurement@ztf:lasair.photometry.{band}.upper_limit:
     candidates#candid:
       type: value_map
       map: {}
@@ -1075,7 +1075,7 @@ transforms:
       type: value_map
       map: {}
       default: true
-  lightcurve@ztf:lasair.points.photometry.{filter}.upper_limit:
+  lightcurve@ztf:lasair.points.photometry.{band}.upper_limit:
     lightcurve_candidates#candid:
       type: value_map
       map: {}
@@ -1115,7 +1115,7 @@ transforms:
     objects_candidates#dec:
       requires:
       - candid
-  measurement@ztf:lasair.photometry.{filter}.psf.mag:
+  measurement@ztf:lasair.photometry.{band}.psf.mag:
     candidates#magpsf:
       requires: [candid]
       skip_null: true
@@ -1125,7 +1125,7 @@ transforms:
     objects_candidates#magpsf:
       requires: [candid]
       skip_null: true
-  measurement@ztf:lasair.photometry.{filter}.psf.mag.error:
+  measurement@ztf:lasair.photometry.{band}.psf.mag.error:
     candidates#sigmapsf:
       requires: [candid]
       skip_null: true
@@ -1149,11 +1149,11 @@ transforms:
     lightcurve_candidates#candid:
       requires:
       - candid
-  lightcurve@ztf:lasair.points.photometry.{filter}.psf.mag:
+  lightcurve@ztf:lasair.points.photometry.{band}.psf.mag:
     lightcurve_candidates#magpsf:
       requires:
       - candid
-  lightcurve@ztf:lasair.points.photometry.{filter}.psf.mag.error:
+  lightcurve@ztf:lasair.points.photometry.{band}.psf.mag.error:
     lightcurve_candidates#sigmapsf:
       requires:
       - candid
@@ -1168,14 +1168,14 @@ transforms:
       type: jd_to_mjd
     lightcurve_forcedphot#jd:
       type: jd_to_mjd
-  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{filter}:
+  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{band}:
     forcedphot#fid:
       type: value_map
       map: {1: g, 2: r, 3: i}
     lightcurve_forcedphot#fid:
       type: value_map
       map: {1: g, 2: r, 3: i}
-  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{filter}.flux:
+  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{band}.flux:
     forcedphot#forcediffimflux:
       type: value_map
       map: {-99999: null}
@@ -1186,7 +1186,7 @@ transforms:
       map: {-99999: null}
       skip_null: true
       note: ZTF unavailable-photometry sentinel; all other signed values retain native DN.
-  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{filter}.flux.error:
+  lightcurve@ztf:lasair.forced_photometry_points.forced_photometry.{band}.flux.error:
     forcedphot#forcediffimfluxunc:
       type: value_map
       map: {-99999: null}
@@ -1197,7 +1197,7 @@ transforms:
       map: {-99999: null}
       skip_null: true
       note: ZTF unavailable-photometry sentinel; all other signed values retain native DN.
-  lightcurve@ztf:lasair.forced_photometry_points.calibration.{filter}.zero_point:
+  lightcurve@ztf:lasair.forced_photometry_points.calibration.{band}.zero_point:
     forcedphot#magzpsci:
       skip_null: true
     lightcurve_forcedphot#magzpsci:
@@ -1239,7 +1239,7 @@ transforms:
       type: tns_discovery_datetime
       requires: [TNS.disc_date_mjd]
       skip_null: true
-  crossmatch@{producer}:lasair.photometry.{filter}:
+  crossmatch@{producer}:lasair.photometry.{band}:
     object#sherlock.MagFilter:
       requires_match: {field: sherlock.MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
     objects#sherlock.MagFilter:

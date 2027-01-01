@@ -95,9 +95,9 @@ def _classification_equals(value: str, *, producer: str | None = None):
 
 
 def test_confirm_ir_quorum_counts_distinct_brokers_not_source_entries():
-    with pytest.raises(ValueError, match="distinct explicit broker count"):
+    with pytest.raises(ValueError, match="distinct voice count"):
         ConfirmStep(
-            sources=[
+            voices=[
                 Source(broker="fink", origin="ztf"),
                 Source(broker="fink", origin="lsst"),
             ],
@@ -105,7 +105,7 @@ def test_confirm_ir_quorum_counts_distinct_brokers_not_source_entries():
         )
 
     step = ConfirmStep(
-        sources=[
+        voices=[
             Source(broker="fink", origin="ztf"),
             Source(broker="fink", origin="lsst"),
         ],
@@ -155,7 +155,7 @@ def test_confirm_counts_distinct_brokers_not_records():
         ),
     )
     step = ConfirmStep(
-        sources=[
+        voices=[
             Source(broker="fink", origin="ztf"),
             Source(broker="lasair", origin="ztf"),
         ],
@@ -197,7 +197,7 @@ def test_confirm_rejects_candidate_below_quorum_but_keeps_physical_audit_groups(
         executions=(_execution("exec:fink", fink),),
     )
     step = ConfirmStep(
-        sources=[
+        voices=[
             Source(broker="fink", origin="ztf"),
             Source(broker="lasair", origin="ztf"),
         ],
@@ -270,8 +270,8 @@ def test_predicate_confirm_counts_only_brokers_whose_own_evidence_satisfies_pred
 
     passed = confirm_step_portfolios(
         ConfirmStep(
-            sources=sources,
-            predicate=_classification_equals("SN"),
+            voices=sources,
+            where=_classification_equals("SN"),
             required_agreement=2,
         ),
         source,
@@ -280,8 +280,8 @@ def test_predicate_confirm_counts_only_brokers_whose_own_evidence_satisfies_pred
     )
     failed = confirm_step_portfolios(
         ConfirmStep(
-            sources=sources,
-            predicate=_classification_equals("SN"),
+            voices=sources,
+            where=_classification_equals("SN"),
             required_agreement=3,
         ),
         source,
@@ -337,11 +337,11 @@ def test_predicate_confirm_preserves_explicit_producer_qualification():
         ),
     )
     step = ConfirmStep(
-        sources=[
+        voices=[
             Source(broker="fink", origin="ztf"),
             Source(broker="lasair", origin="ztf"),
         ],
-        predicate=_classification_equals("SN", producer="fink"),
+        where=_classification_equals("SN", producer="fink"),
         required_agreement=2,
     )
 

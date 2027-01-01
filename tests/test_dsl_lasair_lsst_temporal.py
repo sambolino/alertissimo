@@ -271,7 +271,7 @@ def test_plain_numeric_predicates_compare_raw_tai_values(graph):
 @pytest.mark.parametrize("cone", [False, True])
 def test_classification_confirm_is_checked_before_latest(graph, cone):
     _, registry, engine = executor()
-    source = program(cone=cone, latest=1, tail='where classification.best.taxon = "supernova"\nconfirm by 1 via lasair\n')
+    source = program(cone=cone, tail='fetch classification via lasair\nconfirm by 1 via lasair where classification.best.taxon = "supernova"\nlatest 1\n')
     result = execute_dsl(source, graph=graph, registry=registry, executor=engine,
                          reference_time=NOW, continue_from=None)
     assert identities(result.portfolios) == {("lsst", IDS["A"])}
@@ -308,14 +308,20 @@ def test_mixed_ztf_utc_and_lsst_tai_latest_uses_one_comparison_scale(graph, walk
               'where summary.detection_count >= 0\nlatest 1')
     # Isolate exactly the two audited clocks; the public source list is a Cartesian
     # product, so use its canonical IR with these two explicit pairs.
-    from alertissimo.orchestration.ir import Source, WorkflowIR
+    from alertissimo.orchestration.ir import RecencyStep, Source, WorkflowIR
     from alertissimo.dsl import lower_surface, parse_surface_script
     from alertissimo.orchestration.planner import plan_workflow
     from alertissimo.orchestration.pipeline import execute_staged_workflow_run
-    step = lower_surface(parse_surface_script(source)).workflow.steps[0].model_copy(update={
-        "sources": [Source(broker="alerce", origin="ztf"), Source(broker="lasair", origin="lsst")]})
-    run = plan_workflow(WorkflowIR(steps=[step]), graph)
+    population, latest = lower_surface(parse_surface_script(source)).workflow.steps
+    assert latest == RecencyStep(count=1)
+    population = population.model_copy(update={
+        "sources": [Source(broker="alerce", origin="ztf"), Source(broker="lasair", origin="lsst")],
+    })
+    run = plan_workflow(WorkflowIR(steps=[population, latest]), graph)
     staged = execute_staged_workflow_run(run, graph=graph, registry=registry, executor=MixedExecutor())
     result = normalize_workflow_execution(staged.execution, graph=graph, registry=registry)
-    assert identities(result.steps[0].portfolios) == {("ztf", "ZTF20aaaaaaa")}
-    assert {p.origin:p.recency_time_scale for p in result.run.steps[0].endpoint_plans} == {"ztf":"utc","lsst":"tai"}
+    assert identities(staged.normalized.steps[-1].portfolios) == {("ztf", "ZTF20aaaaaaa")}
+    assert identities(result.steps[-1].portfolios) == {("ztf", "ZTF20aaaaaaa")}
+    population_run = result.run.steps[0]
+    assert (population_run.latest_walk is not None) == walk
+    assert {p.origin: p.recency_time_scale for p in population_run.endpoint_plans} == {"ztf": "utc", "lsst": "tai"}

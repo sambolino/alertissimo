@@ -14,7 +14,40 @@
   "headline": [
     "fink"
   ],
+  "discovery": {"status": "none", "reason": "no search by Fink's classification; Fink's own selections can be requested by name, e.g. classification@most_likely_sn:fink"},
   "classifiers": [
+    {
+      "producer": "most_likely_sn",
+      "kind": "filter_tag",
+      "description": "CATS SN (class 11) score at least 0.9, SuperNNova score at least 0.7, and alert quality, signal and sampling cuts. Reviewed against fink-filters 7.54. The flag is membership of a returned tagged alert.",
+      "sources": ["tag_most_likely_sn#r:diaObjectId", "tests/fixtures/lsst_class_discovery/fink_lsst_tags.json"],
+      "vocabulary": [],
+      "sentinels": []
+    },
+    {
+      "producer": "early_snia_candidate",
+      "kind": "filter_tag",
+      "description": "Early SN Ia score greater than 0.5 and log10 of the maximum-to-minimum flux ratio greater than 0.5. Reviewed against fink-filters 7.54. The flag is membership of a returned tagged alert.",
+      "sources": ["tag_early_snia_candidate#r:diaObjectId", "tests/fixtures/lsst_class_discovery/fink_lsst_tags.json"],
+      "vocabulary": [],
+      "sentinels": []
+    },
+    {
+      "producer": "extragalactic_new_candidate",
+      "kind": "filter_tag",
+      "description": "Potentially extragalactic sources less than five days old and brighter than 24 mag, with same-band sampling and rising or fading rate cuts. Reviewed against fink-filters 7.54. The flag is membership of a returned tagged alert.",
+      "sources": ["tag_extragalactic_new_candidate#r:diaObjectId", "tests/fixtures/lsst_class_discovery/fink_lsst_tags.json"],
+      "vocabulary": [],
+      "sentinels": []
+    },
+    {
+      "producer": "sn_near_galaxy_candidate",
+      "kind": "filter_tag",
+      "description": "Extragalactic galaxy association, more than five DiaSources and estimated peak absolute magnitude between \u221223 and \u221213. Reviewed against fink-filters 7.54. The flag is membership of a returned tagged alert.",
+      "sources": ["tag_sn_near_galaxy_candidate#r:diaObjectId", "tests/fixtures/lsst_class_discovery/fink_lsst_tags.json"],
+      "vocabulary": [],
+      "sentinels": []
+    },
     {
       "producer": "tns",
       "kind": "reported",
@@ -72,7 +105,7 @@
         {"label": "SN IIn-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
         {"label": "SN IIP", "codes": [2224], "scope": "candidate", "status": "candidate"},
         {"label": "TDE", "codes": [2243], "scope": "candidate", "status": "candidate"},
-        {"label": "Varstar", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"}
+        {"label": "Varstar", "codes": [2231, 2233, 2234, 2320, 2331], "scope": "candidate", "status": "candidate"}
       ],
       "sentinels": ["", "Unknown", "nan"]
     },

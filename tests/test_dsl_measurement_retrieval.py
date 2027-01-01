@@ -18,7 +18,7 @@ from alertissimo.dsl import (
     parse_surface_fragment, parse_surface_script, validate_surface_capabilities,
 )
 from alertissimo.orchestration.ir import (
-    GetForcedPhotometryStep, GetMeasurementStep, LookupStep, Source, TargetSelector, WorkflowIR,
+    RetrieveForcedPhotometryStep, RetrieveMeasurementStep, RetrievePopulationStep, Source, TargetSelector, WorkflowIR,
 )
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.binding import bind_workflow_run
@@ -126,13 +126,13 @@ def measurements(result, broker, origin):
 @pytest.mark.parametrize("broker,origin", PAIRS)
 def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, broker, origin):
     executor = Executor(broker, origin)
-    source = executor.lookup + "with measurement"
+    source = executor.lookup + "fetch measurement"
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 42
-    assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
-    assert isinstance(workflow.steps[-1], GetMeasurementStep)
+    assert workflow.dsl_version == 50
+    assert [step.op for step in workflow.steps] == ["population", "get_measurement"]
+    assert isinstance(workflow.steps[-1], RetrieveMeasurementStep)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
     run = plan_workflow(workflow, graph)
     # Existing policy omits optional singular calls when the target population is
@@ -157,7 +157,7 @@ def test_measurement_can_acquire_history_absent_from_the_lookup(graph, broker):
     plain = execute_dsl(executor.lookup, graph=graph, executor=executor, continue_from=None)
     assert not measurements(plain, broker, "ztf")
     before = plain.to_dict()
-    enriched = execute_dsl("with measurement", graph=graph, executor=executor, continue_from=plain)
+    enriched = execute_dsl("fetch measurement", graph=graph, executor=executor, continue_from=plain)
     rows = measurements(enriched, broker, "ztf")
     assert rows
     assert any(any(key.endswith(".upper_limit") and value is True for key, value in r.fields.items())
@@ -176,15 +176,15 @@ def test_missing_measurement_recipe_names_the_provider_and_never_uses_legacy_out
         if (recipe.broker, recipe.origin, recipe.op) != (broker, origin, "get_measurement")
     ))
     executor = Executor(broker, origin)
-    result = validate_dsl(executor.lookup + "with measurement", graph=restricted, continue_from=None)
+    result = validate_dsl(executor.lookup + "fetch measurement", graph=restricted, continue_from=None)
     assert result.is_valid and not result.is_runnable
     assert broker in str(result.lowering_error)
     assert "get_measurement" in str(result.lowering_error)
 
 
 @pytest.mark.parametrize("tail", [
-    "where measurement.quality.real_bogus > 0.5\nwith measurement",
-    "with measurement\nwhere measurement.quality.real_bogus > 0.5",
+    "fetch measurement\nfilter measurement.quality.real_bogus > 0.5",
+    "fetch measurement\nwhere measurement.quality.real_bogus > 0.5",
 ])
 def test_incidental_reference_cannot_discharge_an_explicit_acquisition_requirement(graph, tail):
     restricted = replace(graph, recipe_capabilities=tuple(
@@ -204,7 +204,7 @@ def test_incidental_reference_cannot_discharge_an_explicit_acquisition_requireme
 ])
 def test_supplementary_forced_calls_stay_optional(graph, broker, origin, endpoint):
     executor = Executor(broker, origin, fail=endpoint)
-    workflow = WorkflowIR(steps=[GetMeasurementStep(
+    workflow = WorkflowIR(steps=[RetrieveMeasurementStep(
         target=TargetSelector(ids=[executor.object_id], kind="object"),
         sources=[Source(broker=broker, origin=origin)],
     )])
@@ -217,7 +217,7 @@ def test_supplementary_forced_calls_stay_optional(graph, broker, origin, endpoin
 
 def test_collection_capable_optional_supplement_stays_optional_through_the_facade(graph):
     executor = Executor("fink", "lsst", fail="fp")
-    result = execute_dsl(executor.lookup + "with measurement", graph=graph,
+    result = execute_dsl(executor.lookup + "fetch measurement", graph=graph,
                          executor=executor, continue_from=None)
     assert measurements(result, "fink", "lsst")
     assert any(call[2] == "fp" for call in executor.calls)
@@ -227,7 +227,7 @@ def test_collection_capable_optional_supplement_stays_optional_through_the_facad
 def test_required_measurement_call_failure_is_visible(graph):
     executor = Executor("lasair", "ztf", summary_only=True, fail="lightcurves")
     with pytest.raises(WorkflowExecutionError, match="controlled measurement acquisition failure"):
-        execute_dsl(executor.lookup + "with measurement", graph=graph,
+        execute_dsl(executor.lookup + "fetch measurement", graph=graph,
                     executor=executor, continue_from=None)
 
 
@@ -251,7 +251,7 @@ def test_measurement_broker_override_binds_the_selected_object_identity(graph):
             assert params["objectIds"] == history.object_id
             return history.execute(broker, origin, endpoint, params=params, headers=headers)
 
-    source = f"object {history.object_id} from ztf via alerce\nwith measurement via lasair"
+    source = f"object {history.object_id} from ztf via alerce\nfetch measurement via lasair"
     result = execute_dsl(source, graph=graph, executor=CrossBrokerExecutor(), continue_from=None)
     assert len(measurements(result, "lasair", "ztf")) == 21
     assert [(b, e) for b, _, e, _ in calls] == [("alerce", "query_object"), ("lasair", "lightcurves")]
@@ -260,7 +260,9 @@ def test_measurement_broker_override_binds_the_selected_object_identity(graph):
 @pytest.mark.parametrize("collection", ["measurement@ztf:lasair", "lightcurve@ztf:lasair.points"])
 def test_measurements_and_series_points_are_not_pooled(graph, collection):
     executor = Executor("lasair", "ztf", summary_only=True)
-    source = executor.lookup + "with measurement\n"
+    source = executor.lookup + "fetch measurement\n"
+    if collection.startswith("lightcurve"):
+        source += "fetch lightcurve\n"
     witnessed = execute_dsl(source + f"filter count({collection}) >= 21", graph=graph,
                             executor=executor, continue_from=None)
     assert len(witnessed.portfolios) == 1
@@ -272,7 +274,7 @@ def test_measurements_and_series_points_are_not_pooled(graph, collection):
 
 def test_measurement_completeness_remains_open_and_later_filters_reuse_material(graph):
     executor = Executor("lasair", "ztf", summary_only=True)
-    first = execute_dsl(executor.lookup + "with measurement", graph=graph,
+    first = execute_dsl(executor.lookup + "fetch measurement", graph=graph,
                         executor=executor, continue_from=None)
     calls = deepcopy(executor.calls)
     selected = execute_dsl("filter count(measurement@ztf:lasair) >= 21", graph=graph,
@@ -285,19 +287,19 @@ def test_measurement_completeness_remains_open_and_later_filters_reuse_material(
 
 
 @pytest.mark.parametrize("tail", [
-    "with measurement where photometry.g.upper_limit = false",
-    "with measurement\nfilter count(measurement@ztf:lasair where photometry.g.upper_limit = false) >= 1",
+    "fetch measurement where photometry.g.upper_limit = false",
+    "fetch measurement\nfilter count(measurement@ztf:lasair where photometry.g.upper_limit = false) >= 1",
 ])
 def test_scoped_and_later_predicates_use_the_retrieved_measurements(graph, tail):
     executor = Executor("lasair", "ztf", summary_only=True)
     result = execute_dsl(executor.lookup + tail, graph=graph, executor=executor, continue_from=None)
     assert len(result.portfolios) == 1
-    assert [step.op for step in result.workflow.steps] == ["lookup", "get_measurement", "filter"]
+    assert [step.op for step in result.workflow.steps] == ["population", "get_measurement"]
     assert [call[2] for call in executor.calls] == ["object", "lightcurves"]
 
 
 def test_explicit_plural_measurement_retrieval_keeps_required_singular_fanout(graph):
-    workflow = WorkflowIR(steps=[GetMeasurementStep(
+    workflow = WorkflowIR(steps=[RetrieveMeasurementStep(
         target=TargetSelector(ids=["A", "B"], kind="object"),
         sources=[Source(broker="alerce", origin="ztf")],
     )])
@@ -307,50 +309,41 @@ def test_explicit_plural_measurement_retrieval_keeps_required_singular_fanout(gr
     assert [call.params for call in bindings[0].bound_calls] == [{"oid": "A"}, {"oid": "B"}]
 
 
-def test_incidental_measurement_predicates_do_not_add_a_history_step(graph):
-    source = "object ZTF23aamxeqf from ztf via lasair\nwhere measurement.quality.real_bogus > 0.5"
-    # Pure lowering isolates scheduling from capability eligibility.
-    workflow = lower_surface(parse_surface_script(source), graph=graph).workflow
-    assert [step.op for step in workflow.steps] == ["lookup", "filter"]
+@pytest.mark.parametrize("condition", [
+    "measurement.quality.real_bogus > 0.5",
+    "measurement@ztf:lasair.quality.real_bogus > 0.5",
+])
+def test_lookup_measurements_can_be_filtered_without_retrieval(graph, condition):
     executor = Executor("lasair", "ztf")
-    executed = execute_dsl(executor.lookup, graph=graph, executor=executor, continue_from=None)
-    assert len(measurements(executed, "lasair", "ztf")) == 21
+    result = execute_dsl(executor.lookup + "where " + condition, graph=graph,
+                         executor=executor, continue_from=None)
+    assert [step.op for step in result.workflow.steps] == ["population"]
+    assert len(measurements(result, "lasair", "ztf")) == 21
     assert len(executor.calls) == 1
-
-
-def test_old_qualified_scalar_where_does_not_require_a_new_measurement_recipe(graph):
-    restricted = replace(graph, recipe_capabilities=tuple(
-        recipe for recipe in graph.recipe_capabilities if recipe.op != "get_measurement"
-    ))
-    executor = Executor("lasair", "ztf")
-    source = executor.lookup + "where measurement@ztf:lasair.quality.real_bogus > 0.5"
-    validation = validate_dsl(source, graph=restricted, continue_from=None)
-    assert validation.is_valid and validation.is_runnable, validation.lowering_error
-    result = execute_dsl(source, graph=restricted, executor=executor, continue_from=None)
-    assert len(result.portfolios) == 1
-    assert len(executor.calls) == 1
-    assert [step.op for step in result.workflow.steps] == ["lookup", "filter"]
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 def test_existing_explicit_forced_retrieval_can_supply_the_measurement_supplement(graph, origin):
     target = TargetSelector(ids=["A"], kind="object")
     sources = [Source(broker="alerce", origin=origin)]
-    workflow = WorkflowIR(steps=[GetForcedPhotometryStep(target=target, sources=sources),
-                                 GetMeasurementStep(target=target, sources=sources)])
+    workflow = WorkflowIR(steps=[RetrieveForcedPhotometryStep(target=target, sources=sources),
+                                 RetrieveMeasurementStep(target=target, sources=sources)])
     run = plan_workflow(workflow, graph)
     assert run.steps[1].endpoint_plans[1].execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=0)
 
 
 @pytest.mark.parametrize("version", [1, 2])
-def test_old_versions_refuse_new_operation_without_implicit_upgrade(graph, version):
+def test_old_versions_refuse_new_operation_and_migrated_intent_can_continue(graph, version):
     with pytest.raises(ValidationError, match="measurement retrieval requires dsl_version 3"):
-        WorkflowIR(steps=[GetMeasurementStep()], dsl_version=version)
-    legacy = WorkflowIR(steps=[LookupStep(target=TargetSelector(ids=["A"], kind="object"),
-                                          sources=[Source(broker="alerce", origin="ztf")])], dsl_version=version)
+        WorkflowIR.model_validate({"dsl_version": version, "steps": [{"op": "get_measurement"}]})
+    legacy = WorkflowIR.model_validate({"dsl_version": version, "steps": [{
+        "op": "lookup", "target": {"ids": ["A"], "kind": "object"},
+        "sources": [{"broker": "alerce", "origin": "ztf"}],
+    }]})
     assert WorkflowIR.model_validate_json(legacy.model_dump_json()) == legacy
-    with pytest.raises(SurfaceLoweringError, match="older continuation is not implicitly upgraded"):
-        compile_surface_fragment(parse_surface_fragment("with measurement"), legacy, graph=graph)
+    child = compile_surface_fragment(parse_surface_fragment("fetch measurement"), legacy, graph=graph).workflow
+    assert child.dsl_version == 50 and child.steps[0] == legacy.steps[0]
+    assert child.steps[-1].op == "get_measurement"
 
 
 def test_unversioned_measurement_ir_is_not_misread_as_legacy():
@@ -361,7 +354,7 @@ def test_unversioned_measurement_ir_is_not_misread_as_legacy():
 def test_version_three_is_refused_by_the_previous_runtime_version_guard(monkeypatch):
     from alertissimo.orchestration.ir import models
 
-    encoded = WorkflowIR(steps=[GetMeasurementStep()]).model_dump_json()
+    encoded = WorkflowIR(steps=[RetrieveMeasurementStep()]).model_dump_json()
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 2)
     with pytest.raises(ValidationError, match="newer than supported version 2"):
         WorkflowIR.model_validate_json(encoded)

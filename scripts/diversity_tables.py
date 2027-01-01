@@ -221,7 +221,7 @@ SURVEY_BANDS = {"ztf": {"g", "r", "i"}, "lsst": {"u", "g", "r", "i", "z", "y"}}
 
 
 def measurement_paths(broker: str, survey: str) -> set[str]:
-    """Distinct mapped measurement leaves, with survey band names folded into {filter}."""
+    """Distinct mapped measurement leaves, with survey band names folded into {band}."""
     prefix = f"measurement@{survey}:{broker}."
     paths = set()
     for key in all_mapping_keys(broker, survey):
@@ -229,7 +229,7 @@ def measurement_paths(broker: str, survey: str) -> set[str]:
             continue
         parts = key[len(prefix):].split(".")
         if len(parts) > 1 and parts[0] in ("photometry", "forced_photometry", "calibration") and parts[1] in SURVEY_BANDS[survey]:
-            parts[1] = "{filter}"
+            parts[1] = "{band}"
         paths.add(".".join(parts))
     return paths
 
@@ -265,7 +265,7 @@ def feature_families() -> str:
             for scope, names in declared["names"].items():
                 parts = scope.split(".")
                 if parts[0] == "photometry" and parts[1] in SURVEY_BANDS[survey]:
-                    parts[1] = "{filter}"
+                    parts[1] = "{band}"
                 elif parts[0] == "color":
                     parts[1] = "{filter1-filter2}"
                 folded[".".join(parts)].update(names)
@@ -281,7 +281,7 @@ def feature_families() -> str:
             scope, _, name = rest.partition(".feature.") if ".feature." in rest else ("", "", rest[len("feature."):])
             parts = scope.split(".")
             if len(parts) > 1 and parts[0] == "photometry" and parts[1] in SURVEY_BANDS[survey]:
-                parts[1] = "{filter}"
+                parts[1] = "{band}"
             scopes[".".join(parts + ["feature"]) if scope else "feature"].add(name)
         for scope, names in sorted(scopes.items()):
             lines.append(f"| {pair_title(pair)} | `{scope}` | {len(names)} | |")

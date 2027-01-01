@@ -84,7 +84,7 @@ are retained to make the extraction traceable.
     Example:
 
         <photometry>:
-          <{filter}>:
+          <{band}>:
             <psf>:
               [flux]
 

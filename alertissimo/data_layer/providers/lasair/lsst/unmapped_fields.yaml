@@ -444,3 +444,54 @@ unmapped:
 - latest_image_links#link_checks:
     reason: bookkeeping
     note: Advertised URIs and response checks, including missing, ambiguous and unusable links.
+
+# Additional native leaves observed in the 12 and 17 December 2026 captures.
+- diaSourcesList#mixedInstruments: &p6_dia_source_template
+    reason: "specialist detail: kept raw, mapped on request"
+    note: Rubin DiaSource template epoch or provenance. Keep the reference image as the subject.
+- diaSourcesList#pixelFlags_spike: &p6_dia_source_quality
+    reason: "specialist detail: kept raw, mapped on request"
+    note: Rubin DiaSource flag. Check its native polarity and pixel-flag interpretation.
+- diaSourcesList#templateInstrument: *p6_dia_source_template
+- diaSourcesList#templateMjdMax: *p6_dia_source_template
+- diaSourcesList#templateMjdMean: *p6_dia_source_template
+- diaSourcesList#templateMjdMin: *p6_dia_source_template
+- diaSourcesList#templateVersion: *p6_dia_source_template
+- object#lasairData.TNS.arcsec: &p6_tns_report_context
+    reason: "specialist detail: kept raw, mapped on request"
+    note: TNS association or report detail. Interpret it in the matched TNS source's scope.
+- object#lasairData.TNS.cone_id: &p6_lasair_service_ids
+    reason: bookkeeping
+    note: Lasair association, indexing or bookkeeping identifier from the object response.
+- object#lasairData.TNS.diaObjectId: *p6_lasair_service_ids
+- object#lasairData.TNS.disc_date: *p6_tns_report_context
+- object#lasairData.TNS.disc_date_mjd: &p6_tns_discovery_mjd
+    reason: redundancy
+    note: Numeric companion to disc_date. Verify agreement and retain the native date spelling.
+- object#lasairData.TNS.disc_int_name: *p6_tns_report_context
+- object#lasairData.TNS.disc_mag: *p6_tns_report_context
+- object#lasairData.TNS.disc_mag_filter: *p6_tns_report_context
+- object#lasairData.TNS.htm16: *p6_lasair_service_ids
+- object#lasairData.TNS.id: *p6_tns_report_context
+- object#lasairData.TNS.lasairmodified_date: *p6_tns_report_context
+- object#lasairData.TNS.lasairmodified_date_mjd: *p6_tns_report_context
+- object#lasairData.TNS.lastmodified_date: *p6_tns_report_context
+- object#lasairData.TNS.lastmodified_date_mjd: *p6_tns_report_context
+- object#lasairData.TNS.reporters: *p6_tns_report_context
+- object#lasairData.TNS.sender: *p6_tns_report_context
+- object#lasairData.TNS.source_group: *p6_tns_report_context
+- object#lasairData.TNS.tns_name: *p6_tns_report_context
+- object#lasairData.TNS.tns_prefix: *p6_tns_report_context
+- object#lasairData.TNS.wl_id: *p6_lasair_service_ids
+- object#lasairData.TNS.z: *p6_tns_report_context
+- object#lasairData.diaSourceId: *p6_lasair_service_ids
+- sherlock_object_crossmatches#G: &p6_sherlock_catalogue_photometry
+    reason: "specialist detail: kept raw, mapped on request"
+    note: Matched-source photometry. Establish catalogue-specific passband and magnitude system before mapping.
+- sherlock_object_crossmatches#_u: &p6_sherlock_magnitude_semantics
+    reason: unestablished meaning
+    note: Verify the native passband, catalogue and magnitude convention before assigning a semantic band.
+- sherlock_object_crossmatches#_uErr: *p6_sherlock_magnitude_semantics
+- sherlock_object_crossmatches#_y: *p6_sherlock_magnitude_semantics
+- sherlock_object_crossmatches#_yErr: *p6_sherlock_magnitude_semantics
+- sherlock_object_crossmatches#unkMag: *p6_sherlock_magnitude_semantics

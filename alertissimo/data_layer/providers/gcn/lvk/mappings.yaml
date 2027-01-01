@@ -1,0 +1,59 @@
+broker: gcn
+origin: lvk
+payloads:
+  identified:
+    endpoint: superevent
+    path: "[]"
+    object_partition: {mode: field, field: id}
+  searched:
+    endpoint: superevents
+    path: "[]"
+    object_partition: {mode: field, field: id}
+  identified_maps:
+    endpoint: superevent
+    path: "[].maps[]"
+    object_partition: {mode: field, field: id}
+  searched_maps:
+    endpoint: superevents
+    path: "[].maps[]"
+    object_partition: {mode: field, field: id}
+mappings:
+  summary@lvk:gcn.identity.object_id: ["identified#id", "searched#id"]
+  summary@lvk:gcn.time.first_mjd: ["identified#mjd", "searched#mjd"]
+  summary@lvk:gcn.time.last_mjd: ["identified#mjd", "searched#mjd"]
+  summary@lvk:gcn.gravitational_wave.superevent_id: ["identified#id", "searched#id"]
+  measurement@lvk:gcn.identity.object_id: ["identified#id", "searched#id"]
+  measurement@lvk:gcn.identity.source_id: ["identified#id", "searched#id"]
+  measurement@lvk:gcn.gravitational_wave.superevent_id: ["identified#id", "searched#id"]
+  measurement@lvk:gcn.time.mjd: ["identified#mjd", "searched#mjd"]
+  measurement@lvk:gcn.gravitational_wave.pipeline: ["identified#pipeline", "searched#pipeline"]
+  measurement@lvk:gcn.gravitational_wave.search: ["identified#search", "searched#search"]
+  measurement@lvk:gcn.gravitational_wave.group: ["identified#group", "searched#group"]
+  measurement@lvk:gcn.gravitational_wave.instruments: ["identified#instruments", "searched#instruments"]
+  measurement@lvk:gcn.gravitational_wave.notice_type: ["identified#notice_type", "searched#notice_type"]
+  measurement@lvk:gcn.gravitational_wave.far: ["identified#far", "searched#far"]
+  measurement@lvk:gcn.gravitational_wave.significant: ["identified#significant", "searched#significant"]
+  measurement@lvk:gcn.localization.type: ["identified#localization_type", "searched#localization_type"]
+  measurement@lvk:gcn.gravitational_wave.skymap_version: ["identified#skymap", "searched#skymap"]
+  measurement@lvk:gcn.localization.skymap: ["identified#skymap", "searched#skymap"]
+  measurement@lvk:gcn.localization.area_50: ["identified#area_50", "searched#area_50"]
+  measurement@lvk:gcn.localization.area_90: ["identified#area_90", "searched#area_90"]
+  classification@lvk:gcn.assessment.bns.probability: ["identified#classification.BNS", "searched#classification.BNS"]
+  classification@lvk:gcn.assessment.nsbh.probability: ["identified#classification.NSBH", "searched#classification.NSBH"]
+  classification@lvk:gcn.assessment.bbh.probability: ["identified#classification.BBH", "searched#classification.BBH"]
+  classification@lvk:gcn.assessment.terrestrial.probability: ["identified#classification.Terrestrial", "searched#classification.Terrestrial"]
+  classification@lvk:gcn.assessment.hasns.probability: ["identified#properties.HasNS", "searched#properties.HasNS"]
+  classification@lvk:gcn.assessment.hasremnant.probability: ["identified#properties.HasRemnant", "searched#properties.HasRemnant"]
+  classification@lvk:gcn.assessment.hasmassgap.probability: ["identified#properties.HasMassGap", "searched#properties.HasMassGap"]
+  classification@lvk:gcn.assessment.hasssm.probability: ["identified#properties.HasSSM", "searched#properties.HasSSM"]
+  data_product@lvk:gcn.identity.object_id: ["identified_maps#id", "searched_maps#id"]
+  data_product@lvk:gcn.type: ["identified_maps#type", "searched_maps#type"]
+  data_product@lvk:gcn.format: ["identified_maps#format", "searched_maps#format"]
+  data_product@lvk:gcn.archive_id: ["identified_maps#name", "searched_maps#name"]
+  data_product@lvk:gcn.size: ["identified_maps#size", "searched_maps#size"]
+  data_product@lvk:gcn.checksum: ["identified_maps#checksum", "searched_maps#checksum"]
+  data_product@lvk:gcn.content_encoding: ["identified_maps#encoding", "searched_maps#encoding"]
+  data_product@lvk:gcn.payload: ["identified_maps#payload", "searched_maps#payload"]
+  data_product@lvk:gcn.current: ["identified_maps#current", "searched_maps#current"]
+  data_product@lvk:gcn.as_of: ["identified_maps#as_of", "searched_maps#as_of"]
+  data_product@lvk:gcn.notice_created: ["identified_maps#notice_created", "searched_maps#notice_created"]

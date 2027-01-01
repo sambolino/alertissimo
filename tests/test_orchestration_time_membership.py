@@ -120,7 +120,7 @@ def run(tmp_path, *, mode="detection", complete=True, tail="", executor=None):
 
 
 def test_history_overlap_is_not_a_match_and_nondetections_do_not_supply_a_witness(tmp_path):
-    result, executor, _, _, _ = run(tmp_path, tail="with classification via alerce\n")
+    result, executor, _, _, _ = run(tmp_path, tail="fetch classification via alerce\n")
     assert identities(result.result.steps[0].portfolios) == {IDS[0], IDS[2], IDS[3]}
     assert identities(result.portfolios) == {IDS[0], IDS[2], IDS[3]}
     assert any(IDS[1] in identities(execution.portfolios)
@@ -199,7 +199,7 @@ def test_complete_empty_history_and_empty_discovery_are_valid_empty_results(tmp_
 
 
 def test_reused_history_cannot_resurrect_rejected_candidates_or_fetch_again(tmp_path):
-    result, executor, _, _, _ = run(tmp_path, tail="with lightcurve via alerce\n")
+    result, executor, _, _, _ = run(tmp_path, tail="fetch lightcurve via alerce\n")
     assert identities(result.portfolios) == {IDS[0], IDS[2], IDS[3]}
     assert len(executor.calls) == 5  # discovery plus four history calls, no second fetch
     assert result.run.steps[1].endpoint_plans[0].execution_reuse_from is not None
@@ -210,7 +210,7 @@ def test_continuation_pins_clock_replays_history_and_keeps_the_selected_ids(tmp_
     first, executor, graph, registry, _ = run(tmp_path)
     snapshot = first.to_dict()
     old_calls = len(executor.calls)
-    second = execute_dsl("with classification via alerce\n", graph=graph, registry=registry,
+    second = execute_dsl("fetch classification via alerce\n", graph=graph, registry=registry,
                          executor=executor, continue_from=first,
                          reference_time=datetime(2026, 1, 1, tzinfo=timezone.utc))
     assert second.run.steps[0].time_reference == NOW
@@ -293,6 +293,25 @@ def test_another_execution_or_broker_cannot_supply_the_witness(tmp_path, broker)
     assert not selected.portfolios
 
 
+def test_superevent_field_does_not_make_an_optical_measurement_a_time_witness(tmp_path):
+    result, _, _, _, _ = run(tmp_path, executor=FixtureExecutor(rows=ROWS[:1]))
+    view = result.result.steps[0]
+    original, = view.portfolios
+    records = tuple(
+        replace(record, fields={
+            "time.mjd": record.get("time.mjd"),
+            "identity.object_id": IDS[0],
+            "identity.source_id": record.get("identity.source_id"),
+            "gravitational_wave.superevent_id": IDS[0],
+        }) if record.semantic_type == "measurement@ztf:alerce" else record
+        for record in original.records
+    )
+    candidate = replace(original, records=records)
+    with pytest.raises(TimeSelectionError, match="insufficient temporal evidence"):
+        apply_time_selection(result.workflow.steps[0], result.run.steps[0],
+                             replace(view, materialized_portfolios=(candidate,)))
+
+
 def test_mapping_possibility_cannot_replace_a_requested_projection(tmp_path):
     root, dest = contract(tmp_path, mode="first")
     def endpoints(doc):
@@ -317,9 +336,9 @@ def test_continuation_checks_the_pinned_clock_even_without_physical_time_paramet
 
 
 def test_continuation_skips_reused_fanout_but_replays_every_original_history_call(tmp_path):
-    first, executor, graph, registry, _ = run(tmp_path, tail="with lightcurve via alerce\n")
+    first, executor, graph, registry, _ = run(tmp_path, tail="fetch lightcurve via alerce\n")
     assert len(executor.calls) == 5
-    second = execute_dsl("with classification via alerce\n", graph=graph, registry=registry,
+    second = execute_dsl("fetch classification via alerce\n", graph=graph, registry=registry,
                          executor=executor, continue_from=first, reference_time=NOW + timedelta(days=1))
     assert len(executor.calls) == 14
     assert identities(second.portfolios) == {IDS[0], IDS[2], IDS[3]}

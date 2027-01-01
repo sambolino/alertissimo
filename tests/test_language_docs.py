@@ -55,4 +55,6 @@ def test_every_grammar_keyword_is_documented():
 def test_page_states_the_current_language_version():
     from alertissimo.orchestration.ir.models import CURRENT_DSL_VERSION
 
-    assert f"version {CURRENT_DSL_VERSION}" in DOC.read_text(encoding="utf-8")
+    text = DOC.read_text(encoding="utf-8")
+    assert f"language at version {CURRENT_DSL_VERSION}" in text
+    assert f"current version is {CURRENT_DSL_VERSION}" in text

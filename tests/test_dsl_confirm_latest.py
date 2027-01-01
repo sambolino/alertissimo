@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 
 import pytest
+
+from stored_ir_fixtures import v45_snapshot
 from pydantic import ValidationError
 
 from alertissimo.api import DSLExecutionResult, execute_dsl, validate_dsl
@@ -76,31 +78,29 @@ def ids(portfolios):
     return [summary_object_identity(p)[1] for p in portfolios]
 
 
-@pytest.mark.parametrize("clauses", [
-    "latest 1\n" + WHERE + CONFIRM,
-    WHERE + "latest 1\n" + CONFIRM,
-    WHERE + CONFIRM + "latest 1\n",
+@pytest.mark.parametrize("clauses,boundary,expected,calls", [
+    ("latest 1\n" + WHERE + CONFIRM, 1, [], [A]),
+    (WHERE + "latest 1\n" + CONFIRM, None, [], [A]),
+    (WHERE + CONFIRM + "latest 1\n", 1, [B], [A, B]),
 ])
-def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(graph, clauses):
+def test_latest_and_confirm_follow_authored_order(graph, clauses, boundary, expected, calls):
     source = CONE + clauses
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
-    assert workflow.dsl_version == 42
-    assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
-    assert workflow.steps[0].selection.after_step == 1
-    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
-    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_batched"] is None
-    expected = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph, continue_from=None)
-    assert workflow == expected.compilation.workflow
+    assert workflow.dsl_version == 50
+    recency, = (i for i, step in enumerate(workflow.steps) if step.op == "latest")
+    if clauses.endswith("latest 1\n"):
+        assert workflow.steps[recency - 1].op == "confirm"
+    else:
+        assert workflow.steps[recency + 1].op == "confirm"
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert ids(result.result.steps[0].portfolios) == [A, B]
-    assert ids(result.portfolios) == [B]
-    assert [params["objectId"] for broker, _, params in executor.calls if broker == "fink"] == [A, B]
+    assert ids(result.portfolios) == expected
+    assert [params["objectId"] for broker, _, params in executor.calls if broker == "fink"] == calls
     replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
-    assert ids(replay.steps[-1].portfolios) == [B]
+    assert ids(replay.steps[-1].portfolios) == expected
 
 
 def test_later_filter_and_continuation_never_refill_ranked_confirmation(graph):
@@ -122,7 +122,7 @@ def test_latest_waits_for_all_initial_confirmations(graph):
     executor = Executor()
     source = CONE + WHERE + "confirm by 1 via antares\n" + CONFIRM + "latest 1\n"
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert result.workflow.steps[0].selection.after_step == 2
+    assert result.workflow.steps[-1].op == "latest"
     assert ids(result.result.steps[1].portfolios) == [A, B]
     assert ids(result.portfolios) == [B]
     assert [params["objectId"] for broker, _, params in executor.calls if broker == "fink"] == [A, B]
@@ -134,7 +134,7 @@ def test_confirmation_after_an_explicit_filter_does_not_refill_initial_latest(gr
     executor = Executor()
     source = CONE + "latest 1\nfilter exists summary.identity.object_id\n" + CONFIRM
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert result.workflow.steps[0].selection.after_step is None
+    assert result.workflow.steps[1].op == "latest"
     assert result.portfolios == () and executor.calls[-1][2]["objectId"] == A
 
 
@@ -145,10 +145,9 @@ def test_confirmation_after_an_explicit_filter_does_not_refill_initial_latest(gr
 def test_version_4_workflows_without_combined_confirm_latest_keep_execution_and_continuation(graph, clauses, expected):
     source = CONE + clauses
     validation = validate_dsl(source, graph=graph, continue_from=None)
-    raw = validation.compilation.workflow.model_dump(mode="json")
-    raw["dsl_version"] = 4
+    raw = v45_snapshot(validation.compilation.workflow, 4)
     legacy = WorkflowIR.model_validate_json(json.dumps(raw))
-    assert legacy.dsl_version == 4
+    assert legacy.dsl_version == 50
     executor = Executor()
     staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
     finalized = finalize_local_semantics(staged.normalized)
@@ -161,7 +160,7 @@ def test_version_4_workflows_without_combined_confirm_latest_keep_execution_and_
     saved, calls = parent.to_dict(), deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id\n", graph=graph,
                         executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 4 and ids(child.portfolios) == expected
+    assert child.workflow.dsl_version == 50 and ids(child.portfolios) == expected
     assert child.workflow.steps[:len(legacy.steps)] == legacy.steps
     assert executor.calls == calls and parent.to_dict() == saved
 
@@ -170,7 +169,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
     from alertissimo.orchestration.ir import models
     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
                             continue_from=None).compilation.workflow
-    assert workflow.dsl_version == 42
+    assert workflow.dsl_version == 50
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
     with pytest.raises(ValidationError, match="newer than supported"):
         WorkflowIR.model_validate_json(workflow.model_dump_json())
@@ -190,9 +189,11 @@ def test_plan_exposes_walk_confirmation_cost_and_budget_enforces_it(graph):
     assert ids(result.portfolios) == [A]
     assert [params["ztf_object_id"] for broker, _, params in executor.calls if broker == "antares"] == [A]
     limited = Executor(maximum=1)
-    with pytest.raises(WorkflowExecutionError, match="[Nn]arrow"):
-        execute_dsl(source, graph=graph, executor=limited, continue_from=None)
-    assert len([call for call in limited.calls if call[0] == "antares"]) == 0
+    partial = execute_dsl(source, graph=graph, executor=limited, continue_from=None)
+    assert partial.portfolios == ()
+    assert partial.run.steps[0].latest_walk.status == "budget_exhausted"
+    assert any("scanned the 0 newest objects; 0 passed" in warning for warning in partial.run.steps[0].warnings)
+    assert len(limited.calls) == 1 and limited.calls[0][0] == "alerce"
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
 
 

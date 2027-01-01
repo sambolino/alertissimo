@@ -20,14 +20,14 @@ from alertissimo.data_layer.runtime.capability_graph import (
 )
 from alertissimo.orchestration.binding import bind_endpoint_calls
 from alertissimo.orchestration.ir import (
-    FilterStep, GetCrossmatchStep, LookupStep, Source, TargetSelector, WorkflowIR,
+    PruneStep, RetrieveCrossmatchStep, RetrievePopulationStep, Source, TargetSelector, WorkflowIR,
 )
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import (
     PlanningAmbiguityError, PlanningDeferredError, UnsupportedStepError,
     plan_step, plan_workflow,
 )
-from alertissimo.orchestration.runtime import CandidateInputRef, EndpointPlanRef, WorkflowRun
+from alertissimo.orchestration.runtime import EndpointPlanRef, WorkflowRun
 from alertissimo.orchestration.validation import validate_step_capabilities
 
 
@@ -37,7 +37,7 @@ def graph():
 
 
 def crossmatch(broker="fink", origin="ztf", catalog="panstarrs_dr1", ids=("1", "2"), radius=None):
-    return GetCrossmatchStep(
+    return RetrieveCrossmatchStep(
         target=TargetSelector(ids=list(ids), kind="object") if ids is not None else None,
         catalog=catalog, radius=radius, sources=[Source(broker=broker, origin=origin)],
     )
@@ -123,7 +123,7 @@ def test_lasair_rubin_crossmatch_sends_one_integer_id_per_sherlock_form(graph, m
 
     monkeypatch.setattr(transports, "urlopen", urlopen)
     monkeypatch.setenv("LASAIR_LSST_TOKEN", "fixture-only")
-    source = "objects " + ", ".join(ids) + " from lsst via lasair\nwith crossmatch via lasair"
+    source = "objects " + ", ".join(ids) + " from lsst via lasair\nfetch crossmatch via lasair"
     result = execute_dsl(source, graph=graph, continue_from=None)
     assert [form["objectId"] for is_sherlock, form in calls if not is_sherlock] == list(ids)
     assert [form for is_sherlock, form in calls if is_sherlock] == [
@@ -235,23 +235,20 @@ def test_duplicate_crossmatch_recipes_remain_ambiguous(tmp_path):
 
 
 @pytest.mark.parametrize("filtered", [False, True])
-def test_candidate_population_preserves_reuse_or_late_binding(graph, filtered):
+def test_candidate_population_can_reuse_the_same_execution(graph, filtered):
     get = crossmatch(ids=None)
-    steps = [LookupStep(target=TargetSelector(ids=["1", "2"], kind="object"), sources=get.sources)]
+    steps = [RetrievePopulationStep(target=TargetSelector(ids=["1", "2"], kind="object"), sources=get.sources)]
     if filtered:
-        steps.append(FilterStep(criteria={}))
+        from stored_ir_fixtures import identity_prune
+
+        steps.append(identity_prune())
     steps.append(get)
     run = plan_workflow(WorkflowIR(steps=steps), graph)
     restored = WorkflowRun.model_validate_json(run.model_dump_json())
     assert restored == run
     plan, = restored.steps[-1].endpoint_plans
-    if filtered:
-        assert plan.execution_reuse_from is None
-        assert plan.candidate_input_from == CandidateInputRef(step_index=1)
-        calls = bind_endpoint_calls(get, plan, EndpointRegistry(), runtime_values={"target_id": ["2"]})
-        assert calls[0].params["objectId"] == "2"
-    else:
-        assert plan.execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=0)
+    assert plan.execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=0)
+    assert plan.candidate_input_from is None
 
 
 def test_unmigrated_candidates_still_receive_catalog_and_radius_checks(tmp_path):

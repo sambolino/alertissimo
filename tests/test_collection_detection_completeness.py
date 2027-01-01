@@ -22,7 +22,7 @@ PROVIDER = Path(__file__).parents[1] / "alertissimo/data_layer/providers/alerce/
 OBJECT_ID = "ZTF18abbuksn"
 COLLECTION = "lightcurve@ztf:alerce.points"
 G = f"count({COLLECTION} where photometry.g.upper_limit = false)"
-PROGRAM = f"object {OBJECT_ID} from ztf via alerce\nwith lightcurve\n"
+PROGRAM = f"object {OBJECT_ID} from ztf via alerce\nfetch lightcurve\n"
 
 
 @pytest.fixture(scope="module")
@@ -69,8 +69,10 @@ def selected(graph, condition, executor=None):
     f"count({COLLECTION} where not (photometry.g.upper_limit = true)) = 2",
     f"count({COLLECTION} where photometry.g.upper_limit != true) = 2",
     f"count({COLLECTION} where photometry.g.upper_limit = false and photometry.g.psf.mag < 0) = 0",
-    "for every {filter} in [g, r]: (count(" + COLLECTION
-        + " where photometry.{filter}.upper_limit = false) >= 1)",
+    f"every {COLLECTION}.photometry.g.psf.mag > 0",
+    f"not (any {COLLECTION}.photometry.g.psf.mag < 16mag)",
+    "for every {band} in [g, r]: (count(" + COLLECTION
+        + " where photometry.{band}.upper_limit = false) >= 1)",
 ])
 def test_detection_conditions_close_only_their_population(graph, condition):
     result = selected(graph, condition)
@@ -83,10 +85,10 @@ def test_detection_conditions_close_only_their_population(graph, condition):
 @pytest.mark.parametrize("condition", [
     f"count({COLLECTION}) = 4",
     f"count(measurement@ztf:alerce) = 4",
-    f"min({COLLECTION}.photometry.g.psf.mag) > 0",
+    f"every {COLLECTION}: (photometry.g.psf.mag < 30mag or photometry.g.limit.mag < 30mag)",
     f"count({COLLECTION} where photometry.g.upper_limit = false or time.mjd > 0) = 3",
     f"count({COLLECTION} where photometry.i.upper_limit = false) = 0",
-    "for every {filter}: (count(" + COLLECTION + " where photometry.{filter}.upper_limit = false) >= 1)",
+    "for every {band}: (count(" + COLLECTION + " where photometry.{band}.upper_limit = false) >= 1)",
 ])
 def test_mixed_totals_measurements_extrema_and_undelivered_bands_stay_open(graph, condition):
     assert selected(graph, condition).portfolios == ()
@@ -110,6 +112,13 @@ def test_saved_history_closes_detection_count_without_removing_limit_points(grap
     points = [point for record in result.portfolios[0].records
               if record.semantic_type == "lightcurve@ztf:alerce" for point in record.fields.get("points", ())]
     assert len(points) == len(executor.payload["detections"]) + len(executor.payload["non_detections"])
+    assert len(selected(graph, f"every {COLLECTION}.photometry.g.psf.mag < 30mag", executor).portfolios) == 1
+
+
+def test_missing_psf_magnitude_remains_unknown_on_a_complete_detection_route(graph):
+    executor = Executor()
+    del executor.payload["detections"][0]["magpsf"]
+    assert selected(graph, f"every {COLLECTION}.photometry.g.psf.mag < 30mag", executor).portfolios == ()
 
 
 @pytest.mark.parametrize("row", [
@@ -179,7 +188,7 @@ def test_lsst_detection_status_does_not_supply_a_completeness_proof(graph):
             ))
 
     oid = payloads["objects"][0]["r:diaObjectId"]
-    source = (f"object {oid} from lsst via fink\nwith lightcurve\n"
+    source = (f"object {oid} from lsst via fink\nfetch lightcurve\n"
               "filter count(lightcurve@lsst:fink.points where photometry.i.upper_limit = false) = 1")
     result = execute_dsl(source, graph=graph, executor=LsstExecutor(), continue_from=None)
     assert result.portfolios == ()

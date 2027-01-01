@@ -146,7 +146,7 @@ inside ({live_dsl_lasair_summary.DEFAULT_RA}, {live_dsl_lasair_summary.DEFAULT_D
     run = live_dsl_lasair_summary.plan_workflow(workflow, graph)
 
     live_dsl_lasair_summary._assert_plan(workflow, run)
-    assert [step.op for step in workflow.steps] == ["cone_search"]
+    assert [step.op for step in workflow.steps] == ["population"]
 
 
 def test_object_lookup_is_registered_as_two_call_public_facade_acceptance():
@@ -165,7 +165,7 @@ def test_object_lookup_is_registered_as_two_call_public_facade_acceptance():
     assert validation.is_runnable
     assert validation.compilation is not None
     lookup = validation.compilation.workflow.steps[0]
-    assert lookup.op == "lookup"
+    assert lookup.op == "population"
     assert lookup.target.kind == "object"
     assert lookup.target.ids == [live_dsl_lookup.TARGET]
 
@@ -180,14 +180,17 @@ def test_predicate_confirm_live_script_compiles_the_adjacent_quorum_contract():
 
     live_dsl_confirm_predicate.assert_plan_contract(workflow, run)
 
-    assert "where exists classification.best.class\nconfirm by 2" in dsl
+    assert "confirm by 2 via fink, lasair where exists classification.best.class" in dsl
     assert [step.op for step in workflow.steps] == [
-        "cone_search",
+        "population",
+        "get_classification",
+        "get_classification",
         "confirm",
+        "latest",
         "get_lightcurve",
     ]
-    assert [plan.broker for plan in run.steps[1].endpoint_plans] == ["fink", "lasair"]
-    assert [plan.endpoint for plan in run.steps[1].endpoint_plans] == ["objects", "objects"]
+    assert [plan.broker for plan in run.steps[3].endpoint_plans] == ["fink", "lasair"]
+    assert [plan.endpoint for plan in run.steps[3].endpoint_plans] == ["objects", "objects"]
 
 
 def test_crossmatch_live_scenario_is_registered_and_importable():

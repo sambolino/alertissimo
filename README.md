@@ -41,7 +41,7 @@ from alertissimo.api import validate_dsl, execute_dsl
 source = """objects from ztf via alerce
 inside (124.87996115142856, -6.0205001, 1arcsec)
 latest 1
-with lightcurve via fink
+fetch lightcurve via fink
 """
 
 validation = validate_dsl(source)   # no provider API calls
@@ -51,7 +51,7 @@ if validation.is_runnable:
 
 `execute_dsl()` returns the finalized semantic workflow result and browser-safe serialization helpers while keeping raw provider payloads behind the execution boundary.
 
-`alertissimo.api.cite_run(result, format="text")` renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use `format="bibtex"` or `format="json"` for exports. Each format lists Alertissimo's own paper first and includes the digest of the citation registry used to render it.
+`alertissimo.api.cite_run(result, format="text")` renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use `format="bibtex"` or `format="json"` for exports. Each format lists Alertissimo's own paper first and includes the digest of the citation registry used to render it. [Citing a run](docs/citing.md) explains what a run credits and why.
 
 Interactive clients should make continuation context explicit:
 

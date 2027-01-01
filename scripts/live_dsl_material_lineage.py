@@ -164,7 +164,7 @@ def build_dsl(
         f"inside ({ra}, {dec}, {radius_arcsec}arcsec)",
     ]
     lines.extend(
-        f"with {product} via {broker}"
+        f"fetch {product} via {broker}"
         for product, broker in scenario.enrichments
     )
     return "\n".join(lines) + "\n"
@@ -194,22 +194,25 @@ def compile_and_plan(
 
 
 def assert_plan_contract(scenario: MatrixScenario, workflow, run) -> None:
-    expected_step_count = len(scenario.expected_endpoints)
-    if len(workflow.steps) != expected_step_count or len(run.steps) != expected_step_count:
+    expected = list(scenario.expected_endpoints)
+    latest = len(workflow.steps) > 1 and workflow.steps[1].op == "latest"
+    if latest:
+        expected.insert(1, ())
+    if len(workflow.steps) != len(expected) or len(run.steps) != len(expected):
         raise RuntimeError(
-            f"expected {expected_step_count} semantic Steps, got "
+            f"expected {len(expected)} semantic Steps, got "
             f"workflow={len(workflow.steps)} run={len(run.steps)}"
         )
 
-    for index, expected in enumerate(scenario.expected_endpoints):
+    for index, endpoints in enumerate(expected):
         step_run = run.steps[index]
         actual = tuple(
             (plan.broker, plan.origin, plan.endpoint)
             for plan in step_run.endpoint_plans
         )
-        if actual != expected:
+        if actual != endpoints:
             raise RuntimeError(
-                f"Step {index} physical plan mismatch: expected {expected!r}, got {actual!r}"
+                f"Step {index} physical plan mismatch: expected {endpoints!r}, got {actual!r}"
             )
 
         if index == 0:
@@ -228,10 +231,14 @@ def assert_plan_contract(scenario: MatrixScenario, workflow, run) -> None:
                 raise RuntimeError("Search StepRun unexpectedly has material input")
             continue
 
+        if latest and index == 1:
+            if step_run.material_input_from != MaterialInputRef(step_index=0):
+                raise RuntimeError("Latest must rank the population")
+            continue
         plan = step_run.endpoint_plans[0]
         if getattr(workflow.steps[index], "target", None) is not None:
             raise RuntimeError(f"Step {index} leaked a runtime target into WorkflowIR")
-        if plan.candidate_input_from != CandidateInputRef(step_index=0):
+        if plan.candidate_input_from != CandidateInputRef(step_index=int(latest)):
             raise RuntimeError(
                 f"Step {index} physical plan must bind from Search candidates; "
                 f"got {plan.candidate_input_from!r}"

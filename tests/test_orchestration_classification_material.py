@@ -14,9 +14,17 @@ from alertissimo.data_layer.representations import (
     SemanticEdge, SemanticRecord,
 )
 from alertissimo.orchestration.ir import (
-    FilterStep, GetClassificationStep, GetLightcurveStep, LookupStep,
-    SearchSelection, SemanticSearchStep, Source, TargetSelector, WorkflowIR,
+    PruneStep,
+    RetrieveClassificationStep,
+    RetrieveLightcurveStep,
+    RetrievePopulationStep,
+    Source,
+    TargetSelector,
+    WorkflowIR,
 )
+from alertissimo.orchestration.ir import RecencyStep, WorkflowIR
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.ir.predicates import (
     BooleanPredicate, ComparisonPredicate, NotPredicate, PredicateLiteral,
     SemanticReference, predicate_requires_reference,
@@ -41,7 +49,7 @@ def intent(origin="lsst"):
         operator="=", right=PredicateLiteral(value="SN"),
     )
     owner = SemanticSearchStep(semantic_type="summary", sources=sources, predicate=predicate)
-    consumer = GetClassificationStep(classifier="lc_classifier", sources=sources)
+    consumer = RetrieveClassificationStep(classifier="lc_classifier", sources=sources)
     return owner, consumer
 
 
@@ -63,7 +71,7 @@ def test_discovery_material_is_reused_even_when_fresh_local_selection_is_support
 @pytest.mark.parametrize("origin", ["lsst", "ztf"])
 def test_intervening_retrieval_preserves_the_discovery_owner_index(graph, origin):
     owner, consumer = intent(origin)
-    retrieval = GetLightcurveStep(sources=consumer.sources)
+    retrieval = RetrieveLightcurveStep(sources=consumer.sources)
     material, = classification_material_capabilities(consumer, (owner, retrieval), graph)
     assert material.owner_index == 0
     run = plan_workflow(WorkflowIR(steps=[owner, retrieval, consumer]), graph)
@@ -76,21 +84,21 @@ def test_unproven_context_does_not_supply_material(graph, barrier, origin):
     owner, consumer = intent(origin)
     earlier = (owner,)
     if barrier == "filter":
-        earlier += (FilterStep(predicate=owner.predicate),)
+        earlier += (PruneStep(where=owner.condition),)
     elif barrier == "selection":
-        earlier = (owner.model_copy(update={"selection": SearchSelection(latest=1)}),)
+        earlier = tuple(WorkflowIR(steps=[owner, RecencyStep(count=1)]).steps)
     elif barrier == "lookup":
-        earlier = (LookupStep(target=TargetSelector(ids=["1"], kind="object"), sources=consumer.sources),)
+        earlier = (RetrievePopulationStep(target=TargetSelector(ids=["1"], kind="object"), sources=consumer.sources),)
     elif barrier == "target":
         consumer = consumer.model_copy(update={"target": TargetSelector(ids=["1"], kind="object")})
     elif barrier == "source":
         consumer = consumer.model_copy(update={"sources": [Source(origin="lsst")]})
     elif barrier == "or":
-        earlier = (owner.model_copy(update={"predicate": BooleanPredicate(
-            operator="or", operands=(owner.predicate, owner.predicate),
+        earlier = (owner.model_copy(update={"where": BooleanPredicate(
+            operator="or", operands=(owner.condition, owner.condition),
         )}),)
     else:
-        earlier = (owner.model_copy(update={"predicate": NotPredicate(operand=owner.predicate)}),)
+        earlier = (owner.model_copy(update={"where": NotPredicate(operand=owner.condition)}),)
     assert classification_material_capabilities(consumer, earlier, graph) == ()
 
 
@@ -162,12 +170,12 @@ def test_owned_call_contract_limits_read_only_and_planner_proof(graph, change):
 def test_positive_reference_proof_preserves_qualifiers_and_conjunctions():
     owner, consumer = intent()
     requirement = SemanticReference(semantic_type="classification", producer=consumer.classifier)
-    assert predicate_requires_reference(owner.predicate, requirement)
+    assert predicate_requires_reference(owner.condition, requirement)
     assert predicate_requires_reference(BooleanPredicate(
-        operator="and", operands=(owner.predicate, owner.predicate),
+        operator="and", operands=(owner.condition, owner.condition),
     ), requirement)
-    assert not predicate_requires_reference(owner.predicate, requirement.model_copy(update={"producer": "other"}))
-    assert not predicate_requires_reference(owner.predicate, requirement.model_copy(update={"channel": "other"}))
+    assert not predicate_requires_reference(owner.condition, requirement.model_copy(update={"producer": "other"}))
+    assert not predicate_requires_reference(owner.condition, requirement.model_copy(update={"channel": "other"}))
 
 
 @pytest.fixture
@@ -200,7 +208,7 @@ def test_local_classifier_selection_preserves_other_sources_edges_and_prior_snap
     original_records = tuple(portfolio.records for portfolio in portfolios)
     expected = tuple(materialize_native_classifications(portfolio) for portfolio in portfolios)
     view = StepPortfolioResult(1, (), tuple(portfolios))
-    step = GetClassificationStep(classifier="lc_classifier", sources=[Source(broker="alerce", origin="ztf")])
+    step = RetrieveClassificationStep(classifier="lc_classifier", sources=[Source(broker="alerce", origin="ztf")])
     selected = apply_classification_selection(step, view)
     actual, lsst, fink = selected.portfolios
     assert actual.records == expected[0].records[:1]
@@ -225,7 +233,7 @@ def test_classification_selection_and_derivation_do_not_mutate_input_portfolios(
     snapshots = tuple(portfolio_to_dict(portfolio) for portfolio in view.portfolios)
     records = tuple(portfolio.records for portfolio in view.portfolios)
     edges = tuple(portfolio.edges for portfolio in view.portfolios)
-    step = GetClassificationStep(classifier="lc_classifier", sources=[Source(broker=broker, origin="ztf")])
+    step = RetrieveClassificationStep(classifier="lc_classifier", sources=[Source(broker=broker, origin="ztf")])
     selected = apply_classification_selection(step, view)
     for portfolio in (*view.portfolios, *selected.portfolios):
         materialize_native_classifications(portfolio)

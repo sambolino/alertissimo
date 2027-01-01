@@ -138,28 +138,29 @@ def _bounds(name, args, reference):
 def programs(name, args):
     """Build ordinary public DSL; no physical parameters or backend assembly."""
     if name == "alerce-classification":
-        return tuple(f"objects {OBJECT_ID} from ztf via alerce\nwith classification{selector} via alerce\n"
+        return tuple(f"objects {OBJECT_ID} from ztf via alerce\nfetch classification{selector} via alerce\n"
                      for selector in ("", " from lc_classifier"))
     if name == "multi-object-consumer":
-        return (f"objects {OBJECT_ID}, {SECOND_ID} from ztf via fink\nwith lightcurve via fink\n",)
+        return (f"objects {OBJECT_ID}, {SECOND_ID} from ztf via fink\nfetch lightcurve via fink\n",)
     if name == "fink-cutouts":
-        return (f"objects {OBJECT_ID} from ztf via fink\nwith data_product via fink\n",)
+        return (f"objects {OBJECT_ID} from ztf via fink\nfetch data_product via fink\n",)
     mode = _time_mode(name, args)
     prefix = "" if mode == "detection" else f"{mode} "
     if args.start is not None:
-        window = f'{prefix}within ["{args.start.isoformat()}", "{args.stop.isoformat()}"]\n'
+        window = f'{prefix}within "{args.start.isoformat()}", "{args.stop.isoformat()}"\n'
     else:
         duration = "7d" if name == "fink-class-time" else f"{args.window_hours}h"
         window = f"{prefix}within {duration}\n"
     if name == "lasair-ztf-sherlock":
         return ("objects from ztf via lasair\n" + window
-                + 'where classification@sherlock:lasair.best.class = "AGN"\n'
-                + f"latest {args.latest}\nwith lightcurve via lasair\n",)
+                + 'fetch classification from sherlock where best.class = "AGN"\n'
+                + f"latest {args.latest}\nfetch lightcurve via lasair\n",)
     if name in {"fink-class-time", "discovery-filter-retrieve"}:
-        filter_clause = "filter measurement@ztf:fink.quality.real_bogus >= 0.9\n" if name == "discovery-filter-retrieve" else ""
+        filter_clause = ("fetch measurement via fink\nfilter measurement@ztf:fink.quality.real_bogus >= 0.9\n"
+                         if name == "discovery-filter-retrieve" else "")
         return ("objects from ztf via fink\n" + window
-                + 'where classification.best.class = "SN candidate"\n' + filter_clause
-                + "with lightcurve via fink\nwith classification via fink\n",)
+                + 'fetch classification via fink where best.class = "SN candidate"\n' + filter_clause
+                + "fetch lightcurve via fink\n",)
     broker = name.removesuffix("-ztf-time")
     if broker == "antares":
         delta = args.radius_arcsec / 3600
@@ -167,7 +168,7 @@ def programs(name, args):
                 f"and summary.position.dec >= {args.dec - delta} and summary.position.dec <= {args.dec + delta}\n")
     else:
         area = f"inside ({args.ra}, {args.dec}, {args.radius_arcsec}arcsec)\n"
-    return (f"objects from ztf via {broker}\n{area}{window}latest {args.latest}\nwith lightcurve via {broker}\n",)
+    return (f"objects from ztf via {broker}\n{area}{window}latest {args.latest}\nfetch lightcurve via {broker}\n",)
 
 
 @contextmanager
@@ -329,7 +330,7 @@ def _assert_result(name, result, args, program_index):
                            for record in portfolio.records_of_type("classification@sherlock:lasair")):
                     raise RuntimeError("native Sherlock discovery lacks its own AGN assertion")
         if name == "discovery-filter-retrieve":
-            filter_index, = [i for i, step in enumerate(result.workflow.steps) if step.op == "filter"]
+            filter_index, = [i for i, step in enumerate(result.workflow.steps) if step.op == "get_measurement" and step.where is not None]
             if final != _identities(result.result.steps[filter_index].portfolios):
                 raise RuntimeError("final retrieval differs from Filter survivors")
         if (name in TIME_SCENARIOS or name == "lasair-ztf-sherlock") and len(final) > args.latest:

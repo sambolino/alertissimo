@@ -22,10 +22,10 @@ LASAIR_SUMMARY_PARAMS = {
 }
 FIRST_PASS = f"""objects from ztf via lasair
 inside ({RA}, {DEC}, {RADIUS_ARCSEC}arcsec)
-with lightcurve via fink
+fetch lightcurve via fink
 """
-SECOND_PASS = """filter measurement@ztf:fink.quality.real_bogus >= 0.8
-with lightcurve via lasair
+SECOND_PASS = """filter any lightcurve@ztf:fink.points.quality.real_bogus >= 0.8
+fetch lightcurve via lasair
 """
 
 
@@ -95,18 +95,15 @@ def test_continuation_replays_prior_provider_calls_and_executes_only_new_enrichm
     assert replayed_execution_ids == first_execution_ids
 
 
-def test_complete_candidate_program_is_valid_as_a_fresh_workflow():
+def test_sources_only_program_is_parsed_as_a_fresh_population():
     executor = _executor()
     execute_dsl(FIRST_PASS, executor=executor)
 
     validation = validate_dsl("objects from ztf via alerce")
 
     assert validation.is_valid
-    assert validation.is_runnable
-    assert validation.compilation is not None
-    assert [step.op for step in validation.compilation.workflow.steps] == [
-        "semantic_search"
-    ]
+    assert not validation.is_runnable
+    assert "unbounded population" in str(validation.lowering_error)
 
 
 def test_explicit_continuation_uses_its_parent_after_another_investigation(monkeypatch):
@@ -116,7 +113,7 @@ def test_explicit_continuation_uses_its_parent_after_another_investigation(monke
     executor = _executor()
     first = execute_dsl(FIRST_PASS, executor=executor, continue_from=None)
     other = execute_dsl(
-        FIRST_PASS.replace("with lightcurve via fink\n", ""),
+        FIRST_PASS.replace("fetch lightcurve via fink\n", ""),
         executor=executor, continue_from=None,
     )
     snapshots = (first.to_dict(), other.to_dict())

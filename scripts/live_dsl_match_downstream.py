@@ -6,7 +6,7 @@ The workflow is intentionally literal DSL::
     objects from lsst, ztf via alerce
     inside (<ra>, <dec>, <search radius>)
     match on position inside <match radius>
-    with lightcurve via fink
+    fetch lightcurve via fink
 
 ALeRCE discovery is live. MatchStep executes locally over normalized semantic
 positions. Downstream binding is then checked for every registered Fink lightcurve
@@ -170,7 +170,7 @@ def main() -> int:
     dsl = f"""objects from lsst, ztf via alerce
 inside ({args.ra}, {args.dec}, {args.search_radius_arcsec}arcsec)
 match on position inside {args.match_radius_arcsec}arcsec
-with lightcurve via fink
+fetch lightcurve via fink
 """
     print("=== DSL ===")
     print(dsl.rstrip())

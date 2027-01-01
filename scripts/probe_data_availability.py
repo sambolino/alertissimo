@@ -50,13 +50,21 @@ class Route:
 
 
 def discovery_routes(survey):
+    if survey == "ztf":
+        fink_searches = (
+            Route("fink", survey, "latests", "20 SN candidate alert rows"),
+            Route("fink", survey, "anomaly", "20 anomaly alert rows"),
+        )
+    else:
+        fink_searches = tuple(
+            Route("fink", survey, f"tag_{tag}", f"20 {tag} alert rows")
+            for tag in ("most_likely_sn", "early_snia_candidate", "extragalactic_new_candidate",
+                        "sn_near_galaxy_candidate")
+        )
     return (
         Route("alerce", survey, "query_objects", "First 20 object rows ordered by last detection"),
         Route("fink", survey, "conesearch", "Observed field, declared per-pixel scan cap", uses_field=True),
-        *(Route("fink", survey, route, sample) for route, sample in (
-            (("latests", "20 SN candidate alert rows"), ("anomaly", "20 anomaly alert rows"))
-            if survey == "ztf" else (("tags", "20 most_likely_sn alert rows"),)
-        )),
+        *fink_searches,
         Route("lasair", survey, "query", "20 objects ordered by last detection"),
         Route("lasair", survey, "cone", f"Observed field, summary lookup of all cone IDs (up to {CONE_SUMMARY_MAX})", uses_field=True),
         Route("antares", survey, "search", "Observed field, survey-scoped search, single-survey locus epochs", uses_field=True),
@@ -176,16 +184,20 @@ def _epochs(route, field, requested, read):
         rows = _rows(read(route, {"order_by": "lastmjd", "order_mode": "DESC", "page": 1, "page_size": 20}), "items")
         return [row.get("lastmjd") for row in rows], 0
     start = requested - timedelta(days=2)
-    dates = {"startdate": start.strftime("%Y-%m-%d %H:%M:%S"),
-             "stopdate": requested.strftime("%Y-%m-%d %H:%M:%S")}
     column = "i:jd" if ztf else "r:midpointMjdTai"
     if route.route == "conesearch":
         params = {**field, "n": 10000 if ztf else 100}
     elif route.route == "anomaly":
         params = {"n": 20, "start_date": start.date().isoformat(), "stop_date": requested.date().isoformat()}
+    elif ztf:
+        params = {"class": "SN candidate", "n": 20,
+                  "startdate": start.strftime("%Y-%m-%d %H:%M:%S"),
+                  "stopdate": requested.strftime("%Y-%m-%d %H:%M:%S")}
     else:
-        tag = {"class": "SN candidate"} if ztf else {"tag": "most_likely_sn"}
-        params = {**dates, **tag, "n": 20}
+        context = {"start": start, "end": requested}
+        params = {"n": 20,
+                  "startdate": time_bound(time_context=context, bound="start", encoding="mjd", time_scale="tai"),
+                  "stopdate": time_bound(time_context=context, bound="end", encoding="mjd", time_scale="tai")}
     rows = _rows(read(route, {**params, "columns": column}), "items")
     return [row.get(column) for row in rows], 2400000.5 if ztf else 0
 
