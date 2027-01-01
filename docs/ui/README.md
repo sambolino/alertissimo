@@ -43,13 +43,13 @@ derive lightcurve using composite
 Use `fetch` for products delivered by providers and `derive` for locally computed
 products. A condition on a derived product goes after its `derive` line. For
 example, this lookup requests the classification available through the
-ALeRCE/Rubin object route and tests the duration between its first and last
-reported epochs.
+ALeRCE/Rubin object route and keeps the object if its headline class
+belongs to the supernova taxon.
 
 ```dsl
 object 170587117485817955 from lsst via alerce
 fetch classification
-filter summary.time.last_mjd - 2d > summary.time.first_mjd
+filter classification.best.taxon = "supernova"
 ```
 
 A `where` attaches to the preceding discovery, `fetch`, `latest`, or

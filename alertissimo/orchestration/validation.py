@@ -116,8 +116,8 @@ class CapabilityValidationResult:
 
 
 @dataclass(frozen=True)
-class ClassificationMaterialCapability:
-    """A uniquely proven required discovery owner for a qualified retrieval."""
+class PopulationMaterialCapability:
+    """A required population call proven to deliver the requested records."""
 
     owner_index: int
     source: Source
@@ -747,7 +747,8 @@ def population_route_note(item, peers, step):
     reason = item.reason
     # The declared reason explains a missing class search, not other failures.
     if not is_cone(step) and any(cause in reason for cause in (
-            "required physical parameters", "taxon discovery", "specialized search populations")):
+            "required physical parameters", "taxon discovery", "specialized search populations",
+            "requires its matching time_context mode")):
         reason = _declared_discovery_reason(source, step) or reason
     if endpoint_time_context(step) is not None and not is_cone(step) and (
         "required physical parameters" in reason or "no compatible registered endpoint" in reason
@@ -1958,10 +1959,66 @@ def retrieval_record_requirement(step: EnrichStep) -> SemanticReference | None:
     return None
 
 
+def event_material_capabilities(
+    step: EnrichStep, earlier_steps: tuple[Step, ...], graph: CapabilityGraph,
+) -> tuple[PopulationMaterialCapability, ...]:
+    """Resolve an event fetch against the route that owns its candidate set."""
+    from .ir.predicates import ExistsPredicate
+
+    if step.target is not None or not retrieval_sources(step):
+        return ()
+    if step.op == "get_summary":
+        requirement = SemanticReference(semantic_type="summary")
+    elif isinstance(step, (RetrieveMeasurementStep, RetrieveClassificationStep, RetrieveDataProductStep)):
+        requirement = retrieval_record_requirement(step)
+    else:
+        return ()
+    if requirement is None or endpoint_time_context(step) is not None:
+        return ()
+
+    for index in range(len(earlier_steps) - 1, -1, -1):
+        owner = earlier_steps[index]
+        if isinstance(owner, RetrievePopulationStep):
+            break
+        if isinstance(owner, MatchStep) or isinstance(owner, EnrichStep) and owner.target is not None:
+            return ()
+    else:
+        return ()
+    if owner.entity != "event" and (owner.target is None or owner.target.kind != "event"):
+        return ()
+
+    delivered = validate_step_capabilities(owner, graph)
+    if delivered.status != "supported":
+        return ()
+    material = []
+    for source in retrieval_sources(step):
+        exact = [item for item in delivered.source_results if item.source is not None
+                 and item.source.broker == source.broker and item.source.origin == source.origin]
+        if len(exact) != 1 or len(exact[0].candidates) != 1:
+            return ()
+        item, = exact
+        endpoint, = item.candidates
+        requested = and_predicates(ExistsPredicate(reference=ref) for ref in step.required_components)
+        variants = required_material_variants(item, graph, discovery_only=True)
+        types = []
+        for fields in variants:
+            if requested is not None and predicate_material_gaps(requested, fields, broker=endpoint.broker):
+                return ()
+            types.append({field.semantic_record_type for field in fields
+                          if semantic_record_noun_matches(field.semantic_record_type, requirement.semantic_type)
+                          and (requirement.producer is None or
+                               _semantic_record_producer(field.semantic_record_type) == requirement.producer)})
+        common = set.intersection(*types)
+        if not common:
+            return ()
+        material.append(PopulationMaterialCapability(index, source, endpoint, tuple(sorted(common))))
+    return tuple(material)
+
+
 def classification_material_capabilities(
     step: RetrieveClassificationStep, earlier_steps: tuple[Step, ...],
     graph: CapabilityGraph,
-) -> tuple[ClassificationMaterialCapability, ...]:
+) -> tuple[PopulationMaterialCapability, ...]:
     """Prove discovery material without selecting endpoints or building plans.
 
     This is the narrow dynamic-classifier reuse contract. Fresh retrieval support
@@ -2019,7 +2076,7 @@ def classification_material_capabilities(
                 or not predicate_material_gaps(requested, fields, broker=source.broker))
             common = set.intersection(*proved) if proved and len(proved) == len(variants) else set()
             if common:
-                exact.append(ClassificationMaterialCapability(owner_index, source, endpoint, tuple(sorted(common))))
+                exact.append(PopulationMaterialCapability(owner_index, source, endpoint, tuple(sorted(common))))
         # Discovery-only classifiers can expose a fixed producer on a native
         # route without a separate ID-targeted classification recipe.
         discovery_only = len(exact) == 1 and all(
@@ -2104,7 +2161,7 @@ def classification_material_capabilities(
                     continue
                 endpoint = next(item for item in graph.endpoints_for(source.broker, source.origin)
                                 if item.endpoint == endpoint_name)
-                matches.append(ClassificationMaterialCapability(owner_index, source, endpoint, records))
+                matches.append(PopulationMaterialCapability(owner_index, source, endpoint, records))
         if len(matches) != 1:
             return ()
         material.extend(matches)
@@ -2296,7 +2353,7 @@ def validate_workflow_capabilities(
 
 __all__ = [
     "CapabilityValidationResult",
-    "ClassificationMaterialCapability",
+    "PopulationMaterialCapability",
     "SourceCapabilityResult",
     "ValidationStatus",
     "candidate_capabilities",

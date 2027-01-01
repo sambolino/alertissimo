@@ -642,6 +642,10 @@ def test_every_active_n_route_declares_its_limit_kind(tmp_path):
     active = {limit.key: limit.kind for limit in declared_limits() if limit.checkable}
     assert {route: kind for route, kind in active.items() if route.startswith("fink/")} == {
         "fink/lsst/conesearch": "Scan cap",
+        "fink/lsst/tag_early_snia_candidate": "Result ceiling",
+        "fink/lsst/tag_extragalactic_new_candidate": "Result ceiling",
+        "fink/lsst/tag_most_likely_sn": "Result ceiling",
+        "fink/lsst/tag_sn_near_galaxy_candidate": "Result ceiling",
         "fink/ztf/conesearch": "Scan cap",
         "fink/ztf/latests": "Result ceiling",
         "fink/ztf/anomaly": "Result ceiling",
@@ -682,6 +686,11 @@ def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, f
                 return TransportResult([{"oid": oid} for oid in range(start, start + size)])
             if key[2] in ("latests", "anomaly"):
                 return TransportResult([{"candid": value} for value in range(params["n"])])
+            if key[:2] == ("fink", "lsst") and key[2].startswith("tag_"):
+                tag = key[2].removeprefix("tag_")
+                assert params["tag"] == tag and params["columns"] == "r:diaSourceId"
+                size = {"early_snia_candidate": 4, "sn_near_galaxy_candidate": 1}.get(tag, params["n"])
+                return TransportResult([{"r:diaSourceId": value} for value in range(size)])
             return TransportResult([])
 
     class FixtureHTTPError(RuntimeError):
@@ -700,13 +709,16 @@ def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, f
     assert state["alerce/lsst/query_objects"]["status"] == expected
     assert state["alerce/ztf/query_objects"]["observed"].endswith("1001 accepted (1001 rows).")
     assert state["fink/ztf/anomaly"]["status"] == "verified"
+    for tag, status in (("most_likely_sn", "verified"), ("extragalactic_new_candidate", "verified"),
+                        ("early_snia_candidate", "drift"), ("sn_near_galaxy_candidate", "not measurable")):
+        assert state[f"fink/lsst/tag_{tag}"]["status"] == status
     assert state["antares/lsst/cone_search"]["status"] == "not measurable"
     if fault == "network":
         assert state["alerce/lsst/query_objects"]["failure"] == "Timeout"
         assert state["alerce/lsst/query_objects"]["last_verified"]["date"] == "2026-12-13"
     assert "secret provider text" not in audit.render_limit_audit(state)
     assert "lasair/lsst/query: declared rate limit, 100 calls per hour" in audit.render_limit_audit(state)
-    assert len(transports.calls) == (18 if fault == "network" else 20)
+    assert len(transports.calls) == (22 if fault == "network" else 24)
 
 
 def test_limits_keep_legacy_verification_through_repeated_failures_and_refresh_it(monkeypatch):
@@ -832,8 +844,6 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
         if op in {"semantic_search", "cone_search"}
         for recipe in recipes
     }
-    if survey == "lsst":
-        expected.add("fink/lsst/tags")
     started = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
     elapsed = 0
     waits = []
@@ -847,6 +857,10 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
         if route.key == f"lasair/{survey}/query":
             assert params["limit"] == 20  # An explicit centre needs no startup query.
         if route.broker == "fink":
+            if route.survey == "lsst" and route.route.startswith("tag_"):
+                assert params["n"] == 20 and params["columns"] == "r:midpointMjdTai"
+                assert "tag" not in params  # The endpoint supplies its fixed tag.
+                assert params["stopdate"] - params["startdate"] == pytest.approx(2)
             raise TimeoutError("secret fixture response")
         return []
 
@@ -861,6 +875,8 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
             (started + timedelta(minutes=i * 15)).isoformat() for i in range(3)
         ]
         assert {p["status"] for p in series["samples"]} == ({"unavailable"} if key.startswith("fink/") else {"empty"})
+        if key.startswith("fink/"):
+            assert {p["failure"] for p in series["samples"]} == {"Timeout"}
     assert "secret fixture" not in json.dumps(run)
 
 

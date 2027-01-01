@@ -101,6 +101,18 @@ skymap_producers:
     references:
     - ashton2019bilby
 producers:
+  most_likely_sn:
+    references:
+    - fink_filters_754_most_likely_sn
+  early_snia_candidate:
+    references:
+    - fink_filters_754_early_snia_candidate
+  extragalactic_new_candidate:
+    references:
+    - fink_filters_754_extragalactic_new_candidate
+  sn_near_galaxy_candidate:
+    references:
+    - fink_filters_754_sn_near_galaxy_candidate
   lvk:
     references:
     - lvk_alerts
@@ -1797,3 +1809,47 @@ references:
       year: 2022
       volume: 935
       pages: '167'
+  fink_filters_754_most_likely_sn:
+    text: "Fink, fink-filters 7.54, Rubin most_likely_sn. CATS SN (class 11) score at least 0.9, SuperNNova score at least 0.7, and alert quality, signal and sampling cuts."
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://github.com/astrolabsoftware/fink-filters/blob/c49a4b57798eee0e8daa8f18921cc67ab0206b31/fink_filters/rubin/livestream/filter_most_likely_sn/filter.py
+    bibtex:
+      entry_type: misc
+      title: "fink-filters 7.54: Rubin most_likely_sn"
+      author: Fink Collaboration
+      corporate_author: true
+      version: '7.54'
+  fink_filters_754_early_snia_candidate:
+    text: "Fink, fink-filters 7.54, Rubin early_snia_candidate. Early SN Ia score greater than 0.5 and log10 of the maximum-to-minimum flux ratio greater than 0.5."
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://github.com/astrolabsoftware/fink-filters/blob/c49a4b57798eee0e8daa8f18921cc67ab0206b31/fink_filters/rubin/livestream/filter_early_snia_candidate/filter.py
+    bibtex:
+      entry_type: misc
+      title: "fink-filters 7.54: Rubin early_snia_candidate"
+      author: Fink Collaboration
+      corporate_author: true
+      version: '7.54'
+  fink_filters_754_extragalactic_new_candidate:
+    text: "Fink, fink-filters 7.54, Rubin extragalactic_new_candidate. Potentially extragalactic sources less than five days old and brighter than 24 mag, with same-band sampling and rising or fading rate cuts."
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://github.com/astrolabsoftware/fink-filters/blob/c49a4b57798eee0e8daa8f18921cc67ab0206b31/fink_filters/rubin/livestream/filter_extragalactic_new_candidate/filter.py
+    bibtex:
+      entry_type: misc
+      title: "fink-filters 7.54: Rubin extragalactic_new_candidate"
+      author: Fink Collaboration
+      corporate_author: true
+      version: '7.54'
+  fink_filters_754_sn_near_galaxy_candidate:
+    text: "Fink, fink-filters 7.54, Rubin sn_near_galaxy_candidate. Extragalactic galaxy association, more than five DiaSources and estimated peak absolute magnitude between −23 and −13."
+    verified: true
+    verified_on: '2026-12-31'
+    citation_page: https://github.com/astrolabsoftware/fink-filters/blob/c49a4b57798eee0e8daa8f18921cc67ab0206b31/fink_filters/rubin/livestream/filter_sn_near_galaxy_candidate/filter.py
+    bibtex:
+      entry_type: misc
+      title: "fink-filters 7.54: Rubin sn_near_galaxy_candidate"
+      author: Fink Collaboration
+      corporate_author: true
+      version: '7.54'

@@ -376,7 +376,8 @@ def test_invalid_binding_domains_fail_during_registry_compilation(tmp_path, key,
 
 
 def test_rubin_tag_search_does_not_inherit_ztf_class_equality(graph):
-    assert graph.query_recipes(broker="fink", origin="lsst", op="semantic_search") == ()
+    recipes = graph.query_recipes(broker="fink", origin="lsst", op="semantic_search")
+    assert recipes and all(recipe.calls[0].endpoint.startswith("tag_") for recipe in recipes)
     source = program().replace("from ztf", "from lsst")
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
 

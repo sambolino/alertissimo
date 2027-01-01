@@ -77,6 +77,7 @@ from alertissimo.orchestration.validation import (
     CapabilityValidationResult,
     SourceCapabilityResult,
     classification_material_capabilities,
+    event_material_capabilities,
     collection_workflow_issues,
     confirmation_voice_issues,
     predicate_material_gaps,
@@ -737,7 +738,9 @@ def _mark_candidate_dependencies(
             for plan in rewritten[step_index].endpoint_plans
             for path in (plan.parameter_sources or {}).values()
         )
-        if requirement is None and not recipe_target_input:
+        if requirement is None and not recipe_target_input and not any(
+            plan.execution_reuse_from is not None for plan in rewritten[step_index].endpoint_plans
+        ):
             active_search_index = None
             current_candidate_index = None
             current_material_index = (
@@ -758,6 +761,9 @@ def _mark_candidate_dependencies(
         current_plans: list[EndpointPlan] = []
 
         for consumer_plan in current_run.endpoint_plans:
+            if consumer_plan.execution_reuse_from is not None:
+                current_plans.append(consumer_plan)
+                continue
             owner_index = None
             subset_of_search = (
                 workflow.dsl_version >= CLAUSE_CONDITION_VERSION
@@ -1189,6 +1195,27 @@ def _plan_workflow_step(
             if item.status == "supported":
                 plans.extend(plan_step(candidate, graph, plan_offset=len(plans)))
         return tuple(plans)
+    if isinstance(step, EnrichStep):
+        material = event_material_capabilities(step, tuple(workflow.steps[:len(earlier)]), graph)
+        if material:
+            plans = []
+            for item in material:
+                owners = earlier[item.owner_index].endpoint_plans
+                matches = [
+                    (index, plan) for index, plan in enumerate(owners)
+                    if plan.required and plan.candidate_input_from_plan is None
+                    and (plan.broker, plan.origin, plan.endpoint)
+                    == (item.endpoint.broker, item.endpoint.origin, item.endpoint.endpoint)
+                ]
+                if len(matches) != 1:
+                    raise PlanningDeferredError("event fetch needs a unique required population call")
+                index, owner = matches[0]
+                plans.append(EndpointPlan(
+                    broker=owner.broker, origin=owner.origin, endpoint=owner.endpoint,
+                    execution_reuse_from=EndpointPlanRef(step_index=item.owner_index, plan_index=index),
+                ))
+            return (*plans, *_native_filter_plans(step, graph))
+
     # Prefer proven, already-required discovery material even when a fresh
     # probabilities retrieval can now realize the selector locally.
     if isinstance(step, RetrieveClassificationStep):

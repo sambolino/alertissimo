@@ -692,9 +692,14 @@ def collect_limits(*, registry=None, transports=None, now=None, previous=None):
                 status, detail = _check_page_limit(route, probe)
             elif route.kind == "Result ceiling":
                 size = 3
-                actual = len(_limit_rows(probe({**LIMIT_RESULT_PROBES[route.route], route.parameter: size})))
+                named_tag = route.broker == "fink" and route.survey == "lsst" and route.route.startswith("tag_")
+                params = {"columns": "r:diaSourceId"} if named_tag else LIMIT_RESULT_PROBES[route.route]
+                actual = len(_limit_rows(probe({**params, route.parameter: size})))
                 status = "verified" if actual == size else "drift"
                 detail = f"Requested {size}, received {actual} alert rows."
+                if named_tag and actual < size:
+                    status = "not measurable"
+                    detail += " Too few tagged rows to check the ceiling."
             else:
                 probe(_availability_params(route))
                 status, detail = "not measurable", "Availability probe succeeded."

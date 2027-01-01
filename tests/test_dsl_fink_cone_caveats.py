@@ -168,12 +168,13 @@ def test_output_warning_loader_rejects_malformed_or_unknown_caveats(tmp_path, va
         build_capability_graph(tmp_path)
 
 
-def test_fixed_caveats_are_declared_only_for_the_two_fink_cones():
+def test_fixed_truncation_caveats_are_declared_only_for_the_two_fink_cones():
     declared = set()
     for path in PROVIDERS_ROOT.glob("*/*/endpoints.yaml"):
         doc = yaml.safe_load(path.read_text())
         for endpoint, spec in doc["endpoints"].items():
-            if spec.get("output", {}).get("warnings"):
+            warnings = spec.get("output", {}).get("warnings", ())
+            if any(warning.startswith("provider_truncation_possible:") for warning in warnings):
                 declared.add((doc["broker"], doc["origin"], endpoint))
     assert declared == {("fink", "ztf", "conesearch"), ("fink", "lsst", "conesearch")}
 

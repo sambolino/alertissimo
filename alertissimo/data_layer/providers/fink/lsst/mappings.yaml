@@ -59,11 +59,39 @@ payloads:
   tags:
     endpoint: tags
     path: "[]"
+  tag_most_likely_sn:
+    endpoint: tag_most_likely_sn
+    path: "[]"
+    object_partition: {mode: field, field: "r:diaObjectId"}
+  tag_early_snia_candidate:
+    endpoint: tag_early_snia_candidate
+    path: "[]"
+    object_partition: {mode: field, field: "r:diaObjectId"}
+  tag_extragalactic_new_candidate:
+    endpoint: tag_extragalactic_new_candidate
+    path: "[]"
+    object_partition: {mode: field, field: "r:diaObjectId"}
+  tag_sn_near_galaxy_candidate:
+    endpoint: tag_sn_near_galaxy_candidate
+    path: "[]"
+    object_partition: {mode: field, field: "r:diaObjectId"}
 mappings:
+  classification@most_likely_sn:fink.assessment.tag.flag:
+  - tag_most_likely_sn#r:diaObjectId
+  classification@early_snia_candidate:fink.assessment.tag.flag:
+  - tag_early_snia_candidate#r:diaObjectId
+  classification@extragalactic_new_candidate:fink.assessment.tag.flag:
+  - tag_extragalactic_new_candidate#r:diaObjectId
+  classification@sn_near_galaxy_candidate:fink.assessment.tag.flag:
+  - tag_sn_near_galaxy_candidate#r:diaObjectId
   crossmatch@milliquas:fink.classification.assessment.catalogue.class:
   - sources#f:xm_milliquas_type
   - conesearch#f:xm_milliquas_type
   summary@lsst:fink.identity.object_id:
+  - tag_most_likely_sn#r:diaObjectId
+  - tag_early_snia_candidate#r:diaObjectId
+  - tag_extragalactic_new_candidate#r:diaObjectId
+  - tag_sn_near_galaxy_candidate#r:diaObjectId
   - skymap#r:diaObjectId
   - objects#r:diaObjectId
   - conesearch#r:diaObjectId
@@ -292,12 +320,20 @@ mappings:
   - objects#r:y_scienceFluxMeanErr
   - conesearch#r:y_scienceFluxMeanErr
   measurement@lsst:fink.identity.source_id:
+  - tag_most_likely_sn#r:diaSourceId
+  - tag_early_snia_candidate#r:diaSourceId
+  - tag_extragalactic_new_candidate#r:diaSourceId
+  - tag_sn_near_galaxy_candidate#r:diaSourceId
   - skymap#r:diaSourceId
   - sources#r:diaSourceId
   - conesearch#r:diaSourceId
   - sso#r:diaSourceId
   - fp#r:diaForcedSourceId
   measurement@lsst:fink.identity.object_id:
+  - tag_most_likely_sn#r:diaObjectId
+  - tag_early_snia_candidate#r:diaObjectId
+  - tag_extragalactic_new_candidate#r:diaObjectId
+  - tag_sn_near_galaxy_candidate#r:diaObjectId
   - skymap#r:diaObjectId
   - sources#r:diaObjectId
   - conesearch#r:diaObjectId
@@ -316,6 +352,10 @@ mappings:
   - sso#r:detector
   - fp#r:detector
   measurement@lsst:fink.time.mjd:
+  - tag_most_likely_sn#r:midpointMjdTai
+  - tag_early_snia_candidate#r:midpointMjdTai
+  - tag_extragalactic_new_candidate#r:midpointMjdTai
+  - tag_sn_near_galaxy_candidate#r:midpointMjdTai
   - skymap#r:midpointMjdTai
   - sources#r:midpointMjdTai
   - conesearch#r:midpointMjdTai
@@ -373,14 +413,26 @@ mappings:
   - sources#f:lsst_schema_version
   - conesearch#f:lsst_schema_version
   measurement@lsst:fink.photometry.{band}:
+  - tag_most_likely_sn#r:band
+  - tag_early_snia_candidate#r:band
+  - tag_extragalactic_new_candidate#r:band
+  - tag_sn_near_galaxy_candidate#r:band
   - sources#r:band
   - conesearch#r:band
   - sso#r:band
   measurement@lsst:fink.photometry.{band}.upper_limit:
+  - tag_most_likely_sn#r:band
+  - tag_early_snia_candidate#r:band
+  - tag_extragalactic_new_candidate#r:band
+  - tag_sn_near_galaxy_candidate#r:band
   - sources#r:band
   - conesearch#r:band
   - sso#r:band
   measurement@lsst:fink.photometry.{band}.psf.flux:
+  - tag_most_likely_sn#r:psfFlux
+  - tag_early_snia_candidate#r:psfFlux
+  - tag_extragalactic_new_candidate#r:psfFlux
+  - tag_sn_near_galaxy_candidate#r:psfFlux
   - sources#r:psfFlux
   - conesearch#r:psfFlux
   - sso#r:psfFlux
@@ -1081,6 +1133,15 @@ mappings:
   - sources#r:templateMjdMax
   - conesearch#r:templateMjdMax
 transforms:
+  classification@most_likely_sn:fink.assessment.tag.flag:
+    tag_most_likely_sn#r:diaObjectId: &tag_membership
+      {type: value_map, map: {}, default: true, skip_null: true, skip_empty: true}
+  classification@early_snia_candidate:fink.assessment.tag.flag:
+    tag_early_snia_candidate#r:diaObjectId: *tag_membership
+  classification@extragalactic_new_candidate:fink.assessment.tag.flag:
+    tag_extragalactic_new_candidate#r:diaObjectId: *tag_membership
+  classification@sn_near_galaxy_candidate:fink.assessment.tag.flag:
+    tag_sn_near_galaxy_candidate#r:diaObjectId: *tag_membership
   summary@lsst:fink.provenance.position_basis:
     conesearch#r:ra: {type: value_map, map: {}, default: representative_detection}
   data_product@lsst:fink.payload:
@@ -1305,6 +1366,10 @@ transforms:
   lightcurve@lsst:fink.points.quality.reliability.version:
     sources#r:reliabilityVersion: *fink_reliability_version
   measurement@lsst:fink.photometry.{band}.upper_limit:
+    tag_most_likely_sn#r:band: &tag_detection {type: value_map, map: {}, default: false}
+    tag_early_snia_candidate#r:band: *tag_detection
+    tag_extragalactic_new_candidate#r:band: *tag_detection
+    tag_sn_near_galaxy_candidate#r:band: *tag_detection
     sources#r:band:
       type: value_map
       map: {}

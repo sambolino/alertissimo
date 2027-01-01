@@ -98,6 +98,20 @@ def test_c14_replays_stored_pairs_and_detection_note(monkeypatch, event, selecti
     assert note in result.run.steps[-1].warnings
 
 
+def test_event_fetch_reuses_the_named_population_with_a_pinned_map(monkeypatch):
+    capture, executor = c14_capture(monkeypatch, "S230529ay")
+    pinned = capture["programs"]["pin"]
+    source = pinned["dsl"].replace("match merger", "fetch data_product\nmatch merger")
+    assert source != pinned["dsl"]
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    assert [pair.receipt()[1][2] for pair in result.pairs] == pinned["pairs"]
+    (fetch,) = (receipt for step, receipt in zip(result.workflow.steps, result.run.steps)
+                if step.op == "get_data_product")
+    (plan,) = fetch.endpoint_plans
+    owner = result.run.steps[plan.execution_reuse_from.step_index]
+    assert fetch.execution_ids == owner.execution_ids
+
+
 def test_lookup_yields_four_records_and_records_the_latest_map(gracedb_replay):
     run = execute_dsl(f"event {EVENT} from lvk via gcn", continue_from=None)
     portfolio, = run.portfolios
@@ -442,3 +456,51 @@ def test_skymap_as_of_requires_a_fixed_timestamp():
     result = validate_dsl(program, continue_from=None)
     assert not result.is_runnable
     assert any("requires a fixed timestamp" in issue.message for issue in result.semantic.errors)
+
+
+@pytest.mark.parametrize("population,endpoint", [
+    ("event S230529ay from lvk via gcn", "superevent"),
+    ("events from lvk via gcn within 2023-05-20T00:00:00Z, 2023-06-05T00:00:00Z\nlatest 1", "superevents"),
+])
+def test_event_fetch_reuses_the_population_receipt(monkeypatch, population, endpoint):
+    from alertissimo.data_layer.execution import RegistryEndpointExecutor
+
+    root = Path(__file__).parent / "fixtures" / "gcn" / "c14" / "gracedb"
+    http_calls = install_gracedb_replay(monkeypatch, root)
+    open_capture = gracedb.urlopen
+
+    def with_search(request, *, timeout):
+        if urlsplit(request.full_url).path == "/api/superevents/":
+            http_calls.append(request.full_url)
+            detail = json.loads((root / "S230529ay" / "superevent.json").read_text())
+            return io.BytesIO(json.dumps({"superevents": [detail], "links": {"next": None}}).encode())
+        return open_capture(request, timeout=timeout)
+
+    monkeypatch.setattr(gracedb, "urlopen", with_search)
+    registry_executor = RegistryEndpointExecutor()
+    calls = []
+
+    class Executor:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            calls.append((broker, origin, endpoint))
+            return registry_executor.execute(broker, origin, endpoint, params, headers)
+
+    source = (population + "\nfetch summary\nfetch classification\nfetch measurement\nfetch data_product")
+    result = execute_dsl(source, executor=Executor(), continue_from=None)
+    assert calls == [("gcn", "lvk", endpoint)]
+    assert http_calls
+    portfolio, = result.portfolios
+    assert {record.semantic_type for record in portfolio.records} == {
+        f"{noun}@lvk:gcn" for noun in ("summary", "classification", "measurement", "data_product")
+    }
+    owner = result.run.steps[0]
+    for step, receipt, binding in zip(result.workflow.steps, result.run.steps, result.staged.bindings):
+        if not step.op.startswith("get_"):
+            continue
+        plan, = receipt.endpoint_plans
+        assert plan.endpoint == endpoint
+        assert plan.execution_reuse_from.model_dump() == {"step_index": 0, "plan_index": 0}
+        assert receipt.execution_ids == owner.execution_ids
+        (placeholder,) = binding.bound_calls
+        assert placeholder.endpoint_plan == plan
+        assert not placeholder.params
