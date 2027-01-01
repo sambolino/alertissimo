@@ -553,6 +553,24 @@ exposure repeats and skips objects (3,732 repeats in 12,000 rows in the capture)
 When a walk crosses a page boundary inside an exposure, the receipt warns that
 objects may be missed.
 
+Fink's tags on Rubin are requested by name, as producers of their own, never as a
+class. `most_likely_sn`, `early_snia_candidate`, `extragalactic_new_candidate` and
+`sn_near_galaxy_candidate` each record whether an object was in the tag's returned
+alerts, as `classification@<tag>:fink.assessment.tag.flag`, and the result notes that
+the selection is Fink's:
+
+```dsl
+objects from lsst via fink within 2d
+where classification@most_likely_sn:fink.assessment.tag.flag = true
+```
+
+Fink returns at most 100 alerts for a tag, and Alertissimo fails a tag search that
+receives 100 rather than return a list that may be cut short. A search over a long
+period therefore fails; narrowing its window, as with `within 2d` above or an
+absolute window such as `within 2026-12-20T00:00:00Z, 2026-12-21T00:00:00Z`, keeps it
+below the limit. Conditions on a tag's class, and `= false`, are refused, because a
+tag says only that Fink selected an alert.
+
 On ALeRCE/ZTF the class search works as follows. For each classifier in that pair's ordered `headline` list, the existing policy
 interpreter takes only reviewed `candidate` rows whose entire code sets fall
 inside the query's code set. It produces an explicitly qualified native class
