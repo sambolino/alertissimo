@@ -26,16 +26,15 @@ def search(broker="example", origin="survey", **kwargs):
     return SemanticSearchStep(semantic_type="summary", sources=[Source(broker=broker, origin=origin)], **kwargs)
 
 
-@pytest.mark.parametrize("broker,origin", [
-    ("fink", "lsst"),
-])
-def test_untranslated_real_discovery_defers_before_binding(graph, broker, origin):
-    step = search(broker, origin)
+def test_fink_rubin_discovery_requires_a_named_tag_before_binding(graph):
+    step = search("fink", "lsst")
     evidence = validate_step_capabilities(step, graph)
     assert evidence.status == "deferred"
-    assert "recipe translation" in evidence.source_results[0].reason
+    assert "intrinsic discovery requires classification@most_likely_sn:fink.assessment.tag.flag = true" in (
+        evidence.source_results[0].reason
+    )
     assert not candidate_capabilities(step, graph)
-    with pytest.raises(PlanningDeferredError, match="recipe translation"):
+    with pytest.raises(PlanningDeferredError, match="intrinsic discovery requires classification@"):
         plan_step(step, graph)
 
 

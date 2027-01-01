@@ -308,16 +308,20 @@ An event is looked up by its superevent ID, and events are searched with `within
 ```dsl
 events from lvk via gcn within 2023-05-20T00:00:00Z, 2023-06-05T00:00:00Z
 where measurement.gravitational_wave.significant = true
+fetch summary
+fetch classification
 ```
 
 An event's records follow the same nouns as an object's. `measurement@lvk:gcn` holds the event time and the alert's statistics: `gravitational_wave.far` (the false alarm rate, in Hz), `gravitational_wave.significant`, the pipeline, the instruments and the notice type. `classification@lvk:gcn` holds the source probabilities `assessment.bns`, `assessment.nsbh`, `assessment.bbh` and `assessment.terrestrial`, and the properties `assessment.hasns`, `assessment.hasremnant`, `assessment.hasmassgap` and `assessment.hasssm`, each with a `probability`. `data_product@lvk:gcn` holds each version of the sky map with its file name, checksum and the time of the notice that carried it.
 
 ```dsl
 event S230529ay from lvk via gcn
+fetch measurement
+fetch classification
 filter classification@lvk:gcn.assessment.nsbh.probability > 0.5
 ```
 
-These programs have no `fetch` line, because the lookup or the search delivers all of an event's records in the same call. A retracted event is left out, with a note such as "S251017di: retracted".
+The `fetch` lines reuse the lookup or search call that delivered the event's records. A retracted event is left out, with a note such as "S251017di: retracted".
 
 **Matching optical objects with an event.** The sky map divides the sky into tiles, each with its probability. The 90% credible region is the smallest set of tiles that together hold 90% of the probability, and a position's credible level is the probability held by the smallest such region that contains it. A position at level 0.3 lies well inside the 95% region; one at 0.97 lies outside it. `inside merger.skymap at 90%` holds for a position inside the 90% credible region. Alertissimo computes credible levels itself, from the map bytes kept with the notice, so the result does not depend on a broker's own sky-map handling.
 
@@ -326,6 +330,7 @@ The event is a population like any other: name it with `as` and match it with th
 ```dsl
 objects ZTF18aaeuutz, ZTF23aajgzkt from ztf via alerce as optical
 event S230529ay from lvk via gcn as merger
+fetch data_product
 match merger, first optical.measurement as a
   where a inside merger.skymap "Bilby.multiorder.fits,0" at 95%
     and a within 2d after merger
@@ -338,6 +343,7 @@ ZTF18aaeuutz was first detected 10 hours after the merger, at credible level 0.8
 ```dsl
 objects ZTF17aaauuaw, ZTF25aaidavh from ztf via alerce as optical
 event S250206dm from lvk via gcn as merger
+fetch data_product
 match merger, first optical.measurement as a
   where a inside merger.skymap "Bilby.multiorder.fits,1" at 95%
     and a within 2d after merger
@@ -349,6 +355,7 @@ With `merger.skymap at 95%`, the latest map, it keeps neither object. The second
 
 ```dsl
 event S230529ay from lvk via gcn as merger
+fetch data_product
 objects from ztf via alerce as optical
 match merger, first optical.measurement as a
   where a inside merger.skymap at 90% and a within 2d after merger

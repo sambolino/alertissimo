@@ -36,6 +36,7 @@ from alertissimo.orchestration.ir.operations import Source
 from alertissimo.orchestration.ir.models import WorkflowIR
 from alertissimo.orchestration.validation import (
     _crossmatch_catalog_relation, classification_material_capabilities, collection_workflow_issues,
+    event_material_capabilities,
     alternative_discovery_sources, population_route_note, population_routes, predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
 )
 
@@ -418,7 +419,8 @@ def _retrieval_requirement_checks(
         else:
             scheduled_predicate = _initial_material_predicate(surface, candidate)
     material = ()
-    if noun == "classification":
+    event_population = "lvk" in surface.candidates.origins
+    if noun == "classification" or event_population:
         try:
             earlier = _requirement_prefix(
                 surface, clause, record_types=record_types, base_workflow=base_workflow,
@@ -429,12 +431,15 @@ def _retrieval_requirement_checks(
             # Keep the fresh-call diagnostic when no actual occurrence is proven.
             pass
         else:
-            material = classification_material_capabilities(step, earlier, graph)
+            material = event_material_capabilities(step, earlier, graph) if event_population else ()
+            if not material and isinstance(step, RetrieveClassificationStep):
+                material = classification_material_capabilities(step, earlier, graph)
     if material:
         return tuple(
             SurfaceCapabilityCheck(
                 subject="requirement", status=SurfaceCapabilityStatus.SUPPORTED,
-                reason="requested classifier is supplied by required discovery material",
+                reason=("requested product is supplied by the event population call" if event_population else
+                        "requested classifier is supplied by required discovery material"),
                 clause_index=clause_index, origin=item.source.origin, broker=item.source.broker,
                 semantic_noun=noun, producer=clause.source, channel=broker,
                 evidence=tuple(SurfaceCapabilityEvidence(
@@ -794,6 +799,8 @@ def _validate_surface_capabilities(
             ) for index, reason in component_issues))
         for index, step in enumerate(component_ir.steps):
             if isinstance(step, EnrichStep) and step.required_components:
+                if event_material_capabilities(step, tuple(component_ir.steps[:index]), capability_graph):
+                    continue
                 if isinstance(step, RetrieveClassificationStep) and classification_material_capabilities(
                     step, tuple(component_ir.steps[:index]), capability_graph,
                 ):

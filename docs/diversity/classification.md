@@ -209,6 +209,8 @@ The table lists every classifier producer in the eight inventories, with its kin
 | `cats` |  |  |  | M |  |  |  |  |
 | `crossmatch` |  |  |  | X |  |  |  |  |
 | `desoto` |  |  |  |  |  |  | M | M |
+| `early_snia_candidate` |  |  |  | F |  |  |  |  |
+| `extragalactic_new_candidate` |  |  |  | F |  |  |  |  |
 | `fink` |  |  | B★1 | B★1 |  |  |  |  |
 | `gaia_dr3` |  |  |  |  |  |  | S | S |
 | `isolation_forest` |  |  |  |  |  |  | S |  |
@@ -227,12 +229,14 @@ The table lists every classifier producer in the eight inventories, with its kin
 | `lc_classifier_transient` | C |  |  |  |  |  |  |  |
 | `lvra` |  |  |  |  |  | S |  |  |
 | `microlensing` |  |  | S |  |  |  |  |  |
+| `most_likely_sn` |  |  |  | F |  |  |  |  |
 | `panstarrs_dr1` |  |  | S |  |  |  | S |  |
 | `r0b_lvra` |  |  |  |  |  | S |  |  |
 | `random_forest_snia` |  |  | S | S |  |  |  |  |
 | `sdss_dr10` | R | R |  |  |  |  |  |  |
 | `sextractor` |  |  | S |  |  |  | S |  |
 | `sherlock` |  |  |  |  | X★1 | X★1 |  |  |
+| `sn_near_galaxy_candidate` |  |  |  | F |  |  |  |  |
 | `snn` |  |  | S | S |  |  |  |  |
 | `stamp_classifier` | M★2 |  |  |  |  |  |  |  |
 | `stamp_classifier_2025_beta` | M |  |  |  |  |  |  |  |

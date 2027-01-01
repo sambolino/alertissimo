@@ -11,7 +11,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 
 # Known fixed endpoint caveats. These prefixes carry no result/admission logic;
 # only this allowlist is eligible to survive the continuation warning gate.
-OUTPUT_WARNING_PREFIXES = ("provider_truncation_possible:",)
+OUTPUT_WARNING_PREFIXES = ("provider_truncation_possible:", "provider_selection_scope:")
 
 
 def validate_output_warnings(value, *, source="output.warnings") -> tuple[str, ...]:

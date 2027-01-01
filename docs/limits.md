@@ -55,6 +55,14 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 | `sso` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `skymap` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 | `tags` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+| `tag_most_likely_sn` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Unavailable (not yet audited) |
+| `tag_most_likely_sn` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+| `tag_early_snia_candidate` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Unavailable (not yet audited) |
+| `tag_early_snia_candidate` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+| `tag_extragalactic_new_candidate` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Unavailable (not yet audited) |
+| `tag_extragalactic_new_candidate` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
+| `tag_sn_near_galaxy_candidate` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Unavailable (not yet audited) |
+| `tag_sn_near_galaxy_candidate` | alert | Data availability | Database updated in real time | Provider declaration | Declared ([source](https://doc.lsst.fink-broker.org/data/ztf_to_lsst/)) |
 
 `tags` and `resolver` are unused by Alertissimo capabilities.
 

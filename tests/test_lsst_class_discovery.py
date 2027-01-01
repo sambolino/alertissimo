@@ -277,5 +277,93 @@ def test_lsst_target_program_finds_with_exact_routes_and_keeps_fink_as_a_voice(g
     run = plan_workflow(validation.compilation.workflow, graph)
     assert {plan.broker for plan in run.steps[0].endpoint_plans} == {"alerce", "lasair"}
     assert any(note.startswith("fink/lsst: no search by Fink's classification") and
+               "classification@most_likely_sn:fink" in note and
                note.endswith("objects found through alerce, lasair") for note in run.plan_warnings)
     assert {voice.broker for voice in validation.compilation.workflow.steps[-1].voices} == {"alerce", "fink", "lasair"}
+
+
+TAGS = ("most_likely_sn", "early_snia_candidate", "extragalactic_new_candidate", "sn_near_galaxy_candidate")
+
+
+@pytest.mark.parametrize("tag", TAGS)
+def test_tag_discovery_records_membership_under_the_named_producer(tag, graph):
+    from alertissimo.api import cite_run
+    from alertissimo.data_layer.execution import RegistryEndpointExecutor, TransportResult
+
+    assert FINK["tags_list"][tag]["API support"]
+    assert FINK["summary"][f"tag_{tag}"]["alerts"] > 0
+    mjd = FINK["summary"][f"tag_{tag}"]["mjd_range"][1]
+    if tag == "most_likely_sn":
+        # The capture retains a sample of tagged IDs with actual CATS labels,
+        # plus the bounds of the returned rows. It has no per-alert timestamps.
+        identifiers = tuple(FINK["headline_labels_of_most_likely_sn"])
+    else:
+        identifiers = ("123456789012345678",)  # Synthetic row identity for the captured tag contract.
+
+    class Response:
+        def execute(self, spec, params, headers=None):
+            assert spec.endpoint == f"tag_{tag}"
+            assert spec.url.endswith("/api/v1/tags")
+            assert params["tag"] == tag
+            assert params["n"] == 100
+            assert params["output-format"] == "json"
+            return TransportResult([
+                {"r:diaObjectId": oid, "r:diaSourceId": str(index + 1), "r:midpointMjdTai": mjd,
+                 "r:band": "r", "r:psfFlux": 1200.0}
+                for index, oid in enumerate(identifiers)
+            ])
+
+    path = f"classification@{tag}:fink.assessment.tag.flag"
+    program = f"objects from lsst via fink\nwhere {path} = true"
+    result = execute_dsl(program, graph=graph, continue_from=None,
+                         executor=RegistryEndpointExecutor(transports={"rest": Response()}))
+    assert {summary_object_identity(p)[1] for p in result.portfolios} == set(identifiers)
+    for portfolio in result.portfolios:
+        evidence, = portfolio.records_of_type(f"classification@{tag}:fink")
+        assert evidence.get("assessment.tag.flag") is True
+        assert evidence.get("best.taxon") is None
+        assert portfolio.records_of_type("classification@headline:fink") == ()
+    assert any(f"selected by Fink's {tag} tag" in note for step in result.run.steps for note in step.warnings)
+    citations = json.loads(cite_run(result, format="json"))
+    key = f"fink_filters_754_{tag}"
+    assert citations["groups"]["classifiers"][tag] == [key]
+    assert citations["references"][key]["bibtex"]["version"] == "7.54"
+    assert citations["references"][key]["verified_on"] == "2026-12-31"
+    assert set(citations["groups"]["classifiers"]) == {tag}
+
+    methods = load_policy("fink", "lsst")
+    method, = [method for method in methods["classifiers"] if method["producer"] == tag]
+    assert method["kind"] == "filter_tag"
+    assert tag not in methods["headline"]
+    assert not validate_dsl(program.replace("= true", "= false"), graph=graph, continue_from=None).is_runnable
+    assert not validate_dsl(
+        program.replace(f"{path} = true", f'classification@{tag}:fink.best.taxon = "supernova"'),
+        graph=graph, continue_from=None,
+    ).is_runnable
+
+
+def test_fink_tag_window_before_the_quality_fix_is_empty(graph):
+    from alertissimo.data_layer.execution import RegistryEndpointExecutor, TransportResult
+    from alertissimo.data_layer.transforms.temporal import mjd_to_utc
+
+    assert FINK["summary"]["tag_most_likely_sn_before_fix"]["alerts"] == 0
+    queries = []
+
+    class Response:
+        def execute(self, spec, params, headers=None):
+            assert spec.endpoint == "tag_most_likely_sn"
+            assert params["tag"] == "most_likely_sn"
+            assert mjd_to_utc(params["startdate"], "tai") == pytest.approx(61284.0, abs=1e-8)
+            assert mjd_to_utc(params["stopdate"], "tai") == pytest.approx(61333.0, abs=1e-8)
+            queries.append(params)
+            return TransportResult([])
+
+    result = execute_dsl(
+        "objects from lsst via fink\n"
+        "within 2026-09-01T00:00:00Z, 2026-10-20T00:00:00Z\n"
+        "where classification@most_likely_sn:fink.assessment.tag.flag = true",
+        graph=graph, continue_from=None, executor=RegistryEndpointExecutor(transports={"rest": Response()}),
+    )
+    assert len(queries) == 1
+    assert result.portfolios == ()
+    assert any("served from late October 2026" in note for step in result.run.steps for note in step.warnings)

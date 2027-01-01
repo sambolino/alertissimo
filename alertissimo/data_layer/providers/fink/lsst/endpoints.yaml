@@ -564,11 +564,11 @@ endpoints:
     citations: [none]
     path: /api/v1/tags
     method: GET
-    description: Retrieve LSST alert data from the Fink database by Fink tag. Unused by Alertissimo capabilities.
+    description: Retrieve LSST alert data from the Fink database by Fink tag.
     transport:
       kind: rest
     params:
-      tag:
+      tag: &fink_tag_name
         required: true
         type: string
         description: Fink tag based on user-defined filters. The endpoint documentation points to /api/v1/tags for available tags.
@@ -586,12 +586,12 @@ endpoints:
         required: false
         type: string
         description: Stopping date in UTC, JD, or MJD. Default is now.
-      columns:
+      columns: &fink_tag_projection_param
         required: false
         type: string
         role: projection
         description: Comma-separated data columns to transfer, e.g. 'r:psfFlux,r:midpointMjdTai,r:diaObjectId'. If not specified, transfer all columns.
-      output-format:
+      output-format: &fink_tag_format
         required: false
         type: string
         enum:
@@ -604,15 +604,117 @@ endpoints:
     output:
       type: array
       item: alert_row
-    operation_types:
+    operation_types: &fink_tag_operation_types
     - tag_search
     - alert_search
-    server_filters:
+    server_filters: &fink_tag_server_filters
     - tag
     - n
     - startdate
     - stopdate
     post_filter: true
-    projection:
+    projection: &fink_tag_projection
       supports_columns: true
       param: columns
+  tag_most_likely_sn:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [none]
+    path: /api/v1/tags
+    method: GET
+    operation_types: *fink_tag_operation_types
+    server_filters: *fink_tag_server_filters
+    post_filter: true
+    projection: *fink_tag_projection
+    description: "Fink Rubin tagged alerts for most_likely_sn."
+    transport:
+      kind: rest
+      fixed_params: {tag: most_likely_sn}
+    params: &fink_named_tag_params
+      tag: *fink_tag_name
+      n:
+        type: integer
+        default: 100
+        role: result_limit
+        description: Maximum number of returned tagged alerts.
+      columns: *fink_tag_projection_param
+      output-format: *fink_tag_format
+      startdate:
+        type: number
+        bind: time_context
+        description: Lower time bound, in TAI MJD.
+        binding:
+          adapter: alertissimo.data_layer.transforms.temporal:time_bound
+          adapter_options: {bound: start, encoding: mjd, time_scale: tai}
+      stopdate:
+        type: number
+        bind: time_context
+        description: Upper time bound, in TAI MJD.
+        binding:
+          adapter: alertissimo.data_layer.transforms.temporal:time_bound
+          adapter_options: {bound: end, encoding: mjd, time_scale: tai}
+    output:
+      type: array
+      item: alert_row
+      warnings:
+        - "provider_selection_scope: selected by Fink's most_likely_sn tag (CATS SN ≥ 0.9, SuperNNova ≥ 0.7, quality cuts); objects Fink calls SN outside these cuts are not found; served from late October 2026. This route returns a bounded list of recent tagged alerts."
+  tag_early_snia_candidate:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [none]
+    path: /api/v1/tags
+    method: GET
+    operation_types: *fink_tag_operation_types
+    server_filters: *fink_tag_server_filters
+    post_filter: true
+    projection: *fink_tag_projection
+    description: "Fink Rubin tagged alerts for early_snia_candidate."
+    transport:
+      kind: rest
+      fixed_params: {tag: early_snia_candidate}
+    params: *fink_named_tag_params
+    output:
+      type: array
+      item: alert_row
+      warnings:
+        - "provider_selection_scope: selected by Fink's early_snia_candidate tag (early SN Ia score > 0.5 and log10 flux ratio > 0.5). This route returns a bounded list of recent tagged alerts."
+  tag_extragalactic_new_candidate:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [none]
+    path: /api/v1/tags
+    method: GET
+    operation_types: *fink_tag_operation_types
+    server_filters: *fink_tag_server_filters
+    post_filter: true
+    projection: *fink_tag_projection
+    description: "Fink Rubin tagged alerts for extragalactic_new_candidate."
+    transport:
+      kind: rest
+      fixed_params: {tag: extragalactic_new_candidate}
+    params: *fink_named_tag_params
+    output:
+      type: array
+      item: alert_row
+      warnings:
+        - "provider_selection_scope: selected by Fink's extragalactic_new_candidate tag (potentially extragalactic, younger than five days, brighter than 24 mag, with sampling and rate cuts). This route returns a bounded list of recent tagged alerts."
+  tag_sn_near_galaxy_candidate:
+    data_availability: "Database updated in real time"
+    data_availability_source: "https://doc.lsst.fink-broker.org/data/ztf_to_lsst/"
+    citations: [none]
+    path: /api/v1/tags
+    method: GET
+    operation_types: *fink_tag_operation_types
+    server_filters: *fink_tag_server_filters
+    post_filter: true
+    projection: *fink_tag_projection
+    description: "Fink Rubin tagged alerts for sn_near_galaxy_candidate."
+    transport:
+      kind: rest
+      fixed_params: {tag: sn_near_galaxy_candidate}
+    params: *fink_named_tag_params
+    output:
+      type: array
+      item: alert_row
+      warnings:
+        - "provider_selection_scope: selected by Fink's sn_near_galaxy_candidate tag (galaxy association, more than five detections and estimated peak absolute magnitude between −23 and −13). This route returns a bounded list of recent tagged alerts."
