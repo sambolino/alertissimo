@@ -6,6 +6,8 @@ Every program on this page is checked against the current code when the document
 
 The examples are written in full. When a condition reads a product, such as a light curve or a classification, a `fetch` line before it says where that product comes from. Alertissimo can fetch a missing product by itself (section 4), but the full form shows the reader where each value comes from, and its meaning does not depend on that convenience.
 
+The scientific choices behind the clauses, such as how a broker's label is read as a class, what `first` counts, or how a position is tested against a sky map, are listed with their reasons in the [register of scientific decisions](science_decisions.md).
+
 ## 1. The shape of a program
 
 The first line selects candidates. Each further clause goes on its own line:
@@ -308,7 +310,6 @@ An event is looked up by its superevent ID, and events are searched with `within
 ```dsl
 events from lvk via gcn within 2023-05-20T00:00:00Z, 2023-06-05T00:00:00Z
 where measurement.gravitational_wave.significant = true
-fetch summary
 fetch classification
 ```
 
@@ -316,7 +317,6 @@ An event's records follow the same nouns as an object's. `measurement@lvk:gcn` h
 
 ```dsl
 event S230529ay from lvk via gcn
-fetch measurement
 fetch classification
 filter classification@lvk:gcn.assessment.nsbh.probability > 0.5
 ```

@@ -795,6 +795,21 @@ exposure can give thousands of objects the same time, so paging inside an
 exposure repeats and skips objects (3,732 repeats in 12,000 rows in the capture).
 When a walk crosses a page boundary inside an exposure, the receipt warns that
 objects may be missed.</p>
+<p>Fink's tags on Rubin are requested by name, as producers of their own, never as a
+class. <code>most_likely_sn</code>, <code>early_snia_candidate</code>, <code>extragalactic_new_candidate</code> and
+<code>sn_near_galaxy_candidate</code> each record whether an object was in the tag's returned
+alerts, as <code>classification@&lt;tag&gt;:fink.assessment.tag.flag</code>, and the result notes that
+the selection is Fink's:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span><span class="w"> </span><span class="k">within</span><span class="w"> </span><span class="m">2d</span>
+<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@most_likely_sn:fink</span>.<span class="n">assessment.tag.flag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</code></pre></div>
+</div>
+<p>Fink returns at most 100 alerts for a tag, and Alertissimo fails a tag search that
+receives 100 rather than return a list that may be cut short. A search over a long
+period therefore fails; narrowing its window, as with <code>within 2d</code> above or an
+absolute window such as <code>within 2026-12-20T00:00:00Z, 2026-12-21T00:00:00Z</code>, keeps it
+below the limit. Conditions on a tag's class, and <code>= false</code>, are refused, because a
+tag says only that Fink selected an alert.</p>
 <p>On ALeRCE/ZTF the class search works as follows. For each classifier in that pair's ordered <code>headline</code> list, the existing policy
 interpreter takes only reviewed <code>candidate</code> rows whose entire code sets fall
 inside the query's code set. It produces an explicitly qualified native class
