@@ -48,6 +48,8 @@ weekly audit that watches for changes at the brokers, the sources, and a short
 history. The dictionary is
 `alertissimo/data_layer/semantic_model/classification_taxonomy.yaml`; each
 broker's classifiers are listed in `providers/<broker>/<survey>/classifiers.yaml`.
+The choices this page describes are also listed, with their reasons, in the
+[register of scientific decisions](science_decisions.md#1-classifications).
 
 ## 1. The dictionary of classes
 

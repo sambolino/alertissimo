@@ -39,6 +39,7 @@
 <p class="nav-group">Data and semantics</p><ul>
 <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
 <li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="citing.html">Citing a run</a></li>
 <li><a href="unmapped-fields.html">Unmapped broker fields</a></li>
 <li><a href="recipe-runtime.html">Recipe runtime</a></li>
 <li><a href="portfolio-access.html">Application access to results</a></li>
@@ -48,6 +49,7 @@
 <li><a href="ui-state.html">UI state and remaining work</a></li>
 </ul>
 <p class="nav-group">Project</p><ul>
+<li><a href="science-decisions.html">Scientific decisions</a></li>
 <li><a href="next-functional-work.html">Next functional work</a></li>
 </ul>
     </div>
@@ -70,7 +72,7 @@
     <article>
 <h1 id="distance-from-the-cone-centre">Distance from the cone centre<a class="headerlink" href="#distance-from-the-cone-centre" title="Link to this section">#</a></h1>
 <p>A search inside a radius (<code>inside</code>) asks what is near a position. The first thing to read in the answer is how far each object lies from that position: it separates the source being looked for from unrelated neighbours, and it is how a candidate is compared with a localization, such as a gamma-ray burst, neutrino or gravitational-wave error region, or with a host galaxy's position.</p>
-<p>Only Fink returns such a distance itself, in degrees and from its own position. Alertissimo computes it for every broker, in one unit and with one formula, and keeps one value per broker, because the brokers report different positions for the same object. This chapter describes the computation, why it is done per broker, and how to read the result against positional uncertainty, with examples from the documentation captures.</p>
+<p>Only Fink returns such a distance itself, in degrees and from its own position. Alertissimo computes it for every broker, in one unit and with one formula, and keeps one value per broker, because the brokers report different positions for the same object. This chapter describes the computation, why it is done per broker, and how to read the result against positional uncertainty, with examples from the documentation captures. The <a href="science-decisions.html#31-distance-from-a-cone-centre">register of scientific decisions</a> lists this choice beside the others.</p>
 <h2 id="1-what-alertissimo-records">1. What Alertissimo records<a class="headerlink" href="#1-what-alertissimo-records" title="Link to this section">#</a></h2>
 <p>Each <code>inside</code> search adds, for every object and every broker that returned it, a record <code>summary@alertissimo:&lt;broker&gt;</code> with:</p>
 <ul>
