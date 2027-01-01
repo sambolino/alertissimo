@@ -1,0 +1,190 @@
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 52d4b4a..3ebdc88 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -692,9 +692,14 @@ def collect_limits(*, registry=None, transports=None, now=None, previous=None):
+                 status, detail = _check_page_limit(route, probe)
+             elif route.kind == "Result ceiling":
+                 size = 3
+-                actual = len(_limit_rows(probe({**LIMIT_RESULT_PROBES[route.route], route.parameter: size})))
++                named_tag = route.broker == "fink" and route.survey == "lsst" and route.route.startswith("tag_")
++                params = {"columns": "r:diaSourceId"} if named_tag else LIMIT_RESULT_PROBES[route.route]
++                actual = len(_limit_rows(probe({**params, route.parameter: size})))
+                 status = "verified" if actual == size else "drift"
+                 detail = f"Requested {size}, received {actual} alert rows."
++                if named_tag and actual < size:
++                    status = "not measurable"
++                    detail += " Too few tagged rows to check the ceiling."
+             else:
+                 probe(_availability_params(route))
+                 status, detail = "not measurable", "Availability probe succeeded."
+diff --git a/scripts/probe_data_availability.py b/scripts/probe_data_availability.py
+index 7b7ae12..2b60f1f 100644
+--- a/scripts/probe_data_availability.py
++++ b/scripts/probe_data_availability.py
+@@ -50,13 +50,21 @@ class Route:
+ 
+ 
+ def discovery_routes(survey):
++    if survey == "ztf":
++        fink_searches = (
++            Route("fink", survey, "latests", "20 SN candidate alert rows"),
++            Route("fink", survey, "anomaly", "20 anomaly alert rows"),
++        )
++    else:
++        fink_searches = tuple(
++            Route("fink", survey, f"tag_{tag}", f"20 {tag} alert rows")
++            for tag in ("most_likely_sn", "early_snia_candidate", "extragalactic_new_candidate",
++                        "sn_near_galaxy_candidate")
++        )
+     return (
+         Route("alerce", survey, "query_objects", "First 20 object rows ordered by last detection"),
+         Route("fink", survey, "conesearch", "Observed field, declared per-pixel scan cap", uses_field=True),
+-        *(Route("fink", survey, route, sample) for route, sample in (
+-            (("latests", "20 SN candidate alert rows"), ("anomaly", "20 anomaly alert rows"))
+-            if survey == "ztf" else (("tags", "20 most_likely_sn alert rows"),)
+-        )),
++        *fink_searches,
+         Route("lasair", survey, "query", "20 objects ordered by last detection"),
+         Route("lasair", survey, "cone", f"Observed field, summary lookup of all cone IDs (up to {CONE_SUMMARY_MAX})", uses_field=True),
+         Route("antares", survey, "search", "Observed field, survey-scoped search, single-survey locus epochs", uses_field=True),
+@@ -176,16 +184,20 @@ def _epochs(route, field, requested, read):
+         rows = _rows(read(route, {"order_by": "lastmjd", "order_mode": "DESC", "page": 1, "page_size": 20}), "items")
+         return [row.get("lastmjd") for row in rows], 0
+     start = requested - timedelta(days=2)
+-    dates = {"startdate": start.strftime("%Y-%m-%d %H:%M:%S"),
+-             "stopdate": requested.strftime("%Y-%m-%d %H:%M:%S")}
+     column = "i:jd" if ztf else "r:midpointMjdTai"
+     if route.route == "conesearch":
+         params = {**field, "n": 10000 if ztf else 100}
+     elif route.route == "anomaly":
+         params = {"n": 20, "start_date": start.date().isoformat(), "stop_date": requested.date().isoformat()}
++    elif ztf:
++        params = {"class": "SN candidate", "n": 20,
++                  "startdate": start.strftime("%Y-%m-%d %H:%M:%S"),
++                  "stopdate": requested.strftime("%Y-%m-%d %H:%M:%S")}
+     else:
+-        tag = {"class": "SN candidate"} if ztf else {"tag": "most_likely_sn"}
+-        params = {**dates, **tag, "n": 20}
++        context = {"start": start, "end": requested}
++        params = {"n": 20,
++                  "startdate": time_bound(time_context=context, bound="start", encoding="mjd", time_scale="tai"),
++                  "stopdate": time_bound(time_context=context, bound="end", encoding="mjd", time_scale="tai")}
+     rows = _rows(read(route, {**params, "columns": column}), "items")
+     return [row.get(column) for row in rows], 2400000.5 if ztf else 0
+ 
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index cf67503..a10fcc9 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -642,6 +642,10 @@ def test_every_active_n_route_declares_its_limit_kind(tmp_path):
+     active = {limit.key: limit.kind for limit in declared_limits() if limit.checkable}
+     assert {route: kind for route, kind in active.items() if route.startswith("fink/")} == {
+         "fink/lsst/conesearch": "Scan cap",
++        "fink/lsst/tag_early_snia_candidate": "Result ceiling",
++        "fink/lsst/tag_extragalactic_new_candidate": "Result ceiling",
++        "fink/lsst/tag_most_likely_sn": "Result ceiling",
++        "fink/lsst/tag_sn_near_galaxy_candidate": "Result ceiling",
+         "fink/ztf/conesearch": "Scan cap",
+         "fink/ztf/latests": "Result ceiling",
+         "fink/ztf/anomaly": "Result ceiling",
+@@ -682,6 +686,11 @@ def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, f
+                 return TransportResult([{"oid": oid} for oid in range(start, start + size)])
+             if key[2] in ("latests", "anomaly"):
+                 return TransportResult([{"candid": value} for value in range(params["n"])])
++            if key[:2] == ("fink", "lsst") and key[2].startswith("tag_"):
++                tag = key[2].removeprefix("tag_")
++                assert params["tag"] == tag and params["columns"] == "r:diaSourceId"
++                size = {"early_snia_candidate": 4, "sn_near_galaxy_candidate": 1}.get(tag, params["n"])
++                return TransportResult([{"r:diaSourceId": value} for value in range(size)])
+             return TransportResult([])
+ 
+     class FixtureHTTPError(RuntimeError):
+@@ -700,13 +709,16 @@ def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, f
+     assert state["alerce/lsst/query_objects"]["status"] == expected
+     assert state["alerce/ztf/query_objects"]["observed"].endswith("1001 accepted (1001 rows).")
+     assert state["fink/ztf/anomaly"]["status"] == "verified"
++    for tag, status in (("most_likely_sn", "verified"), ("extragalactic_new_candidate", "verified"),
++                        ("early_snia_candidate", "drift"), ("sn_near_galaxy_candidate", "not measurable")):
++        assert state[f"fink/lsst/tag_{tag}"]["status"] == status
+     assert state["antares/lsst/cone_search"]["status"] == "not measurable"
+     if fault == "network":
+         assert state["alerce/lsst/query_objects"]["failure"] == "Timeout"
+         assert state["alerce/lsst/query_objects"]["last_verified"]["date"] == "2026-12-13"
+     assert "secret provider text" not in audit.render_limit_audit(state)
+     assert "lasair/lsst/query: declared rate limit, 100 calls per hour" in audit.render_limit_audit(state)
+-    assert len(transports.calls) == (18 if fault == "network" else 20)
++    assert len(transports.calls) == (22 if fault == "network" else 24)
+ 
+ 
+ def test_limits_keep_legacy_verification_through_repeated_failures_and_refresh_it(monkeypatch):
+@@ -832,8 +844,6 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
+         if op in {"semantic_search", "cone_search"}
+         for recipe in recipes
+     }
+-    if survey == "lsst":
+-        expected.add("fink/lsst/tags")
+     started = datetime(2026, 12, 15, 8, tzinfo=timezone.utc)
+     elapsed = 0
+     waits = []
+@@ -847,6 +857,10 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
+         if route.key == f"lasair/{survey}/query":
+             assert params["limit"] == 20  # An explicit centre needs no startup query.
+         if route.broker == "fink":
++            if route.survey == "lsst" and route.route.startswith("tag_"):
++                assert params["n"] == 20 and params["columns"] == "r:midpointMjdTai"
++                assert "tag" not in params  # The endpoint supplies its fixed tag.
++                assert params["stopdate"] - params["startdate"] == pytest.approx(2)
+             raise TimeoutError("secret fixture response")
+         return []
+ 
+@@ -861,6 +875,8 @@ def test_availability_probe_covers_declared_discovery_routes_and_uses_fixed_cade
+             (started + timedelta(minutes=i * 15)).isoformat() for i in range(3)
+         ]
+         assert {p["status"] for p in series["samples"]} == ({"unavailable"} if key.startswith("fink/") else {"empty"})
++        if key.startswith("fink/"):
++            assert {p["failure"] for p in series["samples"]} == {"Timeout"}
+     assert "secret fixture" not in json.dumps(run)
+ 
+ 
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index ce1aa17..ca7e422 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -107,7 +107,8 @@ def test_public_taxon_discovery_finds_stamp_fallback_rejects_contradiction_and_d
+ 
+ @pytest.mark.parametrize("broker,origin,reason",[
+     # D17: each route's declared reason; ALeRCE/LSST became exact on 29 December.
+-    ("fink","ztf","class index covers past alerts"),("fink","lsst","Fink's tags are its own selections"),
++    ("fink","ztf","class index covers past alerts"),
++    ("fink","lsst","Fink's own selections can be requested by name, e.g. classification@most_likely_sn:fink"),
+ ])
+ def test_unaudited_routes_rejected_with_their_audit_reason(graph,broker,origin,reason):
+     result=validate_dsl(f'objects from {origin} via {broker}\nfetch classification where classification.best.taxon = "supernova"',graph=graph,continue_from=None)
+diff --git a/tests/test_orchestration_discovery_eligibility.py b/tests/test_orchestration_discovery_eligibility.py
+index f94ba9a..523c5c1 100644
+--- a/tests/test_orchestration_discovery_eligibility.py
++++ b/tests/test_orchestration_discovery_eligibility.py
+@@ -26,16 +26,15 @@ def search(broker="example", origin="survey", **kwargs):
+     return SemanticSearchStep(semantic_type="summary", sources=[Source(broker=broker, origin=origin)], **kwargs)
+ 
+ 
+-@pytest.mark.parametrize("broker,origin", [
+-    ("fink", "lsst"),
+-])
+-def test_untranslated_real_discovery_defers_before_binding(graph, broker, origin):
+-    step = search(broker, origin)
++def test_fink_rubin_discovery_requires_a_named_tag_before_binding(graph):
++    step = search("fink", "lsst")
+     evidence = validate_step_capabilities(step, graph)
+     assert evidence.status == "deferred"
+-    assert "recipe translation" in evidence.source_results[0].reason
++    assert "intrinsic discovery requires classification@most_likely_sn:fink.assessment.tag.flag = true" in (
++        evidence.source_results[0].reason
++    )
+     assert not candidate_capabilities(step, graph)
+-    with pytest.raises(PlanningDeferredError, match="recipe translation"):
++    with pytest.raises(PlanningDeferredError, match="intrinsic discovery requires classification@"):
+         plan_step(step, graph)
+ 
+ 
