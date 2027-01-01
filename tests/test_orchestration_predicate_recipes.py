@@ -13,9 +13,15 @@ from alertissimo.data_layer.runtime.capability_graph import (
 )
 from alertissimo.orchestration.binding import bind_endpoint_calls
 from alertissimo.orchestration.ir import (
-    BooleanPredicate, ComparisonPredicate, ConeSearchStep, NotPredicate,
-    PredicateLiteral, SemanticReference, Source,
+    BooleanPredicate,
+    ComparisonPredicate,
+    NotPredicate,
+    PredicateLiteral,
+    SemanticReference,
+    Source,
 )
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.planner import plan_step, realize_predicate
 
 

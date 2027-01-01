@@ -20,7 +20,7 @@ from examples.application_portfolio_access import candidate_identity, select_can
 
 result = execute_dsl(
     "objects ZTF21abfmbix, ZTF20acpwljl from ztf via fink\n"
-    "with lightcurve via fink\n",
+    "fetch lightcurve via fink\n",
     continue_from=None,
 )
 for candidate in result.portfolios:
@@ -138,7 +138,7 @@ counts, or infer newest from payload order or largest count. A plotting table ca
 have several quantities per measurement, so even its length is not an observation
 count. Candidate selection retains every measurement of each survivor.
 
-`with enrichment` uses the current abstract family and expands to admitted concrete
+`fetch enrichment` uses the current abstract family and expands to admitted concrete
 Gets. It is not a guarantee that every conceivable supplement runs. In particular,
 the inherited-target ALeRCE lightcurve Get omits optional singular forced photometry
 under the existing cardinality policy; an explicitly targeted singleton IR Get can

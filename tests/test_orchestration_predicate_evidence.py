@@ -16,7 +16,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph, EndpointCapability, RequestConstraintCapability, build_capability_graph,
 )
 from alertissimo.data_layer.semantic_model import SemanticPathModel
-from alertissimo.dsl import lower_surface, parse_surface_script
+from alertissimo.dsl.predicate_lowering import lower_expression_predicate
 from alertissimo.orchestration.confirmation import confirm_step_portfolios
 from alertissimo.orchestration.ir import ConfirmStep, Source
 from alertissimo.orchestration.normalization import (
@@ -42,9 +42,9 @@ def semantic_paths():
 
 @lru_cache(maxsize=128)
 def predicate(text):
-    return lower_surface(parse_surface_script(
-        f"object {OBJECT} from ztf via alerce\nfilter {text}\n"
-    ), semantic_paths=semantic_paths()).workflow.steps[-1].predicate
+    # These fixtures exercise evaluation of synthetic records independently of broker delivery.
+    paths = semantic_paths()
+    return lower_expression_predicate(text, paths.record_types, semantic_paths=paths, origins=("ztf",))
 
 
 def portfolio(*assertions, broker="alerce", name="candidate"):
@@ -211,8 +211,8 @@ def test_proposition_quorum_does_not_count_a_missing_class_as_a_negative_vote():
         ))
     source, own = view(0, incoming), view(1, known, unknown)
     step = ConfirmStep(
-        sources=[Source(broker="alerce", origin="ztf"), Source(broker="lasair", origin="ztf")],
-        required_agreement=2, predicate=predicate('not (classification.best.class = "SN")'),
+        voices=[Source(broker="alerce", origin="ztf"), Source(broker="lasair", origin="ztf")],
+        required_agreement=2, where=predicate('not (classification.best.class = "SN")'),
     )
     result = confirm_step_portfolios(step, source, own, step_index=1)
     assert result.portfolios == ()
@@ -229,8 +229,8 @@ def test_proposition_quorum_cannot_mix_a_class_with_another_versions_score():
     own = StepPortfolioResult(step_index=1, executions=(ExecutionPortfolioResult(
         execution_id=split.executions[0].internal_execution_id.value, portfolios=(split,),
     ),))
-    step = ConfirmStep(sources=[Source(broker="alerce", origin="ztf")], required_agreement=1,
-                       predicate=predicate(f"{LABEL} and {SCORE} and {COUNT}"))
+    step = ConfirmStep(voices=[Source(broker="alerce", origin="ztf")], required_agreement=1,
+                       where=predicate(f"{LABEL} and {SCORE} and {COUNT}"))
     result = confirm_step_portfolios(step, source, own, step_index=1)
     assert result.portfolios == ()
     assert result.executions == own.executions
@@ -276,10 +276,10 @@ def test_fresh_and_continuation_select_the_same_assertion_without_losing_measure
     base = f"objects {','.join(WorkflowExecutor.ids)} from ztf via alerce\n"
     scoped = ('classification@snn:fink.contest.SNIa.nonIa.probability >= 0.8 and classification@snn:fink.contest.supernova.all.probability >= 0.8 '
               'and summary.detection_count >= 1')
-    fresh = execute_dsl(base + "with classification via fink where " + scoped + "\n",
+    fresh = execute_dsl(base + "fetch classification via fink where " + scoped + "\n",
                         graph=graph, executor=WorkflowExecutor(), continue_from=None)
     executor = WorkflowExecutor()
-    first = execute_dsl(base + "with classification via fink\n",
+    first = execute_dsl(base + "fetch classification via fink\n",
                         graph=graph, executor=executor, continue_from=None)
     old_calls, snapshot = list(executor.calls), first.to_dict()
     second = execute_dsl(

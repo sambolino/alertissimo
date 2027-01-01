@@ -4,8 +4,8 @@
 The first public-facade call discovers a bounded Lasair/ZTF candidate set and
 materializes Fink evidence. The second call appends only::
 
-    filter measurement@ztf:fink.quality.real_bogus >= <threshold>
-    with lightcurve via lasair
+    filter any lightcurve@ztf:fink.points.quality.real_bogus >= <threshold>
+    fetch lightcurve via lasair
 
 The acceptance proves that prior provider calls are replayed from the first result,
 while new Lasair calls are bound only to Filter survivors, with registry batching. Live data
@@ -159,10 +159,10 @@ def main() -> int:
 
     first_source = f"""objects from ztf via lasair
 inside ({args.ra}, {args.dec}, {args.radius_arcsec}arcsec)
-with lightcurve via fink
+fetch lightcurve via fink
 """
-    continuation_source = f"""filter measurement@ztf:fink.quality.real_bogus >= {args.threshold}
-with lightcurve via lasair
+    continuation_source = f"""filter any lightcurve@ztf:fink.points.quality.real_bogus >= {args.threshold}
+fetch lightcurve via lasair
 """
 
     print("=== FIRST PASS ===")
@@ -195,7 +195,7 @@ with lightcurve via lasair
         raise RuntimeError("active middle-layer state leaked DSL artifacts")
 
     if [step.op for step in first.workflow.steps] != [
-        "cone_search",
+        "population",
         "get_lightcurve",
     ]:
         raise RuntimeError(
@@ -238,9 +238,9 @@ with lightcurve via lasair
         raise RuntimeError("continuation did not replace the active staged workflow")
 
     expected_ops = [
-        "cone_search",
+        "population",
         "get_lightcurve",
-        "filter",
+        "prune",
         "get_lightcurve",
     ]
     if [step.op for step in second.workflow.steps] != expected_ops:

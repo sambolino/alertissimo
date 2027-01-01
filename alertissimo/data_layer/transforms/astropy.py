@@ -38,4 +38,18 @@ def angular_separation_arcsec(left, right):
     return float(degrees(angular_separation(0, radians(dec1), delta_ra, radians(dec2))) * 3600)
 
 
-__all__ = ["angle_arcsec", "angular_separation_arcsec", "skycoord_icrs_degrees"]
+def convert_comparison_quantity(value: float, source: str, target: str) -> float:
+    """Convert to an ontology unit, interpreting a magnitude as AB for flux."""
+    from astropy import units as u
+
+    aliases = {"days": u.d, "sec": u.s, "dimensionless": u.dimensionless_unscaled}
+    source_unit = u.Unit(source)
+    target_unit = aliases[target] if target in aliases else u.Unit(target)
+    if source_unit == u.mag and target_unit.is_equivalent(u.Jy):
+        return float(u.Magnitude(value, u.ABmag).to_value(target_unit))
+    if target_unit == u.mag and source_unit.is_equivalent(u.Jy):
+        raise ValueError("a flux-density literal cannot be compared with a catalogue magnitude")
+    return float(source_unit.to(target_unit, value))
+
+
+__all__ = ["angle_arcsec", "angular_separation_arcsec", "convert_comparison_quantity", "skycoord_icrs_degrees"]

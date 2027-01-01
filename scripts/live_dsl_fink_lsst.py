@@ -29,9 +29,8 @@ LSST_SAMPLE_DEC = -48.481492749718534
 LSST_SAMPLE_RADIUS_ARCSEC = 1.0
 DSL = f"""objects from lsst via alerce
     inside ({LSST_SAMPLE_RA}, {LSST_SAMPLE_DEC}, {LSST_SAMPLE_RADIUS_ARCSEC}arcsec)
-    where classification@{CLASSIFIER}.best.class = "SN" and classification@{CLASSIFIER}.best.probability >= 0.5
-    with classification from {CLASSIFIER}
-    with lightcurve via fink
+    fetch classification from {CLASSIFIER} where best.class = "SN" and best.probability >= 0.5
+    fetch lightcurve via fink
     order by summary.time.last_mjd desc
 """
 

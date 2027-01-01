@@ -441,7 +441,7 @@ The natural plate bands Fpg/Jpg/Npg are preserved, without an AB/Johnson convers
 The declared producer domain is `[U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]`, independent
 of candidate survey and delivered values. J/H/K are unfilled placeholders in the
 checked export documentation and null in every reviewed row; they stay unknown.
-An unrestricted numerical `for every {filter}` and its negation both remain
+An unrestricted numerical `for every {band}` and its negation both remain
 unknown on these rows. Explicit `[Fpg, Jpg]` examples use the existing quantifier
 form; version 22 also preserves literal band spelling such as `photometry.Fpg.mag`.
 
@@ -579,15 +579,15 @@ inventory remains pass 1c; no additional specialist fields are promoted.
   stays empty; none supplies a transient headline or default confirmation vote.
 
 The producer domain is `[J, H, K]`, independent of candidate survey and observed
-data. Public offline queries use `{filter}` with that explicit restriction,
+data. Public offline queries use `{band}` with that explicit restriction,
 deliberately selecting those bands. Version 22 also admits exact-case literals.
 They execute
 one ID lookup, reuse its catalogue material and replay/continue without calls.
 
 ### AllWISE aperture upper limits and sigra review
 
-`photometry.{filter}.upper_limit` is clarified to describe the band's primary
-measurement. The new generic `photometry.{filter}.aperture.upper_limit` describes
+`photometry.{band}.upper_limit` is clarified to describe the band's primary
+measurement. The new generic `photometry.{band}.aperture.upper_limit` describes
 the aperture measurement independently. On both ANTARES pairs, AllWISE maps it
 from `w?flg` bit 32, documented as the standard-aperture 95% brightness upper-limit
 flag in the [AllWISE supplement](https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html).
@@ -699,8 +699,8 @@ The pass-1c report remains the field-by-field accepted subset.
   `ph_qual` supplies per-band `upper_limit`; the source's `classification.best`
   stays empty and none of this supplies a transient headline.
 
-Only two new ontology leaves are needed: `photometry.{filter}.psf.reduced_chi2`
-(dimensionless reduced fit χ²) and `photometry.{filter}.variability.flag` (a native
+Only two new ontology leaves are needed: `photometry.{band}.psf.reduced_chi2`
+(dimensionless reduced fit χ²) and `photometry.{band}.variability.flag` (a native
 per-band variability flag). Their descriptions define generic concepts. Native
 instrumental flux, ecliptic coordinates, aperture magnitudes and their metadata
 already have approved homes.
@@ -757,9 +757,9 @@ Version 22 preserves literal band spelling: `photometry.W1.psf.mag` and
 when deliberately selecting several bands:
 
 ```text
-with crossmatch from allwise via antares
-filter for every {filter} in [W1, W2]: (
-    crossmatch@allwise:antares.photometry.{filter}.psf.mag exists
+fetch crossmatch from allwise via antares
+filter for every {band} in [W1, W2]: (
+    crossmatch@allwise:antares.photometry.{band}.psf.mag exists
 )
 ```
 
@@ -1212,14 +1212,14 @@ reserved for their individual catalogue PRs.
 | Old key | New key |
 |---|---|
 | `crossmatch@ned:alerce.redshift.value` | `crossmatch@ned:alerce.redshift` |
-| `measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component_error` | `measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component.error` |
-| `measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component_error` | `measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component.error` |
+| `measurement@ztf:alerce.photometry.{band}.psf.mag.corrected.extended_component_error` | `measurement@ztf:alerce.photometry.{band}.psf.mag.corrected.extended_component.error` |
+| `measurement@ztf:alerce.forced_photometry.{band}.mag.corrected.extended_component_error` | `measurement@ztf:alerce.forced_photometry.{band}.mag.corrected.extended_component.error` |
 | `summary@ztf:alerce.position.ra_error` | `summary@ztf:alerce.position.ra.error` |
 | `summary@ztf:alerce.position.dec_error` | `summary@ztf:alerce.position.dec.error` |
 | `measurement@ztf:alerce.position.ra_error` | `measurement@ztf:alerce.position.ra.error` |
 | `measurement@ztf:alerce.position.dec_error` | `measurement@ztf:alerce.position.dec.error` |
-| `lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component_error` | `lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component.error` |
-| `lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component_error` | `lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component.error` |
+| `lightcurve@ztf:alerce.points.photometry.{band}.psf.mag.corrected.extended_component_error` | `lightcurve@ztf:alerce.points.photometry.{band}.psf.mag.corrected.extended_component.error` |
+| `lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag.corrected.extended_component_error` | `lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag.corrected.extended_component.error` |
 
 #### antares/lsst — 26 keys
 
@@ -1305,11 +1305,11 @@ reserved for their individual catalogue PRs.
 
 | Old key | New key |
 |---|---|
-| `lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error` | `lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error` |
+| `lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate_error` | `lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate.error` |
 | `lightcurve@fink.feature_vector_points.g.value` | `lightcurve@fink.feature_vector_points.g` |
 | `lightcurve@fink.feature_vector_points.r.value` | `lightcurve@fink.feature_vector_points.r` |
 | `lightcurve@fink.color_points.color.g-r.rate_error` | `lightcurve@fink.color_points.color.g-r.rate.error` |
-| `lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error` | `lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error` |
+| `lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate_error` | `lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate.error` |
 
 #### lasair/lsst — 36 keys
 
@@ -1524,7 +1524,7 @@ in the 3C 273 response and stays in the receipt.
 
 ### ALeRCE catsHTM associations
 
-`with crossmatch via alerce` uses one `catshtm_crossmatch` call **per candidate**
+`fetch crossmatch via alerce` uses one `catshtm_crossmatch` call **per candidate**
 at `candidate.summary.position.ra/dec`, through the position owner also used by
 external counterpart matching. The recipe radius is **10 arcsec**. This requests
 the nearest source per catalogue within that radius; users filter the recorded
@@ -1608,7 +1608,7 @@ An existing catalogue-scoped example:
 
 ```text
 object ZTF20aafqubg from ztf via antares
-with crossmatch from gaia_dr3 via antares
+fetch crossmatch from gaia_dr3 via antares
 filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability >= 0.99
 ```
 
@@ -1618,8 +1618,8 @@ for this object is claimed here.
 ## ALeRCE photometric statistics
 
 Request these statistics through the existing summary recipes, for example
-`with summary.photometry.g.psf.mag` on ZTF or
-`with summary.photometry.g.psf.flux` on Rubin. The endpoint is bound to each
+`fetch summary.photometry.g.psf.mag` on ZTF or
+`fetch summary.photometry.g.psf.flux` on Rubin. The endpoint is bound to each
 candidate. Ordinary object lookups keep their existing route. A request for
 both statistics and features acquires both receipts.
 
@@ -2075,7 +2075,7 @@ science package version is relabelled as a model checkpoint. Summary features
 retain the native extractor package version in channel.science_version. Versions and values in
 raw receipts are untouched. Same-row internal sources retain alert attribution.
 
-Named retrieval (for example `with classification from cats via fink`) uses the
+Named retrieval (for example `fetch classification from cats via fink`) uses the
 existing classification recipe and all its required target-bound calls. An
 explicit producer must occur in that required output union; unknown names and
 unproved dynamic producers are rejected. Generic retrieval keeps complementary

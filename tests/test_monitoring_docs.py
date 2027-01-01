@@ -40,6 +40,17 @@ NIGHTS = {
             "Lasair, newest objects": ("lasair/ztf/query",),
         },
     },
+    "2026-12-17": {
+        "lsst": {
+            "ALeRCE, newest objects": ("alerce/lsst/query_objects",),
+            "Lasair, newest objects": ("lasair/lsst/query",),
+            "Fink, newest \"most likely SN\" tags": ("fink/lsst/tags",),
+            "Fink, field cone search": ("fink/lsst/conesearch",),
+        },
+        "ztf": {
+            "ALeRCE, newest objects": ("alerce/ztf/query_objects",),
+        },
+    },
 }
 
 
@@ -100,3 +111,30 @@ def _long_date(night):
     months = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
               "October", "November", "December"]
     return f"{int(day)} {months[int(month) - 1]} {year}"
+
+
+def _throughput(samples):
+    """Exposure time advanced per unit of request time, between the first and last first appearance."""
+    from datetime import datetime
+
+    timed = [sample for sample in samples if sample.get("status") == "ok"]
+    advances = [later for earlier, later in zip(timed, timed[1:])
+                if later["newest_detection_utc"] != earlier["newest_detection_utc"]]
+    first, last = advances[0], advances[-1]
+    requested = (datetime.fromisoformat(last["requested_at_utc"])
+                 - datetime.fromisoformat(first["requested_at_utc"])).total_seconds()
+    exposed = (datetime.fromisoformat(last["newest_detection_utc"])
+               - datetime.fromisoformat(first["newest_detection_utc"])).total_seconds()
+    return exposed / requested
+
+
+@pytest.mark.parametrize(("night", "route", "quoted"), [
+    ("2026-12-15", "alerce/ztf/query_objects", "ALeRCE kept up with 92% of real time"),
+    ("2026-12-15", "lasair/ztf/query", "Lasair with 79%"),
+    ("2026-12-17", "alerce/ztf/query_objects", "data arrived at 68% of real time"),
+])
+def test_quoted_ztf_throughput_matches_the_evidence(night, route, quoted):
+    runs = json.loads((ROOT / "docs" / "evidence" / f"data-availability-{night}.json").read_text())
+    percent = round(100 * _throughput(runs["data_availability"]["ztf"]["routes"][route]["samples"]))
+    assert quoted in DOC.read_text(encoding="utf-8")
+    assert f"{percent}%" in quoted

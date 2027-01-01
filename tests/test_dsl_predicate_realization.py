@@ -13,13 +13,9 @@ from alertissimo.data_layer.runtime.capability_graph import (
 )
 from alertissimo.dsl import lower_surface, parse_surface_script
 from alertissimo.orchestration.binding import bind_endpoint
-from alertissimo.orchestration.ir import (
-    BooleanPredicate,
-    ComparisonPredicate,
-    PredicateLiteral,
-    SemanticReference,
-    SemanticSearchStep,
-)
+from alertissimo.orchestration.ir import BooleanPredicate, ComparisonPredicate, PredicateLiteral, SemanticReference
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.normalization import (
     evaluate_portfolio_predicate,
     prune_portfolios,
@@ -73,12 +69,12 @@ def _portfolio(portfolio_id: str, records: list[tuple[str, str, dict]]) -> Portf
 def test_real_alerce_lsst_search_predicate_is_fully_pushable():
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
-    compilation = lower_surface(surface)
+    compilation = lower_surface(surface, graph=build_capability_graph())
     search = compilation.workflow.steps[0]
-    assert isinstance(search, SemanticSearchStep)
+    assert is_semantic_search(search)
 
     graph = build_capability_graph()
     plans = plan_step(search, graph)
@@ -92,7 +88,7 @@ def test_real_alerce_lsst_search_predicate_is_fully_pushable():
     )
     realization = plan.predicate_realization
     assert realization is not None
-    assert realization.pushdown == search.predicate
+    assert realization.pushdown == search.condition
     assert realization.residual is None
     assert realization.params == {
         "classifier": "lc_classifier",
@@ -112,10 +108,10 @@ def test_real_alerce_lsst_search_predicate_is_fully_pushable():
 def test_general_qualified_where_reaches_same_alerce_physical_constraints():
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'where classification@lc_classifier.best.class = "SN" and '
+        'fetch classification from lc_classifier where classification@lc_classifier.best.class = "SN" and '
         "classification@lc_classifier.best.probability >= 0.8\n"
     )
-    compilation = lower_surface(surface)
+    compilation = lower_surface(surface, graph=build_capability_graph())
     search = compilation.workflow.steps[0]
 
     plan = plan_step(search, build_capability_graph())[0]
@@ -212,16 +208,20 @@ def test_endpoint_without_request_semantics_leaves_whole_predicate_residual():
 def test_alerce_unsupported_probability_direction_remains_residual():
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.class = "SN" AND '
+        'fetch classification from lc_classifier where best.class = "SN" AND '
         "best.probability < 0.8\n"
     )
-    search = lower_surface(surface).workflow.steps[0]
+    workflow = lower_surface(surface, graph=build_capability_graph()).workflow
+    search = workflow.steps[0]
     plan = plan_step(search, build_capability_graph())[0]
     realization = plan.predicate_realization
 
     assert realization is not None
     assert realization.pushdown is not None
-    assert realization.residual is not None
+    assert search.condition.operands[1].operator == "<"
+    assert workflow.steps[1].where is None
+    assert workflow.local_retrieval_condition(1) == search.condition
+    assert realization.residual == search.condition
     assert realization.params == {
         "classifier": "lc_classifier",
         "class_name": "SN",
@@ -343,13 +343,13 @@ def test_lowering_resolves_codes_without_changing_surface_words():
     from alertissimo.dsl.predicate_lowering import lower_expression_predicate, PredicateLoweringError
     import pytest
     text = 'classification.best.taxon = "  SuPeRnOvA  "'
-    surface = parse_surface_script('objects ZTF20aaaaaaa from ztf via alerce\nwhere ' + text)
+    surface = parse_surface_script('objects ZTF20aaaaaaa from ztf via alerce\nfetch classification where ' + text)
     before = surface.model_dump(mode="json")
     compiled = lower_surface(surface)
     assert surface.model_dump(mode="json") == before
     assert text in str(before)
-    literals = [s.predicate.right.value for s in compiled.workflow.steps
-                if isinstance(getattr(s, "predicate", None), ComparisonPredicate)]
+    literals = [s.condition.right.value for s in compiled.workflow.steps
+                if isinstance(getattr(s, "condition", None), ComparisonPredicate)]
     assert literals and all(v == (2220, 2242, 2246) for v in literals)
     for literal in ('2222', '"2222"', '"snia"'):
         assert lower_expression_predicate('classification.best.taxon = ' + literal,
@@ -359,3 +359,35 @@ def test_lowering_resolves_codes_without_changing_surface_words():
     assert "sniaa" in str(error.value)
     with pytest.raises(PredicateLoweringError, match="requires = or !="):
         lower_expression_predicate('classification.best.taxon < 3', frozenset({"classification"}))
+
+
+def test_arithmetic_is_residual_even_with_a_matching_provider_binding():
+    from alertissimo.orchestration.ir.predicates import Expression
+
+    endpoint = _endpoint()
+    graph = CapabilityGraph(
+        endpoint_capabilities=(endpoint,),
+        payload_capabilities=(),
+        field_mapping_capabilities=(),
+        transform_capabilities=(),
+        semantic_record_capabilities=(),
+        request_constraint_capabilities=(
+            RequestConstraintCapability(
+                broker=endpoint.broker,
+                origin=endpoint.origin,
+                endpoint=endpoint.endpoint,
+                parameter="score",
+                semantic_path="summary.score",
+                operator=">=",
+            ),
+        ),
+    )
+    simple = _comparison("score", ">=", 0.8)
+    assert realize_predicate(simple, endpoint=endpoint, graph=graph).pushdown == simple
+    predicate = simple.model_copy(update={
+        "left": Expression(operator="plus", operands=(simple.left, PredicateLiteral(value=0.1))),
+    })
+    realized = realize_predicate(predicate, endpoint=endpoint, graph=graph)
+    assert realized.residual == predicate
+    assert realized.pushdown is None
+    assert not realized.params

@@ -7,6 +7,8 @@ and post-normalization semantic finalization themselves.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_search, is_lookup, endpoint_time_context
+
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, closing, contextmanager, nullcontext
@@ -67,7 +69,15 @@ from alertissimo.orchestration.incremental import (
     IncrementalExecutionError,
     execute_incremental_workflow_run,
 )
-from alertissimo.orchestration.ir import ExportStep, LookupStep, MonitorStep, NotifyStep, SearchStep, TargetSelector, TimeContext, WorkflowIR
+from alertissimo.orchestration.ir.steps import (
+    ExportStep,
+    RetrievePopulationStep,
+    MonitorStep,
+    NotifyStep,
+)
+from alertissimo.orchestration.ir.operations import Bound, Instant, Subject, TargetSelector
+from alertissimo.orchestration.ir.predicates import TemporalRelation, and_predicates, conjuncts, measurement_interval, temporal_relation
+from alertissimo.orchestration.ir.models import WorkflowIR
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from alertissimo.orchestration.normalization import WorkflowPortfolioResult
 from alertissimo.orchestration.normalization.models import summary_object_identity
@@ -157,6 +167,11 @@ class DSLExecutionResult:
 
         return self.result.steps[-1].portfolios if self.result.steps else ()
 
+    @property
+    def pairs(self):
+        """Final pair working set, when a named match produced one."""
+        return getattr(self.result.steps[-1], "pairs", None) if self.result.steps else None
+
     def found_by(self, portfolio: Portfolio) -> tuple[str, ...]:
         """Return discovery brokers from the original occurrence, without new wire fields."""
         return self.result.found_by(portfolio)
@@ -172,7 +187,7 @@ class DSLExecutionResult:
         exported.
         """
 
-        return {
+        data = {
             "source": self.source,
             "surface": self.surface.model_dump(mode="json"),
             "workflow": self.workflow.model_dump(mode="json"),
@@ -183,6 +198,16 @@ class DSLExecutionResult:
                 portfolio_to_dict(portfolio) for portfolio in apply_result_view(self.portfolios, self.view)
             ],
         }
+
+        if self.pairs is not None:
+            from alertissimo.orchestration.matching.pairs import order_pairs
+
+            data["pairs"] = [{
+                "pair_id": pair.pair_id,
+                "members": {member.name: portfolio_to_dict(member.portfolio) for member in pair.members},
+                "material": portfolio_to_dict(pair.material),
+            } for pair in order_pairs(self.pairs, self.view)]
+        return data
 
     def to_json(self, *, indent: int = 2) -> str:
         """Serialize the final DSL result as deterministic browser-friendly JSON."""
@@ -211,6 +236,10 @@ def _is_complete_program(source: str) -> bool:
                 "objects",
                 "alert",
                 "alerts",
+                "event",
+                "events",
+                "native",
+                "topic",
             }
     return False
 
@@ -436,6 +465,7 @@ def _execute_compilation(source, surface, compilation, graph, registry, executor
                          topic_lookup=False):
     """Execute one compiled occurrence, including optional continuation replay."""
     from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+    from alertissimo.orchestration.ir.steps import MatchStep, RecencyStep
 
     if run is None:
         run = _plan_compilation(compilation, graph, executor, previous, topic_lookup=topic_lookup)
@@ -443,8 +473,9 @@ def _execute_compilation(source, surface, compilation, graph, registry, executor
     executor = executor if executor is not None else RegistryEndpointExecutor(registry=registry)
     # Selection claims must come from the same graph used for planning.
     options = {"validate_semantic_model": validate_semantic_model}
-    if any(getattr(step, "selection", None) is not None or getattr(step, "required_components", ())
-           or contains_collection_predicate(getattr(step, "predicate", None))
+    if any(isinstance(step, RecencyStep) or getattr(step, "required_components", ())
+           or (isinstance(step, MatchStep) and step.binds_measurement_extremum)
+           or contains_collection_predicate(step.condition)
            for step in getattr(compilation.workflow, "steps", ())):
         options["graph"] = graph
     if reference_time is not None:
@@ -735,7 +766,7 @@ def _measured_monitor_delays(availability_path):
 
 def _monitor_delay(workflow, graph, measured, policy):
     initial = workflow.steps[0]
-    if not isinstance(initial, SearchStep) or initial.provider_selection is not None:
+    if not is_search(initial) or initial.native_query is not None:
         return timedelta(0)
     declared = {}
     pairs = set()
@@ -754,18 +785,23 @@ def _monitor_delay(workflow, graph, measured, policy):
 
 def _monitor_window(workflow, start, end, delay):
     search = workflow.steps[0]
-    if not isinstance(search, SearchStep) or search.provider_selection is not None:
+    if not is_search(search) or search.native_query is not None:
         return workflow
     start -= delay
-    context = search.time_context
-    mode = context.mode if context is not None else "detection"
+    context = endpoint_time_context(search)
+    mode = context["mode"] if context is not None else "detection"
     if context is not None:
-        authored = resolve_time_context(context.model_dump(), end)
-        authored_start = authored["start"] - delay if context.window is not None else authored["start"]
+        authored = resolve_time_context(context, end)
+        authored_start = authored["start"] - delay if context.get("window") is not None else authored["start"]
         start, end = max(start, authored_start), min(end, authored["end"])
         if start > end:
             return None
-    bounded = search.model_copy(update={"time_context": TimeContext(mode=mode, start_time=start, end_time=end)})
+    interval = TemporalRelation(
+        subject=Subject(grain="measurement", element=None if mode == "detection" else mode),
+        start=Bound(anchor=Instant(kind="at", at=start)), end=Bound(anchor=Instant(kind="at", at=end)),
+    )
+    rest = tuple(node for node in conjuncts(search.where) if temporal_relation(node) is None)
+    bounded = search.model_copy(update={"where": and_predicates((*rest, measurement_interval(interval)))})
     return workflow.model_copy(update={"steps": [bounded, *workflow.steps[1:]]})
 
 
@@ -816,8 +852,7 @@ def _select_monitor_results(result, start, end, reported, watched, watch_reporte
     warnings = []
     unknown = 0
     root = result.workflow.steps[0]
-    watch_ids = {(source.origin, str(oid)) for source in root.sources for oid in root.target.ids} if not topic and isinstance(
-        root, LookupStep) else set()
+    watch_ids = {(source.origin, str(oid)) for source in root.sources for oid in root.target.ids} if not topic and is_lookup(root) else set()
     advanced, observed = _updated_watches(result, watch_ids, start, end, watched) if watch_ids else ({}, set())
     for portfolio in result.portfolios:
         identity = summary_object_identity(portfolio)
@@ -898,12 +933,12 @@ def monitor_dsl(
     live = monitor.mode == "live"
     roots = tuple(program.workflow.steps[0] for program in programs)
     initial = roots[0]
-    topic = (isinstance(initial, SearchStep) and initial.provider_selection is not None
-             and initial.provider_selection.kind == "topic")
+    topic = (is_search(initial) and initial.native_query is not None
+             and initial.native_query.form == "topic")
     if live and not topic:
         raise ValueError("monitor live requires where topic")
     if not live:
-        validate_batch_monitor(monitor, policy, sum(len(root.target.ids) for root in roots if isinstance(root, LookupStep)))
+        validate_batch_monitor(monitor, policy, sum(len(root.target.ids) for root in roots if is_lookup(root)))
     actions = tuple(step for step in programs[0].workflow.steps if isinstance(step, (ExportStep, NotifyStep)))
     notifications = tuple(action for action in actions if isinstance(action, NotifyStep))
     send_digest = (_email_delivery(notifications, dry_run=dry_run, directory=email_directory)
@@ -918,7 +953,7 @@ def monitor_dsl(
         ]}),
     }) for program in programs)
     measured = _measured_monitor_delays(availability_path) if (
-        availability_path is not None or any(isinstance(root, SearchStep) and root.provider_selection is None
+        availability_path is not None or any(is_search(root) and root.native_query is None
                                              for root in roots)) else {}
     delays = tuple(_monitor_delay(program.workflow, graph, measured, policy) for program in programs)
     path = Path(state_path).expanduser().resolve()
@@ -935,7 +970,7 @@ def monitor_dsl(
         owner = initial.sources[0]
         spec = registry.resolve(owner.broker, owner.origin, "topic")
         group = "alertissimo-" + sha256(f"{path}\0{fingerprint}".encode()).hexdigest()
-        return LasairTopicConsumer(spec, initial.provider_selection.text, group, live=live)
+        return LasairTopicConsumer(spec, initial.native_query.text, group, live=live)
 
     with _file_lock(path), ExitStack() as stack:
         last, reported, watched, watch_reported = _read_monitor_state(path, fingerprint)
@@ -1010,20 +1045,26 @@ def _topic_lookup_workflow(workflow, receipt, reported):
     ids = [oid for oid in lasair_topic_object_ids(receipt) if (origin, oid) not in reported]
     if not ids:
         return None
-    root = LookupStep(sources=initial.sources, target=TargetSelector(kind="object", ids=ids))
-    return workflow.model_copy(update={"steps": [root, *workflow.steps[1:]]})
+    root = RetrievePopulationStep(
+        sources=initial.sources, name=initial.name, target=TargetSelector(kind="object", ids=ids),
+        where=initial.condition,
+    )
+    return WorkflowIR(steps=[root, *workflow.steps[1:]], name=workflow.name, description=workflow.description)
 
 
 def cite_run(run: DSLExecutionResult | WorkflowExecutionResult | MonitorBatch, *,
             format: Literal["text", "bibtex", "json"] = "text") -> str:
-    """Render credits for the answered calls in a completed run, without network access."""
-    from alertissimo.data_layer.runtime.serialization import format_run_citations
+    """Render credits for answered calls and recorded local work, without network access."""
+    from alertissimo.data_layer.runtime.serialization import delivery_skymap_computations, format_run_citations
 
     if isinstance(run, MonitorBatch):
-        return format_run_citations(delivery_receipts(run.results, run.topic_receipt), format=format)
+        return format_run_citations(delivery_receipts(run.results, run.topic_receipt), format=format,
+                                    skymap_computations=delivery_skymap_computations(run.results))
     execution = run.staged.execution if isinstance(run, DSLExecutionResult) else run
     return format_run_citations((receipt.execution_provenance for step in execution.steps
-                                 for receipt in step.executions), format=format)
+                                 for receipt in step.executions), format=format,
+                                skymap_computations=(item for step in execution.run.steps
+                                                     for item in step.skymap_computations))
 
 
 __all__ = [

@@ -11,7 +11,7 @@ from alertissimo.api import execute_dsl, validate_dsl
 from alertissimo.data_layer.execution import ExecutionResult
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
-from alertissimo.dsl import SurfaceLoweringError, lower_surface, parse_surface_script
+from alertissimo.dsl import DSLParseError, SurfaceLoweringError, lower_surface, parse_surface_script
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
 from alertissimo.orchestration.ir import ConfirmStep, WorkflowIR
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
@@ -22,7 +22,7 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError
 IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
 LOOKUP = f"objects {', '.join(IDS)} from ztf via alerce\n"
 CONDITION = 'classification.best.class = "SN"'
-SCOPED = ('with classification via fink where classification@fink:fink.best.class = "SN" '
+SCOPED = ('fetch classification via fink where classification@fink:fink.best.class = "SN" '
           'and classification@snn:fink.contest.supernova.all.probability >= 0.8\n')
 QUALIFIED = ('classification@fink:fink.best.class = "SN" '
              'and classification@snn:fink.contest.supernova.all.probability >= 0.8')
@@ -81,17 +81,17 @@ class Executor:
 
 @pytest.mark.parametrize("gap", [
     "", "\n    \n",
-    "with lightcurve via fink\n", "with classification via fink\n",
-    "with classification via fink\nwith lightcurve via fink\n",
+    "fetch lightcurve via fink\n", "fetch classification via fink\n",
+    "fetch classification via fink\nfetch lightcurve via fink\n",
 ])
 def test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers(graph, gap):
-    source = LOOKUP + f"where {CONDITION}\n" + gap + "confirm by 2 via fink, lasair\n"
+    source = LOOKUP + "fetch classification via fink\n" + gap + f"confirm by 2 via fink, lasair where {CONDITION}\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     confirm = result.workflow.steps[-1]
-    assert confirm.predicate == lower_expression_predicate(CONDITION, frozenset({"classification"}))
+    assert confirm.condition == lower_expression_predicate(CONDITION, frozenset({"classification"}))
     assert identities(result.portfolios) == [IDS[0]]
     # B's two matching Fink rows are one vote; C has only Lasair's vote. D's
     # incoming ALeRCE class cannot fill either missing occurrence-local class.
@@ -103,10 +103,10 @@ def test_general_proposition_survives_layout_and_material_and_counts_distinct_br
 
 
 def test_view_ordering_preserves_confirmation_intent_and_execution(graph):
-    source = (LOOKUP + f"where {CONDITION}\norder by summary.detection_count desc\n"
-              + "confirm by 2 via fink, lasair\n")
+    source = (LOOKUP + "fetch classification via fink\norder by summary.detection_count desc\n"
+              + f"confirm by 2 via fink, lasair where {CONDITION}\n")
     intent = lower_surface(parse_surface_script(source), graph=graph)
-    assert intent.workflow.steps[-1].predicate == lower_expression_predicate(CONDITION, frozenset({"classification"}))
+    assert intent.workflow.steps[-1].condition == lower_expression_predicate(CONDITION, frozenset({"classification"}))
     assert intent.view.order_by[0].expression == "summary@ztf:alerce.detection_count"
     assert intent.view.order_by[0].direction == "desc"
     validated = validate_dsl(source, graph=graph, continue_from=None)
@@ -119,7 +119,7 @@ def test_view_ordering_preserves_confirmation_intent_and_execution(graph):
 
 @pytest.mark.parametrize("quorum,expected", [(1, [IDS[1], IDS[2]]), (2, [])])
 def test_missing_class_stays_unknown_under_negation_in_attached_proposition(graph, quorum, expected):
-    source = LOOKUP + f'where not ({CONDITION})\nwith lightcurve via fink\nconfirm by {quorum} via fink, lasair\n'
+    source = LOOKUP + f'fetch classification via fink\nfetch lightcurve via fink\nconfirm by {quorum} via fink, lasair where not ({CONDITION})\n'
     result = execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
     assert identities(result.portfolios) == expected
 
@@ -155,7 +155,7 @@ def scientific_records(portfolios):
 
 
 def test_scoped_proposition_has_same_qualifiers_in_fresh_and_continuation_execution(graph):
-    tail = SCOPED + "with lightcurve via fink\nconfirm by 1 via fink\n"
+    tail = SCOPED + f"fetch lightcurve via fink\nconfirm by 1 via fink where {QUALIFIED}\n"
     fresh = execute_dsl(LOOKUP + tail, graph=graph, executor=Executor(), continue_from=None)
     executor = Executor()
     first = execute_dsl(LOOKUP, graph=graph, executor=executor, continue_from=None)
@@ -163,38 +163,35 @@ def test_scoped_proposition_has_same_qualifiers_in_fresh_and_continuation_execut
     continued = execute_dsl(tail, graph=graph, executor=executor, continue_from=first)
     assert identities(fresh.portfolios) == identities(continued.portfolios) == [IDS[0]]
     expected = lower_expression_predicate(QUALIFIED, frozenset({"classification"}))
-    assert fresh.workflow.steps[-1].predicate == continued.workflow.steps[-1].predicate == expected
+    assert fresh.workflow.steps[-1].condition == continued.workflow.steps[-1].condition == expected
     assert scientific_records(fresh.portfolios) == scientific_records(continued.portfolios)
     assert first.to_dict() == snapshot
     assert continued.workflow.steps[:len(first.workflow.steps)] == first.workflow.steps
     # A later bare Confirm starts a new scope; no predicate is inherited from
     # the previous API call's surface or reconstructed from its executed IR.
     later = execute_dsl("confirm by 1 via fink\n", graph=graph, executor=executor, continue_from=continued)
-    assert later.workflow.steps[-1].predicate is None
+    assert later.workflow.steps[-1].condition is None
     assert later.workflow.steps[:len(continued.workflow.steps)] == continued.workflow.steps
 
 
 def test_equivalent_qualified_general_and_scoped_conditions_bind_same_proposition(graph):
-    general = LOOKUP + f"where {QUALIFIED}\nwith lightcurve via fink\nconfirm by 1 via fink\n"
-    scoped = LOOKUP + SCOPED + "with lightcurve via fink\nconfirm by 1 via fink\n"
+    general = LOOKUP + f"fetch classification via fink\nfetch lightcurve via fink\nconfirm by 1 via fink where {QUALIFIED}\n"
+    scoped = LOOKUP + SCOPED + f"fetch lightcurve via fink\nconfirm by 1 via fink where {QUALIFIED}\n"
     results = [execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
                for source in (general, scoped)]
-    assert results[0].workflow.steps[-1].predicate == results[1].workflow.steps[-1].predicate
+    assert results[0].workflow.steps[-1].condition == results[1].workflow.steps[-1].condition
     assert identities(results[0].portfolios) == identities(results[1].portfolios) == [IDS[0]]
 
 
-@pytest.mark.parametrize("tail", [
-    f"where {CONDITION}\n" + SCOPED + "confirm by 1 via fink\n",
-    SCOPED + 'with classification via fink where best.class = "other"\nconfirm by 1 via fink\n',
-])
-def test_unrelated_conditions_cannot_silently_choose_or_drop_the_confirmation_question(graph, tail):
-    executor = Executor()
-    validation = validate_dsl(LOOKUP + tail, graph=graph, continue_from=None)
-    assert validation.is_valid and not validation.is_runnable
-    assert "multiple preceding conditions" in str(validation.lowering_error)
-    with pytest.raises(SurfaceLoweringError, match="multiple preceding conditions"):
-        execute_dsl(LOOKUP + tail, graph=graph, executor=executor, continue_from=None)
-    assert executor.calls == []
+def test_earlier_conditions_do_not_supply_a_bare_confirmation_proposition(graph):
+    source = LOOKUP + SCOPED + 'fetch classification via fink where best.class = "other"\nconfirm by 1 via fink\n'
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    assert validation.compilation.workflow.steps[-1].condition is None
+    assert [step.op for step in validation.compilation.workflow.steps] == ["population", "get_classification", "confirm"]
+    evidence = validation.compilation.workflow.steps[-2]
+    assert evidence.condition.operator == "and"
+    assert len(evidence.condition.operands) == 3
 
 
 def test_identical_explicit_conditions_do_not_create_an_ambiguous_question(graph):
@@ -203,21 +200,21 @@ def test_identical_explicit_conditions_do_not_create_an_ambiguous_question(graph
     assert identities(result.portfolios) == [IDS[0]]
 
 
-def test_ambiguous_continuation_fails_without_changing_or_reexecuting_its_prefix(graph):
+def test_duplicate_confirm_where_fails_without_changing_or_reexecuting_continuation(graph):
     executor = Executor()
     first = execute_dsl(LOOKUP, graph=graph, executor=executor, continue_from=None)
     snapshot, before = first.to_dict(), deepcopy(executor.calls)
-    tail = SCOPED + 'with classification via fink where best.class = "other"\nconfirm by 1 via fink\n'
+    tail = SCOPED + f"confirm by 1 via fink where {QUALIFIED}\nwhere {QUALIFIED}\n"
     validation = validate_dsl(tail, graph=graph, continue_from=first)
-    assert validation.is_valid and not validation.is_runnable
-    with pytest.raises(SurfaceLoweringError, match="multiple preceding conditions"):
+    assert not validation.is_valid
+    with pytest.raises(DSLParseError, match="at most one where"):
         execute_dsl(tail, graph=graph, executor=executor, continue_from=first)
     assert first.to_dict() == snapshot
     assert executor.calls == before
 
 
 def test_required_confirmation_failure_does_not_turn_into_abstention(graph):
-    source = LOOKUP + f"where {CONDITION}\nwith lightcurve via fink\nconfirm by 1 via fink, lasair\n"
+    source = LOOKUP + f"fetch classification via fink\nfetch lightcurve via fink\nconfirm by 1 via fink, lasair where {CONDITION}\n"
     with pytest.raises(WorkflowExecutionError, match="lasair evidence unavailable"):
         execute_dsl(source, graph=graph, executor=Executor(fail="lasair"), continue_from=None)
 
@@ -228,14 +225,14 @@ def test_required_confirmation_failure_does_not_turn_into_abstention(graph):
 ])
 def test_explicit_selection_match_and_prior_confirmation_end_attachment_scope(boundary):
     workflow = lower_surface(parse_surface_script(
-        LOOKUP + f"where {CONDITION}\n" + boundary + "confirm by 1 via fink\n",
+        LOOKUP + SCOPED + boundary + "confirm by 1 via fink\n",
     )).workflow
     assert isinstance(workflow.steps[-1], ConfirmStep)
-    assert workflow.steps[-1].predicate is None
+    assert workflow.steps[-1].condition is None
 
 
 def test_qualified_scoped_channel_is_not_erased_to_borrow_another_brokers_vote(graph):
-    source = LOOKUP + 'with classification from sherlock via lasair where best.class = "SN"\nconfirm by 1 via fink\n'
+    source = LOOKUP + 'fetch classification from sherlock via lasair\nconfirm by 1 via fink where classification@sherlock:lasair.best.class = "SN"\n'
     executor = Executor()
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     with pytest.raises(SurfaceLoweringError):
@@ -245,19 +242,17 @@ def test_qualified_scoped_channel_is_not_erased_to_borrow_another_brokers_vote(g
 
 def test_scoped_broker_list_retains_its_canonical_or_instead_of_inventing_a_quorum(graph):
     source = LOOKUP.replace("via alerce", "via alerce, fink, lasair") + (
-        'with classification via fink, lasair where best.class = "SN"\nconfirm by 1 via fink, lasair\n')
+        'fetch classification via fink, lasair where best.class = "SN"\nconfirm by 1 via fink, lasair\n')
     workflow = lower_surface(parse_surface_script(source)).workflow
     scoped_filter, confirm = workflow.steps[-2:]
-    assert confirm.predicate == scoped_filter.predicate
-    assert confirm.predicate.operator == "or"
-    assert {p.left.channel for p in confirm.predicate.operands} == {"fink", "lasair"}
-    # One voting endpoint cannot supply both channels. Preserve that capability
-    # boundary rather than dropping qualifiers or treating the material list as votes.
-    assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+    assert confirm.condition is None
+    assert scoped_filter.condition.operator == "or"
+    assert {p.left.channel for p in scoped_filter.condition.operands} == {"fink", "lasair"}
+    assert validate_dsl(source, graph=graph, continue_from=None).is_runnable
 
 
 def test_bare_confirmation_remains_existence_even_after_plain_material(graph):
-    source = LOOKUP + "with lightcurve via fink\nconfirm by 2 via fink, lasair\n"
+    source = LOOKUP + "fetch lightcurve via fink\nconfirm by 2 via fink, lasair\n"
     result = execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
-    assert result.workflow.steps[-1].predicate is None
+    assert result.workflow.steps[-1].condition is None
     assert identities(result.portfolios) == list(IDS)

@@ -39,6 +39,8 @@
 <p class="nav-group">Data and semantics</p><ul>
 <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
 <li><a href="provider-field-coverage.html" aria-current="page">Provider field coverage</a></li>
+<li><a href="citing.html">Citing a run</a></li>
+<li><a href="unmapped-fields.html">Unmapped broker fields</a></li>
 <li><a href="recipe-runtime.html">Recipe runtime</a></li>
 <li><a href="portfolio-access.html">Application access to results</a></li>
 </ul>
@@ -47,6 +49,7 @@
 <li><a href="ui-state.html">UI state and remaining work</a></li>
 </ul>
 <p class="nav-group">Project</p><ul>
+<li><a href="science-decisions.html">Scientific decisions</a></li>
 <li><a href="next-functional-work.html">Next functional work</a></li>
 </ul>
     </div>
@@ -707,7 +710,7 @@ The natural plate bands Fpg/Jpg/Npg are preserved, without an AB/Johnson convers
 The declared producer domain is <code>[U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]</code>, independent
 of candidate survey and delivered values. J/H/K are unfilled placeholders in the
 checked export documentation and null in every reviewed row; they stay unknown.
-An unrestricted numerical <code>for every {filter}</code> and its negation both remain
+An unrestricted numerical <code>for every {band}</code> and its negation both remain
 unknown on these rows. Explicit <code>[Fpg, Jpg]</code> examples use the existing quantifier
 form; version 22 also preserves literal band spelling such as <code>photometry.Fpg.mag</code>.</p>
 <p>Native morphology codes include zero (star) on ZTF and three (non-star) on LSST.
@@ -861,13 +864,13 @@ inventory remains pass 1c; no additional specialist fields are promoted.</p>
   stays empty; none supplies a transient headline or default confirmation vote.</li>
 </ul>
 <p>The producer domain is <code>[J, H, K]</code>, independent of candidate survey and observed
-data. Public offline queries use <code>{filter}</code> with that explicit restriction,
+data. Public offline queries use <code>{band}</code> with that explicit restriction,
 deliberately selecting those bands. Version 22 also admits exact-case literals.
 They execute
 one ID lookup, reuse its catalogue material and replay/continue without calls.</p>
 <h3 id="allwise-aperture-upper-limits-and-sigra-review">AllWISE aperture upper limits and sigra review<a class="headerlink" href="#allwise-aperture-upper-limits-and-sigra-review" title="Link to this section">#</a></h3>
-<p><code>photometry.{filter}.upper_limit</code> is clarified to describe the band's primary
-measurement. The new generic <code>photometry.{filter}.aperture.upper_limit</code> describes
+<p><code>photometry.{band}.upper_limit</code> is clarified to describe the band's primary
+measurement. The new generic <code>photometry.{band}.aperture.upper_limit</code> describes
 the aperture measurement independently. On both ANTARES pairs, AllWISE maps it
 from <code>w?flg</code> bit 32, documented as the standard-aperture 95% brightness upper-limit
 flag in the <a href="https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html">AllWISE supplement</a>.
@@ -996,8 +999,8 @@ The pass-1c report remains the field-by-field accepted subset.</p>
   <code>ph_qual</code> supplies per-band <code>upper_limit</code>; the source's <code>classification.best</code>
   stays empty and none of this supplies a transient headline.</li>
 </ul>
-<p>Only two new ontology leaves are needed: <code>photometry.{filter}.psf.reduced_chi2</code>
-(dimensionless reduced fit χ²) and <code>photometry.{filter}.variability.flag</code> (a native
+<p>Only two new ontology leaves are needed: <code>photometry.{band}.psf.reduced_chi2</code>
+(dimensionless reduced fit χ²) and <code>photometry.{band}.variability.flag</code> (a native
 per-band variability flag). Their descriptions define generic concepts. Native
 instrumental flux, ecliptic coordinates, aperture magnitudes and their metadata
 already have approved homes.</p>
@@ -1068,9 +1071,9 @@ unknown; they never acquire survey-band fallback or vacuous truth.</p>
 <p>Version 22 preserves literal band spelling: <code>photometry.W1.psf.mag</code> and
 <code>photometry.G.mag</code> address the native fields. Explicit restrictions remain useful
 when deliberately selecting several bands:</p>
-<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>with crossmatch from allwise via antares
-filter for every {filter} in [W1, W2]: (
-    crossmatch@allwise:antares.photometry.{filter}.psf.mag exists
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>fetch crossmatch from allwise via antares
+filter for every {band} in [W1, W2]: (
+    crossmatch@allwise:antares.photometry.{band}.psf.mag exists
 )
 </code></pre></div>
 </div>
@@ -1772,12 +1775,12 @@ reserved for their individual catalogue PRs.</p>
 <td><code>crossmatch@ned:alerce.redshift</code></td>
 </tr>
 <tr>
-<td><code>measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component_error</code></td>
-<td><code>measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component.error</code></td>
+<td><code>measurement@ztf:alerce.photometry.{band}.psf.mag.corrected.extended_component_error</code></td>
+<td><code>measurement@ztf:alerce.photometry.{band}.psf.mag.corrected.extended_component.error</code></td>
 </tr>
 <tr>
-<td><code>measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component_error</code></td>
-<td><code>measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component.error</code></td>
+<td><code>measurement@ztf:alerce.forced_photometry.{band}.mag.corrected.extended_component_error</code></td>
+<td><code>measurement@ztf:alerce.forced_photometry.{band}.mag.corrected.extended_component.error</code></td>
 </tr>
 <tr>
 <td><code>summary@ztf:alerce.position.ra_error</code></td>
@@ -1796,12 +1799,12 @@ reserved for their individual catalogue PRs.</p>
 <td><code>measurement@ztf:alerce.position.dec.error</code></td>
 </tr>
 <tr>
-<td><code>lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component_error</code></td>
-<td><code>lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component.error</code></td>
+<td><code>lightcurve@ztf:alerce.points.photometry.{band}.psf.mag.corrected.extended_component_error</code></td>
+<td><code>lightcurve@ztf:alerce.points.photometry.{band}.psf.mag.corrected.extended_component.error</code></td>
 </tr>
 <tr>
-<td><code>lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component_error</code></td>
-<td><code>lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component.error</code></td>
+<td><code>lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag.corrected.extended_component_error</code></td>
+<td><code>lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{band}.mag.corrected.extended_component.error</code></td>
 </tr>
 </tbody>
 </table>
@@ -2108,8 +2111,8 @@ reserved for their individual catalogue PRs.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error</code></td>
-<td><code>lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error</code></td>
+<td><code>lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate_error</code></td>
+<td><code>lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate.error</code></td>
 </tr>
 <tr>
 <td><code>lightcurve@fink.feature_vector_points.g.value</code></td>
@@ -2124,8 +2127,8 @@ reserved for their individual catalogue PRs.</p>
 <td><code>lightcurve@fink.color_points.color.g-r.rate.error</code></td>
 </tr>
 <tr>
-<td><code>lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error</code></td>
-<td><code>lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error</code></td>
+<td><code>lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate_error</code></td>
+<td><code>lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{band}.mag.rate.error</code></td>
 </tr>
 </tbody>
 </table>
@@ -2647,7 +2650,7 @@ properties of the reviewed rows, including X-ray photometry and diagnostics,
 are accounted for in the per-survey ledgers. A Chandra detection also appears
 in the 3C 273 response and stays in the receipt.</p>
 <h3 id="alerce-catshtm-associations">ALeRCE catsHTM associations<a class="headerlink" href="#alerce-catshtm-associations" title="Link to this section">#</a></h3>
-<p><code>with crossmatch via alerce</code> uses one <code>catshtm_crossmatch</code> call <strong>per candidate</strong>
+<p><code>fetch crossmatch via alerce</code> uses one <code>catshtm_crossmatch</code> call <strong>per candidate</strong>
 at <code>candidate.summary.position.ra/dec</code>, through the position owner also used by
 external counterpart matching. The recipe radius is <strong>10 arcsec</strong>. This requests
 the nearest source per catalogue within that radius; users filter the recorded
@@ -2767,7 +2770,7 @@ or <a href="https://github.com/maayane/catsHTM">upstream repository</a>. The app
 <code>sdss_offset</code> qualifier is gated on that confirmation; no interpretation is guessed.</p>
 <p>An existing catalogue-scoped example:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20aafqubg from ztf via antares
-with crossmatch from gaia_dr3 via antares
+fetch crossmatch from gaia_dr3 via antares
 filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability &gt;= 0.99
 </code></pre></div>
 </div>
@@ -2775,8 +2778,8 @@ filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probabilit
 for this object is claimed here.</p>
 <h2 id="alerce-photometric-statistics">ALeRCE photometric statistics<a class="headerlink" href="#alerce-photometric-statistics" title="Link to this section">#</a></h2>
 <p>Request these statistics through the existing summary recipes, for example
-<code>with summary.photometry.g.psf.mag</code> on ZTF or
-<code>with summary.photometry.g.psf.flux</code> on Rubin. The endpoint is bound to each
+<code>fetch summary.photometry.g.psf.mag</code> on ZTF or
+<code>fetch summary.photometry.g.psf.flux</code> on Rubin. The endpoint is bound to each
 candidate. Ordinary object lookups keep their existing route. A request for
 both statistics and features acquires both receipts.</p>
 <ul>
@@ -3460,7 +3463,7 @@ measurement channel provenance, linked by the exact internal source row. No
 science package version is relabelled as a model checkpoint. Summary features
 retain the native extractor package version in channel.science_version. Versions and values in
 raw receipts are untouched. Same-row internal sources retain alert attribution.</p>
-<p>Named retrieval (for example <code>with classification from cats via fink</code>) uses the
+<p>Named retrieval (for example <code>fetch classification from cats via fink</code>) uses the
 existing classification recipe and all its required target-bound calls. An
 explicit producer must occur in that required output union; unknown names and
 unproved dynamic producers are rejected. Generic retrieval keeps complementary

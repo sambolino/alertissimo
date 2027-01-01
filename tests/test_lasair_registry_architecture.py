@@ -171,7 +171,7 @@ def test_lsst_context_and_collection_mappings() -> None:
     assert mappings["crossmatch@tns:lasair.identity.object_id"] == [
         "object#lasairData.TNS.name"
     ]
-    assert "lightcurve@lsst:lasair.{filter}.points" not in mappings
+    assert "lightcurve@lsst:lasair.{band}.points" not in mappings
     sherlock_classes = mappings[
         "crossmatch@{producer}:lasair.transient.classification.best.class"
     ]
@@ -262,17 +262,17 @@ def test_ztf_context_collection_mappings_and_transforms() -> None:
         "path": "[].candidates[]",
         "object_partition": {"mode": "root_field", "field": "objectId"},
     }
-    assert "lightcurve@ztf:lasair.{filter}.points" not in mappings
+    assert "lightcurve@ztf:lasair.{band}.points" not in mappings
     assert transforms["measurement@ztf:lasair.time.mjd"]["candidates#jd"][
         "type"
     ] == "jd_to_mjd"
     assert transforms["measurement@ztf:lasair.time.mjd"]["objects_candidates#jd"][
         "type"
     ] == "jd_to_mjd"
-    assert transforms["measurement@ztf:lasair.photometry.{filter}"][
+    assert transforms["measurement@ztf:lasair.photometry.{band}"][
         "candidates#fid"
     ]["type"] == "value_map"
-    assert transforms["measurement@ztf:lasair.photometry.{filter}"][
+    assert transforms["measurement@ztf:lasair.photometry.{band}"][
         "objects_candidates#fid"
     ]["type"] == "value_map"
     assert transforms["measurement@ztf:lasair.image_metrics.is_positive"][

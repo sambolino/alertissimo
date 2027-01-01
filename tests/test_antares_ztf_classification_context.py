@@ -14,7 +14,7 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
-from alertissimo.orchestration.ir import GetClassificationStep, Source
+from alertissimo.orchestration.ir import RetrieveClassificationStep, Source
 from alertissimo.orchestration.normalization import summary_object_identity
 from alertissimo.orchestration.validation import validate_step_capabilities
 
@@ -107,7 +107,7 @@ def test_ztf_uses_existing_lsst_semantic_paths_and_removes_only_mapped_debt():
 
 def test_public_crossmatch_retrieval_and_continuation_use_catalogue_predicate(graph):
     executor = Executor()
-    first = execute_dsl(f"object {OID} from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n",
+    first = execute_dsl(f"object {OID} from ztf via antares\nfetch crossmatch from gaia_dr3 via antares\n",
                         graph=graph, executor=executor, continue_from=None)
     snapshot = first.to_dict()
     selected = execute_dsl(
@@ -127,7 +127,7 @@ def test_public_crossmatch_retrieval_and_continuation_use_catalogue_predicate(gr
 
 
 def test_missing_catalogue_relationship_supplies_no_invented_evidence(graph):
-    result = execute_dsl(f"object {OID} from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n",
+    result = execute_dsl(f"object {OID} from ztf via antares\nfetch crossmatch from gaia_dr3 via antares\n",
                          graph=graph, executor=Executor(rich=False), continue_from=None)
     assert {summary_object_identity(p) for p in result.portfolios} == {("ztf", OID)}
     assert {r.semantic_type for p in result.portfolios for r in p.records
@@ -140,7 +140,7 @@ def test_missing_catalogue_relationship_supplies_no_invented_evidence(graph):
 
 def test_catalogue_taxon_filter_uses_the_same_source_as_the_probability(graph):
     executor = Executor()
-    source = f"object {OID} from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n"
+    source = f"object {OID} from ztf via antares\nfetch crossmatch from gaia_dr3 via antares\n"
     prefix = GAIA + ".classification.assessment.dsc_star."
     condition = f'filter {prefix}taxon = "static" and {prefix}probability >= 0.99\n'
     selected = execute_dsl(source + condition, graph=graph, executor=executor, continue_from=None)
@@ -157,9 +157,9 @@ def test_catalogue_taxon_filter_uses_the_same_source_as_the_probability(graph):
 
 
 def test_candidate_get_does_not_promote_catalogue_classification_to_candidate_evidence(graph):
-    step = GetClassificationStep(sources=[Source(broker="antares", origin="ztf")])
+    step = RetrieveClassificationStep(sources=[Source(broker="antares", origin="ztf")])
     assert validate_step_capabilities(step, graph).status == "supported"
-    source = f"object {OID} from ztf via antares\nwith classification via antares\n"
+    source = f"object {OID} from ztf via antares\nfetch classification via antares\n"
     assert validate_dsl(source, graph=graph, continue_from=None).is_runnable
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -177,7 +177,7 @@ def test_candidate_get_does_not_promote_catalogue_classification_to_candidate_ev
 def test_bailer_jones_public_query_and_replay_use_stored_catalogue_distances(graph):
     from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
     executor = Executor()
-    source = (f'objects {OID} from ztf via antares\nwith crossmatch from bailer_jones_edr3 via antares\n'
+    source = (f'objects {OID} from ztf via antares\nfetch crossmatch from bailer_jones_edr3 via antares\n'
               'filter crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric > 1900\n'
               'order by crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric asc')
     validation = validate_dsl(source, graph=graph, continue_from=None)
@@ -195,10 +195,10 @@ def test_bailer_jones_public_query_and_replay_use_stored_catalogue_distances(gra
 @pytest.mark.parametrize('clause,replacement', [
     ('where crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability > 0.9', 'assessment.dsc_star.probability'),
     ('filter crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_quasar.probability > 0.9', 'assessment.dsc_quasar.probability'),
-    ('with crossmatch from gaia_dr3 via antares where crossmatch.classification.assessment.gaia_dsc_galaxy.probability > 0.9', 'assessment.dsc_galaxy.probability'),
+    ('fetch crossmatch from gaia_dr3 via antares where crossmatch.classification.assessment.gaia_dsc_galaxy.probability > 0.9', 'assessment.dsc_galaxy.probability'),
     ('filter crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class = "RS"', 'assessment.catalogue.class'),
-    ('with crossmatch from gaia_dr3_variability via antares where crossmatch.classification.assessment.gaia_variability.method = "nTransits:5+"', 'assessment.catalogue.method'),
-    ('with crossmatch.classification.assessment.gaia_variability.class from gaia_dr3_variability via antares', 'assessment.catalogue.class'),
+    ('fetch crossmatch from gaia_dr3_variability via antares where crossmatch.classification.assessment.gaia_variability.method = "nTransits:5+"', 'assessment.catalogue.method'),
+    ('fetch crossmatch.classification.assessment.gaia_variability.class from gaia_dr3_variability via antares', 'assessment.catalogue.class'),
     ('order by crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability desc', 'assessment.dsc_star.probability'),
 ])
 def test_public_compiler_rejects_retired_outputs_with_the_current_spelling(graph, clause, replacement):
@@ -210,7 +210,7 @@ def test_public_compiler_rejects_retired_outputs_with_the_current_spelling(graph
 
 
 def test_retired_output_words_in_literal_values_are_not_path_renames(graph):
-    validation = validate_dsl(f'objects {OID} from ztf via antares\nwith crossmatch from gaia_dr3_variability via antares\n'
+    validation = validate_dsl(f'objects {OID} from ztf via antares\nfetch crossmatch from gaia_dr3_variability via antares\n'
                              'filter crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class = "gaia_variability"',
                              graph=graph, continue_from=None)
     assert validation.is_runnable, validation
@@ -218,7 +218,7 @@ def test_retired_output_words_in_literal_values_are_not_path_renames(graph):
 
 def test_catalogue_variability_label_filters_without_becoming_a_candidate_headline(graph):
     executor = Executor()
-    source = (f'objects {OID} from ztf via antares\nwith crossmatch from gaia_dr3_variability via antares\n'
+    source = (f'objects {OID} from ztf via antares\nfetch crossmatch from gaia_dr3_variability via antares\n'
               'filter crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class = "RS"')
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert len(result.portfolios) == 1 and len(executor.calls) == 1
@@ -233,9 +233,9 @@ def test_catalogue_variability_label_filters_without_becoming_a_candidate_headli
 @pytest.mark.parametrize('quantifier', ['any', 'every'])
 @pytest.mark.parametrize('restriction', ['', ' in [g]'])
 def test_no_band_producers_fail_public_filter_validation_with_their_name(graph, producer, quantifier, restriction):
-    source = (f'objects {OID} from ztf via antares\nwith crossmatch from {producer} via antares\n'
-              f'filter for {quantifier} {{filter}}{restriction}: ('
-              f'crossmatch@{producer}:antares.photometry.{{filter}}.mag exists)')
+    source = (f'objects {OID} from ztf via antares\nfetch crossmatch from {producer} via antares\n'
+              f'filter for {quantifier} {{band}}{restriction}: ('
+              f'crossmatch@{producer}:antares.photometry.{{band}}.mag exists)')
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert not result.is_valid and not result.is_runnable
     assert f'{producer} declares no photometric bands' in str(result.semantic)
@@ -244,10 +244,10 @@ def test_no_band_producers_fail_public_filter_validation_with_their_name(graph, 
 def test_twomass_total_error_query_reuses_lookup_material_and_replays_without_calls(graph):
     from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
     executor = Executor()
-    source = (f'objects {OID} from ztf via antares\nwith crossmatch from twomass_psc via antares\n'
-              'filter for every {filter} in [J, H, K]: ('
-              'crossmatch@twomass_psc:antares.photometry.{filter}.mag.error < 0.1 and '
-              'crossmatch@twomass_psc:antares.photometry.{filter}.upper_limit = false)')
+    source = (f'objects {OID} from ztf via antares\nfetch crossmatch from twomass_psc via antares\n'
+              'filter for every {band} in [J, H, K]: ('
+              'crossmatch@twomass_psc:antares.photometry.{band}.mag.error < 0.1 and '
+              'crossmatch@twomass_psc:antares.photometry.{band}.upper_limit = false)')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -265,8 +265,8 @@ def test_packet_scores_and_rank_one_source_can_be_queried_on_reused_antares_mate
     executor = Executor()
     query = (
         f'objects {OID} from ztf via antares\n'
-        'with classification from sextractor via antares\n'
-        'with crossmatch from panstarrs_dr1 via antares\n'
+        'fetch classification from sextractor via antares\n'
+        'fetch crossmatch from panstarrs_dr1 via antares\n'
         'filter classification@sextractor:antares.contest.star.galaxy.score > 0.5 '
         'and crossmatch@panstarrs_dr1:antares.separation.total < 1'
     )

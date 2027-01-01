@@ -23,6 +23,19 @@ from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_
 from tools.inspect_payload_shape import inspect_payload_shape
 
 
+def _unwrap_capture_floats(value: Any) -> Any:
+    """Treat capture-tagged non-finite numbers as unavailable scalar values."""
+    if isinstance(value, dict):
+        if len(value) == 1 and value.get("__capture_float__") in ("nan", "+inf", "-inf"):
+            return None
+        return {key: _unwrap_capture_floats(child) for key, child in value.items()}
+    if isinstance(value, list):
+        return [_unwrap_capture_floats(child) for child in value]
+    if isinstance(value, tuple):
+        return tuple(_unwrap_capture_floats(child) for child in value)
+    return value
+
+
 def _leaf_paths(value: Any, prefix: str = "") -> set[str]:
     """Return concrete leaf paths, collapsing homogeneous list rows."""
     if isinstance(value, dict):
@@ -73,6 +86,7 @@ def audit_payload(
     request_params: dict | None = None,
 ) -> str:
     """Return a rich mapping and portfolio coverage report for one payload."""
+    payload = _unwrap_capture_floats(payload)
     root = Path(providers_root) if providers_root is not None else PROVIDERS_ROOT
     mappings_path, document = _mapping_document(broker, origin, root)
     definitions = {

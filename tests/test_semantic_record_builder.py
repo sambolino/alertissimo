@@ -293,12 +293,12 @@ def _dynamic_mapping():
         "broker": "lasair", "origin": "ztf",
         "payloads": {"candidate": {"endpoint": "object", "path": "candidates[]"}},
         "mappings": {
-            "measurement@ztf:lasair.photometry.{filter}": ["candidate#fid"],
-            "measurement@ztf:lasair.photometry.{filter}.psf.mag": ["candidate#magpsf"],
-            "measurement@ztf:lasair.photometry.{filter}.psf.mag.error": ["candidate#sigmapsf"],
+            "measurement@ztf:lasair.photometry.{band}": ["candidate#fid"],
+            "measurement@ztf:lasair.photometry.{band}.psf.mag": ["candidate#magpsf"],
+            "measurement@ztf:lasair.photometry.{band}.psf.mag.error": ["candidate#sigmapsf"],
         },
         "transforms": {
-            "measurement@ztf:lasair.photometry.{filter}": {
+            "measurement@ztf:lasair.photometry.{band}": {
                 "candidate#fid": {"type": "value_map", "map": {1: "g", 2: "r", 3: "i"}}
             }
         },
@@ -314,8 +314,8 @@ def test_dynamic_filter_binds_sibling_field_paths(tmp_path):
         "photometry.g.psf.mag": 18.2,
         "photometry.g.psf.mag.error": 0.1,
     }
-    assert "photometry.{filter}" not in fields
-    assert "photometry.{filter}.psf.mag" not in fields
+    assert "photometry.{band}" not in fields
+    assert "photometry.{band}.psf.mag" not in fields
 
 
 def test_unresolved_semantic_type_producer_falls_back_to_unknown(tmp_path):
@@ -423,13 +423,13 @@ def test_missing_dynamic_binder_omits_dependent_fields(tmp_path):
 
 def test_conflicting_dynamic_binders_raise_builder_error(tmp_path):
     mapping = _dynamic_mapping()
-    mapping["mappings"]["measurement@ztf:lasair.calibration.{filter}"] = ["candidate#other_fid"]
-    mapping["transforms"]["measurement@ztf:lasair.calibration.{filter}"] = {
+    mapping["mappings"]["measurement@ztf:lasair.calibration.{band}"] = ["candidate#other_fid"]
+    mapping["transforms"]["measurement@ztf:lasair.calibration.{band}"] = {
         "candidate#other_fid": {"type": "value_map", "map": {2: "r"}}
     }
     with pytest.raises(
         PortfolioBuildError,
-        match=r"conflicting binding for placeholder \{filter\}: g vs r",
+        match=r"conflicting binding for placeholder \{band\}: g vs r",
     ):
         _build(tmp_path, {"candidates": [{"fid": 1, "other_fid": 2}]}, mapping)
 

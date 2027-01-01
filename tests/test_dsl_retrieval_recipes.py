@@ -39,7 +39,7 @@ def test_retrieval_report_matches_canonical_ir(graph, broker, origin, product, s
     surface = parse_surface_script(
         f"objects from {origin} via {broker}\n"
         "inside (34, 33, 3arcsec)\n"
-        f"with {product}\n"
+        f"fetch {product}\n"
     )
     step = lower_surface(surface).workflow.steps[1]
     result = validate_step_capabilities(step, graph)
@@ -66,7 +66,7 @@ def test_retrieval_report_matches_canonical_ir(graph, broker, origin, product, s
 
 def test_retrieval_broker_override_preserves_each_candidate_origin(graph):
     surface = parse_surface_script(
-        "objects from lsst, ztf via alerce\nwith lightcurve via lasair\n"
+        "objects from lsst, ztf via alerce\nfetch lightcurve via lasair\n"
     )
     report = validate_surface_capabilities(surface, graph=graph)
     checks = tuple(check for check in report.checks if check.subject == "requirement")
@@ -86,7 +86,7 @@ def test_cutout_routing_respects_the_supplied_ontology_gate(graph):
         def is_valid(self, path):
             return True
 
-    surface = parse_surface_script("objects ZTF1 from ztf via fink\nwith cutout\n")
+    surface = parse_surface_script("objects ZTF1 from ztf via fink\nfetch cutout\n")
     step = lower_surface(surface, semantic_paths=Paths()).workflow.steps[1]
     result = validate_step_capabilities(step, graph)
     report = validate_surface_capabilities(surface, graph=graph, semantic_paths=Paths())
@@ -117,7 +117,7 @@ def test_lightcurve_recipe_support_does_not_need_operation_tags(tmp_path):
             endpoint["operation_types"] = []
     edit_yaml(destination / "endpoints.yaml", remove_tags)
     graph = build_capability_graph(root)
-    surface = parse_surface_script("objects 1 from lsst via alerce\nwith lightcurve\n")
+    surface = parse_surface_script("objects 1 from lsst via alerce\nfetch lightcurve\n")
     report = validate_surface_capabilities(surface, graph=graph)
     assert report.status is SurfaceCapabilityStatus.SUPPORTED
     requirement, = (check for check in report.checks if check.subject == "requirement")
@@ -133,7 +133,7 @@ def test_unbindable_owned_lightcurve_cannot_fall_back_to_tags_or_mapped_records(
         call["params"]["oid"] = {"value": 123}
     edit_yaml(destination / "capabilities.yaml", unbindable)
     graph = build_capability_graph(root)
-    surface = parse_surface_script("objects 1 from lsst via alerce\nwith lightcurve\n")
+    surface = parse_surface_script("objects 1 from lsst via alerce\nfetch lightcurve\n")
     report = validate_surface_capabilities(surface, graph=graph)
     requirement, = (check for check in report.checks if check.subject == "requirement")
     assert requirement.status is SurfaceCapabilityStatus.DEFERRED
@@ -168,7 +168,7 @@ def test_verified_json_product_recipe_support_does_not_need_operation_tags(tmp_p
         document["mappings"]["data_product@ztf:fink.type"] = ["cutouts#type"]
     edit_yaml(destination / "mappings.yaml", json_fields)
     graph = build_capability_graph(root)
-    surface = parse_surface_script("objects ZTF1 from ztf via fink\nwith data_product\n")
+    surface = parse_surface_script("objects ZTF1 from ztf via fink\nfetch data_product\n")
     report = validate_surface_capabilities(surface, graph=graph)
     assert report.status is SurfaceCapabilityStatus.SUPPORTED
     step = compile_surface_to_ir(surface, graph=graph).steps[1]
@@ -178,8 +178,8 @@ def test_verified_json_product_recipe_support_does_not_need_operation_tags(tmp_p
 
 
 @pytest.mark.parametrize("requirement, diagnostic", [
-    ("with lightcurve from lsst", "unrepresentable_producer_constraint"),
-    ("with data_product science", "unsupported_product_detail"),
+    ("fetch lightcurve from lsst", "unrepresentable_producer_constraint"),
+    ("fetch data_product science", "unsupported_product_detail"),
 ])
 def test_retrieval_lowering_failure_is_deferred_with_clause_location(graph, requirement, diagnostic):
     surface = parse_surface_script(f"objects 1 from lsst via alerce\n{requirement}\n")

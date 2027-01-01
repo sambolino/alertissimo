@@ -2,6 +2,8 @@
 from copy import deepcopy
 from dataclasses import replace
 from itertools import count
+import json
+from pathlib import Path
 
 import pytest
 
@@ -17,7 +19,7 @@ from alertissimo.dsl import (
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
 from alertissimo.data_layer.semantic_model import SemanticPathModel
 from alertissimo.orchestration.ir import (
-    ConfirmStep, FilterStep, GetLightcurveStep, LookupStep, SemanticReference, Source, TargetSelector, WorkflowIR,
+    ConfirmStep, PruneStep, RetrieveLightcurveStep, RetrievePopulationStep, SemanticReference, Source, TargetSelector, WorkflowIR,
 )
 from alertissimo.orchestration.ir.models import CURRENT_DSL_VERSION
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
@@ -30,11 +32,11 @@ from alertissimo.orchestration.validation import (
 
 IDS = ('ZTF20aaaaaaa', 'ZTF20bbbbbbb')
 LOOKUP = f'objects {", ".join(IDS)} from ztf via alerce\n'
-GET = 'with lightcurve via fink\n'
+GET = 'fetch lightcurve via fink\n'
 LC = 'lightcurve@ztf:fink'
 COUNT = f'count({LC}.points where photometry.g.psf.mag exists and photometry.g.upper_limit = false) >= 5'
-EVERY = (f'for every {{filter}} in [g, r]: (count({LC}.points where '
-         'photometry.{filter}.psf.mag exists and photometry.{filter}.upper_limit = false) >= 5)')
+EVERY = (f'for every {{band}} in [g, r]: (count({LC}.points where '
+         'photometry.{band}.psf.mag exists and photometry.{band}.upper_limit = false) >= 5)')
 OUTPUT = 'for any {output}: (classification.assessment.{output}.probability >= 0.8)'
 
 
@@ -95,9 +97,9 @@ class Executor:
 
 @pytest.mark.parametrize('expression, material', [
     (COUNT, GET), (EVERY, GET), (f'count({LC}.points) >= 10', GET),
-    (f'for any {{filter}}: (min({LC}.points.photometry.{{filter}}.psf.mag) < 19)', GET),
-    (f'max({LC}.points.photometry.g.psf.mag) < 19', GET),
-    (OUTPUT, 'with classification from lc_classifier via alerce\n'),
+    (f'for any {{band}}: (any {LC}.points.photometry.{{band}}.psf.mag < 19)', GET),
+    (f'every {LC}.points.photometry.g.psf.mag < 19', GET),
+    (OUTPUT, 'fetch classification from lc_classifier via alerce\n'),
 ])
 def test_later_collection_filters_validate_and_plan_after_required_material(graph, expression, material):
     # max < 19 is admissible but still unknown on open completeness.
@@ -106,19 +108,20 @@ def test_later_collection_filters_validate_and_plan_after_required_material(grap
     assert result.is_valid and result.is_runnable, result.lowering_error
     assert result.compilation.workflow.dsl_version == CURRENT_DSL_VERSION
     plan = plan_workflow(result.compilation.workflow, graph)
-    assert plan.steps[-1].endpoint_plans == ()
-    assert plan.steps[-1].candidate_input_from.step_index == len(plan.steps) - 2
+    assert plan.steps[-1].endpoint_plans
+    assert plan.steps[-1].material_input_from.step_index == len(plan.steps) - 2
+    assert result.compilation.workflow.steps[-1].where is not None
 
 
-@pytest.mark.parametrize('material', [GET, 'with classification via fink\n'])
+@pytest.mark.parametrize('material', [GET, 'fetch classification via fink\n'])
 def test_fink_contests_do_not_supply_assessment_output_probabilities(graph, material):
-    source = LOOKUP + material + 'filter ' + OUTPUT
+    question = OUTPUT.replace("classification.assessment", "classification@*:fink.assessment")
+    source = LOOKUP + material + 'filter ' + question
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and not result.is_runnable
-    assert 'classification.assessment.{output}.probability' in str(result.lowering_error)
-    assert 'material guaranteed before this step' in str(result.lowering_error)
+    assert 'assessment.{output}.probability' in str(result.lowering_error)
     executor = Executor()
-    with pytest.raises(SurfaceLoweringError, match='material guaranteed before this step'):
+    with pytest.raises(SurfaceLoweringError):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == []
 
@@ -126,7 +129,7 @@ def test_fink_contests_do_not_supply_assessment_output_probabilities(graph, mate
 @pytest.mark.parametrize('expression', [COUNT, EVERY])
 def test_public_filter_selects_witnessed_candidates_and_binds_only_survivors(graph, expression):
     executor = Executor()
-    source = LOOKUP + GET + 'filter ' + expression + '\nwith classification via fink'
+    source = LOOKUP + GET + 'filter ' + expression + '\nfetch classification via fink'
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == [IDS[0]]
     fink = [params['objectId'].split(',') for broker, endpoint, params in executor.calls if broker == 'fink']
@@ -141,8 +144,8 @@ def test_public_filter_selects_witnessed_candidates_and_binds_only_survivors(gra
 @pytest.mark.parametrize('expression', [
     f'count({LC}.points) = 10',
     f'count({LC}.points) = 0',
-    f'min({LC}.points.photometry.g.psf.mag) > 17',
-    f'for every {{filter}}: (count({LC}.points where photometry.{{filter}}.psf.mag exists) >= 5)',
+    f'every {LC}.points.photometry.g.psf.mag > 17',
+    f'for every {{band}}: (count({LC}.points where photometry.{{band}}.psf.mag exists) >= 5)',
 ])
 def test_open_completeness_stays_unknown_through_the_public_facade(graph, expression):
     executor = Executor()
@@ -186,38 +189,41 @@ def test_later_filter_after_latest_does_not_refill_the_selected_population(graph
 
 
 @pytest.mark.parametrize('tail', [
-    'where ' + COUNT + '\nlatest 1\n' + GET,
-    'latest 1\n' + GET + 'where ' + COUNT,
+    GET + 'where ' + COUNT + '\nlatest 1\n',
+    GET + 'latest 1\nwhere ' + COUNT,
 ])
 def test_initial_collection_latest_schedules_explicit_material_before_ranking(graph, tail):
     result = validate_dsl('objects from ztf via alerce\ninside (10, 20, 30arcsec)\n' + tail,
                           graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     steps = result.compilation.workflow.steps
-    assert steps[0].selection.after_step == len(steps) - 1
-    assert steps[-1].op == 'filter'
+    assert steps[-1].op == "latest"
+    assert steps[-2].where is not None
     assert len([step for step in steps if step.op == 'get_lightcurve']) == 1
     assert all(step.evidence_for is None for step in steps if step.op == 'get_lightcurve')
 
 
 def test_initial_discovery_uses_explicit_history_before_its_initial_filter(graph):
-    source = 'objects from ztf via alerce\ninside (10, 20, 30arcsec)\nwhere ' + COUNT + '\n' + GET
+    source = 'objects from ztf via alerce\ninside (10, 20, 30arcsec)\n' + GET + 'filter ' + COUNT
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
-    assert [step.op for step in result.compilation.workflow.steps] == ['cone_search', 'get_lightcurve', 'filter']
+    assert [step.op for step in result.compilation.workflow.steps] == ['population', 'get_lightcurve']
     assert result.compilation.workflow.steps[1].evidence_for is None
 
 
-def test_future_retrieval_does_not_supply_an_earlier_filter(graph):
+def test_filter_fetches_material_before_a_future_retrieval(graph):
     result = validate_dsl(LOOKUP + 'filter ' + COUNT + '\n' + GET, graph=graph, continue_from=None)
-    assert result.is_valid and not result.is_runnable
-    assert 'item 4a' in str(result.lowering_error)
-    assert 'before this step' in str(result.lowering_error)
+    assert result.is_runnable, result.lowering_error
+    evidence, requested = result.compilation.workflow.steps[1:]
+    assert evidence.op == requested.op == 'get_lightcurve'
+    assert evidence.evidence_for == 1 and evidence.condition is not None
+    assert requested.evidence_for is None and requested.condition is None
 
 
-@pytest.mark.parametrize('clause', ['where ' + COUNT, 'with lightcurve via fink where ' + COUNT])
-def test_collection_propositions_in_confirm_are_rejected(graph, clause):
-    result = validate_dsl(LOOKUP + clause + '\nconfirm by 1 via fink', graph=graph, continue_from=None)
+@pytest.mark.parametrize('separator', [' ', '\n'])
+def test_collection_propositions_in_confirm_are_rejected(graph, separator):
+    source = LOOKUP + GET + 'confirm by 1 via fink' + separator + 'where ' + COUNT
+    result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and not result.is_runnable
     assert 'collection predicates in confirm' in str(result.lowering_error)
     assert result.capabilities.deferred[0].subject == 'confirm'
@@ -229,7 +235,7 @@ def test_bare_confirm_after_a_collection_filter_does_not_inherit_its_condition(g
                          graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == [IDS[0]]
     assert isinstance(result.workflow.steps[-1], ConfirmStep)
-    assert result.workflow.steps[-1].predicate is None
+    assert result.workflow.steps[-1].where is None
 
 
 def test_required_retrieval_failure_remains_a_workflow_failure(graph):
@@ -241,30 +247,32 @@ def test_required_retrieval_failure_remains_a_workflow_failure(graph):
 
 def test_canonical_ir_cannot_bypass_material_or_confirmation_guards(graph, paths):
     predicate = condition(COUNT, paths)
-    lookup = LookupStep(target=TargetSelector(kind='object', ids=[IDS[0]]),
+    lookup = RetrievePopulationStep(target=TargetSelector(kind='object', ids=[IDS[0]]),
                         sources=[Source(origin='ztf', broker='alerce')])
-    filtered = FilterStep(predicate=predicate)
+    filtered = PruneStep(where=predicate)
     no_material = WorkflowIR(steps=[lookup, filtered])
     assert validate_step_capabilities(filtered, graph).status == 'not_applicable'
     assert validate_workflow_capabilities(no_material, graph)[-1].status == 'deferred'
     with pytest.raises(PlanningDeferredError, match='item 4a'):
         plan_workflow(no_material, graph)
-    material = GetLightcurveStep(sources=[Source(origin='ztf', broker='fink')])
+    material = RetrieveLightcurveStep(sources=[Source(origin='ztf', broker='fink')])
     assert collection_workflow_issues(WorkflowIR(steps=[lookup, material, filtered]), graph) == ()
     plan_workflow(WorkflowIR(steps=[lookup, material, filtered]), graph)
-    confirmed = ConfirmStep(predicate=predicate, sources=[Source(origin='ztf', broker='fink')])
+    confirmed = ConfirmStep(where=predicate, voices=[Source(origin='ztf', broker='fink')])
     assert validate_step_capabilities(confirmed, graph).status == 'deferred'
     with pytest.raises(PlanningDeferredError, match='collection predicates in confirm'):
         plan_workflow(WorkflowIR(steps=[lookup, material, confirmed]), graph)
 
 
-def test_version_one_continuations_refuse_collections_without_implicit_upgrade(graph):
+def test_version_one_workflow_migrates_before_continuation(graph):
+    from stored_ir_fixtures import v45_snapshot
+
     base = lower_surface(parse_surface_script(LOOKUP + GET), graph=graph).workflow
-    legacy = WorkflowIR.model_validate({**base.model_dump(), 'dsl_version': 1})
+    restored = WorkflowIR.model_validate(v45_snapshot(base, 1))
     fragment = parse_surface_fragment('filter ' + COUNT)
-    with pytest.raises(SurfaceLoweringError, match='dsl_version 2'):
-        compile_surface_fragment(fragment, legacy, graph=graph)
-    assert legacy.dsl_version == 1
+    extended = compile_surface_fragment(fragment, restored, graph=graph).workflow
+    assert extended.steps[:len(base.steps)] == base.steps
+    assert extended.dsl_version == CURRENT_DSL_VERSION
 
 
 def test_required_output_proof_excludes_optional_calls_and_nonprojected_fields(graph, paths):
@@ -313,7 +321,7 @@ def test_one_incomplete_alternative_route_cannot_borrow_another_routes_fields(gr
 
 
 def test_future_product_does_not_make_an_earlier_unqualified_filter_ambiguous(graph):
-    source = LOOKUP + GET + 'filter count(lightcurve.points) >= 5\nwith lightcurve via alerce'
+    source = LOOKUP + GET + 'filter count(lightcurve.points) >= 5\nfetch lightcurve via alerce'
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     # Canonical validation retains that occurrence order through JSON too.
@@ -321,25 +329,24 @@ def test_future_product_does_not_make_an_earlier_unqualified_filter_ambiguous(gr
     assert restored == result.compilation.workflow
 
 
-def test_continuation_static_product_ambiguity_includes_the_inherited_prefix(graph):
-    base = lower_surface(parse_surface_script(LOOKUP + GET + 'with lightcurve via lasair'), graph=graph).workflow
+def test_continuation_can_combine_products_from_the_inherited_prefix(graph):
+    base = lower_surface(parse_surface_script(LOOKUP + GET + 'fetch lightcurve via lasair'), graph=graph).workflow
     fragment = parse_surface_fragment('filter count(lightcurve.points) >= 5')
     from alertissimo.dsl import validate_surface_fragment_semantics
     report = validate_surface_fragment_semantics(fragment, base)
-    assert not report.is_valid
-    assert any('qualify' in issue.message for issue in report.errors)
-    with pytest.raises(SurfaceLoweringError, match='qualify'):
-        compile_surface_fragment(fragment, base, graph=graph)
+    assert report.is_valid
+    result = compile_surface_fragment(fragment, base, graph=graph)
+    assert result.workflow.steps[-1].condition.left.combine
+    assert result.workflow.steps[:-1] == base.steps
 
 
-def test_lookup_initial_where_can_use_its_scheduled_implicit_retrieval(graph):
-    # Existing lookup lowering requests named material before its initial filter.
-    result = validate_dsl(LOOKUP + 'where ' + COUNT, graph=graph, continue_from=None)
+def test_lookup_condition_uses_its_explicit_retrieval(graph):
+    result = validate_dsl(LOOKUP + GET + 'where ' + COUNT, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
-    assert [step.op for step in result.compilation.workflow.steps] == ['lookup', 'get_lightcurve', 'filter']
+    assert [step.op for step in result.compilation.workflow.steps] == ['population', 'get_lightcurve']
     assert result.compilation.workflow.steps[1].sources == [Source(origin='ztf', broker='fink')]
     from alertissimo.orchestration.ir.predicates import iter_semantic_references
-    references = tuple(iter_semantic_references(result.compilation.workflow.steps[-1].predicate))
+    references = tuple(iter_semantic_references(result.compilation.workflow.steps[-1].condition))
     assert {(ref.producer, ref.channel) for ref in references} == {('ztf', 'fink')}
 
 
@@ -371,7 +378,7 @@ def test_runtime_ambiguity_is_visible_through_the_public_facade(graph, monkeypat
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).steps[-1].warnings == warnings
     assert result.to_dict()['run']['steps'][-1]['warnings'] == list(warnings)
     before, calls = result.to_dict(), len(executor.calls)
-    continued = execute_dsl('with classification via fink', graph=graph, executor=executor, continue_from=result)
+    continued = execute_dsl('fetch classification via fink', graph=graph, executor=executor, continue_from=result)
     assert continued.portfolios == () and len(executor.calls) == calls
     assert continued.run.steps[:len(result.run.steps)] == result.run.steps
     assert result.to_dict() == before
@@ -386,8 +393,7 @@ def test_runtime_ambiguity_is_visible_through_the_public_facade(graph, monkeypat
 
 
 @pytest.mark.parametrize('source', [
-    LOOKUP + 'filter ' + COUNT + '\n' + GET,
-    LOOKUP + 'where ' + COUNT + '\nconfirm by 1 via fink',
+    LOOKUP + GET + 'confirm by 1 via fink where ' + COUNT,
 ])
 def test_rejected_collection_programs_make_no_provider_calls(graph, source):
     executor = Executor()
@@ -401,13 +407,14 @@ def test_initial_collection_latest_checks_evidence_before_ranking(graph, ordered
     if not ordered:
         graph = replace(graph, latest_selection_capabilities=tuple(
             replace(binding, order=None) for binding in graph.latest_selection_capabilities))
-    source = 'objects from ztf via alerce\ninside (10, 20, 30arcsec)\nlatest 1\nwhere ' + COUNT
+    source = 'objects from ztf via alerce\ninside (10, 20, 30arcsec)\n' + GET + 'latest 1 where ' + COUNT
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and validation.is_runnable, validation.lowering_error
     steps = validation.compilation.workflow.steps
-    retrieval, = (step for step in steps if isinstance(step, GetLightcurveStep))
-    assert retrieval.evidence_for == len(steps) - 1
-    assert steps[0].selection.after_step == retrieval.evidence_for
+    retrieval, = (step for step in steps if isinstance(step, RetrieveLightcurveStep))
+    assert retrieval.evidence_for is None
+    assert steps[-1].op == "latest"
+    assert steps[-2] == retrieval
 
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -426,20 +433,23 @@ def test_initial_collection_latest_checks_evidence_before_ranking(graph, ordered
     assert identities(replay.steps[-1].portfolios) == [IDS[0]]
 
 
-def test_initial_where_without_latest_can_use_required_discovery_witnesses(graph):
+def test_discovery_witnesses_are_completed_by_an_identity_bound_history(graph):
     class ConeExecutor(Executor):
         def execute(self, broker, origin, endpoint, params=None, headers=None):
-            assert (broker, origin, endpoint) == ('fink', 'ztf', 'conesearch')
+            assert (broker, origin) == ('fink', 'ztf')
+            assert endpoint in ('conesearch', 'objects')
             assert headers is None
             self.calls.append((broker, endpoint, dict(params or {})))
             payload = [{'i:objectId': oid, 'i:candid': index + 1, 'i:jd': 2459000.5,
                         'i:ra': 10.0, 'i:dec': 20.0, 'i:fid': 1, 'i:magpsf': 18.0,
                         'i:drb': 0.99 if oid == IDS[0] else 0.1}
-                       for index, oid in enumerate(IDS)]
+                       for index, oid in enumerate(IDS)
+                       if endpoint == 'conesearch' or oid in params['objectId'].split(',')]
             return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
-                InternalExecutionId('collection-cone'), broker, origin, endpoint, dict(params or {})))
+                InternalExecutionId(f'collection:{endpoint}'), broker, origin, endpoint, dict(params or {})))
     expression = 'count(measurement@ztf:fink where quality.real_bogus >= 0.8) >= 1'
-    source = 'objects from ztf via fink\ninside (10, 20, 30arcsec)\nwhere ' + expression
+    population = 'objects from ztf via fink\ninside (10, 20, 30arcsec)\n'
+    source = population + 'where ' + expression
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and validation.is_runnable, validation.lowering_error
     plans = plan_workflow(validation.compilation.workflow, graph)
@@ -448,14 +458,15 @@ def test_initial_where_without_latest_can_use_required_discovery_witnesses(graph
     executor = ConeExecutor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == [IDS[0]]
-    assert len(executor.calls) == 1
+    assert [endpoint for _, endpoint, _ in executor.calls] == ['conesearch', 'objects']
 
 
 def test_discovery_residual_ambiguity_reaches_existing_warnings_in_each_phase(paths):
     from alertissimo.data_layer.representations import (
         InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord,
     )
-    from alertissimo.orchestration.ir import ConeSearchStep
+    from stored_ir_fixtures import stored_cone as ConeSearchStep
+    from alertissimo.orchestration.ir.steps import is_cone
     from alertissimo.orchestration.normalization import normalize_workflow_execution
     from alertissimo.orchestration.pipeline import (
         _candidate_view_from_step, _candidate_view_from_plan_executions,
@@ -496,61 +507,103 @@ def test_discovery_residual_ambiguity_reaches_existing_warnings_in_each_phase(pa
         assert messages == list(warnings)
 
 
-def test_another_brokers_material_cannot_supply_a_qualified_collection(graph):
+def test_qualified_collection_fetches_from_the_named_broker(graph):
     lasair_condition = COUNT.replace('lightcurve@ztf:fink', 'lightcurve@ztf:lasair')
     result = validate_dsl(LOOKUP + GET + 'filter ' + lasair_condition, graph=graph, continue_from=None)
-    assert result.is_valid and not result.is_runnable
-    assert 'item 4a' in str(result.lowering_error)
-    assert 'lightcurve@ztf:lasair' in str(result.lowering_error)
+    assert result.is_runnable, result.lowering_error
+    fink, lasair = result.compilation.workflow.steps[1:]
+    assert fink.sources == [Source(origin="ztf", broker="fink")] and fink.condition is None
+    assert lasair.sources == [Source(origin="ztf", broker="lasair")] and lasair.evidence_for == 2
 
 
 @pytest.mark.parametrize('producer', ['custom_model', 'lsst'])
-def test_implicit_collection_retrieval_does_not_drop_an_unrepresented_producer(graph, producer):
+def test_collection_condition_preserves_its_qualified_producer(graph, producer):
     expression = COUNT.replace('lightcurve@ztf:fink', f'lightcurve@{producer}:fink')
-    result = validate_dsl(LOOKUP + 'where ' + expression, graph=graph, continue_from=None)
-    assert result.is_valid and not result.is_runnable
-    assert 'unrepresentable_producer_constraint' in str(result.lowering_error)
+    result = validate_dsl(LOOKUP + GET + 'filter ' + expression, graph=graph, continue_from=None)
+    assert not result.is_runnable
+    assert result.plan is None
 
 
-def test_multi_origin_implicit_collection_request_retains_its_producer():
-    from alertissimo.dsl.lowering import _implicit_requirements_from_where
-    from alertissimo.dsl.surface import WhereClause
-    surface = parse_surface_script('objects from ztf, lsst via fink\nwhere ' + COUNT)
-    paths = SemanticPathModel.from_ontology()
-    where = next(clause for clause in surface.clauses if isinstance(clause, WhereClause))
-    requests = _implicit_requirements_from_where(surface, where, record_types=paths.record_types)
-    assert requests and all(request.source == 'ztf' and request.via == 'fink' for request in requests)
+def test_multi_origin_collection_condition_retains_its_producer():
+    from alertissimo.orchestration.ir.predicates import iter_semantic_references
+
+    source = 'objects from ztf, lsst via fink\ninside (10, 20, 30arcsec)\n' + GET + 'filter ' + COUNT
+    workflow = lower_surface(parse_surface_script(source)).workflow
+    references = tuple(iter_semantic_references(workflow.steps[-1].condition))
+    assert {(reference.producer, reference.channel) for reference in references} == {('ztf', 'fink')}
 
 
 def test_collection_where_capabilities_match_the_requests_in_canonical_lowering(graph):
     from alertissimo.dsl import validate_surface_capabilities
-    implicit_source = LOOKUP + 'where ' + COUNT
-    surface = parse_surface_script(implicit_source)
-    report = validate_surface_capabilities(surface, graph=graph)
-    assert report.is_supported, report
+
+    source = LOOKUP + GET + 'where ' + COUNT
+    report = validate_surface_capabilities(parse_surface_script(source), graph=graph)
+    assert report.is_supported
     requests = tuple(check for check in report.checks if check.subject == 'requirement')
     assert requests and all(check.semantic_noun == 'lightcurve' for check in requests)
     assert all(check.producer is None and check.origin == 'ztf' and check.broker == 'fink'
                for check in requests)
-    implicit = validate_dsl(implicit_source, graph=graph, continue_from=None)
-    explicit = validate_dsl(LOOKUP + GET + 'filter ' + COUNT, graph=graph, continue_from=None)
-    assert implicit.is_runnable, implicit.lowering_error
-    assert explicit.is_runnable, explicit.lowering_error
-    implicit_workflow, explicit_workflow = implicit.compilation.workflow, explicit.compilation.workflow
-    assert [step.op for step in implicit_workflow.steps] == ['lookup', 'get_lightcurve', 'filter']
-    assert [step.op for step in explicit_workflow.steps] == ['lookup', 'get_lightcurve', 'filter']
-    automatic, strict = implicit_workflow.steps[1], explicit_workflow.steps[1]
-    fields = ('points', 'points.photometry.g.psf.mag', 'points.photometry.g.upper_limit')
-    required = tuple(SemanticReference(semantic_type='lightcurve', producer='ztf', channel='fink', field_path=field)
-                     for field in fields)
-    assert automatic.evidence_for == 2
-    assert strict.evidence_for is None
-    assert set(automatic.required_components) == set(required)
-    assert strict.required_components == (required[0],)
-    # Exact leaf requirements prevent automatic reuse of a partial projection;
-    # the marker changes failure policy. Everything else must still match.
-    expected = strict.model_copy(update={'evidence_for': 2,
-                                         'required_components': automatic.required_components})
-    assert implicit_workflow == explicit_workflow.model_copy(update={
-        'steps': [explicit_workflow.steps[0], expected, explicit_workflow.steps[2]],
-    })
+    attached = validate_dsl(source, graph=graph, continue_from=None)
+    standalone = validate_dsl(LOOKUP + GET + 'filter ' + COUNT, graph=graph, continue_from=None)
+    assert attached.is_runnable and standalone.is_runnable
+    workflow = attached.compilation.workflow
+    assert workflow == standalone.compilation.workflow
+    assert [step.op for step in workflow.steps] == ['population', 'get_lightcurve']
+    retrieval = workflow.steps[1]
+    assert retrieval.evidence_for is None
+    assert retrieval.required_components == (
+        SemanticReference(semantic_type='lightcurve', producer='ztf', channel='fink', field_path='points'),
+    )
+
+
+def test_magnitude_quantifiers_on_the_17_december_alerce_capture(graph):
+    collection = "lightcurve@ztf:alerce.points"
+    capture = Path(__file__).parent / "fixtures/alerce/ztf/lightcurve_20261217.json"
+    document = json.loads(capture.read_text(encoding="utf-8"))
+    calls = {(row["broker"], row["origin"], row["endpoint"], row["params"]["oid"]): row
+             for row in document["raw_calls"]}
+
+    class Replay:
+        def __init__(self):
+            self.calls = []
+
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            supplied = dict(params or {})
+            call = (broker, origin, endpoint, supplied["oid"])
+            self.calls.append(call)
+            row = calls[call]
+            assert supplied.items() <= row["params"].items()
+            return ExecutionResult(payload=deepcopy(row["payload"]), execution_provenance=InternalExecutionProvenance(
+                InternalExecutionId(f"capture:{len(self.calls)}"), broker, origin, endpoint, params=row["params"],
+            ))
+
+    executor = Replay()
+    program = document["dsl"].replace("\nwith lightcurve", "\nfetch lightcurve")
+    parent = execute_dsl(program, graph=graph, executor=executor, continue_from=None)
+    assert len(executor.calls) == len(calls) and set(executor.calls) == set(calls)
+
+    def kept(condition):
+        result = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=parent)
+        assert len(executor.calls) == len(calls)
+        return set(identities(result.portfolios))
+
+    detections = {"ZTF23aaklqou": 87, "ZTF26aaonmha": 13, "ZTF26abbrrpr": 0, "ZTF20aaywnna": 1, "ZTF26aahjpbx": 12}
+    g_objects = {oid for oid, size in detections.items() if size}
+    g = f"{collection}.photometry.g.psf.mag"
+    assert kept(f"every {g} < 30mag") == g_objects
+    assert kept(f"not (every {g} < 30mag)") == set()
+    assert kept(f"any {g} < 16mag") == {"ZTF23aaklqou"}
+    assert kept(f"not (any {g} < 16mag)") == g_objects - {"ZTF23aaklqou"}
+    assert "ZTF26abbrrpr" in kept(f"for any {{band}} in [g, r]: (any {collection}.photometry.{{band}}.psf.mag < 19mag)")
+    for oid, size in detections.items():
+        assert kept(f"count({collection} where photometry.g.upper_limit = false) = {size}") == {oid}
+    assert kept(f"count({collection} where photometry.g.psf.mag < 30mag) = 0") == {"ZTF26abbrrpr"}
+    assert kept(f"count({collection} where photometry.g.psf.mag < 16mag) = 13") == {"ZTF23aaklqou"}
+
+    bright = "ZTF20aaywnna"
+    assert kept(f"every {g} < 19mag") == {bright}
+    deep_limits = calls[("alerce", "ztf", "query_lightcurve", bright)]["payload"]["non_detections"]
+    assert sum(row["fid"] == 1 and row["diffmaglim"] >= 19 for row in deep_limits) == 13
+    limit_condition = "photometry.g.upper_limit = true and photometry.g.limit.mag >= 19mag"
+    including_limits = f"every {g} < 19mag and not any {collection}: ({limit_condition})"
+    assert bright in kept(f"not ({including_limits})")

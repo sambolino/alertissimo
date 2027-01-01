@@ -95,6 +95,7 @@ endpoints:
         type: number
         bind: radius
         description: Conesearch radius in arcsec. Maximum is 18,000 arcseconds (5 degrees).
+        max: 18000
         unit: arcsec
       n:
         required: false

@@ -5,7 +5,9 @@ import pytest
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint
-from alertissimo.orchestration.ir import ConeSearchStep, Source, WorkflowIR
+from alertissimo.orchestration.ir import Source, WorkflowIR
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.planner import plan_workflow
 from alertissimo.orchestration.runtime import EndpointPlan
 

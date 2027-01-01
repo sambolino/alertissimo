@@ -14,6 +14,7 @@
   "headline": [
     "sherlock"
   ],
+  "discovery": {"status": "exact", "unqualified_class": true, "audit": "tests/test_lsst_class_discovery.py::test_lasair_class_search_reads_the_headline_column"},
   "classifiers": [
     {
       "producer": "sherlock",
@@ -24,7 +25,7 @@
       "vocabulary": [
         {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
-        {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
+        {"label": "VS", "codes": [2231, 2233, 2234, 2320, 2331], "scope": "candidate", "status": "candidate"},
         {"label": "CV", "codes": [2234, 2231], "scope": "candidate", "status": "candidate"},
         {"label": "BS", "codes": [1000, 2320, 2233], "scope": "candidate", "status": "candidate"},
         {"label": "NT", "codes": [2332, 2243, 2220], "scope": "candidate", "status": "candidate"}
@@ -95,7 +96,7 @@
         {"label": "SN IIn-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
         {"label": "SN IIP", "codes": [2224], "scope": "candidate", "status": "candidate"},
         {"label": "TDE", "codes": [2243], "scope": "candidate", "status": "candidate"},
-        {"label": "Varstar", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"}
+        {"label": "Varstar", "codes": [2231, 2233, 2234, 2320, 2331], "scope": "candidate", "status": "candidate"}
       ],
       "sentinels": ["", "Unknown", "nan"]
     }

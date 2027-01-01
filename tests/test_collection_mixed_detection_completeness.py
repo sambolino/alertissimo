@@ -84,7 +84,7 @@ class Executor:
 
 
 def program(broker, ids=IDS[:1]):
-    return "objects " + ", ".join(ids) + f" from ztf via alerce\nwith lightcurve via {broker}\n"
+    return "objects " + ", ".join(ids) + f" from ztf via alerce\nfetch lightcurve via {broker}\n"
 
 
 def count_g(broker):

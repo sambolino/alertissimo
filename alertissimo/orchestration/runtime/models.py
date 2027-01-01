@@ -2,13 +2,24 @@
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_search, retrieval_sources
+
 from enum import StrEnum
 import math
 from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
 
-from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, MatchStep, SearchStep, Step, WorkflowIR
+from alertissimo.data_layer.execution.models import SkyMapComputation
+from alertissimo.orchestration.ir.models import IR_OPERATIONS_VERSION, WorkflowIR
+from alertissimo.orchestration.ir.steps import (
+    ConfirmStep,
+    PruneStep,
+    EnrichStep,
+    RetrievePopulationStep,
+    MatchStep,
+    Step,
+)
 from alertissimo.orchestration.ir.predicates import Predicate
 
 
@@ -145,6 +156,8 @@ class EndpointPlan(RuntimeModel):
     # Clock of mapped recency; only comparison keys convert, never raw fields.
     recency_time_scale: Literal["utc", "tai"] = "utc"
     request_params: dict[str, Any] = Field(default_factory=dict)
+    native_filter_text: str | None = None
+    acquisition: Literal["sky_map", "sky_cone", "sky_spatial_cone", "sky_time", "sky_history"] | None = None
     # None retains legacy endpoint-role binding. A recipe supplies an authoritative
     # map from physical parameters to IR paths, named operands, or a runtime role.
     parameter_sources: dict[
@@ -161,6 +174,10 @@ class EndpointPlan(RuntimeModel):
         data = handler(self)
         if not self.discovery_evidence_from:
             data.pop("discovery_evidence_from", None)
+        if self.acquisition is None:
+            data.pop("acquisition", None)
+        if self.native_filter_text is None:
+            data.pop("native_filter_text", None)
         if self.recency_time_scale == "utc":
             data.pop("recency_time_scale", None)
         return data
@@ -220,7 +237,7 @@ class LatestWalkCutoff(RuntimeModel):
 
 class LatestWalkReceipt(RuntimeModel):
     """Receipt for an ordered prefix or its complete fallback, never a new IR operation."""
-    status: Literal["completed", "fell_back"]
+    status: Literal["completed", "fell_back", "budget_exhausted"]
     exhausted_plan_indexes: tuple[StrictInt, ...] = ()
     cutoff: LatestWalkCutoff | None = None
     discarded_execution_ids: tuple[str, ...] = ()
@@ -232,7 +249,7 @@ class LatestWalkReceipt(RuntimeModel):
                 raise ValueError("latest walk receipt indexes and IDs must be distinct")
         if any(not value for value in self.discarded_execution_ids):
             raise ValueError("latest walk discarded execution ID cannot be empty")
-        if self.status == "completed" and self.discarded_execution_ids:
+        if self.status != "fell_back" and self.discarded_execution_ids:
             raise ValueError("only a fallback may discard walk executions")
         return self
 
@@ -270,12 +287,18 @@ class StepRun(RuntimeModel):
     warnings: tuple[str, ...] = ()
     error: str | None = None
     latest_walk: LatestWalkReceipt | None = None
+    pair_members: tuple[tuple[tuple[str, str, str], tuple[str, str, str]], ...] | None = None
+    skymap_computations: tuple[SkyMapComputation, ...] = ()
 
     @model_serializer(mode="wrap")
     def omit_unset_latest_walk(self, handler):
         data = handler(self)
         if self.latest_walk is None:
             data.pop("latest_walk", None)
+        if self.pair_members is None:
+            data.pop("pair_members", None)
+        if not self.skymap_computations:
+            data.pop("skymap_computations", None)
         return data
 
     @property
@@ -297,7 +320,7 @@ class StepRun(RuntimeModel):
             walked = {index for index, plan in enumerate(self.endpoint_plans)
                       if plan.candidate_input_from is None and plan.candidate_input_from_plan is None
                       and plan.execution_reuse_from is None}
-            if receipt.cutoff is None and not walked <= set(receipt.exhausted_plan_indexes):
+            if receipt.status != "budget_exhausted" and receipt.cutoff is None and not walked <= set(receipt.exhausted_plan_indexes):
                 raise ValueError("null cutoff requires every walked plan to be exhausted")
             if receipt.status == "fell_back":
                 active = set(self.active_execution_plan_indexes) | set(self.vacuous_plan_indexes)
@@ -360,37 +383,19 @@ class WorkflowRun(RuntimeModel):
         # their existing scientific/lifecycle equality without persisting costs.
         return self.workflow == other.workflow and self.steps == other.steps
 
+    @model_validator(mode="before")
+    @classmethod
+    def load_stored_run(cls, value):
+        if isinstance(value, dict) and isinstance(value.get("workflow"), dict):
+            version = value["workflow"].get("dsl_version", 1)
+            if type(version) is int and 1 <= version < IR_OPERATIONS_VERSION:
+                from alertissimo.orchestration.ir.migration import migrate_run
+
+                return migrate_run(value)
+        return value
+
     @model_validator(mode="after")
     def validate_step_alignment(self) -> "WorkflowRun":
-        # Full workflow validation belongs here: compiler material proofs may
-        # inspect a temporary IR prefix before its initial Filter is emitted.
-        for owner, step in enumerate(self.workflow.steps):
-            if not isinstance(step, SearchStep) or step.selection is None:
-                continue
-            boundary = step.selection.after_step
-            if boundary is None:
-                continue
-            if not owner < boundary < len(self.workflow.steps):
-                raise ValueError("latest after_step must reference a later existing initial Filter")
-            selected_at = self.workflow.steps[boundary]
-            if isinstance(selected_at, ConfirmStep):
-                initial_filter_seen = confirmation_seen = False
-                for item in self.workflow.steps[owner + 1:boundary + 1]:
-                    if isinstance(item, GetStep) and item.target is None:
-                        continue
-                    if isinstance(item, FilterStep) and item.predicate is not None and not initial_filter_seen and not confirmation_seen:
-                        initial_filter_seen = True
-                        continue
-                    if isinstance(item, ConfirmStep) and item.target is None:
-                        confirmation_seen = True
-                        continue
-                    raise ValueError("latest after_step Confirm may cross only initial evidence and confirmation")
-                continue
-            if not isinstance(selected_at, FilterStep) or selected_at.predicate is None:
-                raise ValueError("latest after_step must reference an initial Filter with a predicate")
-            if any(not isinstance(item, GetStep) or item.target is not None
-                   for item in self.workflow.steps[owner + 1:boundary]):
-                raise ValueError("latest after_step may cross only targetless evidence Gets")
         expected = list(range(len(self.workflow.steps)))
         actual = [step.step_index for step in self.steps]
         if actual != expected:
@@ -400,16 +405,18 @@ class WorkflowRun(RuntimeModel):
             )
         for step_run in self.steps:
             step = self.workflow.steps[step_run.step_index]
-            if isinstance(step, MatchStep) and step.sources and step_run.endpoint_plans and self.workflow.dsl_version < 12:
+            if isinstance(step, MatchStep) and retrieval_sources(step) and step_run.endpoint_plans and self.workflow.dsl_version < 12:
                 raise ValueError("external counterpart acquisition requires version 12; recompile from its DSL text")
-            if isinstance(step, MatchStep) and step.sources and step_run.endpoint_plans:
+            if isinstance(step, MatchStep) and retrieval_sources(step) and step_run.endpoint_plans:
                 from alertissimo.orchestration.matching.match import _position_match_contract
-                _position_match_contract(step)
+                from alertissimo.orchestration.matching.skymap import sky_probe
+                if sky_probe(step) is None:
+                    _position_match_contract(step)
                 if step_run.candidate_input_from is None or step_run.material_input_from is not None:
                     raise ValueError("external Match requires one candidate/material input on its StepRun")
                 for plan in step_run.endpoint_plans:
-                    source = step.sources[0]
-                    if (plan.broker, plan.origin) != (source.broker, source.origin):
+                    if not any(source.origin in (None, plan.origin) and source.broker in (None, plan.broker)
+                               for source in retrieval_sources(step)):
                         raise ValueError("counterpart endpoint plans must belong to the declared source pair")
                     if plan.execution_reuse_from is not None or plan.discovery_evidence_from:
                         raise ValueError("external Match cones cannot reuse discovery or ID-targeted executions")
@@ -442,7 +449,7 @@ class WorkflowRun(RuntimeModel):
                     if evidence.step_index >= step_run.step_index:
                         raise ValueError("discovery evidence must reference an earlier Step")
                     owner = self.steps[evidence.step_index]
-                    if not isinstance(self.workflow.steps[evidence.step_index], SearchStep):
+                    if not is_search(self.workflow.steps[evidence.step_index]):
                         raise ValueError("discovery evidence must reference a discovery Search")
                     if evidence.plan_index >= len(owner.endpoint_plans):
                         raise ValueError("discovery evidence references unknown endpoint plan")

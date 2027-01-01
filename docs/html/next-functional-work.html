@@ -39,6 +39,8 @@
 <p class="nav-group">Data and semantics</p><ul>
 <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
 <li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="citing.html">Citing a run</a></li>
+<li><a href="unmapped-fields.html">Unmapped broker fields</a></li>
 <li><a href="recipe-runtime.html">Recipe runtime</a></li>
 <li><a href="portfolio-access.html">Application access to results</a></li>
 </ul>
@@ -47,6 +49,7 @@
 <li><a href="ui-state.html">UI state and remaining work</a></li>
 </ul>
 <p class="nav-group">Project</p><ul>
+<li><a href="science-decisions.html">Scientific decisions</a></li>
 <li><a href="next-functional-work.html" aria-current="page">Next functional work</a></li>
 </ul>
     </div>
@@ -105,7 +108,7 @@ Open scientific choices remain listed in the headline policy.
 Reported TNS types are explicit native evidence/voices for Fink and Lasair on
 both surveys; <code>reported</code> never supplies a headline or a default confirmation vote.
 Fink/ZTF <code>(TNS) ...</code> composite labels remain catalogue associations. See the
-<a href="classification-policy.html#reported-tns-classifications-phase-2-item-9">TNS contract</a>.
+<a href="classification-policy.html#7-reported-tns-classifications">TNS contract</a>.
 No cross-method probability ordering or new probability threshold is introduced. Catalogue labels without a reviewed candidate proposition
 remain recognized context.</p>
 <h2 id="2-native-headline-selection-and-normalized-confirm">2. Native headline selection and normalized confirm<a class="headerlink" href="#2-native-headline-selection-and-normalized-confirm" title="Link to this section">#</a></h2>
@@ -224,7 +227,7 @@ inside confirm, raw SQL/Elasticsearch escape hatches and the withdrawn
 <code>values_by_producer</code> proposal remain outside this work.</p>
 <h3 id="headline-taxon-route-audits">Headline-taxon route audits<a class="headerlink" href="#headline-taxon-route-audits" title="Link to this section">#</a></h3>
 <p>These are native population-search audits, distinct from local interpretation,
-bounded evidence retrieval and raw class searches. The <a href="classification-policy.html#audited-headline-taxon-discovery-4a-chunk-3">policy guide</a>
+bounded evidence retrieval and raw class searches. The <a href="classification-policy.html#6-searching-by-class">policy guide</a>
 owns the evidence and exact realization rules.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -281,7 +284,7 @@ owns the evidence and exact realization rules.</p>
 LC/stamp individually and <code>lc_classifier_bhrf_forced_phot</code>, using only the named
 model's reviewed candidate labels and retaining whole-condition verification.
 BHRF sends its case-sensitive native name and <code>ranking=1</code> through an existing
-qualified binding. The <a href="classification-policy.html#named-model-taxon-discovery-alerceztf-phase-2-item-7">policy guide</a>
+qualified binding. The <a href="classification-policy.html#6-searching-by-class">policy guide</a>
 records the 2026-12-02 evidence and the remaining seven pair outcomes: no
 additional pair meets this item's reviewed rank-one, non-conditional model
 search contract. Their bounded/native interpretation, raw class requests and
@@ -298,22 +301,22 @@ a declared order; it grants no new route admission or completeness claim.</p>
 <p>Fink's supernovae that ALeRCE confirms:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via fink
 inside (124.879961, -6.020500, 300arcsec)
-where classification.best.taxon = "supernova"
-confirm by 1 via alerce
+fetch classification via alerce
+confirm by 1 via alerce where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <p>Objects both call supernovae:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via fink, alerce
 inside (124.879961, -6.020500, 300arcsec)
-where classification.best.taxon = "supernova"
-confirm by 2
+fetch classification via fink, alerce
+confirm by 2 where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <p>An explicit classifier voice alongside a broker's headline voice:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via fink
 inside (124.879961, -6.020500, 300arcsec)
-where classification.best.taxon = "supernova"
-confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce
+fetch classification via alerce
+confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce where classification.best.taxon = "supernova"
 </code></pre></div>
 </div>
 <p>These last two voices belong to one broker and are not independent opinions.
@@ -324,7 +327,7 @@ unknown rather than support. These examples establish admission, not live result
 <p>All eight <code>classifiers.yaml</code> inventories, reviewed meanings, native-record taxon
 (version 6), producer voices (version 7), weekly audit and classifier docs are
 implemented (#378–#381, #385–#386, #388). Native assertions, per-classifier kinds,
-headline precedence and scoped interpretation digests stay distinct. The <a href="classification-policy.html#drift-checks-weekly-audit-and-review">review
+headline precedence and scoped interpretation digests stay distinct. The <a href="classification-policy.html#10-drift-checks-weekly-audit-and-review">review
 procedure</a>
 owns subsequent scientific decisions.</p>
 <p>Unresolved classifiers remain in the audit issue on every run until a reviewed
@@ -573,7 +576,7 @@ witnesses can still disprove a claim.</p>
 existing semantic-model, expression/IR, evaluator and planner owners. Count/min/max,
 any/every, exact NOT duality, serialization, continuation and compatibility have
 accepted regressions. The instruction accounting records each requirement's status.
-Use <code>{filter}</code>/<code>{output}</code>, relative paths and <code>where for …: (...)</code>; no second variable
+Use <code>{band}</code>/<code>{output}</code>, relative paths and <code>where for …: (...)</code>; no second variable
 notation or ordinary-case aliases were introduced.</p>
 <p><strong>Remaining limits:</strong> initial acquisition still needs an admitted population and
 a complete recipe/material proof for every pair. Completing item 4a does not
@@ -668,7 +671,7 @@ measurement records are never pooled into one count.</p>
 <p>For example, this requests the existing broker history before selecting objects
 with a witnessed detection in g:</p>
 <div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF23aamxeqf from ztf via lasair
-with measurement
+fetch measurement
 filter count(measurement@ztf:lasair where photometry.g.upper_limit = false) &gt;= 1
 </code></pre></div>
 </div>

@@ -52,7 +52,8 @@ Rubin's forced photometry on the difference image can be negative:
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
-where count(measurement@lsst:lasair where forced_photometry.z.psf.flux < 0) >= 1
+fetch measurement
+filter count(measurement@lsst:lasair where forced_photometry.z.psf.flux < 0) >= 1
 ```
 
 Keeps AT 2026qhm and SN 2026gzf. For AT 2026qhm, one z-band forced measurement on 9 July 2026 is −2172 ± 549 nJy, consistent with nothing there. The other two are **unknown** and stay in the result. A count can show that at least one measurement qualifies, but it can't show that none does, because a broker's history is not known to be complete. Chapter 6 comes back to completeness.
@@ -63,7 +64,8 @@ On ZTF, an upper limit records how faint a source could have been and still been
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-where count(measurement@ztf:lasair where photometry.r.upper_limit = true and photometry.r.limit.mag > 20.5) >= 1
+fetch measurement
+filter count(measurement@ztf:lasair where photometry.r.upper_limit = true and photometry.r.limit.mag > 20.5) >= 1
 ```
 
 Keeps SN 2023ixf and AT 2026ekf's ZTF counterpart, where ZTF looked in the r band and saw nothing down to fainter than magnitude 20.5. For SN 2023ixf the earliest limit is from 21 April 2023, four weeks before the first detection. The other three are unknown, for the reason above.
@@ -86,7 +88,7 @@ Alertissimo keeps every band's native name and declares which names each source 
 Because bands are declared, a question about "every band" of a source covers the bands that source declares. A fixed band name is checked too: `photometry.y.psf.mag` on a ZTF measurement is rejected when the program is validated, and the message lists g, r and i. On Rubin `y` is valid, and a Gaia DR3 crossmatch uses Gaia's own bands.
 
 > **For astronomers**
-> Band domains are declared in `alertissimo/data_layer/semantic_model/ontology.yaml` under `<photometry>.<{filter}>`: `domains` per survey and `producer_domains` per catalogue producer (for example `gaia_dr3: [G, BP, RP, Grvs]`, `allwise: [W1, W2, W3, W4]`, `twomass_psc: [J, H, K]`, `gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]`). A producer with an empty domain carries no banded photometry. `for every {filter}` iterates the declared domain of the named producer, so the question it answers is explicit. Unbanded values keep their native label in `photometry.unbanded.band_label`.
+> Band domains are declared in `alertissimo/data_layer/semantic_model/ontology.yaml` under `<photometry>.<{band}>`: `domains` per survey and `producer_domains` per catalogue producer (for example `gaia_dr3: [G, BP, RP, Grvs]`, `allwise: [W1, W2, W3, W4]`, `twomass_psc: [J, H, K]`, `gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]`). A producer with an empty domain carries no banded photometry. `for every {band}` iterates the declared domain of the named producer, so the question it answers is explicit. Unbanded values keep their native label in `photometry.unbanded.band_label`.
 
 ## 3. Time
 
@@ -98,7 +100,7 @@ Alertissimo keeps each delivered time on its own clock: a ZTF time stays UTC and
 
 **Temporal selection** has four forms, and each pair admits the forms it can prove:
 
-- `within 7d` or `within ["start", "end"]`: at least one valid detection in that window.
+- `within 7d` or `within "start", "end"`: at least one valid detection in that window.
 - `first within …` and `last within …`: the first or the last detection falls in the window.
 - `latest N`: the N objects with the most recent activity.
 
@@ -107,7 +109,7 @@ Proving these needs history. "The first detection was in May" is only true if th
 ```dsl
 objects from ztf via lasair
 inside (210.910674, 54.31165, 10arcsec)
-first within ["2023-05-01T00:00:00Z", "2023-06-01T00:00:00Z"]
+first within "2023-05-01T00:00:00Z", "2023-06-01T00:00:00Z"
 ```
 
 ### First detection in each survey
@@ -131,7 +133,7 @@ On ZTF it keeps SN 2023ixf, 3C 273 and AT 2026ekf, and drops SN 2026gzf and AT 2
 SN 2026gzf passes on Rubin and fails on ZTF. ZTF first detected it on 22 March, the night after the explosion. Rubin, which reaches much fainter sources, has a detection at its position on 18 January, two months earlier. That fits the pre-explosion activity its discoverers report, although a single faint detection doesn't establish it. Each result describes what one survey saw, and Alertissimo keeps the two histories separate.
 
 > **For astronomers**
-> ZTF `jd` (UTC) maps to `time.mjd` as JD − 2400000.5; Rubin `midpointMjdTai` maps to `time.mjd` unchanged (TAI), and Rubin's `timeProcessedMjdTai` to `time.processed_mjd`. Summary first and last times keep each broker's clock (UTC for ZTF, TAI for Rubin). Time windows take timezone-aware ISO 8601 bounds, as in `within ["2026-06-01T00:00:00Z", "2026-07-01T00:00:00Z"]`; a bare date is rejected. `within` means at least one valid ordinary detection in the closed interval ending at the execution's pinned reference time. It is not first or last detection, interval overlap, processing time, or a count of limits. The contracts are in [Temporal meaning and completeness](../discovery_integration.md#temporal-meaning-and-completeness).
+> ZTF `jd` (UTC) maps to `time.mjd` as JD − 2400000.5; Rubin `midpointMjdTai` maps to `time.mjd` unchanged (TAI), and Rubin's `timeProcessedMjdTai` to `time.processed_mjd`. Summary first and last times keep each broker's clock (UTC for ZTF, TAI for Rubin). Time windows take timezone-aware ISO 8601 bounds, as in `within "2026-06-01T00:00:00Z", "2026-07-01T00:00:00Z"`; a bare date means the whole UTC day. `within` means at least one valid ordinary detection in the closed interval ending at the execution's pinned reference time. It is not first or last detection, interval overlap, processing time, or a count of limits. The contracts are in [Temporal meaning and completeness](../discovery_integration.md#temporal-meaning-and-completeness).
 
 ## 4. Summaries and features
 
@@ -147,14 +149,14 @@ Brokers compute different features with different software. ALeRCE and ANTARES d
 |---|---|---|---|
 | ALeRCE ZTF | `color.{filter1-filter2}.feature` | 17 | `27.5.7a32.dev1` |
 | ALeRCE ZTF | `feature` | 20 | `27.5.7a32.dev1` |
-| ALeRCE ZTF | `photometry.{filter}.feature` | 86 | `27.5.7a32.dev1` |
+| ALeRCE ZTF | `photometry.{band}.feature` | 86 | `27.5.7a32.dev1` |
 | ALeRCE LSST | `color.{filter1-filter2}.feature` | 1 | `27.9.0` |
 | ALeRCE LSST | `feature` | 59 | `27.9.0` |
-| ALeRCE LSST | `photometry.{filter}.feature` | 81 | `27.9.0` |
+| ALeRCE LSST | `photometry.{band}.feature` | 81 | `27.9.0` |
 | Fink ZTF | `feature` | 6 | |
 | Fink LSST | `feature` | 2 | |
-| ANTARES ZTF | `photometry.{filter}.feature` | 78 | |
-| ANTARES LSST | `photometry.{filter}.feature` | 61 | |
+| ANTARES ZTF | `photometry.{band}.feature` | 78 | |
+| ANTARES LSST | `photometry.{band}.feature` | 61 | |
 
 ALeRCE's names come from its feature extractor and are listed per declared version in `feature_names.yaml`; the other pairs' names are fixed in their mappings. A per-band scope counts each name once, whichever bands carry it.
 <!-- /generated:feature-families -->
@@ -224,7 +226,8 @@ On ZTF, Fink and ANTARES pass on most of the alert packet; ALeRCE and Lasair pas
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-where count(measurement@ztf:fink where quality.real_bogus < 0.5) >= 1
+fetch measurement
+filter count(measurement@ztf:fink where quality.real_bogus < 0.5) >= 1
 ```
 
 Keeps SN 2023ixf: one of its alerts has a deep-learning real/bogus score of 0.46, while most score above 0.9. One low score among many high ones is a reason to inspect that alert. Three other objects are unknown, as with every count, and 3C 273 doesn't appear because Fink has no record of it.
@@ -304,14 +307,14 @@ The same happens on Rubin. For AT 2026ekf, seen by both surveys:
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via alerce, fink, lasair
-with lightcurve via alerce, fink, lasair
+fetch lightcurve via alerce, fink, lasair
 ```
 
 Four portfolios, one per Rubin object, each with three brokers' measurements in their own channels.
 
 ```dsl
 objects ZTF23aaklqou from ztf via alerce, fink, lasair
-with lightcurve via alerce, fink, lasair
+fetch lightcurve via alerce, fink, lasair
 ```
 
 One portfolio for SN 2023ixf, with each broker's measurements in its own channel. Records are never merged, so an observation reported by three brokers appears three times, each with its source.

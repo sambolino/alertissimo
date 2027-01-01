@@ -1,0 +1,582 @@
+{
+  "detections": [
+    {
+      "candid": "2893255483215015018",
+      "candid_alert": null,
+      "corrected": false,
+      "dec": 48.7151367,
+      "diffmaglim": 20.3025,
+      "distnr": 1.74157,
+      "drb": null,
+      "dubious": true,
+      "fid": 1,
+      "has_stamp": false,
+      "isdiffpos": 1,
+      "magap": 16.5859,
+      "magap_corr": null,
+      "magapbig": 16.5023,
+      "magpsf": 16.2221,
+      "magpsf_corr": null,
+      "magpsf_corr_ext": null,
+      "mjd": 60647.25548609998,
+      "nid": 2893,
+      "parent_candid": 2901193333215015030,
+      "phase": 0.0,
+      "pid": 2893255483215,
+      "ra": 36.9654548,
+      "rb": 0.224286,
+      "rbversion": "t17_f5_c3",
+      "rfid": null,
+      "sigmagap": 0.0415,
+      "sigmagap_corr": null,
+      "sigmagapbig": 0.0397,
+      "sigmapsf": 0.050488,
+      "sigmapsf_corr": null,
+      "sigmapsf_corr_ext": null,
+      "step_id_corr": "25.0.0",
+      "tid": "ztf"
+    },
+    {
+      "candid": "2901193333215015030",
+      "candid_alert": null,
+      "corrected": true,
+      "dec": 48.7154025,
+      "diffmaglim": 19.017782,
+      "distnr": 0.7044485,
+      "drb": 0.0039959,
+      "dubious": false,
+      "fid": 1,
+      "has_stamp": true,
+      "isdiffpos": 1,
+      "magap": 15.9837,
+      "magap_corr": null,
+      "magapbig": 15.8967,
+      "magpsf": 15.497413,
+      "magpsf_corr": 12.466301,
+      "magpsf_corr_ext": null,
+      "mjd": 60655.19333329983,
+      "nid": 2901,
+      "parent_candid": null,
+      "phase": 0.0,
+      "pid": 2901193333215,
+      "ra": 36.9656613,
+      "rb": 0.29857144,
+      "rbversion": "t17_f5_c3",
+      "rfid": 739120132,
+      "sigmagap": 0.0282,
+      "sigmagap_corr": null,
+      "sigmagapbig": 0.0294,
+      "sigmapsf": 0.051827155,
+      "sigmapsf_corr": 100.0,
+      "sigmapsf_corr_ext": 0.0031776996,
+      "step_id_corr": "25.0.0",
+      "tid": "ztf"
+    },
+    {
+      "candid": "3322175393215015025",
+      "candid_alert": null,
+      "corrected": true,
+      "dec": 48.7153768,
+      "diffmaglim": 19.874676,
+      "distnr": 0.7894547,
+      "drb": 0.00233087,
+      "dubious": false,
+      "fid": 1,
+      "has_stamp": true,
+      "isdiffpos": 1,
+      "magap": 17.0647,
+      "magap_corr": null,
+      "magapbig": 17.0024,
+      "magpsf": 16.617094,
+      "magpsf_corr": 12.510003,
+      "magpsf_corr_ext": null,
+      "mjd": 61076.1753934999,
+      "nid": 3322,
+      "parent_candid": null,
+      "phase": 0.0,
+      "pid": 3322175393215,
+      "ra": 36.9657482,
+      "rb": 0.2,
+      "rbversion": "t17_f5_c3",
+      "rfid": 739120132,
+      "sigmagap": 0.057,
+      "sigmagap_corr": null,
+      "sigmagapbig": 0.0566,
+      "sigmapsf": 0.06656218,
+      "sigmapsf_corr": 100.0,
+      "sigmapsf_corr_ext": 0.0015149256,
+      "step_id_corr": "27.5.7a32.dev1",
+      "tid": "ztf"
+    }
+  ],
+  "non_detections": [
+    {
+      "diffmaglim": 19.806,
+      "fid": 1,
+      "mjd": 60625.28731480008,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.9886,
+      "fid": 2,
+      "mjd": 60625.31909719994,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.1825,
+      "fid": 1,
+      "mjd": 60626.24940969981,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.455,
+      "fid": 2,
+      "mjd": 60626.28361110017,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.3342,
+      "fid": 1,
+      "mjd": 60627.19103009999,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.8104,
+      "fid": 2,
+      "mjd": 60627.277361100074,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.3879,
+      "fid": 1,
+      "mjd": 60628.21962960018,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.3707,
+      "fid": 2,
+      "mjd": 60631.32983799977,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.0665,
+      "fid": 2,
+      "mjd": 60631.34016200015,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.7647,
+      "fid": 1,
+      "mjd": 60634.244131899904,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.815,
+      "fid": 2,
+      "mjd": 60634.28414350003,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.9165,
+      "fid": 2,
+      "mjd": 60634.304861099925,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.7974,
+      "fid": 1,
+      "mjd": 60634.321562500205,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.407,
+      "fid": 2,
+      "mjd": 60636.24254629994,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.3584,
+      "fid": 2,
+      "mjd": 60636.24682869995,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.4598,
+      "fid": 1,
+      "mjd": 60636.25690970011,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.3219,
+      "fid": 1,
+      "mjd": 60636.30761570018,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.3619,
+      "fid": 2,
+      "mjd": 60639.21900459984,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.113,
+      "fid": 2,
+      "mjd": 60639.27601849986,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.0548,
+      "fid": 1,
+      "mjd": 60639.34214119986,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.5991,
+      "fid": 1,
+      "mjd": 60639.34261569986,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 21.6736,
+      "fid": 1,
+      "mjd": 60643.2243170999,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.3362,
+      "fid": 1,
+      "mjd": 60643.317870399915,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.0371,
+      "fid": 2,
+      "mjd": 60643.35771990009,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 17.8782,
+      "fid": 2,
+      "mjd": 60645.32241899986,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 17.6064,
+      "fid": 2,
+      "mjd": 60645.322881899774,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.4143,
+      "fid": 1,
+      "mjd": 60647.254525499884,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.3599,
+      "fid": 2,
+      "mjd": 60649.24196759984,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.4542,
+      "fid": 2,
+      "mjd": 60649.36927080015,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.3009,
+      "fid": 2,
+      "mjd": 60651.1594560002,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.2526,
+      "fid": 2,
+      "mjd": 60651.184502299875,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.1343,
+      "fid": 1,
+      "mjd": 60651.22045140015,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.3222,
+      "fid": 1,
+      "mjd": 60651.221874999814,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.9128,
+      "fid": 1,
+      "mjd": 60653.199282399844,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.146,
+      "fid": 1,
+      "mjd": 60653.200705999974,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.1097,
+      "fid": 2,
+      "mjd": 60653.214826399926,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.8922,
+      "fid": 2,
+      "mjd": 60653.21577550005,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.7221,
+      "fid": 2,
+      "mjd": 61049.11686340021,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.0427,
+      "fid": 1,
+      "mjd": 61049.1826272998,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.8199,
+      "fid": 1,
+      "mjd": 61051.19687499991,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.6266,
+      "fid": 2,
+      "mjd": 61051.26225689985,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.2098,
+      "fid": 2,
+      "mjd": 61051.2972569,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.7764,
+      "fid": 2,
+      "mjd": 61053.18572920002,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.6881,
+      "fid": 1,
+      "mjd": 61053.27837960003,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.5242,
+      "fid": 1,
+      "mjd": 61053.279398099985,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.2649,
+      "fid": 2,
+      "mjd": 61053.36339120008,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.1791,
+      "fid": 1,
+      "mjd": 61055.18050929997,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.1417,
+      "fid": 1,
+      "mjd": 61055.19105320005,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.8415,
+      "fid": 2,
+      "mjd": 61055.25980320014,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.803,
+      "fid": 2,
+      "mjd": 61055.27537039993,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.622,
+      "fid": 2,
+      "mjd": 61057.116157399956,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.8755,
+      "fid": 2,
+      "mjd": 61057.1395370001,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.0871,
+      "fid": 1,
+      "mjd": 61057.18335650023,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.9532,
+      "fid": 1,
+      "mjd": 61057.20513889985,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.7164,
+      "fid": 2,
+      "mjd": 61059.15462959977,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.6148,
+      "fid": 2,
+      "mjd": 61059.16040509986,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.6088,
+      "fid": 1,
+      "mjd": 61059.199432900175,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.4055,
+      "fid": 1,
+      "mjd": 61059.19990740018,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.8385,
+      "fid": 2,
+      "mjd": 61061.15361109981,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.6309,
+      "fid": 2,
+      "mjd": 61061.154074099846,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.383,
+      "fid": 1,
+      "mjd": 61061.20168979978,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.3017,
+      "fid": 1,
+      "mjd": 61061.22310189996,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.3309,
+      "fid": 1,
+      "mjd": 61066.13731480017,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.2752,
+      "fid": 1,
+      "mjd": 61066.13778939983,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.8822,
+      "fid": 1,
+      "mjd": 61070.12365739979,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.0336,
+      "fid": 1,
+      "mjd": 61070.14182869997,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.0562,
+      "fid": 2,
+      "mjd": 61070.15686339978,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.1898,
+      "fid": 2,
+      "mjd": 61070.157349499874,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.1212,
+      "fid": 1,
+      "mjd": 61072.13731480017,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.3533,
+      "fid": 1,
+      "mjd": 61072.13920139987,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.3341,
+      "fid": 2,
+      "mjd": 61072.16197919985,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.2241,
+      "fid": 2,
+      "mjd": 61072.174351899885,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.6994,
+      "fid": 2,
+      "mjd": 61074.19167819992,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.5677,
+      "fid": 2,
+      "mjd": 61074.19215280004,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.2561,
+      "fid": 1,
+      "mjd": 61074.23543980019,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 18.9978,
+      "fid": 1,
+      "mjd": 61074.23591439985,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 20.0822,
+      "fid": 2,
+      "mjd": 61076.12238429999,
+      "tid": "ztf"
+    },
+    {
+      "diffmaglim": 19.7915,
+      "fid": 2,
+      "mjd": 61076.122858799994,
+      "tid": "ztf"
+    }
+  ]
+}

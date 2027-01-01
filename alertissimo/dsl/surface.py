@@ -12,7 +12,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
-from alertissimo.orchestration.ir.models import ProviderSelection
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
 from .expression import ExpressionParseError, parse_expression
@@ -22,6 +21,26 @@ class SurfaceModel(BaseModel):
     """Strict immutable value object in the user-facing DSL surface."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class ProviderSelection(SurfaceModel):
+    kind: Literal["native", "topic"]
+    text: str = Field(min_length=1)
+    broker: str | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_selection(self, handler):
+        data = handler(self)
+        if self.broker is None:
+            data.pop("broker", None)
+        return data
+
+    @field_validator("text")
+    @classmethod
+    def require_text(cls, text):
+        if not text.strip():
+            raise ValueError("provider selection requires non-empty text")
+        return text
 
 
 class DSLParseError(ValueError):
@@ -60,10 +79,18 @@ def _predicate_text(value: str, *, context: str) -> str:
 class CandidateSet(SurfaceModel):
     """Initial object population; these candidate origins remain fixed."""
 
-    kind: Literal["objects"] = "objects"
+    kind: Literal["objects", "events"] = "objects"
     origins: tuple[str, ...]
     broker: str | None = None
     brokers: tuple[str, ...] = ()
+    name: str | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_candidates(self, handler):
+        data = handler(self)
+        if self.name is None:
+            data.pop("name", None)
+        return data
 
     @model_validator(mode="after")
     def validate_broker_list(self) -> "CandidateSet":
@@ -94,7 +121,7 @@ class LookupCandidateSet(CandidateSet):
     """Initial population named by explicit object or alert identifiers."""
 
     kind: Literal["lookup"] = "lookup"
-    target_kind: Literal["object", "alert"]
+    target_kind: Literal["object", "alert", "event"]
     ids: tuple[str, ...]
     singular: bool = False
 
@@ -158,7 +185,15 @@ class WithinClause(SurfaceModel):
     duration: Duration | None = None
     start: str | None = None
     end: str | None = None
-    relative_to: Literal["now"] | None = None
+    relative_to: str | None = None
+    direction: Literal["before", "after", "of"] = "before"
+
+    @model_serializer(mode="wrap")
+    def serialize_window(self, handler):
+        data = handler(self)
+        if self.direction == "before":
+            data.pop("direction", None)
+        return data
 
     @model_validator(mode="after")
     def require_one_window_form(self) -> "WithinClause":
@@ -168,8 +203,8 @@ class WithinClause(SurfaceModel):
             raise ValueError(
                 "within must be either a duration or an explicit start/end window"
             )
-        if relative and self.relative_to != "now":
-            raise ValueError("single-value within is relative to now")
+        if relative and self.relative_to is None:
+            raise ValueError("a relative within needs a time anchor")
         if explicit and (self.start is None or self.end is None):
             raise ValueError("explicit within requires both start and end")
         if explicit and self.relative_to is not None:
@@ -182,6 +217,7 @@ class LatestClause(SurfaceModel):
 
     kind: Literal["latest"] = "latest"
     count: int = Field(gt=0)
+    condition: str | None = None
 
 
 class WhereClause(SurfaceModel):
@@ -198,12 +234,19 @@ class WhereClause(SurfaceModel):
 
 class FilterClause(SurfaceModel):
     kind: Literal["filter"] = "filter"
-    condition: str
+    condition: str | None = None
+    provider_selection: ProviderSelection | None = None
 
     @field_validator("condition")
     @classmethod
-    def require_condition(cls, value: str) -> str:
-        return _predicate_text(value, context="filter")
+    def require_condition(cls, value: str | None) -> str | None:
+        return _predicate_text(value, context="filter") if value is not None else None
+
+    @model_validator(mode="after")
+    def require_predicate(self):
+        if self.condition is None and self.provider_selection is None:
+            raise ValueError("filter requires a condition")
+        return self
 
 
 class RequirementClause(SurfaceModel):
@@ -215,13 +258,31 @@ class RequirementClause(SurfaceModel):
     provider can satisfy both in one call is a planner concern.
     """
 
-    kind: Literal["with"] = "with"
+    kind: Literal["fetch", "derive"] = "fetch"
     product: str
     source: str | None = None
     via: str | None = None
     brokers: tuple[str, ...] = ()
     method: str | None = None
+    window: WithinClause | None = None
     predicates: tuple[str, ...] = ()
+    provider_selection: ProviderSelection | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_requirement(self, handler):
+        data = handler(self)
+        if self.provider_selection is None:
+            data.pop("provider_selection", None)
+        if self.window is None:
+            data.pop("window", None)
+        return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def load_older_requirement(cls, value):
+        if isinstance(value, dict) and value.get("kind") == "with":
+            return {**value, "kind": "derive" if value.get("method") else "fetch"}
+        return value
 
     @field_validator("brokers")
     @classmethod
@@ -232,11 +293,11 @@ class RequirementClause(SurfaceModel):
     def validate_broker_list(self) -> "RequirementClause":
         if self.brokers:
             if self.via is not None:
-                raise ValueError("with must use either one via broker or a broker list")
+                raise ValueError("fetch must use either one via broker or a broker list")
             if len(self.brokers) < 2 or any(not broker.strip() for broker in self.brokers):
-                raise ValueError("with broker list requires at least two non-empty brokers")
+                raise ValueError("fetch broker list requires at least two non-empty brokers")
             if len({broker.lower() for broker in self.brokers}) != len(self.brokers):
-                raise ValueError("with brokers must be unique")
+                raise ValueError("fetch brokers must be unique")
         return self
 
     def broker_requirements(self) -> tuple["RequirementClause", ...]:
@@ -251,7 +312,7 @@ class RequirementClause(SurfaceModel):
     def require_product(cls, value: str) -> str:
         value = value.strip()
         if not value:
-            raise ValueError("with requires a semantic product")
+            raise ValueError("fetch requires a semantic product")
         return value
 
     @field_validator("predicates")
@@ -260,7 +321,7 @@ class RequirementClause(SurfaceModel):
         cls, value: tuple[str, ...]
     ) -> tuple[str, ...]:
         return tuple(
-            _predicate_text(item, context="with predicate") for item in value
+            _predicate_text(item, context="fetch predicate") for item in value
         )
 
 
@@ -270,6 +331,7 @@ class ConfirmClause(SurfaceModel):
     kind: Literal["confirm"] = "confirm"
     required_agreement: int = Field(ge=1)
     brokers: tuple[str, ...] = ()
+    condition: str | None = None
 
     @model_validator(mode="after")
     def validate_quorum(self) -> "ConfirmClause":
@@ -280,6 +342,12 @@ class ConfirmClause(SurfaceModel):
         return self
 
 
+class MatchBinding(SurfaceModel):
+    set: str
+    mode: Literal["any", "every", "first", "last"] | None = None
+    alias: str | None = None
+
+
 class MatchClause(SurfaceModel):
     """Association request; counterpart origins never mutate candidate origins."""
 
@@ -288,10 +356,20 @@ class MatchClause(SurfaceModel):
     via: str | None = None
     within: Duration | None = None
     on: str | None = None
+    bindings: tuple[MatchBinding, ...] = ()
+    condition: str | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_match(self, handler):
+        data = handler(self)
+        if not self.bindings:
+            data.pop("bindings", None)
+            data.pop("condition", None)
+        return data
 
     @model_validator(mode="after")
     def require_counterpart_or_predicate(self) -> "MatchClause":
-        if self.counterpart_origin is None and self.on is None:
+        if self.counterpart_origin is None and self.on is None and not self.bindings:
             raise ValueError("match requires a counterpart origin or an 'on' predicate")
         return self
 
@@ -319,7 +397,7 @@ class OrderByClause(SurfaceModel):
 
 RANKED_BY_BETA_MESSAGE = (
     "ranked by is not part of the beta DSL; derive with "
-    "`with <product> using <method>`, then sort with `order by <attribute path>`"
+    "`derive <product> using <method>`, then sort with `order by <attribute path>`"
 )
 
 
@@ -378,12 +456,15 @@ class SurfaceScript(SurfaceModel):
     candidates: LookupCandidateSet | CandidateSet
     clauses: tuple[SurfaceClause, ...] = ()
     provider_selection: ProviderSelection | None = None
+    additional_populations: tuple[SurfaceScript, ...] = ()
 
     @model_serializer(mode="wrap")
     def serialize_script(self, handler):
         data = handler(self)
         if self.provider_selection is None:
             data.pop("provider_selection", None)
+        if not self.additional_populations:
+            data.pop("additional_populations", None)
         return data
 
     @model_validator(mode="after")
@@ -394,7 +475,7 @@ class SurfaceScript(SurfaceModel):
                 for clause in self.clauses
                 if isinstance(
                     clause,
-                    (InsideClause, WithinClause, LatestClause),
+                    (InsideClause, WithinClause),
                 )
             )
             if forbidden:
@@ -406,7 +487,7 @@ class SurfaceScript(SurfaceModel):
             if isinstance(clause, RequirementClause) and clause.brokers:
                 outside = set(clause.brokers).difference(self.candidates.effective_brokers)
                 if outside:
-                    raise ValueError(f"with broker list must name candidate brokers; outside the candidate set: {', '.join(sorted(outside))}")
+                    raise ValueError(f"fetch broker list must name candidate brokers; outside the candidate set: {', '.join(sorted(outside))}")
             if isinstance(clause, ConfirmClause) and not clause.brokers:
                 brokers = self.candidates.effective_brokers
                 if len(brokers) < 2:

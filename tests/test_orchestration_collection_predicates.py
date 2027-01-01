@@ -6,7 +6,7 @@ from pydantic import TypeAdapter, ValidationError
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.semantic_model import SemanticPathModel
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
-from alertissimo.orchestration.ir import FilterStep, Source, WorkflowIR
+from alertissimo.orchestration.ir import PruneStep, Source, WorkflowIR
 from alertissimo.orchestration.ir.predicates import (
     AggregateOperand, BooleanPredicate, ComparisonPredicate, ElementReference, ExistsPredicate,
     NotPredicate, Predicate, PredicateLiteral, QuantifierPredicate, SemanticReference,
@@ -58,11 +58,11 @@ def test_element_reference_outside_count_is_rejected_at_workflow_boundary():
     predicate = ComparisonPredicate(operator=">", left=ElementReference(field_path="time.mjd"),
                                     right=PredicateLiteral(value=60000))
     with pytest.raises(ValidationError, match="only valid inside a count"):
-        WorkflowIR(steps=[FilterStep(predicate=predicate)])
+        WorkflowIR(steps=[PruneStep(where=predicate)])
 
 
 def test_unbound_element_parameter_is_rejected_even_in_canonical_json():
-    condition = ExistsPredicate(reference=ElementReference(field_path="photometry.{filter}.psf.mag"))
+    condition = ExistsPredicate(reference=ElementReference(field_path="photometry.{band}.psf.mag"))
     aggregate = count().model_copy(update={"condition": condition})
     predicate = ComparisonPredicate(operator=">", left=aggregate, right=PredicateLiteral(value=0))
     raw = {"steps": [{"op": "filter", "predicate": predicate.model_dump(mode="json")}], "dsl_version": 2}
@@ -73,22 +73,25 @@ def test_unbound_element_parameter_is_rejected_even_in_canonical_json():
 
 @pytest.mark.parametrize("source", [
     "count(lightcurve.points where photometry.g.psf.mag exists) > 0",
-    "min(lightcurve.points.photometry.g.psf.mag) < 19",
-    "max(lightcurve.points.time.mjd) >= 60000",
-    "for every {filter} in [g, r]: (count(lightcurve.points where photometry.{filter}.psf.mag exists) >= 5)",
+    "any lightcurve.points.photometry.g.psf.mag < 19",
+    "any lightcurve.points.time.mjd >= 60000",
+    "for every {band} in [g, r]: (count(lightcurve.points where photometry.{band}.psf.mag exists) >= 5)",
     "for any {output}: (classification.assessment.{output}.probability >= 0.8)",
     "not (count(measurement@ztf:fink where quality.real_bogus >= 0.8) < 5)",
     "summary@ztf:fink.detection_count >= 1 and not (count(lightcurve.points) < 5)",
 ])
 def test_all_collection_predicates_round_trip_and_are_version_two_only(source, paths):
     predicate = lower_expression_predicate(source, paths.record_types, origins=("ztf",))
-    workflow = WorkflowIR(steps=[FilterStep(predicate=predicate, sources=[Source(origin="ztf")])])
+    from alertissimo.orchestration.ir import RetrievePopulationStep
+    from stored_ir_fixtures import v45_snapshot
+
+    workflow = WorkflowIR(steps=[RetrievePopulationStep(sources=[Source(origin="ztf")]),
+                                 PruneStep(where=predicate)])
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
     adapter = TypeAdapter(Predicate)
     assert adapter.validate_json(adapter.dump_json(predicate)) == predicate
     assert predicate.model_config["frozen"]
-    raw = workflow.model_dump(mode="json")
-    raw["dsl_version"] = 1
+    raw = v45_snapshot(workflow, 1)
     with pytest.raises(ValidationError, match="require dsl_version 2"):
         WorkflowIR.model_validate(raw)
     del raw["dsl_version"]
@@ -99,7 +102,7 @@ def test_all_collection_predicates_round_trip_and_are_version_two_only(source, p
 def test_new_nodes_are_frozen():
     for node, field, value in ((count(), "function", "max"),
                                (ElementReference(field_path="time.mjd"), "field_path", "position.ra"),
-                               (QuantifierPredicate(quantifier="any", parameter="filter", operand=comparison()),
+                               (QuantifierPredicate(quantifier="any", parameter="band", operand=comparison()),
                                 "quantifier", "every")):
         with pytest.raises(ValidationError, match="frozen"):
             setattr(node, field, value)
@@ -108,11 +111,11 @@ def test_new_nodes_are_frozen():
 def test_quantifiers_reject_free_names_empty_duplicates_and_nonmembers(paths):
     for values in ((), ("g", "g")):
         with pytest.raises(ValidationError):
-            QuantifierPredicate(quantifier="any", parameter="filter", values=values, operand=comparison())
+            QuantifierPredicate(quantifier="any", parameter="band", values=values, operand=comparison())
     with pytest.raises(ValidationError):
-        QuantifierPredicate(quantifier="any", parameter="band", operand=comparison())
+        QuantifierPredicate(quantifier="any", parameter="colour", operand=comparison())
     with pytest.raises(ValueError, match="members"):
-        lower_expression_predicate("for any {filter} in [banana]: (min(lightcurve.points.photometry.{filter}.psf.mag) < 19)",
+        lower_expression_predicate("for any {band} in [banana]: (any lightcurve.points.photometry.{band}.psf.mag < 19)",
                                    paths.record_types, origins=("ztf",))
 
 
@@ -145,7 +148,7 @@ def test_material_walker_understands_array_roots_and_element_leaves(graph, paths
                                          paths.record_types)
     outputs = graph.fields_for_endpoint("fink", "ztf", "objects")
     assert predicate_material_gaps(predicate, outputs, broker="fink") == ()
-    result = validate_step_capabilities(FilterStep(predicate=predicate), graph)
+    result = validate_step_capabilities(PruneStep(where=predicate), graph)
     assert result.status == "not_applicable"  # Local execution; workflow admission checks preceding material.
 
 
@@ -167,7 +170,7 @@ def test_element_dependency_binds_to_the_innermost_aggregate():
     predicate = ComparisonPredicate(operator=">", left=outer, right=PredicateLiteral(value=0))
     assert [ref.field_path for ref in iter_semantic_references(predicate)] == [
         "points", "forced_photometry_points", "forced_photometry_points.time.mjd"]
-    WorkflowIR(steps=[FilterStep(predicate=predicate)])
+    WorkflowIR(steps=[PruneStep(where=predicate)])
 
 
 def test_mixed_scalar_and_collection_pushdown_retains_the_collection(graph):
@@ -183,6 +186,6 @@ def test_mixed_scalar_and_collection_pushdown_retains_the_collection(graph):
 
 def test_workflow_planning_requires_material_for_a_standalone_collection_filter(graph):
     from alertissimo.orchestration.planner import PlanningDeferredError, plan_workflow
-    workflow = WorkflowIR(steps=[FilterStep(predicate=comparison())])
+    workflow = WorkflowIR(steps=[PruneStep(where=comparison())])
     with pytest.raises(PlanningDeferredError, match="item 4a"):
         plan_workflow(workflow, graph)

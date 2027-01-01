@@ -13,6 +13,9 @@ sources:
 headline:
 - lc_classifier
 - stamp_classifier
+discovery:
+  status: exact
+  audit: tests/test_dsl_taxon_discovery.py
 classifiers:
 - producer: sdss_dr10
   citation_sources:
@@ -92,7 +95,7 @@ classifiers:
   vocabulary:
   - *id001
   - &id027 {label: SN, codes: [2220, 2242, 2246], scope: candidate, status: candidate}
-  - &id028 {label: VS, codes: [2320, 2233, 2234, 2331], scope: candidate, status: candidate}
+  - &id028 {label: VS, codes: [2231, 2233, 2234, 2320, 2331], scope: candidate, status: candidate}
   - &id029 {label: asteroid, codes: [9220], scope: candidate, status: candidate}
   - &id030 {label: bogus, codes: [1000], scope: candidate, status: candidate}
   sentinels: []

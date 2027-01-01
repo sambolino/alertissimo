@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import cache
 import json
 from pathlib import Path
 import random
@@ -68,7 +69,7 @@ COORDINATES = (
 
 def _object_lightcurve(origin: str, broker: str, product: str = "lightcurve") -> Variant:
     def dsl(identifier: str, _coord: tuple[float, float, str]) -> str:
-        return f"object {identifier} from {origin} via {broker}\nwith {product} via {broker}"
+        return f"object {identifier} from {origin} via {broker}\nfetch {product} via {broker}"
 
     def request(identifier: str, _coord: tuple[float, float, str]) -> str:
         article = "the " if product == "lightcurve" else "its "
@@ -83,27 +84,58 @@ def _object_crossmatch_lightcurve() -> Variant:
     def dsl(identifier: str, _coord: tuple[float, float, str]) -> str:
         return (
             f"object {identifier} from ztf via antares\n"
-            "with crossmatch from gaia via antares\n"
-            "with lightcurve via antares"
+            "fetch crossmatch from gaia_dr3 via antares\n"
+            "fetch lightcurve via antares"
         )
 
     def request(identifier: str, _coord: tuple[float, float, str]) -> str:
-        return f"Find ZTF object {identifier} through Antares and return its Gaia crossmatch and light curve."
+        return f"Find ZTF object {identifier} through Antares and return its Gaia DR3 crossmatch and light curve."
 
     return Variant(dsl, request, "ztf", "antares", ("crossmatch", "lightcurve"), ZTFS)
 
 
-def _cone_latest(origin: str, broker: str, latest: int) -> Variant:
+def _cone_latest(
+    origin: str, broker: str, latest: int, *, within: str | None = None, oldest_first: bool = False,
+) -> Variant:
     def dsl(_identifier: str, coord: tuple[float, float, str]) -> str:
         ra, dec, radius = coord
-        return f"objects from {origin} via {broker}\ninside ({ra:g}, {dec:g}, {radius})\nlatest {latest}"
+        lines = [f"objects from {origin} via {broker}", f"inside ({ra:g}, {dec:g}, {radius})"]
+        if within is not None:
+            lines.append(f"within {within}")
+        lines.append(f"latest {latest}")
+        if oldest_first:
+            lines.append("order by summary.time.last_mjd asc")
+        return "\n".join(lines)
 
     def request(_identifier: str, coord: tuple[float, float, str]) -> str:
         ra, dec, radius = coord
-        return f"Find the latest {latest} {origin.upper()} objects through {broker.title()} within {radius} of RA {ra:g} degrees and Dec {dec:g} degrees."
+        request = (f"Find the latest {latest} {origin.upper()} objects through {broker.title()} "
+                   f"within {radius} of RA {ra:g} degrees and Dec {dec:g} degrees")
+        if within is not None:
+            request += f" with a detection in the last {within}"
+        request += "."
+        if oldest_first:
+            request += " Sort the selected objects by last observation, earliest first."
+        return request
 
     ids = LSSTS if origin == "lsst" else ZTFS
     return Variant(dsl, request, origin, broker, (), ids, needs_coordinates=True)
+
+
+def _cone_with_classification() -> Variant:
+    def dsl(_identifier: str, coord: tuple[float, float, str]) -> str:
+        ra, dec, radius = coord
+        return (
+            f"objects from ztf via alerce\ninside ({ra:g}, {dec:g}, {radius})\n"
+            "fetch classification via alerce\nfilter classification.best.class exists"
+        )
+
+    def request(_identifier: str, coord: tuple[float, float, str]) -> str:
+        ra, dec, radius = coord
+        return (f"Find ZTF objects on ALeRCE within {radius} of RA {ra:g}, Dec {dec:g}. "
+                "Fetch their classifications and keep objects with a reported best class.")
+
+    return Variant(dsl, request, "ztf", "alerce", ("classification",), ZTFS, needs_coordinates=True)
 
 
 def _cone_lightcurves() -> Variant:
@@ -111,7 +143,7 @@ def _cone_lightcurves() -> Variant:
         ra, dec, radius = coord
         return (
             f"objects from ztf via fink\ninside ({ra:g}, {dec:g}, {radius})\n"
-            "with lightcurve via fink\nwith lightcurve via lasair"
+            "fetch lightcurve via fink\nfetch lightcurve via lasair"
         )
 
     def request(_identifier: str, coord: tuple[float, float, str]) -> str:
@@ -121,29 +153,20 @@ def _cone_lightcurves() -> Variant:
     return Variant(dsl, request, "ztf", "fink", ("lightcurve",), ZTFS, needs_coordinates=True)
 
 
-def _within_latest() -> Variant:
-    def dsl(_identifier: str, _coord: tuple[float, float, str]) -> str:
-        return "objects from ztf via fink\nwithin 7d\nlatest 10"
-
-    def request(_identifier: str, _coord: tuple[float, float, str]) -> str:
-        return "Find the latest 10 ZTF objects reported through Fink during the last 7 days."
-
-    return Variant(dsl, request, "ztf", "fink", (), ZTFS)
-
-
 def _filter_quality() -> Variant:
     def dsl(_identifier: str, coord: tuple[float, float, str]) -> str:
         ra, dec, radius = coord
         return (
             f"objects from ztf via fink\ninside ({ra:g}, {dec:g}, {radius})\n"
-            "filter detection@ztf:fink.quality.real_bogus >= 0.8"
+            "fetch measurement via fink\n"
+            "filter any measurement@ztf:fink.quality.real_bogus >= 0.8"
         )
 
     def request(_identifier: str, coord: tuple[float, float, str]) -> str:
         ra, dec, radius = coord
         return (
             f"Find ZTF objects from Fink within {radius} of RA {ra:g} and Dec {dec:g} "
-            "and keep only detections with real-bogus score at least 0.8."
+            "and keep objects with at least one detection whose real-bogus score is at least 0.8."
         )
 
     return Variant(dsl, request, "ztf", "fink", (), ZTFS, needs_coordinates=True)
@@ -153,7 +176,8 @@ def _where_classification() -> Variant:
     def dsl(_identifier: str, _coord: tuple[float, float, str]) -> str:
         return (
             "objects from ztf via alerce\n"
-            'where classification@alerce.best.class = "SN" AND '
+            "fetch classification via alerce\n"
+            'filter classification@alerce.best.class = "SN" and '
             "classification@alerce.best.probability >= 0.5"
         )
 
@@ -167,8 +191,9 @@ def _match_position() -> Variant:
     def dsl(_identifier: str, coord: tuple[float, float, str]) -> str:
         ra, dec, radius = coord
         return (
-            f"objects from lsst, ztf via alerce\ninside ({ra:g}, {dec:g}, {radius})\n"
-            "match on position inside 1arcsec"
+            f"objects from ztf via alerce as optical\ninside ({ra:g}, {dec:g}, {radius})\n"
+            f"objects from lsst via alerce as rubin\ninside ({ra:g}, {dec:g}, {radius})\n"
+            "match optical, rubin where optical inside 1arcsec of rubin"
         )
 
     def request(_identifier: str, coord: tuple[float, float, str]) -> str:
@@ -199,20 +224,6 @@ def _order_latest() -> Variant:
     return Variant(dsl, request, "ztf", "alerce", (), ZTFS, needs_coordinates=True)
 
 
-def _confirm_classification() -> Variant:
-    def dsl(_identifier: str, _coord: tuple[float, float, str]) -> str:
-        return (
-            "objects from ztf via fink\n"
-            "where exists classification.best.class\n"
-            "confirm by 2 via fink, lasair"
-        )
-
-    def request(_identifier: str, _coord: tuple[float, float, str]) -> str:
-        return "Find ZTF objects from Fink whose classification is confirmed by both Fink and Lasair."
-
-    return Variant(dsl, request, "ztf", "fink", (), ZTFS)
-
-
 def _object_product_combo(
     origin: str,
     broker: str,
@@ -220,7 +231,7 @@ def _object_product_combo(
 ) -> Variant:
     def dsl(identifier: str, _coord: tuple[float, float, str]) -> str:
         lines = [f"object {identifier} from {origin} via {broker}"]
-        lines.extend(f"with {product} via {provider}" for product, provider in requirements)
+        lines.extend(f"fetch {product} via {provider}" for product, provider in requirements)
         return "\n".join(lines)
 
     def request(identifier: str, _coord: tuple[float, float, str]) -> str:
@@ -261,16 +272,18 @@ def _variants() -> tuple[Variant, ...]:
         _cone_latest("lsst", "lasair", 5),
         _multisurvey_cone(),
         _cone_lightcurves(),
-        _within_latest(),
         _filter_quality(),
         _where_classification(),
         _match_position(),
         _order_latest(),
-        _confirm_classification(),
         _object_product_combo("ztf", "fink", (("lightcurve", "alerce"), ("crossmatch", "antares"))),
         _object_product_combo("ztf", "alerce", (("lightcurve", "fink"), ("classification", "alerce"))),
         _object_product_combo("lsst", "alerce", (("lightcurve", "fink"), ("crossmatch", "antares"))),
         _object_product_combo("lsst", "lasair", (("lightcurve", "fink"), ("classification", "lasair"))),
+        # Families present in the checked-in v42 corpus but absent from its generator.
+        _cone_latest("lsst", "lasair", 10, oldest_first=True),
+        _cone_with_classification(),
+        _cone_latest("ztf", "alerce", 5, within="30d"),
     )
 
 
@@ -332,23 +345,23 @@ def _formulations(dsl: str, canonical: str, *, curated: bool) -> tuple[str, ...]
         return expand((canonical,))
 
     first, *clauses = dsl.splitlines()
-    if "\nfilter detection@ztf:fink.quality.real_bogus" in dsl:
+    if "\nfilter any measurement@ztf:fink.quality.real_bogus" in dsl:
         match = re.search(
             r"inside \(([^,]+), ([^,]+), ([^)]+)\)", dsl
         )
         assert match is not None
         ra, dec, radius = match.groups()
         return expand((
-            f"Find ZTF objects from Fink within {radius} of RA {ra} and Dec {dec}, keeping detections with real-bogus score at least 0.8.",
-            f"Search Fink for ZTF sources in a {radius} cone at ({ra}, {dec}) and filter for real-bogus >= 0.8.",
-            f"Return Fink ZTF objects near RA {ra}, Dec {dec} within {radius} that pass the 0.8 real-bogus threshold.",
-            f"Use Fink to find ZTF objects around ({ra}, {dec}), {radius} wide, with quality.real_bogus of at least 0.8.",
-            f"Query the {radius} region centered at RA {ra} and Dec {dec} for ZTF detections from Fink rated at least 0.8 real-bogus.",
-            f"From Fink, list ZTF objects within {radius} of ({ra}, {dec}) after applying a real-bogus cutoff of 0.8.",
-            f"Find ZTF candidates via Fink at ({ra}, {dec}) with search radius {radius}, retaining only scores >= 0.8.",
-            f"Look in Fink for ZTF detections no farther than {radius} from RA {ra}, Dec {dec}, where real-bogus is at least 0.8.",
-            f"Get the ZTF results from Fink in the {radius} cone around ({ra}, {dec}) and keep high-quality detections above 0.8.",
-            f"Search a {radius} area at RA {ra}, Dec {dec} through Fink for ZTF objects passing the real-bogus 0.8 filter.",
+            f"Find Fink ZTF objects in a {radius} cone at ({ra}, {dec}) with any detection having real-bogus >= 0.8.",
+            f"Keep ZTF objects from Fink within {radius} of RA {ra}, Dec {dec} if at least one detection has a real-bogus score of 0.8 or more.",
+            f"Search Fink for ZTF sources within {radius} of ({ra}, {dec}) and keep each source with a detection rated at least 0.8 real-bogus.",
+            f"Query Fink in the {radius} cone at RA {ra}, Dec {dec}, selecting ZTF objects with one or more real-bogus scores of at least 0.8.",
+            f"Return ZTF objects via Fink in the search cone ({ra}, {dec}, {radius}) whenever any detection reaches the 0.8 real-bogus threshold.",
+            f"Use Fink to list ZTF objects within {radius} of ({ra}, {dec}) for which at least one detection has real-bogus >= 0.8.",
+            f"Find ZTF candidates through Fink at RA {ra}, Dec {dec}, within {radius}, with a detection scoring at least 0.8 real-bogus.",
+            f"Keep Fink ZTF objects in the {radius} cone around ({ra}, {dec}) that have any detection scoring 0.8 or higher.",
+            f"Look up ZTF objects via Fink around ({ra}, {dec}) in a {radius} cone and require one detection with real-bogus of at least 0.8.",
+            f"Show ZTF sources from Fink within {radius} of RA {ra}, Dec {dec}, keeping sources with a real-bogus score of 0.8 or more on at least one detection.",
         ))
     if "classification@alerce.best.class" in dsl:
         return expand((
@@ -363,7 +376,7 @@ def _formulations(dsl: str, canonical: str, *, curated: bool) -> tuple[str, ...]
             "I need the ALeRCE ZTF candidates classified as SN with a best-probability threshold of 0.5.",
             "Show ZTF sources from ALeRCE for which the best class equals SN and the probability is at least 0.5.",
         ))
-    if "match on position inside" in dsl:
+    if "\nmatch optical, rubin where optical inside 1arcsec of rubin" in dsl:
         match = re.search(
             r"inside \(([^,]+), ([^,]+), ([^)]+)\)", dsl
         )
@@ -399,35 +412,22 @@ def _formulations(dsl: str, canonical: str, *, curated: bool) -> tuple[str, ...]
             f"Show ten ZTF objects from ALeRCE near RA {ra}, Dec {dec}, within {radius}, ranked from newest to oldest.",
             f"For the ALeRCE search centered on ({ra}, {dec}) with radius {radius}, return the ten most recent ZTF objects first.",
         ))
-    if dsl == "objects from ztf via fink\nwhere exists classification.best.class\nconfirm by 2 via fink, lasair":
-        return expand((
-            "Find ZTF objects from Fink whose classification is confirmed by both Fink and Lasair.",
-            "Return Fink ZTF candidates with an existing classification confirmed by two brokers: Fink and Lasair.",
-            "Search for ZTF sources in Fink and require classification confirmation from Fink and Lasair.",
-            "List ZTF objects whose class is present and receives confirmation from both Fink and Lasair.",
-            "Use Fink to find ZTF objects, keeping only those with a two-broker classification confirmation from Fink and Lasair.",
-            "Query Fink for classified ZTF candidates and confirm each classification through Lasair as well.",
-            "Show ZTF sources from Fink where the classification evidence is available from two brokers, Fink plus Lasair.",
-            "Find classified ZTF objects via Fink that satisfy a quorum of two confirmations using Fink and Lasair.",
-            "I need Fink ZTF objects with classification confirmed by the Fink and Lasair broker results.",
-            "Select ZTF candidates from Fink only when their classification can be confirmed by both Fink and Lasair.",
-        ))
     if first.startswith("object "):
         _, identifier, _, origin, _, broker = first.split()
-        if clauses == ["with crossmatch from gaia via antares", "with lightcurve via antares"]:
+        if clauses == ["fetch crossmatch from gaia_dr3 via antares", "fetch lightcurve via antares"]:
             return expand((
-                f"Find {origin.upper()} object {identifier} through {broker.title()} and return its Gaia match and light curve.",
-                f"Look up {identifier} from {origin.upper()} using {broker.title()}, including the Gaia crossmatch and light curve.",
-                f"For {origin.upper()} source {identifier}, get the Gaia crossmatch and the light curve via {broker.title()}.",
-                f"Use {broker.title()} to retrieve {origin.upper()} object {identifier} with its Gaia counterpart and light curve.",
-                f"Return the Gaia counterpart and light curve for {origin.upper()} object {identifier}, using {broker.title()}.",
-                f"For {origin.upper()} object {identifier}, obtain the Gaia crossmatch plus light curve with {broker.title()}.",
-                f"I need the Gaia match and light curve for {origin.upper()} source {identifier} from {broker.title()}.",
-                f"Fetch {origin.upper()} object {identifier} via {broker.title()} and include Gaia matching and light-curve data.",
-                f"Can {broker.title()} return the Gaia counterpart and light curve associated with {origin.upper()} object {identifier}?",
-                f"Retrieve both Gaia matching information and the light curve for {identifier} through {broker.title()}.",
+                f"Find {origin.upper()} object {identifier} through {broker.title()} and return its Gaia DR3 match and light curve.",
+                f"Look up {identifier} from {origin.upper()} using {broker.title()}, including the Gaia DR3 crossmatch and light curve.",
+                f"For {origin.upper()} source {identifier}, get the Gaia DR3 crossmatch and the light curve via {broker.title()}.",
+                f"Use {broker.title()} to retrieve {origin.upper()} object {identifier} with its Gaia DR3 counterpart and light curve.",
+                f"Return the Gaia DR3 counterpart and light curve for {origin.upper()} object {identifier}, using {broker.title()}.",
+                f"For {origin.upper()} object {identifier}, obtain the Gaia DR3 crossmatch plus light curve with {broker.title()}.",
+                f"I need the Gaia DR3 match and light curve for {origin.upper()} source {identifier} from {broker.title()}.",
+                f"Fetch {origin.upper()} object {identifier} via {broker.title()} and include Gaia DR3 matching and light-curve data.",
+                f"Can {broker.title()} return the Gaia DR3 counterpart and light curve associated with {origin.upper()} object {identifier}?",
+                f"Retrieve both Gaia DR3 matching information and the light curve for {identifier} through {broker.title()}.",
             ))
-        if clauses == [f"with classification via {broker}"]:
+        if clauses == [f"fetch classification via {broker}"]:
             return expand((
                 f"Find {origin.upper()} object {identifier} in {broker.title()} and return its classification.",
                 f"Retrieve the classification of {origin.upper()} source {identifier} through {broker.title()}.",
@@ -440,7 +440,7 @@ def _formulations(dsl: str, canonical: str, *, curated: bool) -> tuple[str, ...]
                 f"Please return {origin.upper()} object {identifier}'s classification from {broker.title()}.",
                 f"Which classification does {broker.title()} report for {identifier}?",
             ))
-        if clauses != [f"with lightcurve via {broker}"]:
+        if clauses != [f"fetch lightcurve via {broker}"]:
             return expand((canonical,))
         return expand((
             f"Get the light curve for {origin.upper()} object {identifier} from {broker.title()}.",
@@ -455,19 +455,9 @@ def _formulations(dsl: str, canonical: str, *, curated: bool) -> tuple[str, ...]
             f"Provide all available light-curve data for {identifier} from {broker.title()}.",
         ))
 
-    if dsl == "objects from ztf via fink\nwithin 7d\nlatest 10":
-        return expand((
-            "Find the latest 10 ZTF objects reported by Fink in the last 7 days.",
-            "Return ten newest ZTF objects from Fink with observations during the past week.",
-            "Using Fink, list the 10 most recent ZTF objects seen within the previous 7 days.",
-            "Show the latest ten Fink ZTF objects from the last seven days.",
-            "List ten newest ZTF objects from Fink with data from the past week.",
-            "Give me the ten most recent ZTF sources in Fink seen over the past week.",
-            "Query Fink for ten latest ZTF objects with observations in the previous seven days.",
-            "Return the newest ten ZTF objects from Fink, limited to the last seven days.",
-            "Which ten ZTF objects are most recent in Fink during the past week?",
-            "Show ten recent Fink ZTF objects whose data falls within seven days.",
-        ))
+    if any(clause.startswith(("within ", "order by ", "filter ")) for clause in clauses):
+        return expand((canonical,))
+
     match = re.search(r"objects from (.+?) via (\w+)\ninside \(([^,]+), ([^,]+), ([^)]+)\)", dsl)
     if match:
         origins, broker, ra, dec, radius = match.groups()
@@ -475,7 +465,7 @@ def _formulations(dsl: str, canonical: str, *, curated: bool) -> tuple[str, ...]
         limit = re.search(r"(?m)^latest (\d+)$", dsl)
         number = limit.group(1) if limit else None
         latest = f"the latest {number} " if number else ""
-        products = " Return their light curves from Fink and Lasair." if "with lightcurve" in dsl else ""
+        products = " Return their light curves from Fink and Lasair." if "fetch lightcurve" in dsl else ""
         return expand((
             f"Find {latest}{origin_words} objects through {broker.title()} within {radius} of RA {ra} degrees and Dec {dec} degrees.{products}",
             f"Search {broker.title()} for {latest}{origin_words} sources around ({ra}, {dec}) with a {radius} radius.{products}",
@@ -494,10 +484,10 @@ def _formulations(dsl: str, canonical: str, *, curated: bool) -> tuple[str, ...]
 
 # Runnable DSL showcase programs, paired with their scientific requests.
 _SHOWCASE_OBJECT = 'objects ZTF18abbuksn from ztf via alerce'
-_ALERCE_CURVE = 'with lightcurve via alerce'
+_ALERCE_CURVE = 'fetch lightcurve via alerce'
 _SHOWCASE_PAIR = 'objects ZTF20aaaaaaa, ZTF20bbbbbbb from ztf via alerce'
-_FINK_CURVE = 'with lightcurve via fink'
-_DERIVED_CURVE = 'with lightcurve using photometry_v1'
+_FINK_CURVE = 'fetch lightcurve via fink'
+_DERIVED_CURVE = 'derive lightcurve using photometry_v1'
 _SHOWCASE_CONE = 'inside (120, -6, 5arcsec)'
 
 _SHOWCASE_EXAMPLES = (
@@ -518,20 +508,21 @@ _SHOWCASE_EXAMPLES = (
         'Retrieve ALeRCE measurements for ZTF object ZTF18abbuksn after looking it up on ALeRCE.',
         "\n".join((
             _SHOWCASE_OBJECT,
-            'with measurement via alerce',
+            'fetch measurement via alerce',
         )),
     ),
     (
         'Retrieve the ALeRCE light curve for ZTF18abbuksn, requiring its forced-photometry points, from an ALeRCE ZTF lookup.',
         "\n".join((
             _SHOWCASE_OBJECT,
-            'with lightcurve.forced_photometry_points via alerce',
+            'fetch lightcurve.forced_photometry_points via alerce',
         )),
     ),
     (
         'Look up ZTF18abbuksn on ALeRCE as a ZTF object and keep it only if at least one detection is reported.',
         "\n".join((
             _SHOWCASE_OBJECT,
+            'fetch summary via alerce',
             'filter summary.detection_count >= 1',
         )),
     ),
@@ -547,7 +538,8 @@ _SHOWCASE_EXAMPLES = (
         'Look up ALeRCE ZTF object ZTF18abbuksn and request an ALeRCE light curve whose forced-photometry points exist.',
         "\n".join((
             _SHOWCASE_OBJECT,
-            'with lightcurve via alerce where forced_photometry_points exists',
+            _ALERCE_CURVE,
+            'filter lightcurve@ztf:alerce.forced_photometry_points exists',
         )),
     ),
     (
@@ -564,7 +556,7 @@ _SHOWCASE_EXAMPLES = (
         "\n".join((
             _SHOWCASE_PAIR,
             _FINK_CURVE,
-            'filter for every {filter} in [g, r]: (count(lightcurve@ztf:fink.points where photometry.{filter}.psf.mag exists and photometry.{filter}.upper_limit = false) >= 5)',
+            'filter for every {band} in [g, r]: (count(lightcurve@ztf:fink.points where photometry.{band}.psf.mag exists and photometry.{band}.upper_limit = false) >= 5)',
         )),
     ),
     (
@@ -580,7 +572,7 @@ _SHOWCASE_EXAMPLES = (
         "\n".join((
             _SHOWCASE_PAIR,
             _FINK_CURVE,
-            'filter for any {filter} in [g, r]: (min(lightcurve@ztf:fink.points.photometry.{filter}.psf.mag) < 19)',
+            'filter for any {band} in [g, r]: (any lightcurve@ztf:fink.points.photometry.{band}.psf.mag < 19)',
         )),
     ),
     (
@@ -605,7 +597,7 @@ _SHOWCASE_EXAMPLES = (
             _SHOWCASE_OBJECT,
             _ALERCE_CURVE,
             _DERIVED_CURVE,
-            'filter count(lightcurve@alertissimo:alerce.magnitude_rate_points where photometry.g.mag.rate < 0) >= 1',
+            'filter count(lightcurve@photometry_v1:alertissimo.magnitude_rate_points where photometry.g.mag.rate < 0) >= 1',
         )),
     ),
     (
@@ -614,7 +606,7 @@ _SHOWCASE_EXAMPLES = (
             _SHOWCASE_OBJECT,
             _ALERCE_CURVE,
             _DERIVED_CURVE,
-            'filter count(lightcurve@alertissimo:alerce.magnitude_rate_points where from_upper_limit = true) >= 1',
+            'filter count(lightcurve@photometry_v1:alertissimo.magnitude_rate_points where from_upper_limit = true) >= 1',
         )),
     ),
     (
@@ -636,12 +628,12 @@ _SHOWCASE_EXAMPLES = (
         "\n".join((
             'objects from ztf via fink, alerce',
             _SHOWCASE_CONE,
-            'where classification.best.taxon = "supernova"',
-            'confirm by 2',
+            'fetch classification via fink, alerce',
+            'confirm by 2 where classification.best.taxon = "supernova"',
         )),
     ),
     (
-        'Via ALeRCE, find the latest ZTF object within 1 arcsec of RA 124.87996115142856 degrees and Dec -6.0205001 degrees confirmed by both Fink and Lasair, and retrieve its Fink light curve.',
+        'Via ALeRCE, find the latest ZTF object within 1 arcsec of RA 124.87996115142856 degrees and Dec -6.0205001 degrees. If both Fink and Lasair know it, retrieve its Fink light curve.',
         "\n".join((
             'objects from ztf via alerce',
             'inside (124.87996115142856, -6.0205001, 1arcsec)',
@@ -658,18 +650,19 @@ _SHOWCASE_EXAMPLES = (
         )),
     ),
     (
-        'Look up ZTF objects 123456789123456789 and 123456789123456790 through ALeRCE, then match to Rubin counterparts on ALeRCE within 1 arcsec.',
+        'Look up ZTF18acurdih through ALeRCE, then find its ALeRCE Rubin counterparts within 1 arcsec.',
         "\n".join((
-            'objects 123456789123456789, 123456789123456790 from ztf via alerce',
-            'match from lsst via alerce on position inside 1arcsec',
+            'object ZTF18acurdih from ztf via alerce as optical',
+            'objects from lsst via alerce as rubin',
+            'match optical, rubin where optical inside 1arcsec of rubin',
         )),
     ),
     (
         'Look up ZTF20aafqubg through ANTARES ZTF. Get Gaia DR3 and AllWISE crossmatches and require Gaia G magnitude below 30 and AllWISE W1 PSF magnitude below 30.',
         "\n".join((
             'objects ZTF20aafqubg from ztf via antares',
-            'with crossmatch from gaia_dr3 via antares',
-            'with crossmatch from allwise via antares',
+            'fetch crossmatch from gaia_dr3 via antares',
+            'fetch crossmatch from allwise via antares',
             'filter crossmatch@gaia_dr3:antares.photometry.G.mag < 30 AND crossmatch@allwise:antares.photometry.W1.psf.mag < 30',
         )),
     ),
@@ -680,12 +673,12 @@ _SHOWCASE_EXAMPLES = (
 _FROZEN_EXAMPLES = (
     (
         'Search ALeRCE ZTF within 5 arcsec of RA 120 and Dec -6 for objects first detected between MJD 58000 and 59000.',
-        f'objects from ztf via alerce\n{_SHOWCASE_CONE}\nfirst within 58000, 59000',
+        f'objects from ztf via alerce\n{_SHOWCASE_CONE}\nfirst within 2017-09-04T00:00:00Z, 2020-05-31T00:00:00Z',
     ),
     (
         'Find ZTF18abbuksn on ALeRCE ZTF and retrieve the ALeRCE light-curve classification. '
         'Keep it when any output has a supernova taxon and rank 2.',
-        f'{_SHOWCASE_OBJECT}\nwith classification from lc_classifier via alerce\n'
+        f'{_SHOWCASE_OBJECT}\nfetch classification from lc_classifier via alerce\n'
         'filter for any {output}: (classification@lc_classifier:alerce.assessment.{output}.taxon = "supernova" '
         'and classification@lc_classifier:alerce.assessment.{output}.rank = 2)',
     ),
@@ -693,62 +686,63 @@ _FROZEN_EXAMPLES = (
         'Look up ZTF20aaaaaaa and ZTF20bbbbbbb on ALeRCE ZTF, then keep objects whose Fink light curve '
         'has a maximum g-band PSF magnitude below 21.',
         f'{_SHOWCASE_PAIR}\n{_FINK_CURVE}\n'
-        'filter max(lightcurve@ztf:fink.points.photometry.g.psf.mag) < 21',
+        'filter every lightcurve@ztf:fink.points.photometry.g.psf.mag < 21',
     ),
     (
         'Get the Rubin image stamps for Fink object 170587117485817955 through Fink.',
-        'object 170587117485817955 from lsst via fink\nwith data_product via fink',
+        'object 170587117485817955 from lsst via fink\nfetch data_product via fink',
     ),
     (
         'Search ALeRCE ZTF within 5 arcsec of RA 120 and Dec -6 degrees for objects first detected in the past 10 days.',
         f'objects from ztf via alerce\n{_SHOWCASE_CONE}\nfirst within 10d',
     ),
     (
-        'Look up ZTF20aaaaaaa through Fink ZTF and require agreement from the ALeRCE headline and its forced-photometry BHRF classifier.',
+        'Look up ZTF20aaaaaaa through Fink ZTF and require existence votes from ALeRCE and its forced-photometry BHRF classifier.',
         'object ZTF20aaaaaaa from ztf via fink\n'
         'confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce',
     ),
     (
         'Find ZTF18abbuksn on ALeRCE ZTF and select it if the ALeRCE light-curve classifier best taxon is a supernova.',
         f'{_SHOWCASE_OBJECT}\n'
-        'with classification from lc_classifier via alerce\n'
+        'fetch classification from lc_classifier via alerce\n'
         'filter classification@lc_classifier:alerce.best.taxon = "supernova"',
     ),
     (
         'Get the Fink CATS classification for Rubin object 170587117485817955 on Fink. Require its SN_like output to map to a supernova taxon.',
         'object 170587117485817955 from lsst via fink\n'
-        'with classification from cats via fink\n'
+        'fetch classification from cats via fink\n'
         'filter classification@cats:fink.assessment.SN_like.taxon = "supernova"',
     ),
     (
         'Get the Fink SNN classifications for ZTF21abfmbix from Fink ZTF and keep it if any paired SNN contest has an SN Ia positive-class taxon and probability at least 0.8.',
-        'object ZTF21abfmbix from ztf via fink\nwith classification from snn via fink\n'
+        'object ZTF21abfmbix from ztf via fink\nfetch classification from snn via fink\n'
         'filter for any {positive}, {reference}: (classification@snn:fink.contest.{positive}.taxon = "snia" '
         'and classification@snn:fink.contest.{positive}.{reference}.probability >= 0.8)',
     ),
     (
         'Retrieve the SNN classification of ZTF21abfmbix via Fink ZTF and require that every published SNN contest has a probability above 0.5.',
-        'object ZTF21abfmbix from ztf via fink\nwith classification from snn via fink\n'
+        'object ZTF21abfmbix from ztf via fink\nfetch classification from snn via fink\n'
         'filter for every {positive}, {reference}: '
         '(classification@snn:fink.contest.{positive}.{reference}.probability > 0.5)',
     ),
     (
         'Look up ZTF21abfmbix through Fink ZTF and retrieve the Fink SNN classification. Require at least 0.9 probability for SNIa versus nonIa.',
-        'object ZTF21abfmbix from ztf via fink\nwith classification from snn via fink\n'
+        'object ZTF21abfmbix from ztf via fink\nfetch classification from snn via fink\n'
         'filter classification@snn:fink.contest.SNIa.nonIa.probability >= 0.9',
     ),
     (
         'Look up ZTF18abbuksn through ALeRCE ZTF, retrieve its ALeRCE g-band MedianBRP summary feature and keep values at least zero.',
-        f'{_SHOWCASE_OBJECT}\nwith summary.photometry.g.feature.MedianBRP via alerce\n'
+        f'{_SHOWCASE_OBJECT}\nfetch summary.photometry.g.feature.MedianBRP via alerce\n'
         'filter summary.photometry.g.feature.MedianBRP >= 0',
     ),
     (
         'Find ZTF18abbuksn in ALeRCE ZTF if its ALeRCE summary feature Timespan is above 900.',
-        f'{_SHOWCASE_OBJECT}\nwhere summary@ztf:alerce.feature.Timespan > 900',
+        f'{_SHOWCASE_OBJECT}\nfetch summary.feature.Timespan via alerce\n'
+        'filter summary@ztf:alerce.feature.Timespan > 900',
     ),
     (
         'Look up ZTF18abbuksn on ALeRCE ZTF with its ALeRCE image stamps.',
-        f'{_SHOWCASE_OBJECT}\nwith data_product via alerce',
+        f'{_SHOWCASE_OBJECT}\nfetch data_product via alerce',
     ),
     (
         'Find ZTF objects on ALeRCE within 5 arcsec of RA 120 and Dec -6 degrees, sorting closest to the cone centre first.',
@@ -762,7 +756,8 @@ _FROZEN_EXAMPLES = (
     (
         'Check Fink ZTF daily for newly reported objects with the anomaly flag set and append the results to fink-anomalies.jsonl.',
         'objects from ztf via fink\n'
-        'where classification@anomaly_detection:fink.assessment.anomaly.flag = true\n'
+        'fetch classification from anomaly_detection via fink\n'
+        'filter classification@anomaly_detection:fink.assessment.anomaly.flag = true\n'
         'monitor batch 1d\nexport as jsonl to "fink-anomalies.jsonl"',
     ),
     (
@@ -777,13 +772,115 @@ _FROZEN_EXAMPLES = (
 )
 
 
+_POST_V42_EXAMPLES = (
+    (
+        'Look up ZTF23aaklqou on ALeRCE ZTF. Keep it if the mean g-band PSF magnitude minus the mean r-band PSF magnitude exceeds 0.5 mag.',
+        'object ZTF23aaklqou from ztf via alerce\n'
+        'fetch summary via alerce\n'
+        'filter summary.photometry.g.psf.mag.mean - summary.photometry.r.psf.mag.mean > 0.5mag',
+    ),
+    (
+        'Look up ZTF18abbuksn on ALeRCE ZTF and require its last observation, shifted back by two days, to be later than its first.',
+        f'{_SHOWCASE_OBJECT}\nfetch summary via alerce\n'
+        'filter summary.time.last_mjd - 2d > summary.time.first_mjd',
+    ),
+    (
+        'Pair Fink objects ZTF18acurdih in ZTF and 313936986529333309 in Rubin. Require their first detections to be within 1 arcsec, with the ZTF detection at most 30 days before the Rubin detection.',
+        'object ZTF18acurdih from ztf via fink as optical\n'
+        'fetch measurement\n'
+        'object 313936986529333309 from lsst via fink as rubin\n'
+        'fetch measurement\n'
+        'match first optical.measurement as a, first rubin.measurement as b\n'
+        '  where a inside 1arcsec of b and a within 30d before b',
+    ),
+    (
+        'Pair Fink objects ZTF18acurdih in ZTF and 313936986529333309 in Rubin if the first ZTF detection is within 1 arcsec of the Rubin object. Merge their light curves and keep the pair if a ZTF g-band point in the composite is brighter than 19 mag.',
+        'object ZTF18acurdih from ztf via fink as optical\n'
+        'fetch measurement\n'
+        'object 313936986529333309 from lsst via fink as rubin\n'
+        'match first optical.measurement as detection, rubin where detection inside 1arcsec of rubin\n'
+        'fetch lightcurve\n'
+        'derive lightcurve using composite\n'
+        'filter any lightcurve@composite:alertissimo.points@ztf.photometry.g.psf.mag < 19mag',
+    ),
+    (
+        'Look up ZTF26aaonmha on ALeRCE and Fink. Merge their ZTF light curves from the past seven days with ALeRCE first, and require a g-band PSF measurement brighter than 19 mag in the composite.',
+        'object ZTF26aaonmha from ztf via alerce, fink\n'
+        'fetch lightcurve via alerce, fink\n'
+        'derive lightcurve using composite within 7d\n'
+        'filter any lightcurve@composite:alertissimo.points.photometry.g.psf.mag < 19mag',
+    ),
+    (
+        'Search LVK alerts in GraceDB from May 20 to June 5, 2023 at midnight UTC, keeping only alerts marked significant.',
+        'events from lvk via gcn within 2023-05-20T00:00:00Z, 2023-06-05T00:00:00Z\n'
+        'fetch measurement\n'
+        'filter measurement.gravitational_wave.significant = true',
+    ),
+    (
+        'Look up LVK event S230529ay in GraceDB, get its classification and require a neutron-star–black-hole probability above 0.5.',
+        'event S230529ay from lvk via gcn\n'
+        'fetch classification\n'
+        'filter classification@lvk:gcn.assessment.nsbh.probability > 0.5',
+    ),
+    (
+        'Check for significant LVK events in GraceDB every hour.',
+        'events from lvk via gcn\n'
+        'fetch measurement\n'
+        'filter measurement.gravitational_wave.significant = true\n'
+        'monitor batch 1h',
+    ),
+    (
+        'Find Rubin candidates tagged most_likely_sn by Fink.',
+        'objects from lsst via fink\n'
+        'fetch classification from most_likely_sn via fink\n'
+        'filter classification@most_likely_sn:fink.assessment.tag.flag = true',
+    ),
+    (
+        'Find the newest ten ALeRCE ZTF objects whose headline taxon is supernova.',
+        'objects from ztf via alerce\n'
+        'fetch classification via alerce\n'
+        'latest 10 where classification@headline:alerce.best.taxon = "supernova"',
+    ),
+)
+
+
+def _skymap_examples() -> tuple[tuple[str, str], ...]:
+    """Give each supported map selection the same candidate and time constraints."""
+    event = (
+        'objects ZTF17aaauuaw, ZTF25aaidavh from ztf via alerce as optical\n'
+        'fetch measurement\n'
+        'event S250206dm from lvk via gcn as merger\n'
+        'fetch measurement\n'
+        'fetch data_product\n'
+    )
+    return tuple(
+        (
+            'Pair LVK event S250206dm from GraceDB with the first ALeRCE ZTF detections of '
+            'ZTF17aaauuaw and ZTF25aaidavh within two days after the merger, inside the 95% '
+            f'credible region of {description}.',
+            event + 'match merger, first optical.measurement as detection\n'
+            f'  where detection inside merger.skymap{selector} at 95%\n'
+            '    and detection within 2d after merger',
+        )
+        for description, selector in (
+            ('the latest map', ''),
+            ('Bilby.multiorder.fits,1', ' "Bilby.multiorder.fits,1"'),
+            ('the map current at 02:47 UTC on February 7, 2025', ' as of 2025-02-07T02:47Z'),
+        )
+    )
+
+
 def _is_training_target(dsl: str, graph: CapabilityGraph) -> bool:
     validation = validate_dsl(dsl, graph=graph, name="fine-tuning candidate", continue_from=None)
     surface = validation.surface
-    if not isinstance(surface, SurfaceScript) or surface.provider_selection is not None:
+    if not isinstance(surface, SurfaceScript):
         return False
-    if any(clause.kind == "ranked_by" for clause in surface.clauses):
-        return False
+    for population in (surface, *surface.additional_populations):
+        if population.provider_selection is not None or any(
+            clause.kind == "ranked_by" or getattr(clause, "provider_selection", None) is not None
+            for clause in population.clauses
+        ):
+            return False
     if validation.is_runnable:
         return True
     if (validation.compilation is None or validation.lowering_error is None
@@ -818,9 +915,11 @@ def _rows(graph: CapabilityGraph, seed: int) -> list[dict[str, object]]:
     coordinates = list(COORDINATES)
     variants = list(_variants())
     rng.shuffle(variants)
+    is_training_target = cache(lambda dsl: _is_training_target(dsl, graph))
+
     def append(dsl: str, canonical: str, *, curated: bool = False) -> None:
         dsl = dsl.strip()
-        if not _is_training_target(dsl, graph):
+        if not is_training_target(dsl):
             return
         for request in _formulations(dsl, canonical, curated=curated):
             key = (request, dsl)
@@ -831,7 +930,7 @@ def _rows(graph: CapabilityGraph, seed: int) -> list[dict[str, object]]:
                     {"role": "assistant", "content": dsl},
                 ]})
 
-    for canonical, dsl in (*_SHOWCASE_EXAMPLES, *_FROZEN_EXAMPLES):
+    for canonical, dsl in (*_SHOWCASE_EXAMPLES, *_FROZEN_EXAMPLES, *_POST_V42_EXAMPLES, *_skymap_examples()):
         append(dsl, canonical, curated=True)
     for variant in variants:
         if not _record_exists(graph, variant):

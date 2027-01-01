@@ -7,14 +7,18 @@ that only exist after an earlier Step has executed and normalized.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_search, is_lookup, endpoint_time_context, retrieval_sources
+
 from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Protocol
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
-from alertissimo.data_layer.execution.executor import EndpointPaginationError, ExecutionPolicyLimitError
+from alertissimo.data_layer.execution.executor import (
+    EndpointPaginationError, ExecutionPolicyLimitError, RegistryEndpointExecutor,
+)
 from alertissimo.data_layer.execution.policy import load_execution_policy
 from alertissimo.orchestration.derivation.derive import apply_cone_separation
 from alertissimo.orchestration.runtime.runner import _is_evidence_plan, _execute_evidence_call
@@ -29,11 +33,21 @@ from alertissimo.orchestration.normalization.normalize import (
     _component_empty_evidence, _detection_collection_evidence, filter_execution_groups,
     _initial_evidence_availability, _prune_unavailable_evidence, _record_execution_ids,
     _retrieval_positions,
+    apply_folded_native_filters, filter_material_view, native_filter_view, split_native_filter_results,
+    summary_completion_execution_ids, summary_completion_ids,
 )
 from alertissimo.orchestration.confirmation.confirm import (
     confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
 )
-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, FilterStep, GetStep, MatchStep, LightcurveStep
+from alertissimo.orchestration.ir.steps import (
+    ConfirmStep,
+    DeriveStep,
+    PruneStep,
+    RecencyStep,
+    EnrichStep,
+    MatchStep,
+    DeriveLightcurveStep,
+)
 from alertissimo.orchestration.ir.predicates import contains_collection_predicate
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import (
@@ -193,6 +207,9 @@ def _candidate_view_from_step(
     )
     if material_source is None:
         return own
+    if material_source.pairs is not None:
+        from alertissimo.orchestration.matching.pairs import enrich_pairs
+        return enrich_pairs(material_source, own)
     if any(isinstance(path, tuple) and path[:1] == ("candidate",)
            for plan in step_run.endpoint_plans for path in (plan.parameter_sources or {}).values()):
         from alertissimo.orchestration.normalization.normalize import _materialize_enrichment_view
@@ -269,24 +286,26 @@ def _candidate_view_from_plan_executions(
 
 
 def _filter_view(
-    step: FilterStep,
+    step: PruneStep,
     step_index: int,
     source: StepPortfolioResult,
     *, diagnostics: list[str] | None = None,
-    collection_evidence=None, graph=None, record_execution_ids=None,
+    collection_evidence=None, graph=None, record_execution_ids=None, summary_evidence=frozenset(), reference_time=None,
+    skymap_computations=None,
 ) -> StepPortfolioResult:
-    if step.predicate is None:
-        if step.criteria:
-            raise CandidateFlowError(
-                "legacy FilterStep criteria have no defined local predicate evaluator"
-            )
+    if source.pairs is not None:
+        from alertissimo.orchestration.matching.pairs import filter_pairs
+        return filter_pairs(source, step_index, step.where, reference_time=reference_time,
+                            diagnostics=diagnostics, graph=graph, collection_evidence=collection_evidence,
+                            record_execution_ids=record_execution_ids, skymap_computations=skymap_computations)
+    if step.condition is None:
         executions = source.executions
         materialized = source.portfolios
     else:
-        materialized = prune_portfolios(source.portfolios, step.predicate, diagnostics=diagnostics,
+        materialized = prune_portfolios(source.portfolios, step.condition, diagnostics=diagnostics,
                                        collection_evidence=collection_evidence, graph=graph,
-                                       record_execution_ids=record_execution_ids)
-        executions = filter_execution_groups(source, step.predicate, materialized)
+                                       record_execution_ids=record_execution_ids, summary_evidence=summary_evidence)
+        executions = filter_execution_groups(source, step.condition, materialized)
     return StepPortfolioResult(
         step_index=step_index,
         executions=executions,
@@ -312,6 +331,11 @@ def _candidate_source_indices(run: WorkflowRun) -> frozenset[int]:
         for step_run in run.steps
         if step_run.material_input_from is not None
     )
+    indices.update(index for index, step in enumerate(run.workflow.steps)
+                   if isinstance(step, EnrichStep) and run.workflow.local_retrieval_condition(index) is not None)
+    indices.update(owner for index, step in enumerate(run.workflow.steps)
+                   if isinstance(step, MatchStep) and step.pairwise
+                   for owner in run.workflow.match_input_indices(index))
     return frozenset(indices)
 
 
@@ -369,18 +393,23 @@ def execute_staged_workflow_run(
         raise CandidateFlowError("staged execution requires a fully planned WorkflowRun")
     if reference_time is not None:
         reference_time = utc_instant(reference_time)
-    if graph is None and any((isinstance(step, GetStep) and step.required_components)
-                             or contains_collection_predicate(getattr(step, "predicate", None)) for step in run.workflow.steps):
+    binds_extrema = any(isinstance(step, MatchStep) and step.binds_measurement_extremum
+                        for step in run.workflow.steps)
+    if graph is None and (binds_extrema or any((isinstance(step, EnrichStep) and step.required_components)
+                          or contains_collection_predicate(step.condition) for step in run.workflow.steps)):
         from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
         graph = build_capability_graph(registry.root)
 
     if not _disable_walk and not _prior_steps and run.workflow.dsl_version >= 10:
-        if graph is None and any(getattr(step, "selection", None) is not None for step in run.workflow.steps):
+        if graph is None and any(getattr(step, "recency", None) is not None for step in run.workflow.steps):
             from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
             graph = build_capability_graph(registry.root)
         if graph is not None and _walk_eligible(run, graph):
             return _execute_latest_walk(run, registry, executor, graph,
                 validate_semantic_model=validate_semantic_model, reference_time=reference_time)
+    from alertissimo.orchestration.matching.pairs import forced_measurement_payloads
+
+    forced_payloads = forced_measurement_payloads(graph) if binds_extrema else frozenset()
     updated_run = run
     bindings: list[StepBindingResult] = []
     step_results: list[StepExecutionResult] = []
@@ -426,30 +455,48 @@ def execute_staged_workflow_run(
                 execution_cache.setdefault((0, index), []).append(execution)
             continue
         step_reference = None
-        if getattr(step, "time_context", None) is not None:
+        pair_prune = (isinstance(step, PruneStep) and original_step_run.candidate_input_from is not None
+                      and (source := candidate_views_by_step.get(original_step_run.candidate_input_from.step_index)) is not None
+                      and source.pairs is not None)
+        if endpoint_time_context(step) is not None or isinstance(step, MatchStep) and step.pairwise or pair_prune:
             step_reference = (_reference_times or {}).get(step_index, reference_time)
             if step_reference is None:
                 step_reference = datetime.now(timezone.utc)
 
-        if isinstance(step, LightcurveStep):
-            from alertissimo.orchestration.derivation import derive_step_portfolios
+        if isinstance(step, RecencyStep) or step_index in run.workflow.counterpart_populations():
             reference = original_step_run.material_input_from
-            if reference is None or reference.step_index not in candidate_views_by_step:
-                raise CandidateFlowError(f"{LIGHTCURVE_DERIVATION_METHOD} requires earlier broker lightcurve material")
-            view = (_prior_steps[step_index] if step_index < len(_prior_steps) else derive_step_portfolios(
-                step, candidate_views_by_step[reference.step_index], step_index=step_index))
+            if reference is None and step_index not in run.workflow.counterpart_populations():
+                raise CandidateFlowError(f"{step.op} requires earlier material")
+            source_view = candidate_views_by_step[reference.step_index] if reference is not None else None
+            view = StepPortfolioResult(
+                step_index=step_index, executions=(), materialized_portfolios=source_view.portfolios if source_view else (),
+            )
             candidate_views_by_step[step_index] = view
             candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
             step_results.append(StepExecutionResult(step_index=step_index, executions=()))
+            updated_run = _updated_run(updated_run, original_step_run.model_copy(update={"state": StepRunState.SUCCEEDED}))
             continue
 
         if isinstance(step, DeriveStep):
+            from alertissimo.orchestration.derivation.derive import derivation_broker_order, derive_step_portfolios
+            reference = original_step_run.material_input_from
+            if reference is None or reference.step_index not in candidate_views_by_step:
+                raise CandidateFlowError("derive requires earlier lightcurve material")
+            view = (_prior_steps[step_index] if step_index < len(_prior_steps) else derive_step_portfolios(
+                step, candidate_views_by_step[reference.step_index], step_index=step_index, reference_time=step_reference,
+                broker_order=derivation_broker_order(run.workflow, step_index)))
+            view = apply_deferred_search_selection(run.workflow, view, candidate_views_by_step, updated_run.steps)
+            candidate_views_by_step[step_index] = view
+            candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
             step_results.append(StepExecutionResult(step_index=step_index, executions=()))
+            updated_run = _updated_run(updated_run, original_step_run.model_copy(
+                update={"time_reference": step_reference},
+            ))
             continue
 
-        if isinstance(step, MatchStep) and step.sources:
+        if isinstance(step, MatchStep) and retrieval_sources(step):
             # Acquisitions belong to this Match occurrence. Reuse cone planning,
             # binding, evidence accounting and normalizers; no hidden IR Step.
             from alertissimo.orchestration.matching.match import _groups, _counterpart_cone
@@ -457,23 +504,61 @@ def execute_staged_workflow_run(
             if reference is None or reference.step_index not in candidate_views_by_step:
                 raise CandidateFlowError("external Match requires an earlier candidate/material view")
             source_view = candidate_views_by_step[reference.step_index]
-            groups = tuple(group for group in _groups(source_view)
-                           if group.identity[0] in step.params["candidate_origins"])
+            from alertissimo.orchestration.matching.skymap import sky_probe, sky_probe_inputs
+
+            probe = sky_probe(step)
+            skipped_limits = {}
+            if probe is not None:
+                positions = ()
+            elif step.pairwise:
+                from alertissimo.orchestration.matching.pairs import probe_positions
+                positions = tuple(probe_positions(step, source_view, forced_payloads=forced_payloads,
+                                                  skipped_limits=skipped_limits))
+            else:
+                positions = tuple((group.identity, group.position) for group in _groups(source_view)
+                                  if group.identity[0] in step._candidate_origins)
             calls, call_indexes, executions, execution_indexes, vacuous = [], [], [], [], []
             warnings = list(original_step_run.warnings)
+            skymap_computations = dict.fromkeys(original_step_run.skymap_computations)
             by_plan = {}
             try:
+                discovered = {}
+                if probe is not None:
+                    event_owner = next(input_index for population_index, input_index in zip(
+                        run.workflow.match_population_indices(step_index), run.workflow.match_input_indices(step_index),
+                    ) if run.workflow.steps[population_index].name == probe.region.of.set)
+                    discovered = sky_probe_inputs(probe, candidate_views_by_step[event_owner].portfolios,
+                                                   original_step_run.endpoint_plans, registry, policy, evidence_budget, warnings,
+                                                   skymap_computations=skymap_computations)
                 for plan_index, plan in enumerate(original_step_run.endpoint_plans):
                     failed_ids = []
-                    if plan.candidate_input_from_plan is None:
+                    if plan.acquisition == "sky_history":
+                        from alertissimo.orchestration.ir.steps import RetrieveMeasurementStep
+                        from alertissimo.orchestration.ir.operations import Source, TargetSelector
+
+                        portfolios = tuple(portfolio for index, results_at_plan in by_plan.items()
+                                           if original_step_run.endpoint_plans[index].acquisition != "sky_history"
+                                           and original_step_run.endpoint_plans[index].broker == plan.broker
+                                           and original_step_run.endpoint_plans[index].origin == plan.origin
+                                           for result in results_at_plan
+                                           for portfolio in normalized_execution_cache[result.internal_execution_id.value])
+                        ids = _candidate_ids_by_origin_from_view(StepPortfolioResult(
+                            step_index=step_index, executions=(), materialized_portfolios=portfolios,
+                        )).get(plan.origin, ())
+                        context = RetrieveMeasurementStep(sources=[Source(broker=plan.broker, origin=plan.origin)],
+                            target=TargetSelector(kind="object", ids=list(ids))) if ids else None
+                        inputs = [(context, {"target_id": ids}, None)] if ids else []
+                    elif plan.acquisition is not None and plan.candidate_input_from_plan is None:
+                        inputs = discovered[plan_index]
+                    elif plan.candidate_input_from_plan is None:
                         inputs = []
                         centres = set()
-                        for group in groups:
-                            if group.position is None:
-                                failed_ids.append(group.identity)
-                            elif group.position not in centres:
-                                centres.add(group.position)
-                                inputs.append((_counterpart_cone(step, ra=group.position[0], dec=group.position[1]), {}, group.identity))
+                        for identity, position in positions:
+                            if position is None:
+                                failed_ids.append(identity)
+                            elif position not in centres:
+                                centres.add(position)
+                                inputs.append((_counterpart_cone(step, ra=position[0], dec=position[1]), {}, identity))
                     else:
                         parent = by_plan.get(plan.candidate_input_from_plan.plan_index, ())
                         portfolios = tuple(portfolio for result in parent
@@ -481,14 +566,20 @@ def execute_staged_workflow_run(
                         ids = _candidate_ids_by_origin_from_view(StepPortfolioResult(
                             step_index=step_index, executions=(), materialized_portfolios=portfolios,
                         )).get(plan.origin, ())
-                        from alertissimo.orchestration.ir import LookupStep, TargetSelector
-                        context = LookupStep(sources=step.sources,
+                        from alertissimo.orchestration.ir.steps import RetrievePopulationStep
+                        from alertissimo.orchestration.ir.operations import TargetSelector
+                        context = RetrievePopulationStep(sources=retrieval_sources(step),
                             target=TargetSelector(kind="object", ids=list(ids))) if ids else None
                         inputs = [(context, {"target_id": ids}, None)] if ids else []
                     attempts, acquired = 0, 0
                     by_plan[plan_index] = []
                     for cone, runtime, identity in inputs:
-                        for call in bind_endpoint_calls(cone, plan, registry, runtime_values=runtime):
+                        if plan.acquisition == "sky_map":
+                            bound_plan = plan.model_copy(update={"request_params": {**plan.request_params, **runtime}})
+                            runtime = {}
+                        else:
+                            bound_plan = plan
+                        for call in bind_endpoint_calls(cone, bound_plan, registry, runtime_values=runtime):
                             calls.append(call)
                             call_indexes.append(plan_index)
                             attempts += 1
@@ -532,14 +623,27 @@ def execute_staged_workflow_run(
                     "execution_ids": tuple(item.internal_execution_id.value for item in executions),
                     "execution_plan_indexes": tuple(execution_indexes),
                     "vacuous_plan_indexes": tuple(vacuous), "warnings": tuple(warnings),
+                    "time_reference": step_reference,
                 })
-                updated_run = _updated_run(updated_run, receipt)
                 own = StepPortfolioResult(step_index=step_index, executions=tuple(
                     ExecutionPortfolioResult(item.internal_execution_id.value,
                         normalized_execution_cache[item.internal_execution_id.value]) for item in executions
                 ))
-                view = (_prior_steps[step_index] if step_index < len(_prior_steps)
-                        else match_step_portfolios(step, source_view, step_index=step_index, counterparts=own))
+                if step.pairwise:
+                    from alertissimo.orchestration.matching.pairs import match_named_portfolios, skipped_limit_notes
+                    view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
+                                                  forced_payloads=forced_payloads, probed=own,
+                                                  reference_time=step_reference, skipped_limits=skipped_limits,
+                                                  skymap_computations=skymap_computations)
+                    receipt = receipt.model_copy(update={
+                        "pair_members": tuple(pair.receipt() for pair in view.pairs),
+                        "skymap_computations": tuple(skymap_computations),
+                        "warnings": tuple(dict.fromkeys(receipt.warnings + skipped_limit_notes(skipped_limits))),
+                    })
+                else:
+                    view = (_prior_steps[step_index] if step_index < len(_prior_steps)
+                            else match_step_portfolios(step, source_view, step_index=step_index, counterparts=own))
+                updated_run = _updated_run(updated_run, receipt)
                 bindings.append(StepBindingResult(step_index=step_index, bound_calls=tuple(calls), plan_indexes=tuple(call_indexes)))
                 step_results.append(StepExecutionResult(step_index=step_index, executions=tuple(executions)))
                 candidate_views_by_step[step_index] = view
@@ -552,6 +656,25 @@ def execute_staged_workflow_run(
                     f"step_index {step_index} execution failed: {_error_description(error)}",
                     workflow_run=_updated_run(updated_run, failed), completed_steps=tuple(step_results),
                 ) from error
+            continue
+
+        if isinstance(step, MatchStep) and step.pairwise:
+            from alertissimo.orchestration.matching.pairs import match_named_portfolios, skipped_limit_notes
+            skipped_limits = {}
+            skymap_computations = dict.fromkeys(original_step_run.skymap_computations)
+            view = match_named_portfolios(run.workflow, step_index, candidate_views_by_step,
+                                          forced_payloads=forced_payloads, reference_time=step_reference,
+                                          skipped_limits=skipped_limits, skymap_computations=skymap_computations)
+            candidate_views_by_step[step_index] = view
+            candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
+            bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
+            step_results.append(StepExecutionResult(step_index=step_index, executions=()))
+            updated_run = _updated_run(updated_run, original_step_run.model_copy(update={
+                "state": StepRunState.SUCCEEDED, "time_reference": step_reference,
+                "pair_members": tuple(pair.receipt() for pair in view.pairs),
+                "skymap_computations": tuple(skymap_computations),
+                "warnings": tuple(dict.fromkeys(original_step_run.warnings + skipped_limit_notes(skipped_limits))),
+            }))
             continue
 
         if isinstance(step, MatchStep):
@@ -597,8 +720,9 @@ def execute_staged_workflow_run(
                 ) from error
             continue
 
-        if isinstance(step, FilterStep):
+        if isinstance(step, PruneStep) and step.native_query is None:
             diagnostics: list[str] = []
+            skymap_computations = dict.fromkeys(original_step_run.skymap_computations)
             binding = StepBindingResult(step_index=step_index, bound_calls=())
             bindings.append(binding)
             result = StepExecutionResult(step_index=step_index, executions=())
@@ -625,10 +749,11 @@ def execute_staged_workflow_run(
                         updated_run, step_results, source_view.portfolios, step_index, graph, registry,
                         normalized_execution_cache,
                     ))
-                    view = _filter_view(step, step_index, source_view, diagnostics=diagnostics,
-                                        collection_evidence=evidence, graph=graph,
+                    view = _filter_view(step, step_index, source_view, diagnostics=diagnostics, reference_time=step_reference,
+                                        collection_evidence=evidence, graph=graph, skymap_computations=skymap_computations,
+                                        summary_evidence=summary_completion_execution_ids(run.workflow, step_results, step_index),
                                         record_execution_ids=(_record_execution_ids(normalized_execution_cache)
-                                            if contains_collection_predicate(step.predicate) else None))
+                                            if contains_collection_predicate(step.condition) else None))
                     view = apply_deferred_search_selection(
                         run.workflow, view, candidate_views_by_step, updated_run.steps,
                     )
@@ -653,9 +778,10 @@ def execute_staged_workflow_run(
 
             succeeded = original_step_run.model_copy(
                 update={
-                    "state": StepRunState.SUCCEEDED,
+                    "state": StepRunState.SUCCEEDED, "time_reference": step_reference,
                     "execution_ids": (),
                     "error": None,
+                    "skymap_computations": tuple(skymap_computations),
                     "warnings": original_step_run.warnings + tuple(
                         message for message in diagnostics if message not in original_step_run.warnings),
                 }
@@ -721,6 +847,10 @@ def execute_staged_workflow_run(
                     view = apply_deferred_search_selection(
                         run.workflow, view, candidate_views_by_step, updated_run.steps,
                     )
+                elif isinstance(step, PruneStep):
+                    view = apply_deferred_search_selection(
+                        run.workflow, view, candidate_views_by_step, updated_run.steps,
+                    )
                 candidate_views_by_step[step_index] = view
                 candidate_ids_by_origin_by_step[step_index] = (
                     _candidate_ids_by_origin_from_view(view)
@@ -734,7 +864,7 @@ def execute_staged_workflow_run(
         vacuous_plan_indexes: list[int] = []
         executions: list[ExecutionResult] = []
         execution_plan_indexes: list[int] = []
-        warnings: list[str] = (list(original_step_run.warnings) if step_index < len(_prior_steps) else [])
+        warnings = list(original_step_run.warnings)
         candidate_ids_by_origin_by_plan: dict[int, dict[str, tuple[str, ...]]] = {}
 
         for plan_index, plan in enumerate(original_step_run.endpoint_plans):
@@ -751,6 +881,16 @@ def execute_staged_workflow_run(
                         f"{reference.step_index} for step_index {step_index}"
                     ) from error
                 candidate_ids = candidate_ids_by_origin.get(plan.origin, ())
+                candidate_view = candidate_views_by_step[reference.step_index]
+                if candidate_view.pairs is not None:
+                    from alertissimo.orchestration.matching.pairs import pair_route_identities
+                    allowed = pair_route_identities(candidate_view, plan.origin, plan.broker)
+                    candidate_ids = tuple(oid for oid in candidate_ids if (plan.origin, oid) in allowed)
+                if (getattr(step, "op", None) == "get_summary" and step.evidence_for is not None and graph is not None
+                    and plan.native_filter_text is None):
+                    material = candidate_views_by_step[original_step_run.material_input_from.step_index]
+                    missing = summary_completion_ids(step, plan, material, graph)
+                    candidate_ids = tuple(oid for oid in candidate_ids if oid in missing)
                 if not candidate_ids:
                     vacuous_plan_indexes.append(plan_index)
                     continue
@@ -761,6 +901,15 @@ def execute_staged_workflow_run(
                     if not candidate_ids:
                         vacuous_plan_indexes.append(plan_index)
                         continue
+                runtime_values = {"target_id": candidate_ids}
+
+            if plan.native_filter_text is not None and runtime_values is None and (is_search(step) or is_lookup(step)):
+                candidate_ids = tuple(dict.fromkeys(
+                    oid for by_origin in candidate_ids_by_origin_by_plan.values() for oid in by_origin.get(plan.origin, ())
+                ))
+                if not candidate_ids:
+                    vacuous_plan_indexes.append(plan_index)
+                    continue
                 runtime_values = {"target_id": candidate_ids}
 
             plan_reference = plan.candidate_input_from_plan
@@ -834,8 +983,17 @@ def execute_staged_workflow_run(
                     workflow_run=updated_run,
                     completed_steps=tuple(step_results),
                 ) from error
+            fallback_offset = None
             if _identity_order and step_index == 0:
-                bound = tuple(_ordered_root_call(call, graph, newest=False) for call in bound)
+                bound = [_ordered_root_call(call, graph, newest=False) for call in bound]
+                if len(bound) == 1:
+                    fallback_offset = RegistryEndpointExecutor._offset_parameters(bound[0].endpoint_spec)
+                if fallback_offset is not None:
+                    offset, limit = fallback_offset
+                    page_size = RegistryEndpointExecutor.automatic_page_size(
+                        bound[0].endpoint_spec, limit, policy.default_auto_page_size,
+                    )
+                    bound[0] = replace(bound[0], params={**bound[0].params, offset: 0, limit: page_size})
             plan_executions: list[ExecutionResult] = []
             if _topic_lookup_attempts and step_index == 0:
                 bound = _topic_lookup_calls(
@@ -861,6 +1019,10 @@ def execute_staged_workflow_run(
                             budget=evidence_budget if step_index >= len(_prior_steps) and _is_evidence_plan(step, plan) else None,
                             normalized_cache=normalized_execution_cache,
                             validate_semantic_model=validate_semantic_model,
+                            allow_unknown=not (
+                                isinstance(step, EnrichStep) and step.evidence_for is not None
+                                and step.evidence_for < step_index
+                            ),
                         )
                     else:
                         key = (
@@ -874,6 +1036,19 @@ def execute_staged_workflow_run(
                                 "reused execution is not available from its declared "
                                 f"owner {key}"
                             ) from error
+                    if fallback_offset is not None:
+                        page, = produced
+                        payload = page.payload
+                        if not isinstance(payload, list) or len(payload) > page_size:
+                            raise EndpointPaginationError("identity-order fallback requires a bounded array page")
+                        if payload and any(payload == previous.payload for previous in plan_executions):
+                            raise EndpointPaginationError("identity-order fallback returned a repeated page")
+                        if len(payload) == page_size:
+                            if len(bound) >= policy.max_auto_pages:
+                                raise ExecutionPolicyLimitError("identity-order fallback reached max_auto_pages; narrow your search")
+                            bound.append(replace(call, params={**call.params, offset: call.params[offset] + page_size}))
+                except _LatestWalkBudget:
+                    raise
                 except Exception as error:
                     if not plan.required and not isinstance(error, EndpointPaginationError):
                         warnings.append(
@@ -910,6 +1085,8 @@ def execute_staged_workflow_run(
 
                 if produced:
                     warnings.extend(message for message in call.endpoint_spec.output_warnings if message not in warnings)
+                for execution in produced:
+                    warnings.extend(message for message in execution.warnings if message not in warnings)
                 executions.extend(produced)
                 plan_executions.extend(produced)
                 execution_plan_indexes.extend([plan_index] * len(produced))
@@ -921,6 +1098,7 @@ def execute_staged_workflow_run(
             if any(
                 later.candidate_input_from_plan is not None
                 and later.candidate_input_from_plan.plan_index == plan_index
+                or later.native_filter_text is not None and later.candidate_input_from is None
                 for later in original_step_run.endpoint_plans[plan_index + 1 :]
             ):
                 view = _candidate_view_from_plan_executions(
@@ -947,7 +1125,7 @@ def execute_staged_workflow_run(
         result = StepExecutionResult(step_index=step_index, executions=tuple(executions))
         step_results.append(result)
         unavailable = frozenset()
-        checked_evidence = isinstance(step, GetStep) and step.evidence_for is not None and step_index >= len(_prior_steps)
+        checked_evidence = isinstance(step, EnrichStep) and step.evidence_for is not None and step_index >= len(_prior_steps)
         if checked_evidence:
             receipt = original_step_run.model_copy(update={"execution_plan_indexes": tuple(execution_plan_indexes),
                                                            "vacuous_plan_indexes": tuple(vacuous_plan_indexes), "warnings": tuple(warnings)})
@@ -955,7 +1133,7 @@ def execute_staged_workflow_run(
             try:
                 unavailable, messages = _initial_evidence_availability(step, receipt, tuple(executions), source, registry,
                     run=updated_run, earlier=candidate_views_by_step, results=step_results,
-                    allow_all_unknown=_walk_root is not None)
+                    allow_all_unknown=_walk_root is not None, graph=graph)
                 warnings.extend(messages)
             except Exception as error:
                 failed = original_step_run.model_copy(update={"state": StepRunState.FAILED, "error": _error_description(error)})
@@ -994,22 +1172,34 @@ def execute_staged_workflow_run(
                         "semantic material input is not available from referenced Step "
                         f"{reference.step_index} for step_index {step_index}"
                     ) from error
+            primary_run, primary_result, native = split_native_filter_results(succeeded, result)
             view = _candidate_view_from_step(
-                succeeded,
-                result,
-                material_source=material_source,
+                primary_run,
+                primary_result,
+                material_source=None if isinstance(step, PruneStep) else material_source,
                 normalized_execution_cache=normalized_execution_cache,
                 graph=graph,
                 checked_evidence=checked_evidence,
                 validate_semantic_model=validate_semantic_model, diagnostics=warnings,
             )
             view = _prune_unavailable_evidence(view, unavailable)
-            if tuple(warnings) != succeeded.warnings:
-                succeeded = succeeded.model_copy(update={"warnings": tuple(warnings)})
-                updated_run = _updated_run(updated_run, succeeded)
             view = apply_classification_selection(step, view)
             view = apply_cone_separation(step, apply_time_selection(step, succeeded, view))
+            if isinstance(step, EnrichStep) or is_lookup(step) or is_search(step) and step.native_query is not None:
+                view = filter_material_view(step, view, updated_run, step_results, graph=graph, registry=registry,
+                                            cache=normalized_execution_cache, diagnostics=warnings)
+            view = apply_folded_native_filters(
+                succeeded, native, view, normalized_execution_cache,
+                validate_semantic_model=validate_semantic_model, diagnostics=warnings,
+            )
             view = apply_search_selection(step, view, succeeded)
+            if isinstance(step, EnrichStep):
+                view = apply_deferred_search_selection(run.workflow, view, candidate_views_by_step, updated_run.steps)
+            if isinstance(step, PruneStep):
+                view = filter_material_view(step, native_filter_view(material_source, view), updated_run, step_results,
+                                            graph=graph, registry=registry, cache=normalized_execution_cache,
+                                            diagnostics=warnings)
+                view = apply_deferred_search_selection(run.workflow, view, candidate_views_by_step, updated_run.steps)
             if isinstance(step, ConfirmStep):
                 source_reference = succeeded.material_input_from
                 if source_reference is None:
@@ -1037,6 +1227,9 @@ def execute_staged_workflow_run(
                 view = apply_deferred_search_selection(
                     run.workflow, view, candidate_views_by_step, updated_run.steps,
                 )
+            if tuple(warnings) != succeeded.warnings:
+                succeeded = succeeded.model_copy(update={"warnings": tuple(warnings)})
+                updated_run = _updated_run(updated_run, succeeded)
             candidate_views_by_step[step_index] = view
             candidate_ids_by_origin_by_step[step_index] = (
                 _candidate_ids_by_origin_from_view(view)
@@ -1070,6 +1263,10 @@ __all__ = [
 ]
 
 
+class _LatestWalkBudget(ExecutionPolicyLimitError):
+    """Stop an ordered walk at its own call budget."""
+
+
 class _RecencyOrderViolation(ValueError):
     def __init__(self, plan):
         self.route = f"{plan.broker}/{plan.origin}/{plan.endpoint}"
@@ -1077,14 +1274,14 @@ class _RecencyOrderViolation(ValueError):
 
 
 def _walk_eligible(run, graph):
-    from alertissimo.orchestration.ir import SearchStep
-    if not run.steps or not isinstance(run.workflow.steps[0], SearchStep):
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep
+    if not run.steps or not is_search(run.workflow.steps[0]):
         return False
     search = run.workflow.steps[0]
-    if search.provider_selection is not None or search.selection is None or search.semantic_type != "summary":
+    if search.native_query is not None or search.recency is None or search.semantic_type != "summary":
         return False
-    boundary = search.selection.after_step or 0
-    if any(not isinstance(step, (GetStep, FilterStep, ConfirmStep)) for step in run.workflow.steps[1:boundary + 1]):
+    boundary = search.recency.after or 0
+    if any(not isinstance(step, (EnrichStep, PruneStep, ConfirmStep, DeriveStep)) for step in run.workflow.steps[1:boundary + 1]):
         return False
     plans = run.steps[0].endpoint_plans
     return bool(plans) and all(
@@ -1097,7 +1294,6 @@ def _walk_eligible(run, graph):
 
 def _ordered_root_call(call, graph, *, newest):
     """Use the explicit claim and mapped columns, never ordering parameter names."""
-    from dataclasses import replace
     from alertissimo.data_layer.transforms.sql import newest_first_conditions
     from alertissimo.data_layer.runtime.capability_graph import canonical_semantic_path
     plan, spec = call.endpoint_plan, call.endpoint_spec
@@ -1143,11 +1339,8 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
     are retained in the existing occurrence-aligned execution objects for replay.
     No predicate/quorum evaluator or provider-specific routing lives in this loop.
     """
-    from dataclasses import replace
     import heapq
-    from alertissimo.data_layer.execution import ExecutionPolicyLimitError
-    from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
-    from alertissimo.orchestration.ir import SearchStep
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep
     from alertissimo.orchestration.runtime.models import LatestWalkCutoff, LatestWalkReceipt
     from alertissimo.orchestration.normalization.normalize import _normalize_planned_step
     from alertissimo.orchestration.normalization.selection import SearchSelectionError, walk_position
@@ -1155,7 +1348,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
     policy = getattr(executor, "policy", None) or load_execution_policy()
     clock = reference_time or datetime.now(timezone.utc)
     search = run.workflow.steps[0]
-    boundary = search.selection.after_step or 0
+    boundary = search.recency.after or 0
     prefix_workflow = run.workflow.model_copy(update={"steps": run.workflow.steps[:boundary + 1]})
     prefix_run = run.model_copy(update={"workflow": prefix_workflow, "steps": run.steps[:boundary + 1]})
     evidence_budget = {"calls": 0, "limit": policy.evidence_max_calls, "source": policy.source_path}
@@ -1166,30 +1359,32 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
 
         def execute(self, broker, origin, endpoint, params=None, headers=None):
             if self.calls >= policy.evidence_latest_walk_max_calls:
-                raise ExecutionPolicyLimitError(
-                    "newest-first walk would exceed evidence_latest_walk_max_calls="
-                    f"{policy.evidence_latest_walk_max_calls}; narrow your search")
+                raise _LatestWalkBudget
             self.calls += 1
             result = executor.execute(broker, origin, endpoint, params=params, headers=headers)
             return replace(result, execution_provenance=replace(result.execution_provenance,
                 params={**dict(params or {}), **dict(result.execution_provenance.params)}))
 
     counted = CountedExecutor()
-    root_calls, root_executions = [], []
+    root_calls, root_executions, walk_warnings = [], [], []
     exhausted = set()
     attempted = []
     last_examined = None
     normalized_cache = {}
 
-    def root_snapshot(cutoff):
+    def root_snapshot(cutoff, *, budget_exhausted=False):
         calls = sorted(root_calls, key=lambda pair: pair[0])
         results = sorted(root_executions, key=lambda pair: pair[0])
-        receipt = LatestWalkReceipt(status="completed", exhausted_plan_indexes=tuple(sorted(exhausted)), cutoff=cutoff)
+        receipt = LatestWalkReceipt(
+            status="budget_exhausted" if budget_exhausted else "completed",
+            exhausted_plan_indexes=tuple(sorted(exhausted)), cutoff=cutoff,
+        )
         owner = run.steps[0].model_copy(update={
             "state": StepRunState.SUCCEEDED, "latest_walk": receipt,
-            "time_reference": clock if getattr(search, "time_context", None) is not None else None,
+            "time_reference": clock if endpoint_time_context(search) is not None else None,
             "execution_ids": tuple(item.internal_execution_id.value for _, item in results),
             "execution_plan_indexes": tuple(index for index, _ in results),
+            "warnings": (*run.steps[0].warnings, *walk_warnings),
         })
         result = StepExecutionResult(step_index=0, executions=tuple(item for _, item in results))
         binding = StepBindingResult(step_index=0, bound_calls=tuple(call for _, call in calls),
@@ -1222,6 +1417,10 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
         size_parameter = (page_contract or offset_contract)[1]
         if size_parameter is not None:
             size = RegistryEndpointExecutor.automatic_page_size(spec, size_parameter, size)
+        if offset_contract:
+            # When the page policy permits it, retain a pair of rows to
+            # detect inverted ordering even for a one-object request.
+            size = min(size, max(2, search.recency.count))
         previous = None
         seen = set()
         group = []
@@ -1238,8 +1437,8 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                 params[offset_contract[0]] = page_number * size
                 params[offset_contract[1]] = size
             call = replace(bound, params=params)
-            root_calls.append((index, call))
             execution = execute_bound_call(call, counted)
+            root_calls.append((index, call))
             root_executions.append((index, execution))
             page_number += 1
             values = rows(execution.payload)
@@ -1254,8 +1453,13 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                 exhausted.add(index)
             positions = []
             prior_pages = set(seen)
-            for row in values:
+            for row_index, row in enumerate(values):
                 position = row_position(execution, row, plan)
+                if page_contract and row_index == 0 and previous is not None and position[0] == previous[0]:
+                    note = (f"{plan.broker}/{plan.origin}: newest-first paging crossed a page boundary "
+                            "inside one exposure; objects may be missed")
+                    if note not in walk_warnings:
+                        walk_warnings.append(note)
                 if (previous is not None and (position[0] < previous[0]
                     or offset_contract and position < previous)) or position[1:] in prior_pages:
                     raise _RecencyOrderViolation(plan)
@@ -1278,14 +1482,15 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                     yield from sorted(group)
                 return
 
-    def combine(fresh=None, *, fallback=False):
+    def combine(fresh=None, *, fallback=False, budget_exhausted=False):
         length = len(run.steps) if fresh is not None else len(prefix_run.steps)
         workflow = run.workflow if fresh is not None else prefix_workflow
         owners, results, bindings = [], [], []
-        root_owner, root_result, root_binding = root_snapshot(last_examined)
+        root_owner, root_result, root_binding = root_snapshot(last_examined, budget_exhausted=budget_exhausted)
         for index in range(length):
             old_results, old_calls, old_warnings = [], [], []
             if index == 0:
+                old_warnings.extend(root_owner.warnings)
                 indexes = root_owner.execution_plan_indexes
                 old_results = list(zip(indexes, root_result.executions))
                 old_calls = list(zip(root_binding.plan_indexes, root_binding.bound_calls))
@@ -1326,7 +1531,11 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                             if position not in called and position not in executed
                             and (plan.candidate_input_from is not None or plan.candidate_input_from_plan is not None))
             receipt = None
-            warnings = owner.warnings if fallback else tuple(dict.fromkeys(old_warnings))
+            warnings = (tuple(dict.fromkeys((*owner.warnings, *walk_warnings))) if fallback and index == 0
+                        else owner.warnings if fallback else tuple(dict.fromkeys(old_warnings)))
+            if index == 0 and budget_exhausted:
+                warnings += (f"latest walk reached its call budget; scanned the {len(attempted):,} newest objects; "
+                             f"{passed:,} passed",)
             if index == 0 or fallback and (old_calls or old_results):
                 receipt = (LatestWalkReceipt(status="fell_back", exhausted_plan_indexes=(tuple(range(len(owner.endpoint_plans))) if index == 0 else ()) ,
                                             discarded_execution_ids=discarded)
@@ -1349,6 +1558,15 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
         execution = replace(execution, run=normalized.run)
         return StagedWorkflowResult(execution=execution, bindings=tuple(bindings), normalized=normalized)
 
+    def finish(prefix, tail_executor):
+        if boundary + 1 == len(run.steps):
+            return prefix
+        return execute_staged_workflow_run(run, registry, tail_executor, graph=graph,
+            reference_time=clock, validate_semantic_model=validate_semantic_model,
+            _disable_walk=True, _prior_steps=prefix.normalized.steps, _preserved_execution=prefix,
+            _evidence_budget=evidence_budget)
+
+    passed = 0
     try:
         streams = [iter(stream(index, plan)) for index, plan in enumerate(run.steps[0].endpoint_plans)]
         heap = []
@@ -1356,7 +1574,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
             position = next(iterator, None)
             if position is not None:
                 heapq.heappush(heap, (position, index))
-        visited, passed = set(), 0
+        visited = set()
         while heap:
             position, index = heapq.heappop(heap)
             identity = position[1:]
@@ -1380,7 +1598,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                 visited.add(identity)
                 last_examined = cutoff
                 passed += bool(mini.normalized.steps[-1].portfolios)
-                if passed >= search.selection.latest:
+                if passed >= search.recency.count:
                     break
             next_position = next(streams[index], None)
             if next_position is not None:
@@ -1393,17 +1611,20 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
             attempted.append(execute_staged_workflow_run(prefix_run, registry, counted, graph=graph,
                 reference_time=clock, validate_semantic_model=validate_semantic_model, _disable_walk=True,
                 _walk_root=(root_owner, root_result, root_binding, view), _evidence_budget=evidence_budget))
-        prefix = combine()
-        if boundary + 1 == len(run.steps):
-            return prefix
-        return execute_staged_workflow_run(run, registry, counted, graph=graph,
-            reference_time=clock, validate_semantic_model=validate_semantic_model,
-            _disable_walk=True, _prior_steps=prefix.normalized.steps, _preserved_execution=prefix,
-            _evidence_budget=evidence_budget)
+        return finish(combine(), executor)
+    except _LatestWalkBudget:
+        return finish(combine(budget_exhausted=True), executor)
     except _RecencyOrderViolation as error:
-        fresh = execute_staged_workflow_run(run, registry, counted, graph=graph,
-            reference_time=clock, validate_semantic_model=validate_semantic_model,
-            _disable_walk=True, _identity_order=True, _evidence_budget=evidence_budget)
+        try:
+            fresh = execute_staged_workflow_run(run, registry, counted, graph=graph,
+                reference_time=clock, validate_semantic_model=validate_semantic_model,
+                _disable_walk=True, _identity_order=True, _evidence_budget=evidence_budget)
+        except _LatestWalkBudget as exhausted_budget:
+            message = "latest walk reached its call budget during identity-order fallback; narrow your search"
+            owner, result, _ = root_snapshot(last_examined)
+            failed = owner.model_copy(update={"state": StepRunState.FAILED, "latest_walk": None, "error": message})
+            raise WorkflowExecutionError(message, workflow_run=_updated_run(run, failed),
+                                         completed_steps=(result,)) from exhausted_budget
         result = combine(fresh, fallback=True)
         owner = result.run.steps[0]
         warning = f"recency_order_violation: {error.route}; discarded walk results and evaluated complete discovery"

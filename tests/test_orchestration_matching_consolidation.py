@@ -6,7 +6,7 @@ from alertissimo.data_layer.representations import (
     Portfolio,
     SemanticRecord,
 )
-from alertissimo.orchestration.ir import MatchStep
+from stored_ir_fixtures import stored_match
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import ExecutionPortfolioResult, StepPortfolioResult
 
@@ -41,13 +41,7 @@ def test_match_edges_remap_from_execution_local_ids_to_consolidated_semantic_ids
     )
 
     matched = match_step_portfolios(
-        MatchStep(
-            method="position",
-            params={
-                "candidate_origins": ["lsst", "ztf"],
-                "max_angular_separation_arcsec": 1.0,
-            },
-        ),
+        stored_match(method="position", max_angular_separation_arcsec=1.0),
         source,
         step_index=1,
     )

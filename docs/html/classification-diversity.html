@@ -39,6 +39,8 @@
 <p class="nav-group">Data and semantics</p><ul>
 <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
 <li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="citing.html">Citing a run</a></li>
+<li><a href="unmapped-fields.html">Unmapped broker fields</a></li>
 <li><a href="recipe-runtime.html">Recipe runtime</a></li>
 <li><a href="portfolio-access.html">Application access to results</a></li>
 </ul>
@@ -47,6 +49,7 @@
 <li><a href="ui-state.html">UI state and remaining work</a></li>
 </ul>
 <p class="nav-group">Project</p><ul>
+<li><a href="science-decisions.html">Scientific decisions</a></li>
 <li><a href="next-functional-work.html">Next functional work</a></li>
 </ul>
     </div>
@@ -75,7 +78,7 @@
 <li><a href="#labels-without-a-reviewed-meaning">Labels without a reviewed meaning</a></li>
 <li><a href="#abstentions">Abstentions</a></li>
 <li><a href="#held-models">Held models</a></li>
-<li><a href="#open-decisions">Open decisions</a></li>
+<li><a href="#settled-decisions">Settled decisions</a></li>
 <li><a href="#scores-that-use-zero-for-not-scored">Scores that use zero for "not scored"</a></li>
 <li><a href="#simbad-lookup-failures">SIMBAD lookup failures</a></li>
 <li><a href="#the-weekly-audit">The weekly audit</a></li>
@@ -314,7 +317,7 @@ Record paths: class vectors are <code>classification@&lt;producer&gt;:&lt;broker
 </tr>
 <tr>
 <td><code>"variable_star"</code></td>
-<td>2233 M-dwarf Flare, 2234 Dwarf Novae, 2320 Periodic, 2331 Non-Periodic/Other</td>
+<td>2231 Fast/Other, 2233 M-dwarf Flare, 2234 Dwarf Novae, 2320 Periodic, 2331 Non-Periodic/Other</td>
 </tr>
 </tbody>
 </table>
@@ -329,7 +332,8 @@ Record paths: class vectors are <code>classification@&lt;producer&gt;:&lt;broker
 </ul>
 <p>Unknown is never treated as false. A program that keeps objects "not of type Ia" will not keep an object merely because a broker said "some supernova". Sherlock's labels on the Rubin set show the third case:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="p">,</span><span class="w"> </span><span class="m">170032917163016282</span><span class="p">,</span><span class="w"> </span><span class="m">314003014107006318</span><span class="p">,</span><span class="w"> </span><span class="m">170503521580875964</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
-<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@sherlock:lasair</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@sherlock:lasair</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
 </code></pre></div>
 </div>
 <p>This keeps AT 2026qhm, AT 2026ekf and AT 2026pab, where Sherlock says "SN". SN 2026gzf is unknown: Sherlock calls it "NT", a nuclear transient, because it lies close to its host galaxy's centre. "NT" covers SN-like transients, tidal disruption events and AGN, so it neither confirms nor rules out a supernova.</p>
@@ -419,6 +423,28 @@ The dictionary is <code>alertissimo/data_layer/semantic_model/classification_tax
 <td></td>
 <td>M</td>
 <td>M</td>
+</tr>
+<tr>
+<td><code>early_snia_candidate</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td>F</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>extragalactic_new_candidate</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td>F</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
 </tr>
 <tr>
 <td><code>fink</code></td>
@@ -619,6 +645,17 @@ The dictionary is <code>alertissimo/data_layer/semantic_model/classification_tax
 <td></td>
 </tr>
 <tr>
+<td><code>most_likely_sn</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td>F</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>panstarrs_dr1</code></td>
 <td></td>
 <td></td>
@@ -685,6 +722,17 @@ The dictionary is <code>alertissimo/data_layer/semantic_model/classification_tax
 <td></td>
 </tr>
 <tr>
+<td><code>sn_near_galaxy_candidate</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td>F</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>snn</code></td>
 <td></td>
 <td></td>
@@ -732,6 +780,17 @@ The dictionary is <code>alertissimo/data_layer/semantic_model/classification_tax
 <td><code>stamp_classifier_rubin_beta_20260421</code></td>
 <td></td>
 <td>M★1</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>stamp_sn_offnuclear_rubin_beta</code></td>
+<td></td>
+<td>M</td>
 <td></td>
 <td></td>
 <td></td>
@@ -900,7 +959,8 @@ The dictionary is <code>alertissimo/data_layer/semantic_model/classification_tax
 </div><p>ANTARES has no headline for any of them (<code>headline_unresolved</code>, see the end of this chapter). On ZTF, ALeRCE's headline comes from its light-curve classifier where there is one (SN 2023ixf, SN 2026gzf, AT 2026ekf) and otherwise from its image classifier: AT 2026pab, and 3C 273, where two versions of the image classifier say VS, a variable star. On Rubin it comes from the image classifier, version 2.0.2. Fink's Rubin labels come from CATS (11 SN-like, 12 fast), and Lasair's from Sherlock, whose "NT" means a nuclear transient. Fink has no record of 3C 273.</p>
 <p>A headline is either a class or the reason there is none. ALeRCE's <code>conflict</code> means that two equally official answers disagree, and Alertissimo doesn't choose between them. Fink's <code>recognized_no_proposition</code> means that the broker repeated what a catalogue says the object is. That is useful context, but it isn't Fink's own classification. The tables also show that the same object can get different headlines in the two surveys: AT 2026ekf is a Type Ia on ZTF and an AGN for ALeRCE's Rubin image classifier, and SN 2026gzf has no supernova headline on Rubin at all.</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
-<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@headline:alerce</span>.<span class="n">best.status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"conflict"</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@headline:alerce</span>.<span class="n">best.status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"conflict"</span>
 </code></pre></div>
 </div>
 <p>This keeps SN 2023ixf, the only object in the ZTF set on which ALeRCE's official answers conflict.</p>
@@ -965,7 +1025,8 @@ Headline selection per pair, from the inventories and <a href="classification-po
 <p>A probability of 0.83 for "Ia among supernovae" says: <em>if</em> this is a supernova, it is probably a Type Ia. It says nothing about whether it is a supernova. Comparing it with an unconditional probability, such as ALeRCE's 0.16 for SNIa out of fifteen classes, compares answers to different questions.</p>
 <p>Alertissimo keeps the group with each contest, so a contest's positive side has a taxon you can test, and its probability stays attached to its question:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
-<span class="k">where</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">any</span><span class="w"> </span><span class="nv">{positive}</span><span class="p">,</span><span class="w"> </span><span class="nv">{reference}</span><span class="p">:</span><span class="w"> </span><span class="p">(</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">any</span><span class="w"> </span><span class="nv">{positive}</span><span class="p">,</span><span class="w"> </span><span class="nv">{reference}</span><span class="p">:</span><span class="w"> </span><span class="p">(</span>
 <span class="w">    </span><span class="nb">classification</span><span class="nd">@snn:fink</span>.<span class="n">contest.</span><span class="nv">{positive}</span>.<span class="n">taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"snia"</span>
 <span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@snn:fink</span>.<span class="n">contest.</span><span class="nv">{positive}</span>.<span class="nv">{reference}</span>.<span class="n">probability</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">0.8</span>
 <span class="p">)</span>
@@ -975,7 +1036,8 @@ Headline selection per pair, from the inventories and <a href="classification-po
 <p><code>for any</code> tries every contest the producer delivered; <code>{positive}</code> and <code>{reference}</code> take the names of each one's two sides. <code>for every</code> asks that all of a producer's contests satisfy the condition. It works with one named producer, and its answer depends on which questions that producer asks, so check the broker's documentation.</p>
 <p>The same idea covers star/galaxy scores. Fink and ANTARES both pass on the ZTF pipeline's SExtractor score, which asks whether the <em>transient's own image</em> looks like a point (a star) or a smudge (a galaxy):</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
-<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@sextractor:fink</span>.<span class="n">contest.star.galaxy.score</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">0.9</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@sextractor:fink</span>.<span class="n">contest.star.galaxy.score</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">0.9</span>
 </code></pre></div>
 </div>
 <p>This keeps all four objects Fink knows, with nearly every alert above 0.9. Supernovae are point sources too, so the score describes the shape of the transient's image and says nothing about what kind of source it is.</p>
@@ -995,47 +1057,51 @@ Contest rows in <code>classifiers.yaml</code> hold <code>positive</code> and <co
 </pre>
 <p>Over the ZTF set:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
-<span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
-<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
+<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
 </code></pre></div>
 </div>
 <p>This confirms SN 2026gzf, AT 2026pab and AT 2026ekf. SN 2026gzf has two supporting voices, ALeRCE's SNIbc and Fink's "SN candidate"; Lasair's "NT" is broader than "supernova" and can't support. SN 2023ixf isn't confirmed: only Lasair's headline supports "supernova". ALeRCE's is <code>conflict</code>, Fink's is a catalogue type, and ANTARES has none. A catalogue type doesn't vote, because every broker that repeats SIMBAD would otherwise add a vote for the same piece of information. 3C 273 has no supporting voice.</p>
 <p>Over the Rubin set:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="p">,</span><span class="w"> </span><span class="m">170032917163016282</span><span class="p">,</span><span class="w"> </span><span class="m">314003014107006318</span><span class="p">,</span><span class="w"> </span><span class="m">170503521580875964</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
-<span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
-<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
+<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
 </code></pre></div>
 </div>
 <p>This confirms AT 2026qhm and AT 2026pab, each by three voices with three different methods: ALeRCE's image classifier, Fink's light-curve classifier and Lasair's host context. AT 2026ekf is confirmed by Fink and Lasair, while ALeRCE's image classifier says AGN. SN 2026gzf isn't confirmed on Rubin, although TNS lists it as a Type Ic-BL supernova: ALeRCE's image classifier says "bogus", Fink says "fast" and Lasair says "NT". TNS reports are not headline voices, so a spectroscopic class doesn't confirm an object by itself.</p>
 <p>If the candidates come from one broker, <code>confirm … via</code> names the brokers to ask, and Alertissimo fetches what is missing:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="p">,</span><span class="w"> </span><span class="m">170032917163016282</span><span class="p">,</span><span class="w"> </span><span class="m">314003014107006318</span><span class="p">,</span><span class="w"> </span><span class="m">170503521580875964</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
-<span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
-<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
 </code></pre></div>
 </div>
 <p>The result is the same three objects: Lasair's own headline counts, together with those fetched from ALeRCE and Fink.</p>
 <p>A voice can also be one named classifier instead of a broker's headline:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
-<span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
-<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">stamp_classifier_2025_beta</span><span class="p">:</span><span class="n">alerce</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">confirm</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">stamp_classifier_2025_beta</span><span class="p">:</span><span class="n">alerce</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
 </code></pre></div>
 </div>
 <p>This confirms SN 2023ixf, AT 2026pab and AT 2026ekf: Lasair's context and ALeRCE's newer image classifier both say supernova. SN 2026gzf drops out, because Lasair's "NT" can't support and the image classifier's highest score is "bogus" (0.55). Choosing voices is a scientific decision, and the program states it openly. Several classifiers from the same broker can be named, but they are not independent opinions: they share the broker's data and often its training.</p>
 <p><code>count</code> over headline records answers a different question, for example how many brokers have an available headline at all:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
-<span class="k">with</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
 <span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">classification</span><span class="nd">@headline</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">best.status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"available"</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">3</span>
 </code></pre></div>
 </div>
 <p>This keeps SN 2026gzf, AT 2026pab and AT 2026ekf (ALeRCE, Fink and Lasair). For SN 2023ixf and 3C 273 the result is <strong>unknown</strong>: a count can show that <em>at least</em> so many records satisfy a condition, but it can't show that fewer do unless the material is known to be complete. Over the Rubin set, the same program keeps all four objects. Here the <code>with</code> clause is needed: <code>@headline</code> names no broker, so it says which brokers' headlines to fetch. The <code>@headline</code> qualifier matters: without it, <code>count(classification …)</code> counts every classification record, and Fink alone delivers one per alert per module, so counts of records are not counts of brokers.</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-A bare broker in <code>confirm</code> is its headline voice for unqualified taxon conditions; <code>producer:broker</code> is an explicit classifier voice (DSL version 7), which must have reviewed candidate rows on at least one candidate survey and abstains (unknown, never support) on a survey where it doesn't run. Support needs an <code>available</code> status and the condition on one native assertion. Catalogue-only assessments, unreviewed labels, missing evidence and unresolved conditional input scope can't support. Each voice counts at most once, whatever the number of rows, versions or executions. After multi-broker discovery, omitting <code>via</code> uses the discovery brokers. The policy is <a href="classification-policy.html#explicit-classifier-voices-in-confirmation-version-7">Explicit classifier voices in confirmation</a>.</p>
+A bare broker in <code>confirm</code> is its headline voice for unqualified taxon conditions; <code>producer:broker</code> is an explicit classifier voice (DSL version 7), which must have reviewed candidate rows on at least one candidate survey and abstains (unknown, never support) on a survey where it doesn't run. Support needs an <code>available</code> status and the condition on one native assertion. Catalogue-only assessments, unreviewed labels, missing evidence and unresolved conditional input scope can't support. Each voice counts at most once, whatever the number of rows, versions or executions. After multi-broker discovery, omitting <code>via</code> uses the discovery brokers. The policy is <a href="classification-policy.html#8-classifier-voices-in-confirmation">Explicit classifier voices in confirmation</a>.</p>
 </details><h2 id="7-using-several-brokers">7. Using several brokers<a class="headerlink" href="#7-using-several-brokers" title="Link to this section">#</a></h2>
 <p>For AT 2026qhm and AT 2026pab, three brokers reached "supernova" from three kinds of evidence: the alert images (ALeRCE), the light curve (Fink's CATS) and the host galaxy (Lasair's Sherlock). Each method has its own blind spots, so agreement across them is stronger than any single score.</p>
 <p>One broker can also answer where another can't. For SN 2023ixf, ALeRCE's headline is a conflict and ANTARES has none, but Lasair's context and the TNS report (through both Fink and Lasair) still answer the question. ALeRCE's alternatives add more: its newer image classifier says supernova with about 0.99, and its forced-photometry light-curve classifier puts a Type II first. Each piece is kept separately, with its source.</p>
 <p>Disagreement shows which objects deserve a closer look. ALeRCE's two light-curve versions split SN 2023ixf between a long-period variable star and a Type II supernova, each with a probability near 0.2, SuperNNova favoured a Type Ia, and the spectrum shows a Type II. On Rubin, ALeRCE's image classifier versions also disagree. Version 2.0.1 said AGN for AT 2026qhm (0.74) and "bogus" for AT 2026pab (0.94); version 2.0.2, the headline source, says supernova for both. This program finds objects where the older version said AGN and the headline says supernova:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="p">,</span><span class="w"> </span><span class="m">170032917163016282</span><span class="p">,</span><span class="w"> </span><span class="m">314003014107006318</span><span class="p">,</span><span class="w"> </span><span class="m">170503521580875964</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
-<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@stamp_classifier_rubin_beta:alerce</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"agn"</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@headline:alerce</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@stamp_classifier_rubin_beta:alerce</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"agn"</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@headline:alerce</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
 </code></pre></div>
 </div>
 <p>It keeps AT 2026qhm. AT 2026ekf drops out because both versions say AGN (0.85 and 0.67).</p>
@@ -1048,7 +1114,7 @@ ALeRCE/ZTF forced-photometry classifiers for SN 2023ixf: <code>lc_classifier_bhr
 </ul>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
 <span class="k">within</span><span class="w"> </span><span class="m">3d</span>
-<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@anomaly_detection:fink</span>.<span class="n">assessment.anomaly.flag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">anomaly_detection</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@anomaly_detection:fink</span>.<span class="n">assessment.anomaly.flag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 </code></pre></div>
 </div>
 <p>This asks Fink for the alerts it tagged in the last three days. The flag is true only for alerts that came from Fink's anomaly list, and unknown everywhere else.</p>
@@ -1073,19 +1139,22 @@ Lineage is a <code>--derived_from--&gt;</code> edge from the classification reco
 <h3 id="the-spectroscopic-class">The spectroscopic class<a class="headerlink" href="#the-spectroscopic-class" title="Link to this section">#</a></h3>
 <p>TNS's class, through Lasair:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
-<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@tns:lasair</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"snia"</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@tns:lasair</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"snia"</span>
 </code></pre></div>
 </div>
 <p>This keeps AT 2026pab and AT 2026ekf. SN 2023ixf (SN II) and SN 2026gzf (SN Ic-BL) are dropped, and 3C 273 is unknown because it has no TNS class. To count the records instead, which works inside any classification count:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
-<span class="k">where</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">classification</span><span class="nd">@tns:lasair</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"snii"</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">classification</span><span class="nd">@tns:lasair</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"snii"</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
 </code></pre></div>
 </div>
 <p>This keeps SN 2023ixf; the alias <code>snii</code> resolves to code 2224. The other four are unknown, as with every count.</p>
 <h3 id="alerces-light-curve-classifier-version-by-version">ALeRCE's light-curve classifier, version by version<a class="headerlink" href="#alerces-light-curve-classifier-version-by-version" title="Link to this section">#</a></h3>
 <p>ALeRCE returns one record per class and version, so count the records instead of asking about one:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
-<span class="k">where</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">classification</span><span class="nd">@lc_classifier:alerce</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">any</span><span class="w"> </span><span class="nv">{output}</span><span class="p">:</span><span class="w"> </span><span class="p">(</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">classification</span><span class="nd">@lc_classifier:alerce</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">any</span><span class="w"> </span><span class="nv">{output}</span><span class="p">:</span><span class="w"> </span><span class="p">(</span>
 <span class="w">    </span><span class="n">assessment.</span><span class="nv">{output}</span>.<span class="n">taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
 <span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">assessment.</span><span class="nv">{output}</span>.<span class="n">probability</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">0.2</span>
 <span class="p">))</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
@@ -1093,25 +1162,29 @@ Lineage is a <code>--derived_from--&gt;</code> edge from the classification reco
 </div>
 <p>This keeps SN 2023ixf (version 1.1.13 gives SNII 0.21), SN 2026gzf and AT 2026ekf. AT 2026pab and 3C 273 have no light-curve classification and are unknown. A producer's selection can also be asked directly:</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
-<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@lc_classifier:alerce</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"snii"</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@lc_classifier:alerce</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"snii"</span>
 </code></pre></div>
 </div>
 <p>This keeps SN 2023ixf, where one of the two versions selects SNII. Asking ALeRCE's headline instead (<code>classification.best.taxon</code>) gives unknown for SN 2023ixf, because the versions conflict.</p>
 <h3 id="supernnovas-confident-alerts">SuperNNova's confident alerts<a class="headerlink" href="#supernnovas-confident-alerts" title="Link to this section">#</a></h3>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
-<span class="k">where</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">classification</span><span class="nd">@snn:fink</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">contest.SNIa.nonIa.probability</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">0.8</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">classification</span><span class="nd">@snn:fink</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">contest.SNIa.nonIa.probability</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">0.8</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
 </code></pre></div>
 </div>
 <p>This keeps SN 2023ixf and AT 2026ekf, with four such alerts each (chapter 5).</p>
 <h3 id="cats-on-rubin">CATS on Rubin<a class="headerlink" href="#cats-on-rubin" title="Link to this section">#</a></h3>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="p">,</span><span class="w"> </span><span class="m">170032917163016282</span><span class="p">,</span><span class="w"> </span><span class="m">314003014107006318</span><span class="p">,</span><span class="w"> </span><span class="m">170503521580875964</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
-<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@cats:fink</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@cats:fink</span>.<span class="n">best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
 </code></pre></div>
 </div>
 <p>This keeps all four Rubin objects, because each has at least one source that CATS called "SN-like". The other sources differ: for SN 2026gzf, 94 of 128 sources were "fast", and for AT 2026ekf, 26 of 63 were "periodic".</p>
 <h3 id="antaress-anomaly-score">ANTARES's anomaly score<a class="headerlink" href="#antaress-anomaly-score" title="Link to this section">#</a></h3>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aahjpbx</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">antares</span>
-<span class="k">where</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@isolation_forest:antares</span>.<span class="n">assessment.anomaly.score</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">0.5</span>
+<span class="n">fetch</span><span class="w"> </span><span class="n">classification</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">classification</span><span class="nd">@isolation_forest:antares</span>.<span class="n">assessment.anomaly.score</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">0.5</span>
 </code></pre></div>
 </div>
 <p>This keeps SN 2023ixf (0.62); the other objects have no score and are unknown. The threshold is the user's choice, and ANTARES's scale is its own.</p>
@@ -1131,8 +1204,8 @@ Lineage is a <code>--derived_from--&gt;</code> edge from the classification reco
 <p>When a broker gives no usable answer, the record says why: <code>missing</code>, <code>sentinel</code>, <code>conflict</code>, <code>unsupported_version</code>, <code>input_scope_unresolved</code>, <code>headline_unresolved</code>, <code>recognized_no_proposition</code> or <code>unmapped_label</code>. Fink's Rubin TNS records for AT 2026qhm are <code>missing</code>: the object is registered at TNS but has no spectroscopic class yet.</p>
 <h3 id="held-models">Held models<a class="headerlink" href="#held-models" title="Link to this section">#</a></h3>
 <p>ANTARES's DeSoto interface is mapped, but no capture has shown an output, and its labels have no established definition. Superphot+ counts only with proof of which survey's data it classified, and the current captures lack that proof.</p>
-<h3 id="open-decisions">Open decisions<a class="headerlink" href="#open-decisions" title="Link to this section">#</a></h3>
-<p>These are recorded in <a href="classification-policy.html#open-decisions-not-implemented">the policy</a>: whether ALeRCE/ZTF should prefer its forced-photometry classifier (which has a tidal-disruption class), Fink's "Tracklet" semantics, the membership of the <code>variable_star</code> union, and whether <code>confirm</code> should restrict support by basis (model, context or report).</p>
+<h3 id="settled-decisions">Settled decisions<a class="headerlink" href="#settled-decisions" title="Link to this section">#</a></h3>
+<p>Four questions that were open are now settled and recorded in <a href="classification-policy.html#9-settled-decisions">the policy</a>. ALeRCE/ZTF keeps its headline before the freeze, and its forced-photometry classifier, which has a tidal-disruption class, is asked for by name. Fink's "Tracklet" means an artificial satellite or space debris. The <code>variable_star</code> union includes classical novae. A confirmation is restricted to one basis (model, context or report) by writing the basis into its condition.</p>
 <h3 id="scores-that-use-zero-for-not-scored">Scores that use zero for "not scored"<a class="headerlink" href="#scores-that-use-zero-for-not-scored" title="Link to this section">#</a></h3>
 <p>On Fink/ZTF, SuperNNova (both contests), the random-forest Ia model, the kilonova model and the microlensing model use <code>0.0</code> for alerts they do not score. Alertissimo treats exact zero as unknown, including a genuine zero score, because the native output cannot distinguish the two. The raw values stay in receipts. This follows the same rule as the anomaly score.</p>
 <p>On Fink/Rubin, in fink-science 8.52.0, the SuperNNova binary processor can return zero for a batch whose formatted light curves are empty. The early-Ia random forest returns <code>-1</code> when it cannot fit the features. CATS fills unscored probability vectors with zeros, and Alertissimo already treats the resulting zero maximum as unknown. The score changes above apply to ZTF. See <a href="https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/snn/processor.py">SuperNNova</a>, <a href="https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/random_forest_snia/processor.py">early Ia</a> and <a href="https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py">CATS</a>.</p>
@@ -1141,7 +1214,7 @@ Lineage is a <code>--derived_from--&gt;</code> edge from the classification reco
 <h3 id="the-weekly-audit">The weekly audit<a class="headerlink" href="#the-weekly-audit" title="Link to this section">#</a></h3>
 <p>A scheduled check compares every pair's live classifier outputs with its inventory and reports new labels, new producers, new versions and labels that disappeared, so that new vocabulary gets reviewed. It reports in a rolling issue and may open a draft pull request for safe additions; nothing is merged without a maintainer's review.</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-Fink-science 7.4.0 selection cuts (<code>apply_selection_cuts_ztf</code> and friends): SuperNNova needs at least 2 valid magnitudes and at most 90 days of history; the random forest at least 4 and <code>ndethist</code> ≤ 20; kilonova <code>ndethist</code> ≤ 20 and under 20 days; microlensing <code>ndethist</code> &lt; 100 and at least 20 points. Fink delivers 0.0 for unscored alerts, and Alertissimo treats it as unknown. The audit is described in <a href="classification-policy.html#drift-checks-weekly-audit-and-review">Drift checks, weekly audit and review</a>.</p>
+Fink-science 7.4.0 selection cuts (<code>apply_selection_cuts_ztf</code> and friends): SuperNNova needs at least 2 valid magnitudes and at most 90 days of history; the random forest at least 4 and <code>ndethist</code> ≤ 20; kilonova <code>ndethist</code> ≤ 20 and under 20 days; microlensing <code>ndethist</code> &lt; 100 and at least 20 points. Fink delivers 0.0 for unscored alerts, and Alertissimo treats it as unknown. The audit is described in <a href="classification-policy.html#10-drift-checks-weekly-audit-and-review">Drift checks, weekly audit and review</a>.</p>
 </details>
     </article>
     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/classification.md"><code>docs/diversity/classification.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>

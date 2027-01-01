@@ -504,3 +504,34 @@ unmapped:
 - latest_image_links#link_checks:
     reason: bookkeeping
     note: Advertised URIs and response checks, including missing, ambiguous and unusable links.
+
+# Additional native leaves observed in the 12 and 17 December 2026 captures.
+- objects#forcedphot.decnr: &p6_embedded_forced_photometry
+    reason: "specialist detail: kept raw, mapped on request"
+    note: Embedded forced-history field. Compare image basis, calibration and source identity with the object-detail route.
+- objects#forcedphot.fid: *p6_embedded_forced_photometry
+- objects#forcedphot.forcediffimflux: *p6_embedded_forced_photometry
+- objects#forcedphot.forcediffimfluxunc: *p6_embedded_forced_photometry
+- objects#forcedphot.jd: &p6_embedded_forced_duplicates
+    reason: redundancy
+    note: Native duplicate epoch or parent object key within the embedded forced history.
+- objects#forcedphot.magzpsci: *p6_embedded_forced_photometry
+- objects#forcedphot.mjd: *p6_embedded_forced_photometry
+- objects#forcedphot.objectid: *p6_embedded_forced_duplicates
+- objects#forcedphot.ranr: *p6_embedded_forced_photometry
+- sherlock_objects_crossmatches#B: &p6_sherlock_catalogue_photometry
+    reason: "specialist detail: kept raw, mapped on request"
+    note: Matched-source photometry. Establish catalogue-specific passband and magnitude system before mapping.
+- sherlock_objects_crossmatches#BErr: *p6_sherlock_catalogue_photometry
+- sherlock_objects_crossmatches#G: *p6_sherlock_catalogue_photometry
+- sherlock_objects_crossmatches#I: *p6_sherlock_catalogue_photometry
+- sherlock_objects_crossmatches#IErr: *p6_sherlock_catalogue_photometry
+- sherlock_objects_crossmatches#R: *p6_sherlock_catalogue_photometry
+- sherlock_objects_crossmatches#RErr: *p6_sherlock_catalogue_photometry
+- sherlock_objects_crossmatches#U: *p6_sherlock_catalogue_photometry
+- sherlock_objects_crossmatches#UErr: *p6_sherlock_catalogue_photometry
+- sherlock_objects_crossmatches#V: *p6_sherlock_catalogue_photometry
+- sherlock_objects_crossmatches#VErr: *p6_sherlock_catalogue_photometry
+- sherlock_objects_crossmatches#unkMag: &p6_sherlock_magnitude_semantics
+    reason: unestablished meaning
+    note: Verify the native passband, catalogue and magnitude convention before assigning a semantic band.

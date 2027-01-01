@@ -20,7 +20,7 @@ from alertissimo.data_layer.execution import RegistryEndpointExecutor, Transport
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
 from alertissimo.dsl import SurfaceLoweringError
-from alertissimo.orchestration.ir import SearchSelection
+from stored_ir_fixtures import stored_selection as SearchSelection
 from alertissimo.orchestration.normalization import TimeSelectionError, normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_step
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -85,7 +85,7 @@ def graph():
 
 def program(window="10d", tail=""):
     return ('objects from ztf via fink\n'
-            f'within {window}\nwhere classification.best.class = "SN candidate"\n{tail}')
+            f'within {window}\nfetch classification from fink where classification.best.class = "SN candidate"\n{tail}')
 
 
 def execute(source, graph, transport, **kwargs):
@@ -116,7 +116,7 @@ def test_batch_covers_the_declared_fink_ztf_daily_delay(graph, monkeypatch, tmp_
         assert not next(runner).portfolios
 
 
-@pytest.mark.parametrize("window", ["10d", "[2020-06-10T02:00:00+02:00, 2020-06-20T02:00:00+02:00]"])
+@pytest.mark.parametrize("window", ["10d", "2020-06-10T02:00:00+02:00, 2020-06-20T02:00:00+02:00"])
 def test_closed_scientific_edges_survive_native_prefix_scanning(graph, window):
     transport = ReplayTransport()
     result = execute(program(window), graph, transport)
@@ -148,7 +148,7 @@ def test_exact_recheck_rejects_overlap_and_margin_only_candidates_before_retriev
     rows = ROWS + [alert(IDS[4], 59009.95, 6), alert(IDS[4], 59020.05, 7)]
     transport = ReplayTransport(rows, enforce_scan=False,
                                 objects=rows + [alert(IDS[0], 59040, 8)])
-    result = execute(program(tail="with lightcurve via fink\nwith classification via fink\n"), graph, transport)
+    result = execute(program(tail="fetch lightcurve via fink\nfetch classification via fink\n"), graph, transport)
     assert identities(result.portfolios) == set(IDS[:3])
     retrievals = [params for endpoint, params in transport.calls if endpoint == "objects"]
     assert retrievals
@@ -185,7 +185,7 @@ def test_continuation_retains_exact_selection_and_the_original_clock(graph):
     executor = RegistryEndpointExecutor(transports={"rest": transport})
     first = execute_dsl(program(), graph=graph, executor=executor, reference_time=NOW, continue_from=None)
     before = deepcopy(transport.calls)
-    second = execute_dsl("with lightcurve via fink\n", graph=graph, executor=executor,
+    second = execute_dsl("fetch lightcurve via fink\n", graph=graph, executor=executor,
                          reference_time=NOW + timedelta(days=1), continue_from=first)
     assert transport.calls[:len(before)] == before
     assert not any(name == "latests" for name, _ in transport.calls[len(before):])
@@ -220,13 +220,16 @@ def test_latest_needs_object_recency_even_with_a_complete_class_window(graph, wi
         source = source.replace("within 10d\n", "")
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
+    from alertissimo.orchestration.ir import RecencyStep, WorkflowIR
+
     step = validation.compilation.workflow.steps[0]
     with pytest.raises(PlanningDeferredError, match="latest requires"):
-        plan_step(step.model_copy(update={"selection": SearchSelection(latest=1)}), graph)
+        workflow = WorkflowIR(steps=[step, RecencyStep(count=1)])
+        plan_step(workflow.steps[0], graph)
 
     # A downstream history request happens after discovery selection. It must
     # not turn mapped per-alert history dates into an object-recency proof.
-    source += "latest 1\nwith lightcurve via fink\n"
+    source += "latest 1\nfetch lightcurve via fink\n"
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     transport = ReplayTransport()
     with pytest.raises(SurfaceLoweringError, match="latest requires") as raised:
@@ -243,7 +246,7 @@ def test_class_alert_recency_can_rank_objects_differently_from_later_history(gra
     later_a["i:jdendhist"] = later_a["i:jd"]
     later_a["v:classification"] = "Unknown"
     transport = ReplayTransport([a, b], objects=[a, b, later_a])
-    result = execute(program(tail="with lightcurve via fink\n"), graph, transport)
+    result = execute(program(tail="fetch lightcurve via fink\n"), graph, transport)
 
     def recencies(portfolios):
         return {summary_object_identity(p)[1]: max(
@@ -258,16 +261,13 @@ def test_class_alert_recency_can_rank_objects_differently_from_later_history(gra
     assert max(discovery, key=discovery.get) == IDS[1]
     assert max(enriched, key=enriched.get) == IDS[0]
     assert identities(result.portfolios) == set(IDS[:2])
-    # The WHERE reference emits an implicit classification Get before the
-    # explicit lightcurve Get. These are separate occurrences, both backed by
-    # objects; repeated IDs across those occurrences are expected.
     assert [step.op for step in result.run.workflow.steps] == [
-        "semantic_search", "get_classification", "get_lightcurve",
+        "population", "get_classification", "get_lightcurve",
     ]
-    assert [name for name, _ in transport.calls] == ["latests", "objects", "objects"]
+    assert [name for name, _ in transport.calls] == ["latests", "objects"]
     for _, params in transport.calls[1:]:
         assert sorted(params["objectId"].split(",")) == sorted(IDS[:2])
-    assert [len(step.executions) for step in result.staged.execution.steps] == [1, 1, 1]
+    assert sum(len(step.executions) for step in result.staged.execution.steps) == 3
 
 
 @pytest.mark.parametrize("padding", [True, -1, "10800", float("inf"), float("nan"), 1e300])
@@ -299,13 +299,13 @@ ANOMALY_PRODUCER = "classification@anomaly_detection:fink"
 ANOMALY_FLAG = ANOMALY_PRODUCER + ".assessment.anomaly.flag"
 ANOMALY_COLUMNS = ("i:objectId", "i:candid", "i:jd", "i:fid", "i:magpsf", "d:anomaly_score")
 ANOMALIES = json.loads((Path(__file__).parent / "fixtures/fink/ztf/anomaly.json").read_text())
-ANOMALY_WINDOW = '["2023-01-25T14:00:00+02:00", "2023-01-26T08:00:00+02:00"]'
+ANOMALY_WINDOW = '"2023-01-25T14:00:00+02:00", "2023-01-26T08:00:00+02:00"'
 
 
 def anomaly_program(origin="ztf", window=None, condition=None):
     window = f"within {ANOMALY_WINDOW}" if window is None else window
     condition = condition or f"{ANOMALY_FLAG} = true"
-    return f"objects from {origin} via fink\n{window}\nwhere {condition}"
+    return f"objects from {origin} via fink\n{window}\nfetch classification from anomaly_detection where {condition}"
 
 
 class AnomalyReplay:
@@ -338,8 +338,8 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
     result = execute(anomaly_program(), graph, transport)
-    assert result.workflow.dsl_version == 42
-    assert [step.op for step in result.workflow.steps] == ["semantic_search"]
+    assert result.workflow.dsl_version == 50
+    assert [step.op for step in result.workflow.steps] == ["population", "get_classification"]
     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
     assert len(transport.calls) == 1
     last_portfolio = next(p for p in result.portfolios if summary_object_identity(p)[1] == IDS[1])
@@ -349,10 +349,19 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
 
     plan, = plan_step(result.workflow.steps[0], graph)
     assert plan.predicate_realization.params == {}
-    assert plan.predicate_realization.residual == result.workflow.steps[0].predicate
+    assert plan.predicate_realization.residual == result.workflow.steps[0].condition
     replay = normalize_workflow_execution(result.staged.execution)
     assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
     assert len(transport.calls) == 1
+
+
+def test_anomaly_producer_where_is_identical_to_a_scoped_retrieval(graph):
+    explicit = "objects from ztf via fink\nwithin 3d\nfetch classification from anomaly_detection where assessment.anomaly.flag = true"
+    implicit = f"objects from ztf via fink\nwithin 3d\nwhere {ANOMALY_FLAG} = true"
+    a, b = (validate_dsl(program, graph=graph, continue_from=None) for program in (explicit, implicit))
+    assert a.is_runnable and b.is_runnable
+    assert a.compilation.workflow == b.compilation.workflow
+    assert b.compilation.workflow.steps[1].classifier == "anomaly_detection"
 
 
 def test_anomaly_score_is_a_separate_residual_on_the_tagged_route(graph):
@@ -379,7 +388,6 @@ def test_anomaly_empty_array_is_a_complete_empty_population(graph):
 
 @pytest.mark.parametrize("source,reason", [
     (anomaly_program() + "\nlatest 1", "latest requires a declared recency ordering"),
-    (anomaly_program(origin="lsst"), "fink/lsst: no discovery route for " + ANOMALY_FLAG),
     (anomaly_program(window=""), "time_context"),
     (anomaly_program(window="first within 2d"), "first within"),
     (anomaly_program(window="last within 2d"), "last within"),
@@ -390,3 +398,13 @@ def test_anomaly_route_blocks_unproven_populations_and_recency(graph, source, re
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert not result.is_runnable
     assert any(reason in issue.reason for issue in result.capabilities.checks)
+
+
+def test_rubin_anomaly_discovery_requires_a_mapped_condition_path(graph):
+    result = validate_dsl(anomaly_program(origin="lsst"), graph=graph, continue_from=None)
+
+    assert not result.is_runnable
+    [issue] = result.semantic.errors
+    assert issue.code == "undeliverable_condition_path"
+    assert ANOMALY_FLAG in issue.message
+    assert issue.message.endswith("(fink)")

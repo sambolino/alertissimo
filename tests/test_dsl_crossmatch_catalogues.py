@@ -14,7 +14,8 @@ from alertissimo.data_layer.execution import transports
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
-from alertissimo.orchestration.ir import WorkflowIR, ExistsPredicate, FilterStep, GetCrossmatchStep, SemanticReference, Source
+from stored_ir_fixtures import v45_snapshot
+from alertissimo.orchestration.ir import WorkflowIR, ExistsPredicate, PruneStep, RetrieveCrossmatchStep, SemanticReference, Source
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from alertissimo.orchestration.runtime import WorkflowExecutionError
@@ -188,7 +189,7 @@ def test_footprint_catalogue_keeps_verified_geometry_and_photometry(graph, origi
     assert execution.payload == [{native: row}]
 
     oid = "ZTF23aaklqou" if origin == "ztf" else "170587117485817955"
-    validation = validate_dsl(f"object {oid} from {origin} via alerce\nwith crossmatch from {producer} via alerce",
+    validation = validate_dsl(f"object {oid} from {origin} via alerce\nfetch crossmatch from {producer} via alerce",
                               graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     plan, = validation.plan.steps[-1].endpoint_plans
@@ -274,7 +275,7 @@ def test_candidate_position_is_used_for_each_call_and_replay_never_calls(graph, 
     executor = Executor(origin)
     source = ((f'objects {", ".join(executor.ids)} from {origin} via alerce\n' if lookup else
                f'objects from {origin} via alerce\ninside (10, 20, 5arcsec)\n')
-              + 'with crossmatch via alerce')
+              + 'fetch crossmatch via alerce')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     execution = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -297,7 +298,7 @@ def test_candidate_position_is_used_for_each_call_and_replay_never_calls(graph, 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 @pytest.mark.parametrize("fail_all", [False, True])
-def test_where_positional_evidence_retains_receipt_alignment(graph, origin, fail_all):
+def test_explicit_positional_retrieval_is_strict(graph, origin, fail_all):
     class SparseExecutor(Executor):
         def execute(self, broker, origin, endpoint, params=None, headers=None):
             if endpoint == "catshtm_crossmatch" and (fail_all or params["ra"] == 189.5):
@@ -307,26 +308,18 @@ def test_where_positional_evidence_retains_receipt_alignment(graph, origin, fail
 
     executor = SparseExecutor(origin)
     source = (f'objects {", ".join(executor.ids)} from {origin} via alerce\n'
-              'where crossmatch@wise_allsky:alerce.separation.total < 3')
-    if fail_all:
-        with pytest.raises(WorkflowExecutionError, match="all requested candidates lack required evidence"):
-            execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    else:
-        execution = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-        assert execution.run.steps[1].execution_plan_indexes == (0,)
-        assert any("evidence_unavailable:" in warning for warning in execution.run.steps[1].warnings)
-        assert [summary_object_identity(p) for p in execution.portfolios] == [(origin, executor.ids[0])]
-        replay = normalize_workflow_execution(execution.staged.execution, graph=graph)
-        assert [summary_object_identity(p) for p in replay.steps[-1].portfolios] == [(origin, executor.ids[0])]
-    assert [(p["ra"], p["dec"]) for name, p in executor.calls if name == "catshtm_crossmatch"] == [
-        (188.5, 7.7), (189.5, 7.7),
-    ]
+              'fetch crossmatch from wise_allsky where separation.total < 3')
+    with pytest.raises(WorkflowExecutionError, match="fixture catalogue unavailable"):
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert [(p["ra"], p["dec"]) for name, p in executor.calls if name == "catshtm_crossmatch"] == (
+        [(188.5, 7.7)] if fail_all else [(188.5, 7.7), (189.5, 7.7)]
+    )
 
 
 @pytest.mark.parametrize("missing", [False, True])
 def test_empty_and_missing_position_preserve_candidates_without_inventing_matches(graph, missing):
     executor = Executor("ztf", empty=True, missing=missing)
-    execution = execute_dsl('object ZTF20aaaaaaa from ztf via alerce\nwith crossmatch via alerce',
+    execution = execute_dsl('object ZTF20aaaaaaa from ztf via alerce\nfetch crossmatch via alerce',
                             graph=graph, executor=executor, continue_from=None)
     assert len(execution.portfolios) == 1
     assert execution.run.steps[-1].state.value == "succeeded"
@@ -342,7 +335,7 @@ def test_empty_and_missing_position_preserve_candidates_without_inventing_matche
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 @pytest.mark.parametrize("catalogue", ["gaia_dr2", "xmm_dr7"])
 def test_native_catalogue_request_narrows_without_redshift_helper(graph, origin, catalogue):
-    source = f'object 123456 from {origin} via alerce\nwith crossmatch from {catalogue} via alerce'
+    source = f'object 123456 from {origin} via alerce\nfetch crossmatch from {catalogue} via alerce'
     validated = validate_dsl(source, graph=graph, continue_from=None)
     assert validated.is_runnable, validated.lowering_error
     plan, = validated.plan.steps[-1].endpoint_plans
@@ -379,8 +372,8 @@ def test_renamed_qualifiers_in_old_workflows_require_recompilation(producer, bro
     predicate = ExistsPredicate(reference=SemanticReference(
         semantic_type="crossmatch", producer=producer, channel=broker, field_path="identity.object_id"
     ))
-    workflow = WorkflowIR(steps=[FilterStep(predicate=predicate)])
-    raw = workflow.model_dump(mode="json"); raw["dsl_version"] = 13
+    workflow = WorkflowIR(steps=[PruneStep(where=predicate)])
+    raw = v45_snapshot(workflow, 13)
     with pytest.raises(ValidationError, match="recompile from its DSL text"):
         WorkflowIR.model_validate(raw)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
@@ -388,8 +381,8 @@ def test_renamed_qualifiers_in_old_workflows_require_recompilation(producer, bro
 
 def test_unchanged_catalogue_names_keep_loading_old_workflows():
     for producer, broker, origin in [("gaia_dr1", "fink", "ztf"), ("milliquas", "antares", "lsst")]:
-        step = GetCrossmatchStep(catalog=producer, sources=[Source(broker=broker, origin=origin)])
-        assert WorkflowIR.model_validate({"steps": [step.model_dump()], "dsl_version": 13}).dsl_version == 13
+        step = RetrieveCrossmatchStep(catalog=producer, sources=[Source(broker=broker, origin=origin)])
+        assert WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=[step]), 13)).dsl_version == 50
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
@@ -403,7 +396,7 @@ def test_audit_reports_new_sherlock_catalogues_without_guessing_a_mapping(origin
 @pytest.mark.parametrize(("origin", "oid"), [("ztf", "ZTF20aaywnna"), ("lsst", "170587117485817955")])
 @pytest.mark.parametrize("catalogue", ["ned", "2mass_ps1", "gsc_v2_3", "milliquas_v5_2", "ned_sdss_milliquas_gaia"])
 def test_reviewed_sherlock_catalogues_can_be_requested(graph, origin, oid, catalogue):
-    source = f"object {oid} from {origin} via lasair\nwith crossmatch from {catalogue} via lasair"
+    source = f"object {oid} from {origin} via lasair\nfetch crossmatch from {catalogue} via lasair"
     validated = validate_dsl(source, graph=graph, continue_from=None)
     assert validated.is_runnable, validated
     assert validated.compilation.workflow.steps[-1].catalog == catalogue
@@ -436,7 +429,7 @@ def test_rubin_sherlock_rank_one_resolves_composite_view(graph, oid, native, pro
             ))
 
     semantic_type = f"crossmatch@{producer}:lasair"
-    source = (f"object {oid} from lsst via lasair\nwith crossmatch from {producer} via lasair\n"
+    source = (f"object {oid} from lsst via lasair\nfetch crossmatch from {producer} via lasair\n"
               f"filter {semantic_type}.rank = 1")
     execution = execute_dsl(source, graph=graph, executor=Replay(), continue_from=None)
     portfolio, = execution.portfolios
@@ -462,7 +455,7 @@ def test_same_position_candidates_keep_receipt_ownership_even_after_empty_call(g
                 return result([], origin, endpoint, params, execution.internal_execution_id.value)
             return execution
     executor = SharedPosition("ztf")
-    executed = execute_dsl('objects from ztf via alerce\ninside (10, 20, 5arcsec)\nwith crossmatch via alerce',
+    executed = execute_dsl('objects from ztf via alerce\ninside (10, 20, 5arcsec)\nfetch crossmatch via alerce',
                            graph=graph, executor=executor, continue_from=None)
     assert len([p for endpoint, p in executor.calls if endpoint == "catshtm_crossmatch"]) == 2
     for view in [executed.portfolios, finalize_local_semantics(normalize_workflow_execution(
@@ -476,7 +469,7 @@ def test_same_position_candidates_keep_receipt_ownership_even_after_empty_call(g
 def test_initial_catalogue_where_uses_position_receipts_as_evidence(graph, missing):
     executor = Executor("ztf", missing=missing)
     source = ('objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
-              'where crossmatch@wise_allsky:alerce.separation.total < 10\nwith crossmatch via alerce')
+              'fetch crossmatch from wise_allsky via alerce where separation.total < 10')
     validated = validate_dsl(source, graph=graph, continue_from=None)
     assert validated.is_runnable, validated.lowering_error
     executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -488,7 +481,7 @@ def test_initial_catalogue_where_uses_position_receipts_as_evidence(graph, missi
 
 def test_v14_workflow_is_refused_by_v13_runtime(monkeypatch):
     import alertissimo.orchestration.ir.models as models
-    raw = WorkflowIR(steps=[], dsl_version=14).model_dump(mode="json")
+    raw = {"steps": [], "dsl_version": 14}
     assert raw["dsl_version"] == 14
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 13)
     with pytest.raises(ValidationError, match="newer than supported version 13"):
@@ -508,7 +501,7 @@ def test_fink_targeted_catalogues_retrieve_and_normalize_native_ids(graph, catal
                 InternalExecutionProvenance(InternalExecutionId(f"fink:{len(self.calls)}"), broker, origin, endpoint,
                                             params=dict(params or {})))
     executor = FinkObjects()
-    executed = execute_dsl(f'object ZTF20aaaaaaa from ztf via fink\nwith crossmatch from {catalog} via fink',
+    executed = execute_dsl(f'object ZTF20aaaaaaa from ztf via fink\nfetch crossmatch from {catalog} via fink',
                            graph=graph, executor=executor, continue_from=None)
     assert executor.calls and all(p["objectId"] == "ZTF20aaaaaaa" for p in executor.calls)
     records = [r for p in executed.portfolios for r in p.records if r.semantic_type == f"crossmatch@{catalog}:fink"]
@@ -535,7 +528,7 @@ def test_lasair_uses_full_sherlock_receipts_plus_tns_context_and_replays(graph, 
             return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
                 InternalExecutionId(f"lasair:{len(self.calls)}"), broker, origin, endpoint, params=dict(params or {})))
     executor = Lasair()
-    source = f'object {oid} from {origin} via lasair\nwith crossmatch via lasair'
+    source = f'object {oid} from {origin} via lasair\nfetch crossmatch via lasair'
     executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert len(executed.portfolios) == 1
     assert summary_object_identity(executed.portfolios[0]) == (origin, oid)
@@ -581,13 +574,13 @@ def test_positional_and_id_enrichments_keep_each_brokers_records(graph, broker_l
     from alertissimo.orchestration.planner import plan_workflow
     from alertissimo.orchestration.pipeline import execute_staged_workflow_run
     if broker_list:
-        source = f'objects {", ".join(executor.ids)} from ztf via alerce, fink\nwith crossmatch via alerce, fink'
+        source = f'objects {", ".join(executor.ids)} from ztf via alerce, fink\nfetch crossmatch via alerce, fink'
         workflow = validate_dsl(source, graph=graph, continue_from=None).compilation.workflow
         assert [step.sources[0].broker for step in workflow.steps[1:]] == ["alerce", "fink"]
     else:
         base = validate_dsl('objects from ztf via alerce\ninside (10, 20, 5arcsec)',
                             graph=graph, continue_from=None).compilation.workflow
-        workflow = WorkflowIR(steps=[*base.steps, GetCrossmatchStep(sources=[
+        workflow = WorkflowIR(steps=[*base.steps, RetrieveCrossmatchStep(sources=[
             Source(broker="alerce", origin="ztf"), Source(broker="fink", origin="ztf")])])
     staged = execute_staged_workflow_run(plan_workflow(workflow, graph), EndpointRegistry(), executor, graph=graph)
     normalized = finalize_local_semantics(normalize_workflow_execution(staged.execution))
@@ -659,7 +652,7 @@ def test_sn2023ixf_positional_retrieval_with_capture_extract(graph, lookup_broke
                 InternalExecutionId(f"capture:{len(calls)}"), broker, origin, endpoint, params=params))
 
     executor = ReplayExtract()
-    source = f"objects {oid} from ztf via {lookup_brokers}\nwith crossmatch via {get_brokers}"
+    source = f"objects {oid} from ztf via {lookup_brokers}\nfetch crossmatch via {get_brokers}"
     executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     positional = [params for endpoint, params in calls if endpoint == "catshtm_crossmatch"]
     if centre_broker is None:
@@ -722,8 +715,8 @@ def test_missing_position_remains_unknown_under_the_whole_initial_predicate(grap
             return execution
     executor = PartialPosition("ztf")
     source = ('objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
-              'where summary.detection_count >= 1 or crossmatch@wise_allsky:alerce.separation.total < 10\n'
-              'with crossmatch via alerce')
+              'fetch crossmatch from wise_allsky via alerce\n'
+              'filter summary.detection_count >= 1 or crossmatch@wise_allsky:alerce.separation.total < 10')
     executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert len(executed.portfolios) == 2  # True OR unknown is True.
     assert len([name for name, _ in executor.calls if name == "catshtm_crossmatch"]) == 1
@@ -783,15 +776,15 @@ def test_catshtm_registry_transport_clears_client_defaults_before_the_physical_c
 
 
 def test_old_unqualified_selector_checks_enrichment_brokers_not_only_discovery():
-    from alertissimo.orchestration.ir import LookupStep, TargetSelector
-    lookup = LookupStep(target=TargetSelector(ids=["ZTF20aaaaaaa"], kind="object"),
+    from alertissimo.orchestration.ir import RetrievePopulationStep, TargetSelector
+    lookup = RetrievePopulationStep(target=TargetSelector(ids=["ZTF20aaaaaaa"], kind="object"),
                         sources=[Source(broker="fink", origin="ztf")])
     predicate = ExistsPredicate(reference=SemanticReference(
         semantic_type="crossmatch", producer="panstarrs", field_path="identity.object_id"
     ))
-    workflow = WorkflowIR(steps=[lookup, GetCrossmatchStep(sources=[Source(broker="lasair", origin="ztf")]),
-                                 FilterStep(predicate=predicate)])
-    raw = workflow.model_dump(mode="json"); raw["dsl_version"] = 13
+    workflow = WorkflowIR(steps=[lookup, RetrieveCrossmatchStep(sources=[Source(broker="lasair", origin="ztf")]),
+                                 PruneStep(where=predicate)])
+    raw = v45_snapshot(workflow, 13)
     with pytest.raises(ValidationError, match="recompile from its DSL text"):
         WorkflowIR.model_validate(raw)
     raw["steps"].pop(1)  # Fink/ZTF is now covered by the version-34 rename.
@@ -814,7 +807,7 @@ def test_alerce_enrichment_family_includes_crossmatch_with_position_owned_calls(
                 return result(payload, origin, endpoint, params, f"call:{next(self.sequence)}")
             return super().execute(broker, origin, endpoint, params, headers)
     executor = FamilyExecutor(origin, missing=missing)
-    executed = execute_dsl(f'object {executor.ids[0]} from {origin} via alerce\nwith enrichment',
+    executed = execute_dsl(f'object {executor.ids[0]} from {origin} via alerce\nfetch enrichment',
                            graph=graph, executor=executor, continue_from=None)
     assert {step.op for step in executed.workflow.steps[1:]} == {
         "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}
@@ -832,10 +825,10 @@ def test_alerce_enrichment_family_includes_crossmatch_with_position_owned_calls(
 @pytest.mark.parametrize("broker", ["fink", "antares"])
 def test_packet_ps1_rename_in_retrieval_and_stored_reference(broker):
     header = f"object ZTF21abfmbix from ztf via {broker}"
-    retired = validate_dsl(header + f"\nwith crossmatch from panstarrs via {broker}", continue_from=None)
+    retired = validate_dsl(header + f"\nfetch crossmatch from panstarrs via {broker}", continue_from=None)
     assert not retired.is_valid
     assert "renamed to" in str(retired.semantic) and "panstarrs_dr1" in str(retired.semantic)
-    current = validate_dsl(header + f"\nwith crossmatch from panstarrs_dr1 via {broker}", continue_from=None)
+    current = validate_dsl(header + f"\nfetch crossmatch from panstarrs_dr1 via {broker}", continue_from=None)
     assert current.is_runnable
     raw = current.compilation.workflow.model_dump(mode="json")
     raw["dsl_version"] = 33
@@ -851,14 +844,14 @@ def test_packet_ps1_rename_in_retrieval_and_stored_reference(broker):
 @pytest.mark.parametrize("old,leaf", [("luminosity_distance", "luminosity"), ("separation.total", "angular_diameter")])
 def test_mangrove_retired_paths_fail_with_their_current_spelling(old, leaf):
     query = ("object 170028510695916335 from lsst via fink\n"
-             f"with crossmatch from mangrove via fink\nfilter crossmatch@mangrove:fink.{old} exists")
+             f"fetch crossmatch from mangrove via fink\nfilter crossmatch@mangrove:fink.{old} exists")
     result = validate_dsl(query, continue_from=None)
     assert not result.is_valid
     assert f"crossmatch@mangrove:fink.distance.estimate.cosmological.{leaf}" in str(result.semantic)
     predicate = ExistsPredicate(reference=SemanticReference(
         semantic_type="crossmatch", producer="mangrove", channel="fink", field_path=old,
     ))
-    raw = {"dsl_version": 33, "steps": [FilterStep(predicate=predicate).model_dump()]}
+    raw = v45_snapshot(WorkflowIR(steps=[PruneStep(where=predicate)]), 33)
     with pytest.raises(ValidationError, match="version 34.*recompile"):
         WorkflowIR.model_validate(raw)
 
@@ -866,15 +859,14 @@ def test_mangrove_retired_paths_fail_with_their_current_spelling(old, leaf):
 @pytest.mark.parametrize("old,new", [("wise", "wise_allsky"), ("decals", "decals_dr5"), ("ukidss", "ukidss_dr10")])
 def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
     base = "object ZTF20aaaaaaa from ztf via alerce"
-    legacy = validate_dsl(base + f"\nwith crossmatch from {old} via alerce", graph=graph, continue_from=None)
+    legacy = validate_dsl(base + f"\nfetch crossmatch from {old} via alerce", graph=graph, continue_from=None)
     assert any("renamed to" in issue.message and new in issue.message for issue in legacy.semantic.issues)
 
-    execution = validate_dsl(base + f"\nwith crossmatch from {new} via alerce",
+    execution = validate_dsl(base + f"\nfetch crossmatch from {new} via alerce",
                              graph=graph, continue_from=None)
     assert execution.is_runnable
-    raw = execution.compilation.workflow.model_dump(mode="json")
-    assert raw["dsl_version"] == 42
-    raw["dsl_version"] = 35
+    assert execution.compilation.workflow.dsl_version == 50
+    raw = v45_snapshot(execution.compilation.workflow, 35)
     raw["steps"][-1]["catalog"] = old
     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):
         WorkflowIR.model_validate(raw)

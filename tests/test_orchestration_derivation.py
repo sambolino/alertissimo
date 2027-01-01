@@ -17,10 +17,10 @@ from alertissimo.orchestration.derivation import (
     derive_portfolio,
 )
 from alertissimo.orchestration.ir import (
-    ColorColorStep,
-    ColorMagnitudeStep,
+    DeriveColorColorStep,
+    DeriveColorMagnitudeStep,
     DeriveStep,
-    LightcurveStep,
+    DeriveLightcurveStep,
 )
 from scripts.smoke.scenarios import run_scenario
 
@@ -52,11 +52,11 @@ def _color_portfolio() -> Portfolio:
 
 
 def test_derive_hierarchy_and_scientific_parameters_are_explicit():
-    assert issubclass(LightcurveStep, DeriveStep)
-    assert issubclass(ColorMagnitudeStep, DeriveStep)
-    assert issubclass(ColorColorStep, DeriveStep)
+    assert issubclass(DeriveLightcurveStep, DeriveStep)
+    assert issubclass(DeriveColorMagnitudeStep, DeriveStep)
+    assert issubclass(DeriveColorColorStep, DeriveStep)
 
-    step = ColorMagnitudeStep(
+    step = DeriveColorMagnitudeStep(method="color_magnitude",
         color="g-r",
         magnitude_field="photometry.r.psf.mag",
         max_time_delta=timedelta(minutes=30),
@@ -65,13 +65,13 @@ def test_derive_hierarchy_and_scientific_parameters_are_explicit():
     assert step.max_time_delta == timedelta(minutes=30)
 
     with pytest.raises(ValidationError, match="non-negative"):
-        ColorMagnitudeStep(
+        DeriveColorMagnitudeStep(method="color_magnitude",
             color="g-r",
             magnitude_field="photometry.r.psf.mag",
             max_time_delta=timedelta(seconds=-1),
         )
     with pytest.raises(ValidationError, match="distinct"):
-        ColorColorStep(color_x="g-r", color_y="g-r")
+        DeriveColorColorStep(method="color_color", color_x="g-r", color_y="g-r")
 
 
 def test_complete_workflow_derives_color_magnitude_into_its_own_step_view():
@@ -91,13 +91,13 @@ def test_complete_workflow_derives_color_magnitude_into_its_own_step_view():
     provider_output = result.normalized.steps[0].executions[0]
     assert len(provider_output.portfolios) == 1
     provider_portfolio = provider_output.portfolios[0]
-    assert provider_portfolio.records_of_type("color_magnitude@alertissimo") == ()
+    assert provider_portfolio.records_of_type("color_magnitude@nearest_v1:alertissimo") == ()
 
     derive_output = result.normalized.steps[1]
     assert derive_output.executions == ()
     assert len(derive_output.portfolios) == 1
     portfolio = derive_output.portfolios[0]
-    (derived,) = portfolio.records_of_type("color_magnitude@alertissimo")
+    (derived,) = portfolio.records_of_type("color_magnitude@nearest_v1:alertissimo")
     assert derived.internal_source is None
     assert derived.fields["points"] == (
         {
@@ -118,12 +118,12 @@ def test_complete_workflow_derives_color_magnitude_into_its_own_step_view():
 
 def test_color_color_derivation_produces_non_temporal_semantic_points():
     derived = derive_portfolio(
-        ColorColorStep(color_x="g-r", color_y="r-i"),
+        DeriveColorColorStep(method="color_color", color_x="g-r", color_y="r-i"),
         _color_portfolio(),
         step_index=2,
     )
 
-    (record,) = derived.records_of_type("color_color@alertissimo")
+    (record,) = derived.records_of_type("color_color@nearest_v1:alertissimo")
     assert record.internal_source is None
     assert record.fields["points"] == (
         {
@@ -141,7 +141,7 @@ def test_target_scoped_derivation_does_not_guess_portfolio_identity():
 
     with pytest.raises(UnsupportedDerivationError, match="Portfolio-to-target"):
         derive_portfolio(
-            ColorColorStep(
+            DeriveColorColorStep(method="color_color",
                 color_x="g-r",
                 color_y="r-i",
                 target=TargetSelector(ids=["ZTF18abbuksn"], kind="object"),

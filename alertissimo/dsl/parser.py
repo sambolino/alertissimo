@@ -11,11 +11,11 @@ from typing import Literal
 from lark import Lark, Transformer, UnexpectedInput, v_args
 from lark.exceptions import VisitError
 
-from alertissimo.orchestration.ir.models import ProviderSelection
 
 from .expression import ExpressionParseError, parse_expression, parse_initial_where
 
 from .surface import (
+    ProviderSelection,
     AngularRadius,
     CandidateSet,
     ConfirmClause,
@@ -26,7 +26,7 @@ from .surface import (
     InsideClause,
     LatestClause,
     LookupCandidateSet,
-    MatchClause,
+    MatchBinding, MatchClause,
     MonitorClause,
     NotifyClause,
     OrderByClause,
@@ -46,13 +46,16 @@ _ANGLE_RE = re.compile(
     re.IGNORECASE,
 )
 _WITHIN_PREFIX = re.compile(r"^(?:(?:first|last)\s+)?within(?:\s|$)", re.IGNORECASE)
+_WHERE_OWNERS = "where belongs to a search, latest, confirm, or fetch clause; use filter for a new stage"
+_CLAUSE_TOKENS = re.compile(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|[()]|[A-Za-z_][\w]*''')
 _CLAUSE_PREFIXES = (
     "inside",
     "within ",
     "latest ",
     "where ",
     "filter ",
-    "with ",
+    "fetch ",
+    "derive ",
     "confirm ",
     "match",
     "order by ",
@@ -116,6 +119,7 @@ def _split_direction(
 def _with_predicates(
     requirement: RequirementClause,
     predicates: tuple[str, ...],
+    provider_selection: ProviderSelection | None = None,
 ) -> RequirementClause:
     """Rebuild a requirement so Pydantic validates attached predicates.
 
@@ -128,6 +132,7 @@ def _with_predicates(
         {
             **requirement.model_dump(),
             "predicates": predicates,
+            "provider_selection": provider_selection,
         }
     )
 
@@ -141,6 +146,7 @@ class _SurfaceTransformer(Transformer):
         self.origins = tuple(dict.fromkeys(source.origin for source in candidate_sources if source.origin))
         self.brokers = tuple(dict.fromkeys(source.broker for source in candidate_sources if source.broker))
         self.requirement_scope = None
+        self.first_selection = None
 
     def _remember_candidates(self, candidates):
         self.origins = candidates.origins
@@ -192,20 +198,77 @@ class _SurfaceTransformer(Transformer):
         return items[0]
 
     def script(self, items):
-        clauses = []
-        provider_selection = None
-        for item in items[1:]:
-            if isinstance(item, tuple):
-                where, provider_selection = item
-                if where is not None:
-                    clauses.append(where)
+        blocks = []
+        for item in items:
+            if isinstance(item, tuple) and isinstance(item[0], CandidateSet):
+                blocks.append([item])
             else:
+                blocks[-1].append(item)
+        populations = []
+        for (candidates, first_selection, *attached), *clauses in blocks:
+            clauses, provider_selection = self._attach_where(
+                [*attached, *clauses], search=True, first_selection=first_selection,
+            )
+            populations.append(SurfaceScript(candidates=candidates, clauses=clauses,
+                                             provider_selection=provider_selection))
+        return populations[0].model_copy(update={"additional_populations": tuple(populations[1:])})
+
+    def _attach_where(self, items, *, search=False, first_selection=None):
+        clauses = []
+        provider_selection = first_selection
+        for item in (entry for group in items for entry in (group if isinstance(group, list) else [group])):
+            if not isinstance(item, tuple):
                 clauses.append(item)
-        return SurfaceScript(candidates=items[0], clauses=clauses,
-                             provider_selection=provider_selection)
+                continue
+            condition, selection, line = item
+            owner = clauses[-1] if clauses else None
+            if isinstance(owner, MatchClause) and owner.bindings:
+                if selection is not None or owner.condition is not None:
+                    raise DSLParseError("a named match takes one semantic where", line=line)
+                clauses[-1] = owner.model_copy(update={"condition": condition})
+                continue
+            if isinstance(owner, (LatestClause, ConfirmClause, RequirementClause)):
+                if isinstance(owner, RequirementClause):
+                    if owner.predicates or owner.provider_selection is not None:
+                        raise DSLParseError("a fetch clause takes at most one where", line=line)
+                    if selection is not None and selection.kind == "topic":
+                        raise DSLParseError("topic is only allowed in a search", line=line)
+                    clauses[-1] = _with_predicates(owner, (condition,) if condition is not None else (), selection)
+                else:
+                    if selection is not None:
+                        raise DSLParseError("native and topic are only allowed in a search, filter or retrieval where", line=line)
+                    if owner.condition is not None:
+                        raise DSLParseError(f"a {owner.kind} clause takes at most one where", line=line)
+                    clauses[-1] = owner.model_copy(update={"condition": condition})
+                continue
+            if not search or any(not isinstance(clause, (InsideClause, WithinClause, WhereClause)) for clause in clauses):
+                raise DSLParseError(_WHERE_OWNERS, line=line)
+            if any(isinstance(clause, WhereClause) for clause in clauses) or selection and provider_selection:
+                raise DSLParseError("a search takes at most one where", line=line)
+            if selection is not None:
+                provider_selection = selection
+            if condition is not None:
+                clauses.append(WhereClause(condition=condition))
+            else:
+                search = False  # A provider-only where used the search's condition slot.
+        return tuple(clauses), provider_selection
 
     def fragment(self, items):
-        return SurfaceFragment(clauses=tuple(items))
+        clauses, _ = self._attach_where(items)
+        return SurfaceFragment(clauses=clauses)
+
+    def set_name(self, items):
+        return str(items[0]).lower()
+
+    def candidate_line(self, items):
+        candidates, *rest = items
+        if rest and isinstance(rest[0], str):
+            candidates = candidates.model_copy(update={"name": rest.pop(0)})
+        selection, self.first_selection = self.first_selection, None
+        return candidates, selection, *rest
+
+    def search_constraint(self, items):
+        return items
 
     def origin_list(self, items):
         return tuple(str(item).lower() for item in items)
@@ -241,6 +304,19 @@ class _SurfaceTransformer(Transformer):
         qualifiers = items[1] if len(items) > 1 else {}
         return self._remember_candidates(CandidateSet(origins=origins, **qualifiers))
 
+    def event_search_statement(self, items):
+        origins, *qualifiers = items
+        return self._remember_candidates(CandidateSet(kind="events", origins=origins, **(qualifiers[0] if qualifiers else {})))
+
+    @v_args(meta=True)
+    def provider_source(self, meta, _items):
+        _, selection = parse_initial_where(self.source[meta.start_pos:meta.end_pos])
+        return self._provider_selection(selection)
+
+    def provider_search_statement(self, items):
+        self.first_selection, origins, *qualifiers = items
+        return self._remember_candidates(CandidateSet(origins=origins, **(qualifiers[0] if qualifiers else {})))
+
     def lookup_id_list(self, items):
         return tuple(str(item) for item in items)
 
@@ -268,6 +344,12 @@ class _SurfaceTransformer(Transformer):
     def alerts_lookup_statement(self, items):
         return self._lookup_candidates(items, target_kind="alert", singular=False)
 
+    def event_lookup_statement(self, items):
+        return self._lookup_candidates(items, target_kind="event", singular=True)
+
+    def events_lookup_statement(self, items):
+        return self._lookup_candidates(items, target_kind="event", singular=False)
+
     def duration(self, items):
         return _parse_duration(str(items[0]))
 
@@ -287,32 +369,44 @@ class _SurfaceTransformer(Transformer):
     def quoted_window_bound(self, items):
         return json.loads(str(items[0]))
 
+    def relative_bound(self, items):
+        return str(items[0]).lower(), str(items[1])
+
     def within_relative(self, items):
-        mode, duration = ("detection", items[0]) if len(items) == 1 else items
-        return WithinClause(mode=mode, duration=duration, relative_to="now")
+        mode = items.pop(0) if isinstance(items[0], str) else "detection"
+        duration, *bound = items
+        direction, anchor = bound[0] if bound else ("before", "now")
+        return WithinClause(mode=mode, duration=duration, relative_to=anchor, direction=direction)
 
     def within_explicit(self, items):
         mode, start, end = ("detection", *items) if len(items) == 2 else items
         return WithinClause(mode=mode, start=str(start).strip(), end=str(end).strip())
 
     def latest_clause(self, items):
-        return LatestClause(count=int(str(items[0])))
+        return LatestClause(count=int(str(items[0])), condition=items[1] if len(items) == 2 else None)
 
-    def where_clause(self, items):
-        condition, selection = items[0]
-        where = WhereClause(condition=condition) if condition is not None else None
+    @staticmethod
+    def _provider_selection(selection):
         if selection is None:
-            return where
-        kind, text = selection
-        return where, ProviderSelection(kind=kind, text=text)
+            return None
+        kind, text, broker = selection
+        return ProviderSelection(kind=kind, text=text, broker=broker)
+
+    @v_args(meta=True)
+    def where_clause(self, meta, items):
+        condition, selection = items[0]
+        return condition, self._provider_selection(selection), meta.line
 
     def filter_clause(self, items):
-        return FilterClause(condition=str(items[0]).strip())
+        condition, selection = items[0]
+        return FilterClause(condition=condition, provider_selection=self._provider_selection(selection))
 
     def confirm_clause(self, items):
+        arguments = items[1:]
         return ConfirmClause(
             required_agreement=int(str(items[0])),
-            brokers=items[1] if len(items) > 1 else (),
+            brokers=next((item for item in arguments if isinstance(item, tuple)), ()),
+            condition=next((item for item in arguments if isinstance(item, str)), None),
         )
 
     def requirement(self, items):
@@ -328,15 +422,51 @@ class _SurfaceTransformer(Transformer):
 
         return self.requirement_scope
 
+    def derive_clause(self, items):
+        return RequirementClause(
+            kind="derive", product=str(items[0]),
+            method=next((item[1] for item in items[1:] if isinstance(item, tuple)), None),
+            window=next((item for item in items[1:] if isinstance(item, WithinClause)), None),
+        )
+
     def scoped_where(self, items):
         return str(items[0]).strip()
 
-    def with_clause(self, items):
+    def retrieval_where(self, items):
+        return items[0]
+
+    def fetch_clause(self, items):
         self.requirement_scope = None
         requirement = items[0]
         if len(items) == 1:
             return requirement
-        return _with_predicates(requirement, (items[1],))
+        condition, selection = items[1]
+        selection = self._provider_selection(selection)
+        if selection is not None and selection.kind == "topic":
+            raise DSLParseError("topic is only allowed in a search")
+        return _with_predicates(requirement, (condition,) if condition is not None else (), selection)
+
+    def object_binding(self, items):
+        return MatchBinding(set=str(items[0]).lower())
+
+    def binding_any(self, _items):
+        return "any"
+
+    def binding_every(self, _items):
+        return "every"
+
+    def binding_first(self, _items):
+        return "first"
+
+    def binding_last(self, _items):
+        return "last"
+
+    def measurement_binding(self, items):
+        mode, path, alias = items
+        return MatchBinding(set=str(path).partition(".")[0].lower(), mode=mode, alias=str(alias).lower())
+
+    def named_match(self, items):
+        return MatchClause(bindings=tuple(items[:2]), condition=items[2] if len(items) > 2 else None)
 
     def match_from(self, items):
         return "from", str(items[0]).lower()
@@ -418,6 +548,34 @@ def _meaningful_lines(script: str) -> list[tuple[int, str]]:
     return result
 
 
+def _reject_inline_where(line_no: int, text: str):
+    if re.match(r"match\s+(?!from\b|via\b|on\b|within\b)[^#]+,", text, re.I):
+        return
+    if text.split(None, 1)[0].lower() not in {"filter", "order", "ranked", "match", "export", "notify", "monitor"}:
+        return
+    depth = 0
+    for token in _CLAUSE_TOKENS.findall(text):
+        if token.lower() == "where" and depth == 0:
+            raise DSLParseError(_WHERE_OWNERS, line=line_no)
+        depth += (token == "(") - (token == ")")
+
+
+def _check_retrieval_verb(line_no, text):
+    tokens = [token.casefold() for token in _CLAUSE_TOKENS.findall(text) if not token.startswith("#")]
+    if not tokens:
+        return
+    if tokens[0] == "fetch" and "using" in tokens[:tokens.index("where") if "where" in tokens else None]:
+        raise DSLParseError("using belongs to derive; fetch retrieves a broker product", line=line_no)
+    if tokens[0] == "derive" and any(token in {"from", "via"} for token in tokens):
+        raise DSLParseError("derive cannot use from or via; fetch selects the input brokers", line=line_no)
+    if re.match(r"with(?:\s|$)", text, re.IGNORECASE):
+        product = text[4:].strip()
+        replacement = "derive" if re.match(r"color-(?:magnitude|color)\b", product, re.IGNORECASE) or re.match(
+            r"(?:lightcurve|classification)\s+using\b", product, re.IGNORECASE,
+        ) else "fetch"
+        raise DSLParseError(f"use '{replacement} {product}'", line=line_no)
+
+
 def _preflight_structure(script: str) -> None:
     lines = _meaningful_lines(script)
     if not lines:
@@ -426,20 +584,24 @@ def _preflight_structure(script: str) -> None:
     first_line, first = lines[0]
     first_lower = first.lower()
     lookup_prefix = re.match(
-        r"^(?:object|objects|alert|alerts)\s+\S.*\sfrom\s+\S", first_lower
+        r"^(?:object|objects|alert|alerts|event|events)\s+\S.*\sfrom\s+\S", first_lower
     )
-    if not first_lower.startswith("objects from ") and lookup_prefix is None:
+    if not first_lower.startswith(("objects from ", "events from ", "native ", "topic ")) and lookup_prefix is None:
         raise DSLParseError(
             "first statement must be a search with 'objects from ...' or a lookup "
-            "'object(s)/alert(s) <id>[, <id> ...] from <origin> [via <broker>]'",
+            "'object(s)/alert(s)/event(s) <id>[, <id> ...] from <origin> [via <broker>]'",
             line=first_line,
         )
 
-    filter_seen = False
-    where_count = 0
     for line_no, text in lines[1:]:
+        if text.lower().startswith(("and ", "or ")):
+            continue  # The predicate grammar owns Boolean continuations.
+        _check_retrieval_verb(line_no, text)
+        _reject_inline_where(line_no, text)
         lowered = text.lower()
-        if lowered.startswith(("object ", "objects ", "alert ", "alerts ")):
+        if lowered.startswith(("object ", "objects ", "alert ", "alerts ", "event ", "events ", "native ", "topic ")):
+            if re.search(r"\bas\s+[a-z][a-z0-9_-]*\b", lowered):
+                continue
             raise DSLParseError(
                 "candidate origins are fixed by the first candidate population statement",
                 line=line_no,
@@ -451,47 +613,31 @@ def _preflight_structure(script: str) -> None:
         ):
             raise DSLParseError(f"unknown DSL clause: {text!r}", line=line_no)
         if lowered.startswith("latest "):
-            raw_count = text[len("latest ") :].strip()
-            if not raw_count.isdigit() or int(raw_count) <= 0:
+            count = re.match(r"latest\s+(\d+)(?:\s+where\b|\s*(?:#|$))", text, re.IGNORECASE)
+            if count is None or int(count[1]) <= 0:
                 raise DSLParseError(
                     "latest requires a positive integer count",
                     line=line_no,
                 )
-        if lowered.startswith("with "):
+        if lowered.startswith("fetch "):
             if text.endswith(":"):
                 raise DSLParseError(
-                    "with predicates are inline; use 'with <requirement> where <expression>'",
+                    "fetch predicates attach with 'where <expression>'; remove the colon",
                     line=line_no,
                 )
-        if lowered.startswith("filter "):
-            filter_seen = True
-        elif lowered.startswith("where "):
-            where_count += 1
-            if where_count > 1:
-                raise DSLParseError(
-                    "only one general where clause is allowed",
-                    line=line_no,
-                )
-            if filter_seen:
-                raise DSLParseError(
-                    "where belongs to the initial candidate pass; use filter for "
-                    "later refinement",
-                    line=line_no,
-                )
-        elif filter_seen and (is_within or lowered.startswith(("inside", "latest "))):
-            raise DSLParseError(
-                "inside, within, and latest belong to the initial candidate pass",
-                line=line_no,
-            )
+        if is_within and re.search(r"\bwithin\s*\[", text, re.IGNORECASE):
+            raise DSLParseError("within bounds are written as 'within start, end' without brackets", line=line_no)
 
 
 def _preflight_fragment(fragment: str) -> None:
     lines = _meaningful_lines(fragment)
     if not lines:
         raise DSLParseError("DSL continuation fragment is empty")
-    allowed = ("filter ", "with ", "confirm ", "match", "order by ", "ranked by ",
-               "monitor ", "export ", "notify ")
+    allowed = ("filter ", "fetch ", "derive ", "confirm ", "match", "order by ", "ranked by ",
+               "monitor ", "export ", "notify ", "where ")
     for line_no, text in lines:
+        _check_retrieval_verb(line_no, text)
+        _reject_inline_where(line_no, text)
         lowered = text.lower()
         if lowered.startswith("objects "):
             raise DSLParseError(

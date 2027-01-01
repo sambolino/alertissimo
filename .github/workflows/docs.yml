@@ -12,6 +12,7 @@ on:
       - 'tests/test_diversity_docs.py'
       - 'scripts/diversity_tables.py'
       - 'scripts/provider_limits.py'
+      - 'scripts/unmapped_fields.py'
       - 'docs/limits-audit.json'
       - 'alertissimo/data_layer/execution/policy.yaml'
       - 'alertissimo/dsl/**'
@@ -43,5 +44,7 @@ jobs:
         run: python scripts/diversity_tables.py --check
       - name: Generated provider limits match declarations and audit state
         run: python scripts/provider_limits.py --check
+      - name: Generated unmapped-field page matches the ledgers
+        run: python scripts/unmapped_fields.py --check
       - name: Committed HTML matches its Markdown
         run: python scripts/build_docs.py --check

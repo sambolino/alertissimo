@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
@@ -26,6 +27,20 @@ class ExecutionPolicyLimitError(EndpointPaginationError):
     """A physical execution reached a configured operational safety limit."""
 
 
+# Leaf HTTP requests performed by a composite client share its caller's budget.
+# The outer call is charged by the runner before entering the transport.
+physical_evidence_budget = ContextVar("physical_evidence_budget", default=None)
+
+
+def charge_evidence_call(budget):
+    if budget["calls"] >= budget["limit"]:
+        raise ExecutionPolicyLimitError(
+            "evidence calls would exceed execution-policy limit "
+            f"evidence_max_calls={budget['limit']}; narrow your search. Policy source: {budget['source']}"
+        )
+    budget["calls"] += 1
+
+
 ANTARES_SEARCH_RESULT_CEILING = 3000
 
 
@@ -42,6 +57,8 @@ class ExecutionPolicy:
     monitor_min_batch_seconds: int | None = None
     monitor_max_watched_objects: int | None = None
     monitor_default_delay_seconds: int | None = None
+
+    skymap_max_cones: int = 50
 
     @property
     def client_iterator_result_ceiling(self) -> int:
@@ -123,6 +140,7 @@ def load_execution_policy(path: str | Path | None = None) -> ExecutionPolicy:
             name="pagination.max_auto_pages",
         ),
         source_path=source,
+        skymap_max_cones=_positive_int(root.get("skymap_max_cones", 50), name="skymap_max_cones"),
         evidence_soft_calls=_budget_int(root.get("evidence_soft_calls"), name="evidence_soft_calls"),
         evidence_max_calls=_budget_int(root.get("evidence_max_calls"), name="evidence_max_calls"),
         evidence_latest_walk_max_calls=_budget_int(

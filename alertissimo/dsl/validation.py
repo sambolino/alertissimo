@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_cone, retrieval_sources
+
 from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
 
 from enum import Enum
+from functools import lru_cache
 import re
 from typing import Protocol
 
-from alertissimo.orchestration.ir import WorkflowIR
+from alertissimo.orchestration.ir.models import WorkflowIR
 
 from pydantic import BaseModel, ConfigDict
 
@@ -22,6 +25,7 @@ from .expression import (
 )
 from .fragment import fragment_surface_context
 from .surface import (
+    ConfirmClause,
     ExportClause,
     FilterClause,
     InsideClause,
@@ -173,6 +177,20 @@ def resolve_expression_references(
         element: ReferenceExpression | None = None,
     ) -> ReferenceExpression:
         root = _normalize_noun(reference.root)
+        for index, part in enumerate(reference.path):
+            field, marker, scope = part.partition("@")
+            if not marker:
+                continue
+            from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
+            if (index != 0 or field not in LIGHTCURVE_DERIVATION_ARRAYS or root != "lightcurve"
+                    or reference.channel != "alertissimo" or reference.producer not in (None, "composite", "photometry_v1")):
+                raise ValueError("element qualifiers are only allowed on derived composite lightcurve points")
+            origin, _, broker = scope.lower().partition(":")
+            if origin not in {"ztf", "lsst"}:
+                raise ValueError("a composite point qualifier must name its survey (ztf or lsst)")
+            reference = reference.model_copy(update={
+                "path": (field, *reference.path[1:]), "element_origin": origin, "element_broker": broker or None,
+            })
         if element:
             if reference.producer is not None or reference.channel is not None:
                 raise ValueError("count conditions require paths relative to the current element")
@@ -192,7 +210,8 @@ def resolve_expression_references(
             producer = reference.producer
             channel = reference.channel
             if scoped_noun == root:
-                producer = producer or scoped_producer
+                if channel is None:
+                    producer = producer or scoped_producer
                 channel = channel or scoped_channel
             return reference.model_copy(
                 update={
@@ -225,13 +244,20 @@ def resolve_expression_references(
     def resolve_node(node: ExpressionModel, *, element: ReferenceExpression | None = None) -> ExpressionModel:
         from .expression import (
             AggregateExpression,
+            ArithmeticExpression,
+            LiteralExpression,
+            UnitLiteralExpression,
             QuantifierExpression,
+            ValueQuantifierExpression,
             BooleanExpression,
             ComparisonExpression,
             ExistsExpression,
             NotExpression,
+            RelationExpression,
         )
 
+        if isinstance(node, RelationExpression):
+            return node
         if isinstance(node, AggregateExpression):
             collection = resolve_reference(node.reference, allow_bare_record=True)
             return node.model_copy(update={
@@ -239,21 +265,27 @@ def resolve_expression_references(
                 "condition": (resolve_node(node.condition, element=collection)
                               if node.condition is not None else None),
             })
+        if isinstance(node, ValueQuantifierExpression):
+            if element is not None:
+                raise ValueError("value quantifiers require an absolute collection outside an element scope")
+            collection = (resolve_reference(node.collection, allow_bare_record=True)
+                          if node.collection is not None else None)
+            return node.model_copy(update={
+                "collection": collection,
+                "operand": resolve_node(node.operand, element=collection or element),
+            })
         if isinstance(node, QuantifierExpression):
             return node.model_copy(update={"operand": resolve_node(node.operand, element=element)})
+        if isinstance(node, ReferenceExpression):
+            return resolve_reference(node, allow_bare_record=False, element=element)
+        if isinstance(node, (LiteralExpression, UnitLiteralExpression)):
+            return node
         if isinstance(node, ComparisonExpression):
-            left = (
-                resolve_reference(node.left, allow_bare_record=False, element=element)
-                if isinstance(node.left, ReferenceExpression)
-                else resolve_node(node.left, element=element) if isinstance(node.left, AggregateExpression) else node.left
-            )
-            right = (
-                resolve_reference(node.right, allow_bare_record=False, element=element)
-                if isinstance(node.right, ReferenceExpression)
-                else resolve_node(node.right, element=element) if isinstance(node.right, AggregateExpression) else node.right
-            )
-            return node.model_copy(update={"left": left, "right": right})
-        if isinstance(node, BooleanExpression):
+            return node.model_copy(update={
+                "left": resolve_node(node.left, element=element),
+                "right": resolve_node(node.right, element=element),
+            })
+        if isinstance(node, (BooleanExpression, ArithmeticExpression)):
             return node.model_copy(
                 update={
                     "operands": tuple(resolve_node(item, element=element) for item in node.operands)
@@ -319,11 +351,16 @@ def extract_semantic_record_references(
 def resolve_order_reference(expression, surface, semantic_paths, *, base_workflow=None):
     """Resolve one scalar in the final material scope; never choose a broker."""
     from alertissimo.orchestration.results import ResultOrderSpec
-    from alertissimo.orchestration.ir import ConeSearchStep, GetStep, SearchStep, LookupStep
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep, EnrichStep
     from alertissimo.orchestration.ir.predicates import cone_separation_reference
 
     key = ResultOrderSpec(expression=expression)
     reference = key.reference
+    if reference.set_name is not None:
+        raise ValueError("set-qualified ordering requires a named population or pair")
+    if reference.channel is not None and reference.producer is None:
+        _validate_fixed_bands(semantic_paths, key.expression, surface.candidates.origins)
+        return key.expression  # Preserve the authored channel-only selector.
     material = set()
     cone_field = cone_separation_reference(reference)
     if cone_field:
@@ -331,8 +368,8 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
             material.update(("alertissimo", broker, origin) for origin in surface.candidates.origins
                             for broker in surface.candidates.effective_brokers)
         for step in base_workflow.steps if base_workflow is not None else ():
-            if isinstance(step, ConeSearchStep):
-                material.update(("alertissimo", source.broker, source.origin) for source in step.sources)
+            if is_cone(step):
+                material.update(("alertissimo", source.broker, source.origin) for source in retrieval_sources(step))
     for origin in surface.candidates.origins:
         if reference.semantic_type == "summary" and not cone_field:
             material.update((origin, broker, origin)
@@ -354,11 +391,11 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
                         producers = (req.source or origin,)
                     material.update((producer, broker, origin) for producer in producers)
     for step in base_workflow.steps if base_workflow is not None else ():
-        noun = ("summary" if isinstance(step, (SearchStep, LookupStep))
-                else step.op.removeprefix("get_") if isinstance(step, GetStep) else None)
+        noun = ("summary" if isinstance(step, RetrievePopulationStep)
+                else step.op.removeprefix("get_") if isinstance(step, EnrichStep) else None)
         if noun != reference.semantic_type or cone_field:
             continue
-        for source in step.sources:
+        for source in retrieval_sources(step):
             for origin in ((source.origin,) if source.origin else surface.candidates.origins):
                 material.add((getattr(step, "classifier", None) or origin, source.broker, origin))
     matches = {(producer, channel, origin) for producer, channel, origin in material
@@ -387,10 +424,10 @@ def _reference_display(reference: ReferenceExpression) -> str:
     if reference.resolution == "scoped":
         return reference.field_path
     root = reference.record_type or reference.root
-    if reference.producer is not None:
+    if reference.channel is not None:
+        root += f"@{reference.producer or '*'}:{reference.channel}"
+    elif reference.producer is not None:
         root += f"@{reference.producer}"
-        if reference.channel is not None:
-            root += f":{reference.channel}"
     return root + (f".{reference.field_path}" if reference.field_path else "")
 
 
@@ -457,6 +494,136 @@ def _slash_feature_hint(expression, model, *, offset, origins, brokers, scoped_n
     return None
 
 
+def _condition_delivery(surface, base_workflow, model, graph):
+    """Check declared availability before the planner proves physical routes."""
+    from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+    from alertissimo.orchestration.ir.steps import (
+        RetrievePopulationStep,
+        RetrieveLightcurveStep,
+        DeriveLightcurveStep,
+        ClassifyStep,
+        DeriveColorColorStep,
+        DeriveColorMagnitudeStep,
+    )
+    from alertissimo.orchestration.ir.predicates import ExistsPredicate
+    from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
+    from alertissimo.orchestration.ir.predicates import cone_separation_reference
+    from alertissimo.orchestration.validation import _crossmatch_catalog_relation, predicate_material_gaps
+    from .surface import ConfirmClause, MatchClause
+
+    origins = surface.candidates.origins
+    authored_brokers = surface.candidates.effective_brokers
+    prefix = base_workflow.steps if base_workflow else ()
+    initial_end = next(
+        (index for index, clause in enumerate(surface.clauses) if isinstance(clause, FilterClause)),
+        len(surface.clauses),
+    )
+
+    @lru_cache(maxsize=1)
+    def delivery_sources():
+        capabilities = graph if graph is not None else build_capability_graph()
+        endpoints = {(item.origin, item.broker, item.endpoint): item for item in capabilities.endpoint_capabilities}
+        registered = {(origin, broker) for origin, broker, _ in endpoints}
+        candidates = {(origin, broker) for origin, broker in registered
+                      if origin in origins and (not authored_brokers or broker in authored_brokers)}
+        pairs = candidates | {(source.origin, source.broker) for step in prefix for source in retrieval_sources(step)}
+        for clause in surface.clauses:
+            if isinstance(clause, RequirementClause):
+                pairs.update((origin, req.via) for req in clause.broker_requirements() if req.via for origin in origins)
+            elif isinstance(clause, ConfirmClause):
+                pairs.update((origin, broker) for origin in origins for broker in clause.brokers)
+            elif isinstance(clause, MatchClause) and clause.counterpart_origin:
+                brokers = (clause.via,) if clause.via else {broker for _, broker in candidates}
+                pairs.update((clause.counterpart_origin, broker) for broker in brokers)
+        return capabilities, endpoints, registered, candidates, pairs
+
+    @lru_cache(maxsize=None)
+    def derived_material(stop):
+        _, _, registered, candidates, _ = delivery_sources()
+        clauses = surface.clauses[:stop]
+        cones = {(source.origin, source.broker) for step in prefix if is_cone(step)
+                 for source in retrieval_sources(step)}
+        if any(isinstance(clause, InsideClause) for clause in clauses):
+            cones.update(candidates)
+        products = set()
+        for step in prefix:
+            if isinstance(step, DeriveLightcurveStep):
+                products.add(("lightcurve", step.method))
+            if isinstance(step, (DeriveColorMagnitudeStep, DeriveColorColorStep, ClassifyStep)):
+                noun = "classification" if isinstance(step, ClassifyStep) else step.op
+                products.add((noun, step.method))
+        for clause in clauses:
+            if isinstance(clause, RequirementClause) and clause.kind == "derive":
+                noun = resolve_record_type(clause.product, model.record_types)
+                method = clause.method or (LIGHTCURVE_DERIVATION_METHOD if noun == "lightcurve" else "nearest_v1")
+                products.add((noun, method))
+        return cones & registered, products
+
+    @lru_cache(maxsize=None)
+    def delivers_catalog(origin, broker, endpoint, producer):
+        capabilities, endpoints, _, _, _ = delivery_sources()
+        declared_endpoint = endpoints.get((origin, broker, endpoint))
+        return (declared_endpoint is not None
+                and _crossmatch_catalog_relation(capabilities, declared_endpoint, producer) == "exact")
+
+    def check(reference, index, *, scoped_brokers=()):
+        capabilities, _, registered, _, pairs = delivery_sources()
+        if set(origins) - {origin for origin, _ in registered}:
+            return None  # Candidate capability validation owns unsupported surveys.
+        # A named channel is an explicit source constraint. Unqualified paths
+        # use the program's pairs (or the inline requirement's broker list).
+        if reference.channel:
+            available_origins = set(origins) | {origin for origin, _ in pairs if origin}
+            pairs = {(origin, reference.channel) for origin in available_origins}
+        elif scoped_brokers:
+            pairs = {(origin, broker) for origin in origins for broker in scoped_brokers}
+        if not pairs:
+            return None  # Candidate capability validation owns unknown brokers.
+
+        clause = surface.clauses[index]
+        stop = index + 1
+        if isinstance(clause, WhereClause):
+            stop = initial_end
+        elif isinstance(clause, OrderByClause):
+            stop = len(surface.clauses)
+        cones, _ = derived_material(stop)
+        _, lightcurves = derived_material(index + 1)
+        if cone_separation_reference(reference) and cones & pairs:
+            return None
+        if reference.channel in (None, "alertissimo") and any(
+            noun == reference.semantic_type and reference.producer in (None, method)
+            and (method != "composite" or reference.field_path.split(".")[0] in {"", "points", "forced_photometry_points"})
+            for noun, method in lightcurves
+        ):
+            return None
+        if reference.channel == "alertissimo":
+            return SurfaceValidationIssue(
+                severity=ValidationSeverity.ERROR, code="condition_requires_derivation", clause_index=index,
+                message=f"add a derive {reference.semantic_type.replace('_', '-')} clause before this condition",
+            )
+
+        def fields():
+            for origin, broker in pairs:
+                for field in capabilities.fields_for_source(origin, broker, reference.semantic_type):
+                    producer = field.semantic_record_type.partition("@")[2].partition(":")[0]
+                    if (reference.semantic_type == "crossmatch" and reference.producer is not None
+                            and producer.startswith("{") and producer.endswith("}")
+                            and not delivers_catalog(origin, broker, field.endpoint, reference.producer)):
+                        continue
+                    yield field
+
+        if not predicate_material_gaps(ExistsPredicate(reference=reference), tuple(fields()), broker=""):
+            return None
+        checked = ", ".join(sorted({broker for _, broker in pairs if broker}))
+        path = reference.qualified_record_type + ("." + reference.field_path if reference.field_path else "")
+        return SurfaceValidationIssue(
+            severity=ValidationSeverity.ERROR, code="undeliverable_condition_path", clause_index=index,
+            message=f"condition path {path!r} is not delivered by the brokers in scope ({checked})",
+        )
+
+    return check
+
+
 def _validate_expression_paths(
     expression: str,
     model: _SemanticPaths,
@@ -468,7 +635,12 @@ def _validate_expression_paths(
     scoped_channel: str | None = None,
     origins: tuple[str, ...] = (),
     brokers: tuple[str, ...] = (),
+    scoped_brokers: tuple[str, ...] = (),
+    delivery=None,
 ) -> list[SurfaceValidationIssue]:
+    from .expression import contains_collection_expression, contains_quantity_expression
+    from .predicate_lowering import ArithmeticOperandError, UnitLiteralError, lower_expression_predicate
+
     try:
         resolved = resolve_expression_references(
             expression,
@@ -478,9 +650,7 @@ def _validate_expression_paths(
             scoped_channel=scoped_channel,
             semantic_paths=model,
         )
-        from .expression import contains_collection_expression
-        if contains_collection_expression(resolved):
-            from .predicate_lowering import lower_expression_predicate
+        if contains_collection_expression(resolved) or contains_quantity_expression(resolved):
             lower_expression_predicate(
                 resolved, model.record_types, semantic_paths=model, origins=origins,
                 scoped_noun=scoped_noun, scoped_producer=scoped_producer,
@@ -491,6 +661,8 @@ def _validate_expression_paths(
             SurfaceValidationIssue(
                 severity=ValidationSeverity.ERROR,
                 code=("invalid_expression_syntax" if isinstance(exc, ExpressionParseError)
+                      else "invalid_unit_literal" if isinstance(exc, UnitLiteralError)
+                      else "invalid_arithmetic" if isinstance(exc, ArithmeticOperandError)
                       else "invalid_collection_expression"),
                 message=str(exc),
                 clause_index=clause_index,
@@ -581,6 +753,21 @@ def _validate_expression_paths(
                     severity=ValidationSeverity.WARNING, code="output_spelling_hint", clause_index=clause_index,
                     message=f"output {output!r} is case-sensitive; did you mean {next(iter(suggestions))!r}?",
                 ))
+    if delivery is not None and not any(issue.severity == ValidationSeverity.ERROR for issue in issues):
+        from alertissimo.orchestration.ir.predicates import SemanticReference
+        seen = set()
+        scalar = tuple(iter_references(resolved, include_collections=False))
+        derived_collections = (ref for ref in iter_references(resolved) if ref.channel == "alertissimo")
+        for ref in (*scalar, *derived_collections):
+            if ref.record_type is None:
+                continue
+            reference = SemanticReference(semantic_type=ref.record_type, field_path=ref.field_path,
+                                          producer=ref.producer, channel=ref.channel)
+            key = reference.qualified_record_type, reference.field_path
+            if key not in seen:
+                seen.add(key)
+                if issue := delivery(reference, clause_index, scoped_brokers=scoped_brokers):
+                    issues.append(issue)
     return issues
 
 
@@ -589,23 +776,30 @@ def _delivery_issues(surface: SurfaceScript):
     from email.headerregistry import Address
     from email.errors import HeaderParseError
     from alertissimo.data_layer.runtime.serialization import EXPORT_FORMATS
-    from alertissimo.orchestration.ir.models import Source
+    from alertissimo.orchestration.ir.operations import Source
     from alertissimo.orchestration.validation import provider_selection_issue
 
     def issue(code, message, index=None):
         return SurfaceValidationIssue(severity=ValidationSeverity.ERROR, code=code,
                                       message=message, clause_index=index)
 
+    event_population = surface.candidates.kind == "events" or getattr(surface.candidates, "target_kind", None) == "event"
+    is_lvk = "lvk" in surface.candidates.origins
+    if event_population and (surface.candidates.origins != ("lvk",) or surface.candidates.effective_brokers != ("gcn",)):
+        yield issue("invalid_event_source", "events require from lvk via gcn")
+    if is_lvk and not event_population:
+        yield issue("event_noun_required", "use events for the LVK population")
+
     selection = surface.provider_selection
     if selection is not None:
-        if isinstance(surface.candidates, LookupCandidateSet):
-            yield issue("provider_selection_requires_discovery", "where native and where topic require objects from")
-        else:
-            sources = tuple(Source(origin=origin, broker=broker) for origin in surface.candidates.origins
-                            for broker in surface.candidates.effective_brokers or (None,))
-            reason = provider_selection_issue(selection.kind, sources)
-            if reason:
-                yield issue("unsupported_provider_selection", reason)
+        sources = tuple(Source(origin=origin, broker=broker) for origin in surface.candidates.origins
+                        for broker in ((selection.broker,) if selection.broker
+                                       else surface.candidates.effective_brokers or (None,)))
+        reason = provider_selection_issue(selection.kind, sources)
+        if selection.broker and selection.broker not in surface.candidates.effective_brokers:
+            reason = f"native or topic broker {selection.broker!r} must be named in the set's via"
+        if reason:
+            yield issue("unsupported_provider_selection", reason)
 
     monitors = [(index, clause) for index, clause in enumerate(surface.clauses)
                 if isinstance(clause, MonitorClause)]
@@ -613,9 +807,11 @@ def _delivery_issues(surface: SurfaceScript):
         index, monitor = monitors[0]
         if len(monitors) > 1:
             yield issue("duplicate_monitor", "a program can have only one monitor clause", monitors[1][0])
-        if monitor.mode == "live" and (selection is None or selection.kind != "topic"):
+        if event_population and monitor.mode == "live":
+            yield issue("live_events_deferred", "monitor live on events requires GCN Kafka credentials and is deferred until after the freeze", index)
+        elif monitor.mode == "live" and (selection is None or selection.kind != "topic"):
             yield issue("live_requires_topic", "monitor live requires where topic", index)
-        if isinstance(surface.candidates, LookupCandidateSet) and surface.candidates.target_kind != "object":
+        if isinstance(surface.candidates, LookupCandidateSet) and surface.candidates.target_kind not in {"object", "event"}:
             yield issue("monitor_requires_objects", "monitor batch watches objects; supply object IDs", index)
         for position, clause in enumerate(surface.clauses):
             if isinstance(clause, LatestClause):
@@ -625,7 +821,19 @@ def _delivery_issues(surface: SurfaceScript):
                             "absolute first within and last within windows cannot be used with monitor", position)
 
     for index, clause in enumerate(surface.clauses):
-        if isinstance(clause, ExportClause):
+        if isinstance(clause, WithinClause) and clause.duration is None:
+            from .lowering import _within_bounds
+
+            try:
+                start, end = _within_bounds(clause)
+            except ValueError:
+                continue  # Lowering diagnoses malformed timestamps.
+            if start.anchor.at > end.anchor.at:
+                yield issue("invalid_time_window", "the window starts after it ends", index)
+        elif isinstance(clause, FilterClause) and clause.provider_selection is not None:
+            if clause.provider_selection.broker is None and len(set(surface.candidates.effective_brokers)) > 1:
+                yield issue("ambiguous_native_broker", 'name the broker: `native via lasair "…"`', index)
+        elif isinstance(clause, ExportClause):
             if clause.format not in EXPORT_FORMATS:
                 yield issue("unknown_export_format", f"export format must be one of {', '.join(EXPORT_FORMATS)}", index)
             if clause.path is not None and (not clause.path.strip() or "\0" in clause.path):
@@ -646,7 +854,7 @@ def validate_surface_semantics(
     base_workflow: WorkflowIR | None = None,
     graph=None,
 ) -> SurfaceValidationReport:
-    """Validate ontology-grounded intent and declared collection-product ambiguity.
+    """Validate ontology-grounded intent and field delivery in the declared scope.
 
     This stage deliberately does not reject unknown origins, brokers, algorithms,
     external counterpart streams, or ranking methods. Those belong to capability
@@ -656,32 +864,25 @@ def validate_surface_semantics(
     """
 
     model = semantic_paths or _semantic_path_model()
+    from .named import is_named_program, validate_named
+    if is_named_program(surface):
+        return validate_named(surface, model, graph)
     issues: list[SurfaceValidationIssue] = list(_delivery_issues(surface))
-
-    from alertissimo.orchestration.ir import GetLightcurveStep, LightcurveStep
-    native_material = set()
-    for step in base_workflow.steps if base_workflow else ():
-        if isinstance(step, GetLightcurveStep):
-            native_material.update((source.origin or origin, source.broker) for source in step.sources
-                                   for origin in surface.candidates.origins if source.broker)
+    delivery = _condition_delivery(surface, base_workflow, model, graph)
 
     for index, clause in enumerate(surface.clauses):
-        if isinstance(clause, RequirementClause) and resolve_record_type(clause.product, model.record_types) == "lightcurve":
-            if clause.method is not None:
-                message = None
-                if clause.method != LIGHTCURVE_DERIVATION_METHOD:
-                    message = f"unknown lightcurve method; registered methods: {LIGHTCURVE_DERIVATION_METHOD}"
-                elif clause.source is not None or clause.via is not None or clause.brokers:
-                    message = f"lightcurve using {LIGHTCURVE_DERIVATION_METHOD} cannot combine with from/via"
-                elif not native_material:
-                    message = f"{LIGHTCURVE_DERIVATION_METHOD} requires an earlier with lightcurve via <broker>; it never retrieves material"
-                if message:
-                    issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR,
-                        code="invalid_derivation", message=message, clause_index=index))
-            else:
-                for req in clause.broker_requirements():
-                    native_material.update((origin, broker) for origin in surface.candidates.origins
-                        for broker in ((req.via,) if req.via else surface.candidates.effective_brokers))
+        if isinstance(clause, RequirementClause) and clause.kind == "derive":
+            from .lowering import SurfaceLoweringError, _lower_derivation
+
+            noun = resolve_record_type(clause.product, model.record_types)
+            try:
+                if clause.predicates or clause.provider_selection:
+                    raise SurfaceLoweringError("use filter after derive", code="invalid_derivation")
+                _lower_derivation(clause, noun, index)
+            except SurfaceLoweringError as error:
+                issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR,
+                    code=error.code, message=error.message, clause_index=index))
+            continue
         if isinstance(clause, RequirementClause):
             noun = resolve_record_type(clause.product, model.record_types)
             if noun is None:
@@ -755,6 +956,7 @@ def validate_surface_semantics(
                             origins=surface.candidates.origins,
                             brokers=clause.brokers or surface.candidates.effective_brokers,
                             scoped_producer=clause.source,
+                            delivery=delivery, scoped_brokers=clause.brokers,
                             scoped_channel=(
                                 None if clause.brokers else clause.via or surface.candidates.broker
                             ),
@@ -764,7 +966,7 @@ def validate_surface_semantics(
         if isinstance(clause, OrderByClause):
             try:
                 from alertissimo.orchestration.results import ResultViewSpec, ResultOrderSpec
-                ResultViewSpec(order_by=tuple(ResultOrderSpec(
+                view = ResultViewSpec(order_by=tuple(ResultOrderSpec(
                     expression=resolve_order_reference(key.expression, surface, model, base_workflow=base_workflow),
                     direction=key.direction,
                 ) for key in clause.keys))
@@ -773,8 +975,12 @@ def validate_surface_semantics(
                     severity=ValidationSeverity.ERROR, code="invalid_order_path",
                     message=str(error), clause_index=index,
                 ))
+            else:
+                for key in view.order_by:
+                    if issue := delivery(key.reference, index):
+                        issues.append(issue)
 
-        if isinstance(clause, (WhereClause, FilterClause)):
+        if isinstance(clause, (WhereClause, FilterClause, LatestClause, ConfirmClause)) and clause.condition:
             issues.extend(
                 _validate_expression_paths(
                     clause.condition,
@@ -783,70 +989,10 @@ def validate_surface_semantics(
                     code="invalid_condition_path",
                     origins=surface.candidates.origins,
                     brokers=surface.candidates.effective_brokers,
+                    delivery=delivery,
                 )
             )
 
-    from .expression import contains_collection_expression
-    from .predicate_lowering import lower_expression_predicate
-    for index, clause in enumerate(surface.clauses):
-        conditions = ((clause.condition,) if isinstance(clause, (WhereClause, FilterClause))
-                      else clause.predicates if isinstance(clause, RequirementClause) else ())
-        for condition in conditions:
-            try:
-                expression = parse_expression(condition)
-                if not contains_collection_expression(expression):
-                    continue
-                noun = resolve_record_type(clause.product, model.record_types) if isinstance(clause, RequirementClause) else None
-                predicate = lower_expression_predicate(
-                    expression, model.record_types, scoped_noun=noun,
-                    scoped_producer=clause.source if noun else None,
-                    scoped_channel=(clause.via or surface.candidates.broker) if noun else None,
-                    semantic_paths=model, origins=surface.candidates.origins,
-                )
-                # Mapping declarations select array-producing products. Presence
-                # or contents in one response cannot resolve ambiguity.
-                from alertissimo.data_layer.runtime.capability_graph import build_capability_graph, declared_collection_products
-                from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
-                from alertissimo.orchestration.ir.predicates import validate_collection_selectors
-                if graph is None:
-                    graph = build_capability_graph()
-                material = []
-                native_pairs = set()
-                def add_native(origin, broker):
-                    native_pairs.add((origin, broker))
-                    fields = tuple(field for field in graph.field_mapping_capabilities
-                                   if field.origin == origin and field.broker == broker
-                                   and field.semantic_record_type.split("@", 1)[0] == "lightcurve")
-                    material.extend(declared_collection_products(fields))
-                for step in base_workflow.steps if base_workflow else ():
-                    if isinstance(step, GetLightcurveStep):
-                        for source in step.sources:
-                            for origin in surface.candidates.origins:
-                                add_native(source.origin or origin, source.broker)
-                    elif isinstance(step, LightcurveStep):
-                        material.extend(("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
-                                        for origin, broker in native_pairs)
-                initial_end = next((owner for owner, item in enumerate(surface.clauses)
-                                    if isinstance(item, FilterClause)), len(surface.clauses))
-                scope = surface.clauses[:initial_end] if isinstance(clause, WhereClause) else surface.clauses[:index + 1]
-                for item in scope:
-                    if not isinstance(item, RequirementClause):
-                        continue
-                    if item.product == "lightcurve" and item.method == LIGHTCURVE_DERIVATION_METHOD:
-                        material.extend(("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
-                                        for origin, broker in native_pairs)
-                    elif item.method is None:
-                        for req in item.broker_requirements():
-                            for origin in surface.candidates.origins:
-                                for broker in ((req.via,) if req.via else surface.candidates.effective_brokers):
-                                    if resolve_record_type(req.product, model.record_types) == "lightcurve":
-                                        add_native(origin, broker)
-                validate_collection_selectors(predicate, material)
-            except ValueError as error:
-                if not any(issue.clause_index == index for issue in issues):
-                    issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR,
-                                                        code="invalid_collection_expression",
-                                                        message=str(error), clause_index=index))
     return SurfaceValidationReport(issues=tuple(issues))
 
 
@@ -859,6 +1005,16 @@ def validate_surface_fragment_semantics(
 ) -> SurfaceValidationReport:
     """Validate fragment ontology references using context derived only from IR."""
 
+    from .named import lower_pair_fragment, pair_context
+    if pair_context(base_workflow) is not None:
+        from .lowering import SurfaceLoweringError
+        try:
+            lower_pair_fragment(fragment, base_workflow, semantic_paths or _semantic_path_model(), graph)
+        except SurfaceLoweringError as error:
+            return SurfaceValidationReport(issues=(SurfaceValidationIssue(
+                severity=ValidationSeverity.ERROR, code=error.code, message=error.message,
+            ),))
+        return SurfaceValidationReport()
     return validate_surface_semantics(
         fragment_surface_context(fragment, base_workflow),
         semantic_paths=semantic_paths, base_workflow=base_workflow, graph=graph,

@@ -16,7 +16,7 @@ from alertissimo.data_layer.runtime.capability_graph import build_capability_gra
 from alertissimo.dsl import compile_surface, parse_surface_script
 from alertissimo.orchestration.binding import bind_workflow_run
 from alertissimo.orchestration.ir import (
-    GetLightcurveStep,
+    RetrieveLightcurveStep,
     Source,
     TargetSelector,
     WorkflowIR,
@@ -42,9 +42,8 @@ ALERCE_SEARCH_FIXTURE = (
 OBJECT_ID = "170587117485817955"
 CLASSIFIER = "stamp_classifier_rubin_beta_20260421"
 DSL = f"""objects from lsst via alerce
-    where classification@{CLASSIFIER}.best.class = "SN" and classification@{CLASSIFIER}.best.probability >= 0.5
-    with classification from {CLASSIFIER}
-    with lightcurve via fink
+    fetch classification from {CLASSIFIER} where best.class = "SN" and best.probability >= 0.5
+    fetch lightcurve via fink
 """
 
 
@@ -102,7 +101,7 @@ def test_staged_lightcurve_survives_failed_forced_photometry_supplement():
     run = plan_workflow(workflow, graph)
 
     assert [step.op for step in workflow.steps] == [
-        "semantic_search",
+        "population",
         "get_classification",
         "get_lightcurve",
     ]
@@ -141,7 +140,7 @@ def test_required_primary_lightcurve_failure_remains_fail_fast():
     graph = build_capability_graph()
     workflow = WorkflowIR(
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[OBJECT_ID], kind="object"),
                 sources=[Source(broker="fink", origin="lsst")],
             )
@@ -167,7 +166,7 @@ def test_static_lightcurve_normalizes_primary_when_supplement_fails():
     graph = build_capability_graph()
     workflow = WorkflowIR(
         steps=[
-            GetLightcurveStep(
+            RetrieveLightcurveStep(
                 target=TargetSelector(ids=[OBJECT_ID], kind="object"),
                 sources=[Source(broker="fink", origin="lsst")],
             )

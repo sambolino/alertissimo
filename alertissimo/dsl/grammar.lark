@@ -2,7 +2,7 @@
 //
 // This file is the hand-authored formal syntax of the user-facing language.
 // It is intentionally not generated from orchestration Step classes.
-// WHERE/FILTER and WITH-scoped predicate slots are parsed by the independent
+// WHERE/FILTER and FETCH-scoped predicate slots are parsed by the independent
 // hand-authored expression grammar in expression.lark. ORDER, RANKED, and
 // MATCH ON remain separate semantic slots because they are not ordinary boolean
 // predicates in v0.1.
@@ -13,14 +13,17 @@
 // "match on position inside 1arcsec".
 //
 // Layout rule: indentation is cosmetic everywhere in the DSL. Predicate grouping
-// is always explicit in expression syntax. A WITH-scoped predicate is written
-// inline as "with <requirement> where <expression>"; multiple conditions must use
+// is always explicit in expression syntax. A FETCH-scoped predicate is written
+// inline as "fetch <requirement> where <expression>"; multiple conditions must use
 // explicit AND/OR rather than indentation or line breaks.
 
 start: script
 // A trailing newline is optional: text areas and APIs commonly submit the last
 // clause without one.
-script: _NL* candidate_statement (_NL clause)* _NL*
+script: _NL* candidate_line (_NL script_item)* _NL*
+?script_item: candidate_line | clause
+candidate_line: candidate_statement set_name? (where_clause | within_clause where_clause?)?
+set_name: "as"i SET_NAME
 
 // A continuation is parsed independently from a complete script. It contains only
 // operations over an already-materialized workflow; initial candidate constraints
@@ -28,7 +31,8 @@ script: _NL* candidate_statement (_NL clause)* _NL*
 fragment: _NL* continuation_clause (_NL continuation_clause)* _NL*
 
 ?continuation_clause: filter_clause
-                    | with_clause
+                    | fetch_clause
+       | derive_clause
                     | confirm_clause
                     | match_clause
                     | order_clause
@@ -36,13 +40,25 @@ fragment: _NL* continuation_clause (_NL continuation_clause)* _NL*
                     | monitor_clause
                     | export_clause
                     | notify_clause
+                    | where_clause
 
 ?candidate_statement: search_statement
+                    | provider_search_statement
                     | object_lookup_statement
                     | objects_lookup_statement
                     | alert_lookup_statement
                     | alerts_lookup_statement
+                    | event_lookup_statement
+                    | events_lookup_statement
+                    | event_search_statement
+event_lookup_statement: "event"i lookup_id_list "from"i origin_list candidate_via?
+events_lookup_statement: "events"i lookup_id_list "from"i origin_list candidate_via?
+event_search_statement: "events"i "from"i origin_list candidate_via?
 search_statement: "objects"i "from"i origin_list candidate_via?
+provider_search_statement: provider_source "from"i origin_list candidate_via?
+provider_source: PROVIDER_KIND via_clause? (ESCAPED_STRING | SINGLE_QUOTED_STRING)
+PROVIDER_KIND: "native"i | "topic"i
+SINGLE_QUOTED_STRING: /'(?:\\.|[^'\\])*'/
 object_lookup_statement: "object"i lookup_id_list "from"i origin_list candidate_via?
 objects_lookup_statement: "objects"i lookup_id_list "from"i origin_list candidate_via?
 alert_lookup_statement: "alert"i lookup_id_list "from"i origin_list candidate_via?
@@ -53,10 +69,10 @@ broker_list: NAME ("," NAME)*
 candidate_via: "via"i broker_list
 
 ?clause: simple_clause
-       | with_clause
+       | fetch_clause
+       | derive_clause
 
-?simple_clause: inside_clause
-              | within_clause
+?simple_clause: search_constraint
               | latest_clause
               | where_clause
               | filter_clause
@@ -69,35 +85,41 @@ candidate_via: "via"i broker_list
               | notify_clause
 
 inside_clause: "inside"i "(" NUMBER "," NUMBER "," ANGLE ")"
+search_constraint: (inside_clause | within_clause) where_clause?
 
-within_clause: within_mode? "within"i duration -> within_relative
+within_clause: within_mode? "within"i duration relative_bound? -> within_relative
              | within_mode? "within"i window_bound "," window_bound -> within_explicit
-             | within_mode? "within"i "[" window_bound "," window_bound "]" -> within_explicit
+relative_bound: TIME_DIRECTION window_bound
+TIME_DIRECTION: "before"i | "after"i | "of"i
+
 within_mode: "first"i -> first_within_mode
            | "last"i  -> last_within_mode
 ?window_bound: ESCAPED_STRING -> quoted_window_bound
              | WINDOW_BOUND
 
-latest_clause: "latest"i INT
+latest_clause: "latest"i INT scoped_where?
 where_clause: "where"i initial_predicate_text
-filter_clause: "filter"i predicate_text
-confirm_clause: "confirm"i "by"i INT ("via"i voice_list)?
+filter_clause: "filter"i initial_predicate_text
+confirm_clause: "confirm"i "by"i INT ("via"i voice_list)? scoped_where?
 voice_list: voice ("," voice)*
 voice: NAME (":" NAME)?
 
-// WITH predicates are inline and explicit. There is no indentation-based scope
+// FETCH predicates are inline and explicit. There is no indentation-based scope
 // and no implicit conjunction between physical lines.
-with_clause: "with"i requirement scoped_where?
+fetch_clause: "fetch"i requirement retrieval_where?
+retrieval_where: "where"i initial_predicate_text
 scoped_where: "where"i predicate_text
 
 // Outside quoted strings, a predicate can span lines inside an open parenthesis.
 // Within a quoted token, newlines, parentheses and # are part of the text.
-predicate_text: (PREDICATE_CHUNK | predicate_group)+
-initial_predicate_text: (PREDICATE_CHUNK | predicate_group)+
+predicate_text: (PREDICATE_CHUNK | predicate_group | PREDICATE_JOIN)+
+initial_predicate_text: (PREDICATE_CHUNK | predicate_group | PREDICATE_JOIN)+
 predicate_group: "(" (PREDICATE_CHUNK | predicate_group | _NL)* ")"
+PREDICATE_JOIN.4: /\r?\n[ \t]*(?i:and|or)(?=[ \t(])/
 PREDICATE_CHUNK: /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^#()'"\r\n])+/
 
-requirement: PRODUCT from_clause? requirement_via? using_clause?
+requirement: PRODUCT from_clause? requirement_via?
+derive_clause: "derive"i PRODUCT using_clause? within_clause?
 // The surface model currently admits broker lists for classification only.
 // Candidate lists name all origin/broker pairs; match qualifiers stay singular.
 requirement_via: "via"i broker_list
@@ -106,6 +128,15 @@ via_clause: "via"i NAME
 using_clause: "using"i METHOD
 
 match_clause: "match"i match_from? via_clause? match_within? match_on?
+            | "match"i match_binding "," match_binding scoped_where? -> named_match
+match_binding: SET_NAME -> object_binding
+             | binding_mode BINDING_PATH "as"i SET_NAME -> measurement_binding
+binding_mode: "any"i -> binding_any
+            | "every"i -> binding_every
+            | "first"i -> binding_first
+            | "last"i -> binding_last
+BINDING_PATH: /[A-Za-z][A-Za-z0-9_-]*\.measurement/i
+SET_NAME: /[A-Za-z][A-Za-z0-9_-]*/
 match_from: "from"i NAME
 match_within: "within"i duration
 match_on: "on"i TEXT
@@ -114,7 +145,7 @@ order_clause: "order"i "by"i TEXT
 ranked_clause: "ranked"i "by"i TEXT
 
 monitor_clause: "monitor"i "live"i -> monitor_live
-              | "monitor"i "batch"i duration -> monitor_batch
+              | "monitor"i "batch"i "every"i? duration -> monitor_batch
 export_clause: "export"i "as"i NAME ("to"i ESCAPED_STRING)?
 notify_clause: "notify"i "email"i "to"i "me"i -> notify_me
              | "notify"i "email"i "to"i ESCAPED_STRING -> notify_address
@@ -123,10 +154,10 @@ duration: DURATION
 
 // End the product at a qualifier even when its argument is malformed or absent.
 // Otherwise "classification via ,fink" becomes an opaque product name.
-PRODUCT.2: /[^:#\n]+?(?=\s+(?i:from|via|using|where)(?=\s|,|#|$)|\s*(?:#|\n|$))/
+PRODUCT.2: /[^:#\n]+?(?=\s+(?i:from|via|using|where|within|first|last)(?=\s|,|#|$)|\s*(?:#|\n|$))/
 TEXT: /[^#\n]+/
-WINDOW_BOUND: /[^\s,\[\]#"][^,\[\]#"\n]*/
-DURATION: /[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:s|min|h|d|w)/i
+WINDOW_BOUND: /\d{4}-\d{2}-\d{2} \d{2}:\d{2}[^\s,\[\]#"]*|[^\s,\[\]#"]+/
+DURATION.1: /[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:s|min|h|d|w)/i
 ANGLE: /[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:deg|arcmin|arcsec)?/i
 METHOD: /[A-Za-z][A-Za-z0-9_.:-]*/
 // Producer/catalogue slugs may begin with a digit but must contain a letter.

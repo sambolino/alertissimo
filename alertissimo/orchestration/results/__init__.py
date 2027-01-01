@@ -3,7 +3,7 @@
 from .models import ResultOrderSpec, ResultViewSpec
 
 
-def apply_result_view(portfolios, view: ResultViewSpec):
+def apply_result_view(portfolios, view: ResultViewSpec, *, member_scope=None, identity_key=None):
     """Return an ordered tuple without changing membership, records or inputs.
 
     Each key needs exactly one matching record and a finite scalar. Missing or
@@ -24,9 +24,10 @@ def apply_result_view(portfolios, view: ResultViewSpec):
     for key in view.order_by:
         reference = key.reference
         values = []
-        for portfolio in items:
+        for item in items:
+            portfolio = member_scope(item, reference.set_name) if member_scope is not None else item
             records = [record for record in portfolio.records
-                       if _record_matches(record, reference, portfolio)]
+                       if _record_matches(record, reference, portfolio)] if portfolio is not None else []
             value = _record_value(records[0], reference, portfolio) if len(records) == 1 else None
             if (type(value) not in (int, float, str, bool)
                 or isinstance(value, float) and not math.isfinite(value)):
@@ -37,7 +38,8 @@ def apply_result_view(portfolios, view: ResultViewSpec):
         if len(families) > 1:
             values = [None] * len(items)
         columns.append((key.direction, values))
-    identities = [summary_object_identity(item) or ("", "") for item in items]
+    identity_key = identity_key or summary_object_identity
+    identities = [identity_key(item) or ("", "") for item in items]
 
     def compare(left, right):
         for direction, values in columns:

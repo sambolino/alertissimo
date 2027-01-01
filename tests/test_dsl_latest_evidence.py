@@ -16,9 +16,9 @@ from alertissimo.data_layer.execution import (
 )
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.dsl import SurfaceLoweringError
-from alertissimo.orchestration.ir import (
-    FilterStep, GetClassificationStep, SearchSelection, TargetSelector, WorkflowIR,
-)
+from stored_ir_fixtures import v45_snapshot
+from alertissimo.orchestration.ir import PruneStep, RetrieveClassificationStep, TargetSelector, WorkflowIR
+from stored_ir_fixtures import stored_selection as SearchSelection
 from alertissimo.orchestration.normalization import SearchSelectionError, normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_workflow
 from alertissimo.orchestration.runtime import WorkflowExecutionError, WorkflowRun
@@ -40,7 +40,7 @@ def identities(portfolios):
 
 
 def program(count=2, tail=None):
-    return CONE + f"latest {count}\n" + (tail or 'with classification via fink where best.class = "SN candidate"\n')
+    return CONE + (tail or 'fetch classification via fink where best.class = "SN candidate"\n') + f"latest {count}\n"
 
 
 class ReplayTransport:
@@ -117,9 +117,9 @@ def executor(transport, max_pages=8):
 
 
 @pytest.mark.parametrize("tail", [
-    'with classification via fink where best.class = "SN candidate"\n',
-    f"where {CONDITION}\n",
-    f"with classification via fink\nwhere {CONDITION}\n",
+    'fetch classification via fink where best.class = "SN candidate"\n',
+    f"fetch classification via fink\nfilter {CONDITION}\n",
+    f"fetch classification via fink\nwhere {CONDITION}\n",
 ])
 def test_latest_waits_for_initial_predicate_and_uses_only_discovery_recency(graph, tail):
     source = program(tail=tail)
@@ -127,11 +127,11 @@ def test_latest_waits_for_initial_predicate_and_uses_only_discovery_recency(grap
     assert validation.is_runnable, validation.lowering_error
     transport = ReplayTransport()
     result = execute_dsl(source, graph=graph, executor=executor(transport), continue_from=None)
-    assert [step.op for step in result.workflow.steps] == ["cone_search", "get_classification", "filter"]
-    assert result.workflow.steps[0].selection == SearchSelection(latest=2, after_step=2)
-    assert result.workflow.steps[0].predicate is None
+    assert [step.op for step in result.workflow.steps] == ["population", "get_classification", "latest"]
+    assert result.workflow.steps[-1].op == "latest" and result.workflow.steps[-1].count == 2
+    assert result.workflow.steps[0].condition is None
     assert identities(result.result.steps[0].portfolios) == list(IDS[:3])
-    assert identities(result.result.steps[1].portfolios) == list(IDS[:3])
+    assert identities(result.result.steps[1].portfolios) == list(IDS[1:3])
     assert identities(result.portfolios) == list(IDS[1:3])
     assert [name for _, name, _ in transport.calls] == ["query_objects", "objects", "query_objects", "objects", "objects"]
     assert [params["objectId"] for owner, _, params in transport.calls if owner == "fink"] == list(IDS[:3])
@@ -148,10 +148,10 @@ def test_latest_waits_for_initial_predicate_and_uses_only_discovery_recency(grap
 
 
 def test_latest_boundary_precedes_explicit_filter_and_downstream_retrieval(graph):
-    source = program() + "filter summary@ztf:alerce.detection_count >= 20\nwith lightcurve via fink\n"
+    source = program() + "filter summary@ztf:alerce.detection_count >= 20\nfetch lightcurve via fink\n"
     transport = ReplayTransport()
     result = execute_dsl(source, graph=graph, executor=executor(transport), continue_from=None)
-    assert result.workflow.steps[0].selection.after_step == 2
+    assert result.workflow.steps[0].recency.after == 1
     assert identities(result.result.steps[2].portfolios) == list(IDS[1:3])
     assert identities(result.portfolios) == [IDS[2]]
     assert transport.calls[-1][2]["objectId"] == IDS[2]
@@ -171,7 +171,7 @@ def test_composite_cone_retains_required_recency_coverage_before_external_eviden
     owner, summary = result.run.steps[0].endpoint_plans
     assert owner.required and summary.required
     assert owner.latest_selection.evidence_plan_index == 1
-    assert result.workflow.steps[0].selection.after_step == 2
+    assert result.workflow.steps[0].recency.after == 1
     assert identities(result.result.steps[0].portfolios) == list(IDS)
     assert identities(result.portfolios) == list(IDS[1:3])
     assert [name for _, name, _ in transport.calls] == ["cone", "query", "objects"]
@@ -183,13 +183,13 @@ def test_continuation_replays_old_population_and_never_refills_latest(graph):
     first = execute_dsl(program(count=1), graph=graph, executor=endpoint_executor,
                         continue_from=None, reference_time=NOW)
     snapshot = first.to_dict()
-    second = execute_dsl("with lightcurve via fink\n", graph=graph, executor=endpoint_executor,
+    second = execute_dsl("fetch lightcurve via fink\n", graph=graph, executor=endpoint_executor,
                          continue_from=first, reference_time=NOW + timedelta(days=1))
     assert identities(first.portfolios) == identities(second.portfolios) == [IDS[1]]
     assert transport.calls[-1][2]["objectId"] == IDS[1]
     assert len(transport.calls) == 5
     old_calls = deepcopy(transport.calls)
-    third = execute_dsl("filter summary@ztf:alerce.detection_count >= 20\nwith lightcurve via fink\n",
+    third = execute_dsl("filter summary@ztf:alerce.detection_count >= 20\nfetch lightcurve via fink\n",
                         graph=graph, executor=endpoint_executor, continue_from=second,
                         reference_time=NOW + timedelta(days=2))
     assert third.portfolios == ()
@@ -202,7 +202,7 @@ def test_continuation_replays_old_population_and_never_refills_latest(graph):
 @pytest.mark.parametrize("empty_discovery", [False, True])
 def test_empty_initial_population_does_not_fetch_downstream_or_invent_a_match(graph, empty_discovery):
     transport = ReplayTransport(labels={}, empty=empty_discovery)
-    result = execute_dsl(program() + "filter exists summary.identity.object_id\nwith lightcurve via fink\n",
+    result = execute_dsl(program() + "filter exists summary.identity.object_id\nfetch lightcurve via fink\n",
                          graph=graph, executor=executor(transport), continue_from=None)
     assert result.portfolios == ()
     if empty_discovery:
@@ -253,7 +253,7 @@ def test_repeated_page_identity_falls_back_without_consuming_an_extra_latest_slo
 
 @pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst").replace("via alerce", "via fink")])
 def test_unproven_discovery_latest_contract_still_defers_before_transport(graph, prefix):
-    source = prefix + 'latest 1\nwith classification via lasair where best.class = "SN"\n'
+    source = prefix + 'latest 1\nfetch classification via lasair where best.class = "SN"\n'
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     transport = ReplayTransport()
     with pytest.raises((SurfaceLoweringError, PlanningDeferredError)):
@@ -261,24 +261,19 @@ def test_unproven_discovery_latest_contract_still_defers_before_transport(graph,
     assert transport.calls == []
 
 
-@pytest.mark.parametrize("change", ["past", "unknown", "not_filter", "explicit_target", "cross_filter"])
+@pytest.mark.parametrize("change", ["past", "unknown", "not_filter", "explicit_target"])
 def test_invalid_latest_boundaries_fail_before_endpoint_planning(graph, change):
     validation = validate_dsl(program(), graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    workflow = validation.compilation.workflow.model_copy(deep=True)
-    steps = list(workflow.steps)
-    boundary = 2
+    raw = v45_snapshot(validation.compilation.workflow, 45)
+    steps = raw["steps"]
     if change == "past":
-        boundary = 0
+        steps[0]["selection"]["after_step"] = 0
     elif change == "unknown":
-        boundary = 99
+        steps[0]["selection"]["after_step"] = 99
     elif change == "not_filter":
-        boundary = 1
+        steps[0]["selection"]["after_step"] = 1
     elif change == "explicit_target":
-        steps[1] = GetClassificationStep(target=TargetSelector(ids=[IDS[1]], kind="object"))
-    else:
-        steps.insert(1, FilterStep(predicate=steps[2].predicate))
-        boundary = 3
-    steps[0] = steps[0].model_copy(update={"selection": SearchSelection(latest=2, after_step=boundary)})
-    with pytest.raises(ValidationError, match="latest after_step"):
-        plan_workflow(WorkflowIR(steps=steps), graph)
+        steps[1]["target"] = {"ids": [IDS[1]], "kind": "object"}
+    with pytest.raises(ValidationError, match="after_step"):
+        WorkflowIR.model_validate(raw)

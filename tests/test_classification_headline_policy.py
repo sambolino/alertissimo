@@ -731,7 +731,7 @@ def test_fixture_drift_reader_discovers_new_sources_instead_of_filtering_them_ou
 
 @pytest.mark.parametrize("broker,origin", [(b, o) for b in ("alerce", "fink", "lasair", "antares") for o in ("ztf", "lsst")])
 def test_every_reviewed_candidate_mapping_is_exact(broker, origin):
-    sn, vs, cv = {2220, 2242, 2246}, {2320, 2233, 2234, 2331}, {2234, 2231}
+    sn, vs, cv = {2220, 2242, 2246}, {2231, 2233, 2234, 2320, 2331}, {2234, 2231}  # VS: D12
     mappings = {
         "alerce": {
             "SNIa": {2222}, "SNIbc": {2223}, "SNII": {2224}, "SLSN": {2242}, "SN": sn,
@@ -743,7 +743,7 @@ def test_every_reviewed_candidate_mapping_is_exact(broker, origin):
             "SN candidate": sn, "Early SN Ia candidate": {2222}, "SLSN candidate": {2242},
             "Kilonova candidate": {2232}, "Microlensing candidate": {2235},
             "Solar System candidate": {9200}, "Solar System MPC": {9200},
-            "(CTA) Blazar high state": {2332}, "(CTA) Blazar low state": {2332}, "Tracklet": {9000},
+            "(CTA) Blazar high state": {2332}, "(CTA) Blazar low state": {2332}, "Tracklet": {9300},  # D11
         },
         "lasair": {"SN": sn, "AGN": {2332}, "VS": vs, "CV": cv, "BS": {1000, 2320, 2233}, "NT": {2332, 2243, 2220}},
         "antares": {"SN Ia": {2222}, "SN II": {2224}, "SN IIn": {2224}, "SN Ibc": {2223}, "SLSN-I": {2242}},
@@ -881,13 +881,25 @@ def test_every_reviewed_code_exists_and_normalized_names_are_unique():
                            for name in ('codes', 'positive', 'within') if row.get(name) is not None)
 
 
-def test_all_headline_rows_and_selection_rules_are_unchanged():
+def test_headline_rows_and_reviewed_selection_rules():
     baseline = json.loads((ROOT / "tests/fixtures/classifiers/headline_policies_before_meaning_review_1.json").read_text())
     for before in baseline:
         current = load_policy(before["broker"], before["origin"])
         assert current["headline"] == before["headline"]
         for producer in before["headline"]:
-            previous = classifier(before, producer)
+            previous = dict(classifier(before, producer))
+            if (before["broker"], before["origin"], producer) == (
+                "alerce", "lsst", "stamp_classifier_rubin_beta_20260421",
+            ):
+                # P11b: a search may list a class other than the top-ranked one.
+                previous["require_best_rank_one"] = True
+            # Reviewed amendments after this baseline (28 December 2026): D12 adds
+            # classical novae (2231) to the variable-star union, D11 maps Fink's
+            # Tracklet to artificial satellite (9300).
+            amended = {"VS": [2231, 2233, 2234, 2320, 2331], "Tracklet": [9300]}
+            previous["vocabulary"] = [
+                {**row, "codes": amended[row["label"]]} if row["label"] in amended else row
+                for row in previous["vocabulary"]]
             reviewed = dict(classifier(current, producer))
             reviewed.pop("citation_sources", None)
             assert {key: value for key, value in previous.items() if key != "description"} == {

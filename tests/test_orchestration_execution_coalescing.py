@@ -20,14 +20,15 @@ from alertissimo.data_layer.runtime.capability_graph import (
 from alertissimo.orchestration.binding import bind_workflow_run
 from alertissimo.orchestration.ir import (
     ComparisonPredicate,
-    GetClassificationStep,
+    RetrieveClassificationStep,
     PredicateLiteral,
     SemanticReference,
-    SemanticSearchStep,
     Source,
     WorkflowIR,
     and_predicates,
 )
+from stored_ir_fixtures import stored_search as SemanticSearchStep
+from alertissimo.orchestration.ir.steps import is_semantic_search
 from alertissimo.orchestration.normalization import (
     WorkflowNormalizationAlignmentError,
     normalize_workflow_execution,
@@ -87,7 +88,7 @@ def test_alerce_search_and_classification_keep_two_steps_but_execute_once():
                 predicate=_classification_predicate(),
                 sources=[Source(broker="alerce", origin="lsst")],
             ),
-            GetClassificationStep(
+            RetrieveClassificationStep(
                 classifier="lc_classifier",
                 sources=[Source(broker="alerce", origin="lsst")],
             ),
@@ -97,7 +98,7 @@ def test_alerce_search_and_classification_keep_two_steps_but_execute_once():
     run = plan_workflow(workflow, graph)
 
     assert len(run.workflow.steps) == 2
-    assert run.workflow.steps[0].op == "semantic_search"
+    assert run.workflow.steps[0].op == "population"
     assert run.workflow.steps[1].op == "get_classification"
 
     search_plan = run.steps[0].endpoint_plans[0]
@@ -168,8 +169,9 @@ def test_dynamic_producer_is_not_assumed_without_positive_search_requirement():
             SemanticSearchStep(
                 semantic_type="summary",
                 sources=[Source(broker="alerce", origin="lsst")],
+                time_context={"relative_to": "now", "window": "P7D"},
             ),
-            GetClassificationStep(
+            RetrieveClassificationStep(
                 classifier="lc_classifier",
                 sources=[Source(broker="alerce", origin="lsst")],
             ),
@@ -237,7 +239,7 @@ def test_coalescing_proof_is_provider_neutral():
                 predicate=predicate,
                 sources=[Source(broker="generic", origin="survey")],
             ),
-            GetClassificationStep(
+            RetrieveClassificationStep(
                 classifier="model_x",
                 sources=[Source(broker="generic", origin="survey")],
             ),
@@ -280,8 +282,8 @@ def test_reused_step_inherits_owner_residual_during_normalization(monkeypatch):
 
     workflow = WorkflowIR(
         steps=[
-            SemanticSearchStep(semantic_type="summary"),
-            GetClassificationStep(),
+            SemanticSearchStep(semantic_type="summary", sources=[Source(broker="generic", origin="survey")]),
+            RetrieveClassificationStep(),
         ]
     )
     residual = _summary_residual()
@@ -355,8 +357,8 @@ def test_reused_step_inherits_owner_residual_during_normalization(monkeypatch):
 def test_reused_execution_id_mismatch_is_rejected_before_normalization(monkeypatch):
     workflow = WorkflowIR(
         steps=[
-            SemanticSearchStep(semantic_type="summary"),
-            GetClassificationStep(),
+            SemanticSearchStep(semantic_type="summary", sources=[Source(broker="generic", origin="survey")]),
+            RetrieveClassificationStep(),
         ]
     )
     owner_plan = EndpointPlan(broker="generic", origin="survey", endpoint="search")

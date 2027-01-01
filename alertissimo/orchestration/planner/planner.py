@@ -9,6 +9,8 @@ Steps remain distinct in every case.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import filters_retrieved_population, without_native_queries, is_search, is_lookup, is_cone, endpoint_time_context, recipe_op, retrieval_sources, with_condition
+
 import re
 from collections.abc import Mapping
 
@@ -26,27 +28,33 @@ from alertissimo.data_layer.runtime.capability_graph import (
     RequestConstraintCapability,
     canonical_semantic_noun,
 )
-from alertissimo.orchestration.ir.models import (
-    ConeSearchStep,
+from alertissimo.orchestration.ir.steps import (
+    RetrievePopulationStep,
     ConfirmStep,
-    DELIVERY_LANGUAGE_VERSION,
     DeriveStep,
     ExportStep,
-    FilterStep,
-    GetClassificationStep,
-    GetForcedPhotometryStep,
-    GetLightcurveStep,
-    GetMeasurementStep,
-    GetStep,
-    LookupStep,
+    PruneStep,
+    RecencyStep,
+    RetrieveClassificationStep,
+    RetrieveForcedPhotometryStep,
+    RetrieveLightcurveStep,
+    RetrieveMeasurementStep,
+    EnrichStep,
+    DeriveLightcurveStep,
     MatchStep,
     MonitorStep,
     NotifyStep,
-    SearchStep,
-    Source,
     Step,
-    TargetSelector,
+)
+from alertissimo.orchestration.ir.models import (
+    CLAUSE_CONDITION_VERSION,
+    DELIVERY_LANGUAGE_VERSION,
+    VALUE_QUANTIFICATION_VERSION,
     WorkflowIR,
+)
+from alertissimo.orchestration.ir.operations import (
+    Source,
+    TargetSelector,
 )
 from alertissimo.orchestration.ir.predicates import (
     ExistsPredicate, SemanticReference, and_predicates,
@@ -65,13 +73,18 @@ from alertissimo.orchestration.runtime.models import (
     WorkflowRun,
 )
 from alertissimo.orchestration.validation import (
+    has_whole_query_route,
     CapabilityValidationResult,
     SourceCapabilityResult,
     classification_material_capabilities,
+    event_material_capabilities,
     collection_workflow_issues,
     confirmation_voice_issues,
     predicate_material_gaps,
     initial_discovery_steps,
+    alternative_discovery_sources,
+    population_route_note,
+    population_routes,
     native_selection_params,
     retrieval_record_requirement as _get_record_requirement,
     validate_step_capabilities,
@@ -170,7 +183,7 @@ def _recipe_assignments(call: RecipeCall, *, plan_offset: int, step: Step) -> di
         return value
 
     sources, constants = {}, {}
-    if isinstance(step, SearchStep) and step.selection is not None and call.latest_selection is not None:
+    if is_search(step) and step.recency is not None and call.latest_selection is not None:
         constants.update({item.parameter: item.source.value for item in call.latest_selection.params})
     dependency = None
     for parameter in call.params:
@@ -225,8 +238,8 @@ def _recipe_plans(
     graph: CapabilityGraph, *, plan_offset: int,
 ) -> tuple[EndpointPlan, ...]:
     """Expand authored calls in order using existing physical plan dependencies."""
-    predicate = getattr(step, "predicate", None)
-    variants = discovery_predicate_variants(predicate) if isinstance(step, SearchStep) and predicate is not None else ()
+    predicate = step.condition
+    variants = discovery_predicate_variants(predicate) if is_search(step) and predicate is not None else ()
     if len(variants) > 1:
         plans = []
         for variant in variants:
@@ -237,7 +250,7 @@ def _recipe_plans(
                                              sql_join=recipe.calls[0].sql_join)
             if realization.pushdown is None:
                 raise PlanningDeferredError("every native union branch requires declared search narrowing")
-            plans.extend(_recipe_plans(step.model_copy(update={"predicate": variant}), recipe,
+            plans.extend(_recipe_plans(with_condition(step, variant), recipe,
                                        validation, graph, plan_offset=plan_offset + len(plans)))
         return tuple(plans)
     endpoints = {
@@ -278,7 +291,8 @@ def _recipe_plans(
                         history=time_realization(recipe.latest_selection.history),
                         discovery_partition=recipe.latest_selection.discovery_partition,
                         evidence_partition=recipe.latest_selection.evidence_partition,
-                    ) if index == 0 and recipe.latest_selection is not None and getattr(step, "selection", None) is not None else None,
+                    ) if (index == 0 and recipe.latest_selection is not None and recipe.latest_selection.call_index > 0
+                          and getattr(step, "recency", None) is not None) else None,
                     "time_selection": time_realization(temporal) if index == 0 and temporal is not None else None}
         )
         for index, call in enumerate(recipe.calls)
@@ -330,9 +344,9 @@ def _endpoint_plan(
     selection_binding: LatestSelectionCapability | None = None,
 ) -> EndpointPlan:
     realization = None
-    if realize_search_predicate and isinstance(step, SearchStep) and step.predicate is not None:
+    if realize_search_predicate and is_search(step) and step.condition is not None:
         realization = realize_predicate(
-            step.predicate,
+            step.condition,
             endpoint=endpoint,
             graph=graph,
             constraints=predicate_constraints,
@@ -340,7 +354,7 @@ def _endpoint_plan(
         )
     request_params = {}
     recency_time_scale = "utc"
-    if realize_search_predicate and isinstance(step, SearchStep) and step.selection is not None:
+    if realize_search_predicate and is_search(step) and step.recency is not None:
         binding = selection_binding or graph.latest_selection_for(endpoint.broker, endpoint.origin, endpoint.endpoint)
         if binding is None:
             raise PlanningDeferredError("latest has no declared discovery selection contract")
@@ -357,8 +371,21 @@ def _endpoint_plan(
     ), graph)
 
 
+def _native_filter_plans(step: Step, graph: CapabilityGraph) -> tuple[EndpointPlan, ...]:
+    if not filters_retrieved_population(step):
+        return ()
+    return tuple(
+        plan.model_copy(update={"native_filter_text": query.text})
+        for query in step.native_queries
+        for plan in plan_step(PruneStep(where=query), graph)
+    )
+
+
 def plan_step(step: Step, graph: CapabilityGraph, *, plan_offset: int = 0) -> tuple[EndpointPlan, ...]:
     """Select provider endpoints and realize search predicates per endpoint."""
+    if filters_retrieved_population(step):
+        return (*plan_step(without_native_queries(step), graph, plan_offset=plan_offset),
+                *_native_filter_plans(step, graph))
     validation = validate_step_capabilities(step, graph)
     if validation.status == "not_applicable":
         if isinstance(step, DeriveStep):
@@ -382,11 +409,11 @@ def plan_step(step: Step, graph: CapabilityGraph, *, plan_offset: int = 0) -> tu
     plans: list[EndpointPlan] = []
     for source_result in validation.source_results:
         endpoint = _select_one(validation, source_result)
-        if isinstance(step, SearchStep) and step.provider_selection is not None:
+        if isinstance(step, (RetrievePopulationStep, PruneStep)) and step.native_query is not None and not has_whole_query_route(step, graph):
             plans.append(_check_plan_constants(EndpointPlan(
                 broker=endpoint.broker, origin=endpoint.origin, endpoint=endpoint.endpoint,
-                semantic_type=step.semantic_type, parameter_sources={},
-                request_params=native_selection_params(step.provider_selection.text, endpoint),
+                semantic_type="summary", parameter_sources={},
+                request_params=native_selection_params(step.native_query_for(endpoint.broker, endpoint.origin).text, endpoint),
                 recency_time_scale="tai" if endpoint.origin == "lsst" else "utc",
             ), graph))
         elif source_result.recipes:
@@ -408,12 +435,12 @@ def _semantic_record_producer(record_type: str) -> str | None:
 
 
 def _candidate_record_types(
-    step: SearchStep | LookupStep, plan: EndpointPlan, graph: CapabilityGraph,
+    step: RetrievePopulationStep, plan: EndpointPlan, graph: CapabilityGraph,
 ) -> tuple[str, ...]:
     """Use the selected required call's outputs for recipe-owned discovery."""
     if not plan.required:
         return ()
-    if not graph.query_recipes(op=step.op, broker=plan.broker, origin=plan.origin):
+    if not graph.query_recipes(op=recipe_op(step), broker=plan.broker, origin=plan.origin):
         # Preserve compatibility only for operation/source pairs without recipes.
         return tuple(record.semantic_record_type for record in graph.records_for_endpoint(
             plan.broker, plan.origin, plan.endpoint,
@@ -444,11 +471,13 @@ def _candidate_record_types(
 
 
 def _candidate_execution_guarantees(
-    candidate_step: SearchStep | LookupStep,
+    candidate_step: RetrievePopulationStep,
     candidate_plan: EndpointPlan,
-    consumer_step: GetStep,
+    consumer_step: EnrichStep,
     consumer_plan: EndpointPlan,
     graph: CapabilityGraph,
+    *,
+    consumer_index: int | None = None,
 ) -> bool:
     # Other surveys do not feed this plan. Multiple brokers within its survey
     # can add objects absent from this particular discovery stream, however.
@@ -458,7 +487,10 @@ def _candidate_execution_guarantees(
     requirement = _get_record_requirement(consumer_step)
     if requirement is None:
         return False
-    if isinstance(candidate_step, SearchStep) and candidate_step.selection is not None:
+    if is_search(candidate_step) and candidate_step.recency is not None and (
+        consumer_index is None or candidate_step.recency.after is None
+        or consumer_index > candidate_step.recency.after
+    ):
         # The full discovery execution contains candidates excluded by global
         # selection. Bind selected IDs until reuse can carry that semantic view.
         return False
@@ -494,8 +526,8 @@ def _candidate_execution_guarantees(
         if (
             producer is not None
             and _DYNAMIC_QUALIFIER.fullmatch(producer)
-            and isinstance(candidate_step, SearchStep)
-            and _predicate_requires_reference(candidate_step.predicate, requirement)
+            and is_search(candidate_step)
+            and _predicate_requires_reference(candidate_step.condition, requirement)
         ):
             return True
     return False
@@ -526,7 +558,7 @@ def _capability_for_plan(
 
 
 def _can_bind_candidate_ids(
-    candidate_step: SearchStep | LookupStep,
+    candidate_step: RetrievePopulationStep,
     consumer_plan: EndpointPlan,
     graph: CapabilityGraph,
 ) -> bool:
@@ -550,24 +582,39 @@ def _mark_candidate_dependencies(
     current_candidate_index: int | None = None
     current_material_index: int | None = None
 
+    companion_indices = workflow.counterpart_populations()
     for step_index, step in enumerate(workflow.steps):
-        if isinstance(step, (SearchStep, LookupStep)):
+        if step_index in companion_indices and workflow.steps[companion_indices[step_index]].pairwise:
+            continue  # The Match owns this population's cones, including when it is declared first.
+        if isinstance(step, RecencyStep) or step_index in companion_indices:
+            if current_material_index is None:
+                raise PlanningNotApplicableError(f"{step.op} requires earlier material")
+            rewritten[step_index] = rewritten[step_index].model_copy(update={
+                "material_input_from": MaterialInputRef(step_index=current_material_index),
+            })
+            if isinstance(step, RecencyStep):
+                current_candidate_index = current_material_index = step_index
+            continue
+        if isinstance(step, RetrievePopulationStep):
             active_search_index = step_index
             current_candidate_index = step_index
             current_material_index = step_index
             continue
 
-        if isinstance(step, FilterStep):
+        if isinstance(step, PruneStep):
             if active_search_index is None or current_material_index is None:
                 raise PlanningNotApplicableError(
                     f"filter step_index {step_index} requires an earlier materialized "
                     "candidate view"
                 )
+            source = CandidateInputRef(step_index=current_material_index)
+            physical = step.native_query is not None
             rewritten[step_index] = rewritten[step_index].model_copy(
                 update={
-                    "candidate_input_from": CandidateInputRef(
-                        step_index=current_material_index
-                    )
+                    "candidate_input_from": None if physical else source,
+                    "material_input_from": MaterialInputRef(step_index=current_material_index) if physical else None,
+                    "endpoint_plans": tuple(plan.model_copy(update={"candidate_input_from": source})
+                                            for plan in rewritten[step_index].endpoint_plans),
                 }
             )
             current_candidate_index = step_index
@@ -575,6 +622,14 @@ def _mark_candidate_dependencies(
             continue
 
         if isinstance(step, MatchStep):
+            if step.pairwise:
+                owners = workflow.match_population_indices(step_index)
+                inputs = workflow.match_input_indices(step_index)
+                bound_members = [(owner, input_index) for owner, input_index in zip(owners, inputs)
+                                 if owner not in workflow.match_probe_indices(step_index)]
+                if not bound_members:
+                    raise PlanningDeferredError("match requires at least one bounded population")
+                active_search_index, current_material_index = bound_members[0]
             if active_search_index is None or current_material_index is None:
                 raise PlanningNotApplicableError(
                     f"match step_index {step_index} requires an earlier materialized "
@@ -587,7 +642,7 @@ def _mark_candidate_dependencies(
                     )
                 }
             )
-            if step.sources:
+            if retrieval_sources(step):
                 rewritten[step_index] = rewritten[step_index].model_copy(update={
                     "endpoint_plans": tuple(plan.model_copy(update={
                         "candidate_input_from": CandidateInputRef(step_index=current_material_index)
@@ -619,7 +674,7 @@ def _mark_candidate_dependencies(
             continue
 
         search_step = workflow.steps[active_search_index]
-        if not isinstance(search_step, (SearchStep, LookupStep)):
+        if not isinstance(search_step, RetrievePopulationStep):
             active_search_index = None
             current_candidate_index = None
             current_material_index = (
@@ -669,7 +724,7 @@ def _mark_candidate_dependencies(
             current_material_index = step_index
             continue
 
-        if not isinstance(step, GetStep) or getattr(step, "target", None) is not None:
+        if not isinstance(step, EnrichStep) or getattr(step, "target", None) is not None:
             active_search_index = None
             current_candidate_index = None
             current_material_index = (
@@ -683,7 +738,9 @@ def _mark_candidate_dependencies(
             for plan in rewritten[step_index].endpoint_plans
             for path in (plan.parameter_sources or {}).values()
         )
-        if requirement is None and not recipe_target_input:
+        if requirement is None and not recipe_target_input and not any(
+            plan.execution_reuse_from is not None for plan in rewritten[step_index].endpoint_plans
+        ):
             active_search_index = None
             current_candidate_index = None
             current_material_index = (
@@ -704,8 +761,16 @@ def _mark_candidate_dependencies(
         current_plans: list[EndpointPlan] = []
 
         for consumer_plan in current_run.endpoint_plans:
+            if consumer_plan.execution_reuse_from is not None:
+                current_plans.append(consumer_plan)
+                continue
             owner_index = None
-            if current_candidate_index == active_search_index:
+            subset_of_search = (
+                workflow.dsl_version >= CLAUSE_CONDITION_VERSION
+                and all(isinstance(item, (EnrichStep, PruneStep, ConfirmStep, DeriveStep, DeriveLightcurveStep))
+                        for item in workflow.steps[active_search_index + 1:step_index])
+            )
+            if current_candidate_index == active_search_index or subset_of_search:
                 owner_index = next(
                     (
                         plan_index
@@ -716,6 +781,7 @@ def _mark_candidate_dependencies(
                             step,
                             consumer_plan,
                             graph,
+                            consumer_index=step_index,
                         )
                     ),
                     None,
@@ -771,9 +837,9 @@ def _mark_candidate_dependencies(
             }
         )
         current_material_index = step_index
-        if step.evidence_for is not None:
-            # Only automatic evidence can exclude unavailable candidates before
-            # the initial predicate. Do not ask later routes about those again.
+        if step.evidence_for is not None or step.condition is not None:
+            # A folded prune has the same downstream selection boundary as a
+            # standalone prune. Automatic evidence may also eliminate candidates.
             current_candidate_index = step_index
 
     return tuple(rewritten)
@@ -782,26 +848,32 @@ def _mark_candidate_dependencies(
 
 def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
     """Declare pair-local evidence inputs without replacing physical call ownership."""
-    from alertissimo.orchestration.ir import ComparisonPredicate
-    if workflow.dsl_version < 9 or initial_discovery_steps(workflow, graph) is None:
+    from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
+    from alertissimo.orchestration.ir.predicates import ComparisonPredicate
+    from .predicate_realization import discovery_predicate_variants
+
+    if workflow.dsl_version < 9:
         return steps  # The optional format extension is absent in saved older plans.
+    initial_routes = initial_discovery_steps(workflow, graph)
     rewritten = list(steps)
     discovery = None
     question = None
     for index, step in enumerate(workflow.steps):
-        if isinstance(step, SearchStep):
-            discovery = index if len({s.broker for s in step.sources}) > 1 else None
+        if is_search(step):
+            single_source = (len(retrieval_sources(step)) == 1 and step.native_query is None
+                             and workflow.population_evidence_end(index) > index)
+            discovery = index if single_source or index == 0 and initial_routes is not None else None
             question = None
         if discovery is None:
             continue
-        if isinstance(step, GetClassificationStep) and step.evidence_for is not None:
-            question = workflow.steps[step.evidence_for].predicate
-        elif isinstance(step, FilterStep):
-            if question != step.predicate:
+        if isinstance(step, RetrieveClassificationStep) and step.evidence_for is not None:
+            question = workflow.steps[step.evidence_for].condition
+        elif isinstance(step, PruneStep):
+            if question != step.condition:
                 discovery = None
             continue
         elif isinstance(step, ConfirmStep):
-            if step.predicate != question or any(source.producer for source in step.sources):
+            if step.condition != question or any(source.producer for source in retrieval_sources(step)):
                 continue
         else:
             continue
@@ -817,17 +889,39 @@ def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
                           if (root.broker, root.origin) == (plan.broker, plan.origin)
                           and root.required and root.candidate_input_from_plan is None
                           and root.execution_reuse_from is None)
-            if roots and plan.candidate_input_from is not None and plan.execution_reuse_from is None:
+            if (roots and refs[0].channel in (None, plan.broker)
+                    and plan.candidate_input_from is not None and plan.execution_reuse_from is None):
                 plan = plan.model_copy(update={"discovery_evidence_from": roots})
+                if (isinstance(step, RetrieveClassificationStep) and step.evidence_for == discovery
+                        and discovery >= previous_count):
+                    # Discovery narrows the search. The required classification
+                    # step verifies the whole headline condition, including rows
+                    # whose projection omits the label used by the native filter.
+                    native, _ = headline_search_predicate(
+                        question, broker=plan.broker, origin=plan.origin, graph=graph,
+                    )
+                    if native is not None:
+                        branches = discovery_predicate_variants(native)
+                        owner = rewritten[discovery]
+                        owner_plans = list(owner.endpoint_plans)
+                        for reference in roots:
+                            root = owner_plans[reference.plan_index]
+                            realization = root.predicate_realization
+                            if (realization is not None and realization.residual == realization.pushdown
+                                    and realization.residual in branches):
+                                owner_plans[reference.plan_index] = root.model_copy(update={
+                                    "predicate_realization": realization.model_copy(update={"residual": None}),
+                                })
+                        rewritten[discovery] = owner.model_copy(update={"endpoint_plans": tuple(owner_plans)})
             plans.append(plan)
         rewritten[index] = steps[index].model_copy(update={"endpoint_plans": tuple(plans)})
     return tuple(rewritten)
 
 
 def _same_forced_retrieval_input(
-    owner_step: GetForcedPhotometryStep,
+    owner_step: RetrieveForcedPhotometryStep,
     owner_plan: EndpointPlan,
-    lightcurve_step: GetLightcurveStep | GetMeasurementStep,
+    lightcurve_step: RetrieveLightcurveStep | RetrieveMeasurementStep,
     supplement_plan: EndpointPlan,
 ) -> bool:
     if (
@@ -840,7 +934,7 @@ def _same_forced_retrieval_input(
         return False
     if owner_step.bands != getattr(lightcurve_step, "bands", None):
         return False
-    if owner_step.time_context != getattr(lightcurve_step, "time_context", None):
+    if endpoint_time_context(owner_step) != endpoint_time_context(lightcurve_step):
         return False
 
     owner_target = owner_step.target
@@ -859,7 +953,7 @@ def _same_forced_retrieval_input(
     )
 
 
-def _mark_equivalent_forced_reuse(
+def _mark_equivalent_retrieval_reuse(
     workflow: WorkflowIR,
     planned_steps: tuple[StepRun, ...],
 ) -> tuple[StepRun, ...]:
@@ -867,7 +961,10 @@ def _mark_equivalent_forced_reuse(
     # A new component request may add required calls without repeating an earlier
     # required call with identical inputs. Never borrow a formerly optional call.
     for index, step in enumerate(workflow.steps):
-        if not isinstance(step, GetStep) or not step.required_components:
+        if not isinstance(step, EnrichStep):
+            continue
+        can_reuse_product = workflow.dsl_version >= CLAUSE_CONDITION_VERSION
+        if not step.required_components and not can_reuse_product:
             continue
         plans = list(rewritten[index].endpoint_plans)
         for position, plan in enumerate(plans):
@@ -875,10 +972,16 @@ def _mark_equivalent_forced_reuse(
                 continue
             for owner_index in range(index - 1, -1, -1):
                 owner_step = workflow.steps[owner_index]
-                if not isinstance(owner_step, GetStep):
+                if not isinstance(owner_step, EnrichStep):
                     continue
-                if (type(owner_step) is not type(step)
-                    or owner_step.model_dump(exclude={"required_components"}) != step.model_dump(exclude={"required_components"})):
+                same_product = (type(owner_step) is type(step)
+                                and owner_step.model_dump(exclude={"required_components"})
+                                == step.model_dump(exclude={"required_components"}))
+                same_targets_only = (
+                    can_reuse_product and owner_step.evidence_for is None and bool(plan.parameter_sources)
+                    and all(path in (("target", "ids"), "target_id") for path in plan.parameter_sources.values())
+                )
+                if not same_product and not same_targets_only:
                     continue
                 for owner_position, owner in enumerate(rewritten[owner_index].endpoint_plans):
                     same_target = (step.target is not None and step.target == owner_step.target)
@@ -900,7 +1003,7 @@ def _mark_equivalent_forced_reuse(
                     break
         rewritten[index] = rewritten[index].model_copy(update={"endpoint_plans": tuple(plans)})
     for step_index, step in enumerate(workflow.steps):
-        if not isinstance(step, (GetLightcurveStep, GetMeasurementStep)):
+        if not isinstance(step, (RetrieveLightcurveStep, RetrieveMeasurementStep)):
             continue
 
         current_run = rewritten[step_index]
@@ -911,7 +1014,7 @@ def _mark_equivalent_forced_reuse(
             owner_reference: EndpointPlanRef | None = None
             for owner_step_index in range(step_index - 1, -1, -1):
                 owner_step = workflow.steps[owner_step_index]
-                if not isinstance(owner_step, GetForcedPhotometryStep):
+                if not isinstance(owner_step, RetrieveForcedPhotometryStep):
                     continue
                 owner_run = rewritten[owner_step_index]
                 for owner_plan_index, owner_plan in enumerate(owner_run.endpoint_plans):
@@ -952,7 +1055,7 @@ def _mark_equivalent_forced_reuse(
 
 
 def _classification_material_plans(
-    step: GetClassificationStep, workflow: WorkflowIR,
+    step: RetrieveClassificationStep, workflow: WorkflowIR,
     earlier: list[StepRun], graph: CapabilityGraph,
 ) -> tuple[EndpointPlan, ...] | None:
     """Resolve a dynamic selector from an actual earlier discovery execution.
@@ -977,18 +1080,15 @@ def _classification_material_plans(
                 capability.endpoint.broker, capability.endpoint.origin, capability.endpoint.endpoint,
             ):
                 continue
-            if not any(
-                canonical_semantic_noun(record_type) == "classification"
-                and (producer := _semantic_record_producer(record_type)) is not None
-                and _DYNAMIC_QUALIFIER.fullmatch(producer)
-                for record_type in _candidate_record_types(owner, owner_plan, graph)
-            ):
+            if not set(capability.record_types).intersection(_candidate_record_types(owner, owner_plan, graph)):
                 continue
             material_plan = EndpointPlan(
                 broker=owner_plan.broker, origin=owner_plan.origin,
                 endpoint=owner_plan.endpoint,
+                request_params=owner_plan.request_params,
             )
-            if _candidate_execution_guarantees(owner, owner_plan, step, material_plan, graph):
+            if _candidate_execution_guarantees(owner, owner_plan, step, material_plan, graph,
+                                               consumer_index=len(earlier)):
                 matches.append(material_plan)
         if len(matches) != 1:
             return None
@@ -999,7 +1099,7 @@ def _classification_material_plans(
 def _counterpart_plans(step, graph):
     """Reuse declared cone/lookup recipes; never infer an object position from epochs."""
     from alertissimo.orchestration.matching.match import _counterpart_cone
-    source = step.sources[0]
+    source = retrieval_sources(step)[0]
     pair = f"{source.broker}/{source.origin}"
 
     def provides_position(plan):
@@ -1019,16 +1119,18 @@ def _counterpart_plans(step, graph):
 
     try:
         plans = list(plan_step(_counterpart_cone(step), graph))
-        if not any(provides_position(plan) for plan in plans):
-            # This is physical realization inside Match, not a hidden workflow
-            # lookup. Bound IDs come from the cone's own normalized receipts.
-            lookup = LookupStep(sources=step.sources,
+        roots = {(plan.broker, plan.origin): index for index, plan in enumerate(plans)
+                 if plan.candidate_input_from_plan is None}
+        for (broker, origin), root_index in roots.items():
+            if any((plan.broker, plan.origin) == (broker, origin) and provides_position(plan) for plan in plans):
+                continue
+            lookup = RetrievePopulationStep(sources=[Source(broker=broker, origin=origin)],
                 target=TargetSelector(kind="object", ids=["0"]))
             supplements = list(plan_step(lookup, graph, plan_offset=len(plans)))
             if not any(provides_position(plan) for plan in supplements):
                 raise PlanningDeferredError("no declared object-level summary position; measurement positions cannot substitute")
             supplements[0] = supplements[0].model_copy(update={
-                "candidate_input_from_plan": PlanCandidateInputRef(plan_index=0),
+                "candidate_input_from_plan": PlanCandidateInputRef(plan_index=root_index),
             })
             plans.extend(supplements)
         return tuple(plan.model_copy(update={"required": True}) if provides_position(plan) else plan
@@ -1038,22 +1140,37 @@ def _counterpart_plans(step, graph):
 
 
 def _plan_workflow_step(
-    step: Step, graph: CapabilityGraph, workflow: WorkflowIR, earlier: list[StepRun],
+    step: Step, graph: CapabilityGraph, workflow: WorkflowIR, earlier: list[StepRun], *, routes=(),
 ) -> tuple[EndpointPlan, ...]:
     """Plan one workflow occurrence, admitting orchestrated local steps."""
 
+    if isinstance(step, RecencyStep) or len(earlier) in workflow.counterpart_populations():
+        return ()
+
+    if (is_search(step) and step.where is None and step.recency is None
+        and not any(isinstance(item, MonitorStep) and item.mode == "batch" for item in workflow.steps)):
+        raise PlanningDeferredError("an unbounded population requires latest, monitor batch, or match")
     if isinstance(step, MatchStep):
         from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
+        from alertissimo.orchestration.matching.skymap import sky_probe, sky_probe_plans
+
         try:
-            _position_match_contract(step)
+            if probe := sky_probe(step):
+                if len(workflow.match_probe_indices(len(earlier))) > 1:
+                    raise PlanningDeferredError("sky-map discovery needs a bounded event set")
+                return sky_probe_plans(step, probe, graph)
+            if not step.pairwise or retrieval_sources(step):
+                _position_match_contract(step)
         except UnsupportedMatchError as error:
             raise PlanningDeferredError(str(error)) from error
-        if step.sources:
+        if step.pairwise and len(workflow.match_probe_indices(len(earlier))) > 1:
+            raise PlanningDeferredError("match requires at least one bounded population")
+        if retrieval_sources(step):
             if workflow.dsl_version < 12:
                 raise PlanningDeferredError("external counterpart acquisition requires version 12; recompile from its DSL text")
             return _counterpart_plans(step, graph)
         return ()
-    if (isinstance(step, (FilterStep, ExportStep))
+    if (isinstance(step, ExportStep) or isinstance(step, PruneStep) and step.native_query is None
         or isinstance(step, NotifyStep) and step.channel == "email" and step.message is None):
         return ()
     candidates = initial_discovery_steps(workflow, graph) if not earlier else None
@@ -1062,12 +1179,49 @@ def _plan_workflow_step(
         for candidate in candidates:
             plans.extend(plan_step(candidate, graph, plan_offset=len(plans)))
         return tuple(plans)
+    if routes:
+        supported = tuple(item for _, item in routes if item.status == "supported")
+        errors = tuple(item for _, item in routes if item.status != "supported"
+                       and not alternative_discovery_sources(item, supported))
+        if errors:
+            status = "unsupported" if any(item.status == "unsupported" for item in errors) else "deferred"
+            validation = CapabilityValidationResult(step.op, step.semantic_type, status, errors,
+                "; ".join(f"{_source_text(item.source)}: {item.reason}" for item in errors))
+            if status == "unsupported":
+                raise _unsupported(validation)
+            raise PlanningDeferredError(validation.reason)
+        plans = []
+        for candidate, item in routes:
+            if item.status == "supported":
+                plans.extend(plan_step(candidate, graph, plan_offset=len(plans)))
+        return tuple(plans)
+    if isinstance(step, EnrichStep):
+        material = event_material_capabilities(step, tuple(workflow.steps[:len(earlier)]), graph)
+        if material:
+            plans = []
+            for item in material:
+                owners = earlier[item.owner_index].endpoint_plans
+                matches = [
+                    (index, plan) for index, plan in enumerate(owners)
+                    if plan.required and plan.candidate_input_from_plan is None
+                    and (plan.broker, plan.origin, plan.endpoint)
+                    == (item.endpoint.broker, item.endpoint.origin, item.endpoint.endpoint)
+                ]
+                if len(matches) != 1:
+                    raise PlanningDeferredError("event fetch needs a unique required population call")
+                index, owner = matches[0]
+                plans.append(EndpointPlan(
+                    broker=owner.broker, origin=owner.origin, endpoint=owner.endpoint,
+                    execution_reuse_from=EndpointPlanRef(step_index=item.owner_index, plan_index=index),
+                ))
+            return (*plans, *_native_filter_plans(step, graph))
+
     # Prefer proven, already-required discovery material even when a fresh
     # probabilities retrieval can now realize the selector locally.
-    if isinstance(step, GetClassificationStep):
+    if isinstance(step, RetrieveClassificationStep):
         material = _classification_material_plans(step, workflow, earlier, graph)
         if material is not None:
-            return material
+            return (*material, *_native_filter_plans(step, graph))
     return plan_step(step, graph)
 
 
@@ -1077,8 +1231,8 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
 
     endpoints = {(item.broker, item.origin, item.endpoint): item for item in graph.endpoint_capabilities}
     initial = workflow.steps[0] if workflow.steps else None
-    walk_enabled = (workflow.dsl_version >= 10 and isinstance(initial, SearchStep) and initial.provider_selection is None
-                    and initial.selection is not None and bool(steps[0].endpoint_plans)
+    walk_enabled = (workflow.dsl_version >= 10 and is_search(initial) and initial.native_query is None
+                    and initial.recency is not None and bool(steps[0].endpoint_plans)
                     and all(plan.candidate_input_from_plan is None and plan.execution_reuse_from is None
                         and (binding := graph.latest_selection_for(plan.broker, plan.origin, plan.endpoint)) is not None
                         and binding.order == "newest_first" for plan in steps[0].endpoint_plans))
@@ -1087,9 +1241,9 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
     has_evidence = False
     for step_run in steps:
         step = workflow.steps[step_run.step_index]
-        if isinstance(step, (SearchStep, LookupStep)):
+        if isinstance(step, RetrievePopulationStep):
             for plan in step_run.endpoint_plans:
-                population[plan.origin] = len(step.target.ids) if isinstance(step, LookupStep) else None
+                population[plan.origin] = len(step.target.ids) if is_lookup(step) else None
         for plan in step_run.endpoint_plans:
             key = f"{plan.origin}/{plan.broker}"
             report = reports.setdefault(key, {
@@ -1104,8 +1258,8 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
             endpoint = endpoints[(plan.broker, plan.origin, plan.endpoint)]
             target = getattr(step, "target", None)
             bound = len(target.ids) if target is not None else population.get(plan.origin)
-            if isinstance(step, MatchStep) and step.sources:
-                counts = [population.get(origin) for origin in step.params["candidate_origins"]]
+            if isinstance(step, MatchStep) and retrieval_sources(step):
+                counts = [population.get(origin) for origin in step._candidate_origins]
                 bound = (sum(counts) if all(count is not None for count in counts)
                          and plan.candidate_input_from_plan is None else None)
             batch = "target_id" in endpoint.collection_binding_roles
@@ -1121,6 +1275,9 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
                 # Ordered candidates can require separate batches. Unknown
                 # population cannot be advertised as one worst-case invocation.
                 calls = bound
+            if isinstance(step, RetrievePopulationStep) and step.entity == "event":
+                pins = any(plan.request_params.get(name) for name in ("map_versions", "map_times"))
+                calls = calls * 4 if is_lookup(step) and calls is not None and not pins else None
             if _is_evidence_plan(step, plan):
                 has_evidence = True
                 previous = report["evidence_calls_worst_case"]
@@ -1131,7 +1288,7 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
                     previous_batched = report["evidence_calls_batched"]
                     report["evidence_calls_batched"] = (None if previous_batched is None or calls is None
                                                         else previous_batched + calls)
-            elif isinstance(step, (SearchStep, LookupStep)):
+            elif isinstance(step, RetrievePopulationStep):
                 report["discovery_calls"] += calls
     estimates = [item["evidence_calls_worst_case"] for item in reports.values()]
     unknown = any(value is None for value in estimates)
@@ -1145,14 +1302,14 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
             f"Runtime evidence_max_calls={policy.evidence_max_calls} remains enforced.",
         )
     for step in workflow.steps:
-        if (isinstance(step, SearchStep) and step.selection is not None
-            and step.selection.after_step is not None
-            and isinstance(workflow.steps[step.selection.after_step], ConfirmStep)):
+        if (is_search(step) and step.recency is not None
+            and step.recency.after is not None
+            and isinstance(workflow.steps[step.recency.after], ConfirmStep)):
             warnings += (
-                (f"confirmation_before_latest: ordered walk confirms examined candidates before latest {step.selection.latest}; "
+                (f"confirmation_before_latest: ordered walk confirms examined candidates before latest {step.recency.count}; "
                  f"evidence_latest_walk_max_calls={policy.evidence_latest_walk_max_calls}." if walk_enabled else
                  "confirmation_before_latest: confirmation costs cover the full initial population "
-                 f"before latest {step.selection.latest}, under evidence_max_calls={policy.evidence_max_calls}; "
+                 f"before latest {step.recency.count}, under evidence_max_calls={policy.evidence_max_calls}; "
                  "no newest-first walk is active."),
             )
     from alertissimo.data_layer.runtime.classification_headline import headline_reference, load_policy
@@ -1164,19 +1321,19 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
     candidate_pairs, classification_pairs, warned = set(), set(), set()
     fresh_pairs = set()
     for index, step in enumerate(workflow.steps):
-        pairs = {(source.broker, source.origin) for source in step.sources
+        pairs = {(source.broker, source.origin) for source in retrieval_sources(step)
                  if source.broker is not None and source.origin is not None}
-        if isinstance(step, (SearchStep, LookupStep)):
+        if isinstance(step, RetrievePopulationStep):
             candidate_pairs = pairs
             classification_pairs = set()
             fresh_pairs = set()
-        if isinstance(step, GetClassificationStep):
+        if isinstance(step, RetrieveClassificationStep):
             classification_pairs.update(pairs)
         if index < previous_count:
             continue
-        if isinstance(step, (SearchStep, LookupStep, GetClassificationStep, ConfirmStep)):
+        if isinstance(step, (RetrievePopulationStep, RetrieveClassificationStep, ConfirmStep)):
             fresh_pairs.update(pairs)
-        for reference in iter_semantic_references(getattr(step, "predicate", None)):
+        for reference in iter_semantic_references(step.condition):
             if not headline_reference(reference) or reference.field_path != "best.taxon":
                 continue
             targets = pairs if pairs else candidate_pairs | classification_pairs
@@ -1213,14 +1370,14 @@ def _check_delivery_execution(
     reasons = []
     monitor_mode = None
     initial = next(iter(workflow.steps), None)
-    topic = (isinstance(initial, SearchStep) and initial.provider_selection is not None
-             and initial.provider_selection.kind == "topic")
+    topic = (is_search(initial) and initial.native_query is not None
+             and initial.native_query.form == "topic")
     for step in workflow.steps:
         if isinstance(step, MonitorStep) and step.mode is not None:
             monitor_mode = step.mode
             if monitor_mode == "batch":
                 policy = policy or load_execution_policy()
-                watched = len(initial.target.ids) if isinstance(initial, LookupStep) and not continuation else 0
+                watched = len(initial.target.ids) if is_lookup(initial) and not continuation else 0
                 validate_batch_monitor(step, policy, watched)
             elif not topic:
                 reasons.append("monitor live requires where topic")
@@ -1236,9 +1393,9 @@ def _check_delivery_execution(
 
 
 def _topic_lookup_plan(step: Step) -> tuple[EndpointPlan, ...]:
-    if not isinstance(step, LookupStep) or step.target.kind != "object" or len(step.sources) != 1:
+    if not is_lookup(step) or step.target.kind != "object" or len(retrieval_sources(step)) != 1:
         return ()
-    source = step.sources[0]
+    source = retrieval_sources(step)[0]
     if source.broker != "lasair" or source.origin not in {"ztf", "lsst"}:
         return ()
     return (EndpointPlan(
@@ -1249,6 +1406,45 @@ def _topic_lookup_plan(step: Step) -> tuple[EndpointPlan, ...]:
     ),)
 
 
+def _attach_event_map_requests(workflow, steps, graph, previous_count):
+    """Send only map pins actually consumed by matches in this workflow."""
+    from alertissimo.orchestration.ir.operations import SkyMap
+    from alertissimo.orchestration.ir.predicates import SpatialRelation, predicate_children
+
+    def regions(predicate):
+        if isinstance(predicate, SpatialRelation) and isinstance(predicate.region, SkyMap):
+            yield predicate.region
+        for child in predicate_children(predicate):
+            yield from regions(child)
+
+    pins = {}
+    for step in workflow.steps:
+        if isinstance(step, MatchStep) and step.pairwise:
+            for region in regions(step.where):
+                pins.setdefault(region.of.set, []).append(region)
+    planned = []
+    for index, owner in enumerate(steps):
+        step = workflow.steps[index]
+        if index < previous_count or not isinstance(step, RetrievePopulationStep):
+            planned.append(owner)
+            continue
+        regions_for_set = pins.get(step.name, ())
+        versions = list(dict.fromkeys(region.version for region in regions_for_set if region.version))
+        times = list(dict.fromkeys(region.as_of.isoformat() for region in regions_for_set if region.as_of))
+        plans = []
+        for plan in owner.endpoint_plans:
+            endpoint = _capability_for_plan(graph, plan)
+            values = {
+                "map_versions": versions,
+                "map_times": times,
+                "latest_count": step.recency.count if step.recency and step.condition is None else None,
+            }
+            supplied = {key: value for key, value in values.items() if key in endpoint.params and value}
+            plans.append(plan.model_copy(update={"request_params": {**plan.request_params, **supplied}}) if supplied else plan)
+        planned.append(owner.model_copy(update={"endpoint_plans": tuple(plans)}))
+    return tuple(planned)
+
+
 def plan_workflow(
     workflow: WorkflowIR, graph: CapabilityGraph, *, policy: ExecutionPolicy | None = None,
     previous_run: WorkflowRun | None = None, topic_lookup: bool = False,
@@ -1256,11 +1452,16 @@ def plan_workflow(
     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
 
     previous_count = len(previous_run.workflow.steps) if previous_run is not None else 0
+    if previous_run is not None and (reason := previous_run.workflow.continuation_refusal()):
+        raise PlanningError(reason)
     if previous_run is not None and workflow.steps[:previous_count] != previous_run.workflow.steps:
         raise PlanningError("continuation changes the previously executed semantic workflow prefix")
     _check_delivery_execution(workflow, policy, continuation=previous_run is not None)
     if previous_run is not None and workflow.dsl_version != previous_run.workflow.dsl_version:
-        raise PlanningError("continuation changes the previously executed semantic workflow prefix")
+        if not previous_run.workflow.dsl_version < workflow.dsl_version == VALUE_QUANTIFICATION_VERSION:
+            raise PlanningError("continuation changes the previously executed semantic workflow prefix")
+        # The v44 count mode is stored on each operand. The prefix equality
+        # above and the incremental physical-plan checks keep earlier intent pinned.
     voice_issues = confirmation_voice_issues(workflow, graph, start_index=previous_count)
     if voice_issues:
         index, reason = voice_issues[0]
@@ -1271,10 +1472,19 @@ def plan_workflow(
         raise PlanningDeferredError(f"step_index {index}: {reason}")
     pending_run = WorkflowRun.from_workflow(workflow)
     earlier: list[StepRun] = []
+    discovery_notes = []
+    counterparts = workflow.counterpart_populations()
     for step_run in pending_run.steps:
         step = pending_run.step_at(step_run.step_index)
+        routes = (population_routes(workflow, step_run.step_index, graph)
+                  if isinstance(step, RetrievePopulationStep) and step_run.step_index not in counterparts else ())
+        supported = tuple(item for _, item in routes if item.status == "supported")
+        notes = tuple(population_route_note(item, peers, step)
+                      for _, item in routes if item.status != "supported"
+                      and (peers := alternative_discovery_sources(item, supported)))
+        discovery_notes.extend(notes)
         if (previous_run is not None and step_run.step_index < previous_count
-            and isinstance(step, ConfirmStep) and any(source.producer is not None for source in step.sources)
+            and isinstance(step, ConfirmStep) and any(source.producer is not None for source in retrieval_sources(step))
             and previous_run.steps[step_run.step_index].state == StepRunState.SUCCEEDED):
             # A completed producer assessment is pinned, like its prior material.
             # Reuse only this new kind of Confirm; existing continuation planning
@@ -1285,8 +1495,8 @@ def plan_workflow(
             if grouped and (topic_lookup or previous_run.steps[0].endpoint_plans == grouped):
                 endpoint_plans = grouped
             else:
-                endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
-            if previous_run is not None and step_run.step_index < previous_count and isinstance(step, ConeSearchStep):
+                endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier, routes=routes)
+            if previous_run is not None and step_run.step_index < previous_count and is_cone(step):
                 recorded = previous_run.steps[step_run.step_index].endpoint_plans
                 additions = endpoint_plans[len(recorded):]
                 # New optional positional evidence cannot alter a completed cone's
@@ -1297,23 +1507,34 @@ def plan_workflow(
                     endpoint_plans = recorded
         earlier.append(StepRun(
             step_index=step_run.step_index, state=StepRunState.PLANNED,
-            endpoint_plans=endpoint_plans,
+            endpoint_plans=endpoint_plans, warnings=notes,
         ))
     planned_steps = _mark_candidate_dependencies(workflow, tuple(earlier), graph)
-    planned_steps = _mark_equivalent_forced_reuse(workflow, planned_steps)
+    planned_steps = _mark_equivalent_retrieval_reuse(workflow, planned_steps)
     planned_steps = _mark_discovery_evidence(workflow, planned_steps, graph, previous_count=previous_count)
     if previous_run is not None:
-        planned_steps = tuple(step_run.model_copy(update={"endpoint_plans": tuple(
-            plan.model_copy(update={"discovery_evidence_from": previous_run.steps[index].endpoint_plans[position].discovery_evidence_from})
-            if position < len(previous_run.steps[index].endpoint_plans) else plan
-            for position, plan in enumerate(step_run.endpoint_plans))})
-            if index < previous_count else step_run for index, step_run in enumerate(planned_steps))
+        prefix = []
+        for index, owner in enumerate(planned_steps[:previous_count]):
+            prior_plans = previous_run.steps[index].endpoint_plans
+            plans = list(owner.endpoint_plans)
+            verifies_later = is_search(workflow.steps[index]) and workflow.population_evidence_end(index) > index
+            for position, (plan, recorded) in enumerate(zip(plans, prior_plans)):
+                updates = {"discovery_evidence_from": recorded.discovery_evidence_from}
+                realization = plan.predicate_realization
+                # Keep a completed headline search's recorded placement of verification.
+                if (verifies_later and realization is not None and realization.residual == realization.pushdown
+                        and recorded.predicate_realization == realization.model_copy(update={"residual": None})):
+                    updates["predicate_realization"] = recorded.predicate_realization
+                plans[position] = plan.model_copy(update=updates)
+            prefix.append(owner.model_copy(update={"endpoint_plans": tuple(plans)}))
+        planned_steps = (*prefix, *planned_steps[previous_count:])
+    planned_steps = _attach_event_map_requests(workflow, planned_steps, graph, previous_count)
     expected_calls, plan_warnings = _estimate_calls(
         workflow, planned_steps, graph, policy or load_execution_policy(),
         previous_run=previous_run,
     )
     return WorkflowRun(workflow=workflow, steps=planned_steps,
-                       expected_calls=expected_calls, plan_warnings=plan_warnings)
+                       expected_calls=expected_calls, plan_warnings=tuple(dict.fromkeys((*plan_warnings, *discovery_notes))))
 
 
 __all__ = [

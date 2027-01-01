@@ -1,4 +1,4 @@
-"""End-to-end candidate-set evolution through a local semantic FilterStep."""
+"""End-to-end candidate-set evolution through a local semantic PruneStep."""
 
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ DEC = -6.0205001
 def _dsl(threshold: float) -> str:
     return f"""objects from ztf via lasair
     inside ({RA}, {DEC}, 5arcsec)
-    with lightcurve via fink
+    fetch measurement via fink
     filter measurement@ztf:fink.quality.real_bogus >= {threshold}
-    with lightcurve via lasair
+    fetch lightcurve via lasair
 """
 
 
@@ -144,9 +144,8 @@ def test_filter_becomes_runtime_candidate_view_and_downstream_binding_uses_survi
     workflow, run = _planned(0.8)
 
     assert [step.op for step in workflow.steps] == [
-        "cone_search",
-        "get_lightcurve",
-        "filter",
+        "population",
+        "get_measurement",
         "get_lightcurve",
     ]
     assert run.steps[1].endpoint_plans[0].candidate_input_from == CandidateInputRef(
@@ -157,15 +156,14 @@ def test_filter_becomes_runtime_candidate_view_and_downstream_binding_uses_survi
         run.steps[1].endpoint_plans[0].origin,
         run.steps[1].endpoint_plans[0].endpoint,
     ) == ("fink", "ztf", "objects")
-    assert run.steps[2].endpoint_plans == ()
-    assert run.steps[2].candidate_input_from == CandidateInputRef(step_index=1)
-    assert run.steps[3].endpoint_plans[0].candidate_input_from == CandidateInputRef(
-        step_index=2
+    assert workflow.steps[1].where is not None
+    assert run.steps[2].endpoint_plans[0].candidate_input_from == CandidateInputRef(
+        step_index=1
     )
     assert (
-        run.steps[3].endpoint_plans[0].broker,
-        run.steps[3].endpoint_plans[0].origin,
-        run.steps[3].endpoint_plans[0].endpoint,
+        run.steps[2].endpoint_plans[0].broker,
+        run.steps[2].endpoint_plans[0].origin,
+        run.steps[2].endpoint_plans[0].endpoint,
     ) == ("lasair", "ztf", "lightcurves")
 
     executor = _FixtureExecutor()
@@ -177,24 +175,13 @@ def test_filter_becomes_runtime_candidate_view_and_downstream_binding_uses_survi
         ("fink", "ztf", "objects"),
         ("lasair", "ztf", "lightcurves"),
     ]
-    assert staged.bindings[3].bound_calls[0].params == {"objectIds": OBJECT_A}
+    assert staged.bindings[2].bound_calls[0].params == {"objectIds": OBJECT_A}
 
-    assert _object_ids(staged.normalized.steps[1]) == (OBJECT_A, OBJECT_B)
+    assert _object_ids(staged.normalized.steps[0]) == (OBJECT_A, OBJECT_B)
+    assert _object_ids(staged.normalized.steps[1]) == (OBJECT_A,)
     assert _object_ids(staged.normalized.steps[2]) == (OBJECT_A,)
-    assert _object_ids(staged.normalized.steps[3]) == (OBJECT_A,)
-
-    # A local filter is a semantic view, not a physical execution. It retains the
-    # physical execution grouping of its source and selects the same Portfolio.
-    assert staged.run.steps[2].execution_ids == ()
-    assert staged.normalized.steps[2].executions[0].execution_id == (
-        staged.normalized.steps[1].executions[0].execution_id
-    )
-    source_a = next(
-        portfolio
-        for portfolio in staged.normalized.steps[1].executions[0].portfolios
-        if _portfolio_object_id(portfolio) == OBJECT_A
-    )
-    assert staged.normalized.steps[2].executions[0].portfolios[0] is source_a
+    assert len(staged.run.steps[1].execution_ids) == 1
+    assert staged.normalized.steps[1].executions[0].execution_id == staged.run.steps[1].execution_ids[0]
 
 
 def test_empty_filter_skips_downstream_provider_call_without_fabricating_execution():
@@ -209,7 +196,7 @@ def test_empty_filter_skips_downstream_provider_call_without_fabricating_executi
         ("fink", "ztf", "objects"),
     ]
     assert _object_ids(staged.normalized.steps[2]) == ()
-    assert staged.bindings[3].bound_calls == ()
-    assert staged.run.steps[3].state.value == "succeeded"
-    assert staged.run.steps[3].execution_ids == ()
-    assert staged.normalized.steps[3].executions == ()
+    assert staged.bindings[2].bound_calls == ()
+    assert staged.run.steps[2].state.value == "succeeded"
+    assert staged.run.steps[2].execution_ids == ()
+    assert staged.normalized.steps[2].executions == ()

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any, Literal, Mapping
 
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 
 
 # Known fixed endpoint caveats. These prefixes carry no result/admission logic;
 # only this allowlist is eligible to survive the continuation warning gate.
-OUTPUT_WARNING_PREFIXES = ("provider_truncation_possible:",)
+OUTPUT_WARNING_PREFIXES = ("provider_truncation_possible:", "provider_selection_scope:")
 
 
 def validate_output_warnings(value, *, source="output.warnings") -> tuple[str, ...]:
@@ -49,6 +49,7 @@ class EndpointSpec:
     output_warnings: tuple[str, ...] = ()
     citations: tuple[str, ...] = ()
     output_type: str | None = None
+    cone_response_position: tuple[str, str] | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.output_warnings, (list, tuple)):
@@ -68,6 +69,15 @@ class EndpointSpec:
 
 
 @dataclass(frozen=True)
+class SkyMapComputation:
+    """One kind of completed local calculation on a versioned map."""
+
+    operation: Literal["credible_area", "credible_level", "cone_cover"]
+    map_name: str | None
+    map_checksum: str | None
+
+
+@dataclass(frozen=True)
 class TransportResult:
     payload: Any
     method: str | None = None
@@ -76,12 +86,15 @@ class TransportResult:
     content_type: str | None = None
     sanitized_headers: Mapping[str, str] | None = None
     raw_size_bytes: int | None = None
+    receipt_params: Mapping[str, Any] = field(default_factory=dict)
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class ExecutionResult:
     payload: Any
     execution_provenance: InternalExecutionProvenance
+    warnings: tuple[str, ...] = ()
 
     @property
     def internal_execution_id(self) -> InternalExecutionId:

@@ -1,0 +1,4555 @@
+{
+ "alerce_client_version": "2.4.0",
+ "captured_at": "2026-12-28T21:55:39.399860+00:00",
+ "class_search": {
+  "params": {
+   "class_name": "SN",
+   "classifier": "stamp_classifier_rubin_beta_20260421",
+   "order_by": "lastmjd",
+   "order_mode": "DESC",
+   "page_size": 100,
+   "ranking": 1,
+   "survey": "lsst"
+  },
+  "rows": [
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171400737016250500,
+    "probability": 0.53720075,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171391935437603255,
+    "probability": 0.85976344,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171391935423971557,
+    "probability": 0.91470194,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171387531868242452,
+    "probability": 0.76178867,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171387531840979191,
+    "probability": 0.89069647,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736905625969,
+    "probability": 0.7974241,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736883081991,
+    "probability": 0.8379083,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736863158644,
+    "probability": 0.96340185,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736858439757,
+    "probability": 0.94289124,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736814924500,
+    "probability": 0.96553826,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935555568056,
+    "probability": 0.8353354,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935385174800,
+    "probability": 0.35021153,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935236276599,
+    "probability": 0.43760246,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531813192014,
+    "probability": 0.9688256,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531685265486,
+    "probability": 0.69282055,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531485512331,
+    "probability": 0.76727265,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531419975791,
+    "probability": 0.61452365,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736772456477,
+    "probability": 0.8178869,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736766689662,
+    "probability": 0.73749244,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736764068118,
+    "probability": 0.90231687,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736744145278,
+    "probability": 0.7364804,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736742572391,
+    "probability": 0.5174188,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736736805071,
+    "probability": 0.96958745,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736734708369,
+    "probability": 0.92986286,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736727892298,
+    "probability": 0.6909325,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736704823572,
+    "probability": 0.4632565,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935290802246,
+    "probability": 0.82867545,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935284510995,
+    "probability": 0.8611469,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935279792529,
+    "probability": 0.56641877,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935264063667,
+    "probability": 0.9178108,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935257248095,
+    "probability": 0.5514008,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391934817370242,
+    "probability": 0.8997396,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387532228952133,
+    "probability": 0.8880325,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387532228952107,
+    "probability": 0.53123814,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531895505208,
+    "probability": 0.96176755,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531860377734,
+    "probability": 0.87484777,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531858805213,
+    "probability": 0.61006355,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531838357941,
+    "probability": 0.98189044,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171391935945113879,
+    "probability": 0.48033166,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171391935919423752,
+    "probability": 0.5406799,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171391934877139192,
+    "probability": 0.63076866,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171387531976245504,
+    "probability": 0.4940626,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171387531951603782,
+    "probability": 0.48909315,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736505593889,
+    "probability": 0.4441346,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736501923849,
+    "probability": 0.52610195,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736435863741,
+    "probability": 0.9713453,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736423280738,
+    "probability": 0.66113263,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736414892511,
+    "probability": 0.5418688,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934344986752,
+    "probability": 0.97993416,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934298325030,
+    "probability": 0.83266205,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934214440230,
+    "probability": 0.7415189,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934201856301,
+    "probability": 0.4311539,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934022549645,
+    "probability": 0.6867992,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934016782415,
+    "probability": 0.46987358,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736364036274,
+    "probability": 0.69217426,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736299548795,
+    "probability": 0.3848013,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736295354538,
+    "probability": 0.40049252,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934751834363,
+    "probability": 0.7194535,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934425202842,
+    "probability": 0.8445639,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934424678573,
+    "probability": 0.9557213,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171400736211468337,
+    "probability": 0.56084603,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934630199377,
+    "probability": 0.4833202,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934622859294,
+    "probability": 0.5813636,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934620237863,
+    "probability": 0.7584963,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934595596457,
+    "probability": 0.78495014,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934594547846,
+    "probability": 0.9305729,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917402620155,
+    "probability": 0.59163254,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917392658615,
+    "probability": 0.5069401,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917390037011,
+    "probability": 0.7192072,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917373260000,
+    "probability": 0.97183603,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391916718949146,
+    "probability": 0.8895906,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910602080739,
+    "probability": 0.5935633,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910601556480,
+    "probability": 0.92234665,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910581109029,
+    "probability": 0.9920548,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910558040429,
+    "probability": 0.93832564,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391909865455634,
+    "probability": 0.5062475,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391909853921443,
+    "probability": 0.54230154,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391909853397259,
+    "probability": 0.95731777,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736099270799,
+    "probability": 0.79837275,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736052085029,
+    "probability": 0.84713244,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736049463547,
+    "probability": 0.5214769,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736047890538,
+    "probability": 0.49877658,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736029540389,
+    "probability": 0.48582622,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736029016113,
+    "probability": 0.8019301,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934589305031,
+    "probability": 0.3522314,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934487068818,
+    "probability": 0.89651257,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934479204645,
+    "probability": 0.41209003,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934467670309,
+    "probability": 0.79978573,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391910684393955,
+    "probability": 0.92376393,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30477688392,
+    "oid": 171391933908254818,
+    "probability": 0.51858354,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30477688392,
+    "oid": 171391933907206382,
+    "probability": 0.51240087,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30477688392,
+    "oid": 171391933907206321,
+    "probability": 0.9488033,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30477688392,
+    "oid": 171391933904584892,
+    "probability": 0.49429727,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171400735787319311,
+    "probability": 0.77460426,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171400735757435172,
+    "probability": 0.95941275,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933814407275,
+    "probability": 0.9351808,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933791863001,
+    "probability": 0.5311259,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933791862865,
+    "probability": 0.8676974,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933788192808,
+    "probability": 0.83344424,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933772988553,
+    "probability": 0.87820685,
+    "ranking": 1
+   }
+  ]
+ },
+ "git_commit": "fdca7b84e6a51f45c724cb6710aa6af795b856ce",
+ "headline_classifier": "stamp_classifier_rubin_beta_20260421",
+ "probabilities": {
+  "171387531419975791": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 7.309831e-14,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.61452365,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.3243793,
+    "ranking": 2
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.013836352,
+    "ranking": 4
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0020942078,
+    "ranking": 5
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.045166485,
+    "ranking": 3
+   }
+  ],
+  "171387531485512331": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0221297e-06,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.76727265,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.15431644,
+    "ranking": 2
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9999989,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.011232858,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.011337294,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.05584074,
+    "ranking": 3
+   }
+  ],
+  "171387531685265486": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.6470357e-16,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.69282055,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.2699659,
+    "ranking": 2
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.022909598,
+    "ranking": 3
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.009684566,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.004619446,
+    "ranking": 5
+   }
+  ],
+  "171387531813192014": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.9688256,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.012976186,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 3.0082517e-10,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.00086254044,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.014717245,
+    "ranking": 2
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0026184844,
+    "ranking": 4
+   }
+  ],
+  "171387531840979191": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9999913,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.89069647,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.009114467,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 8.754148e-06,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0030864864,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.08943404,
+    "ranking": 2
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0076685133,
+    "ranking": 4
+   }
+  ],
+  "171387531868242452": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 8.682048e-06,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.76178867,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.06333776,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9999913,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.00211778,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.007813305,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.16494252,
+    "ranking": 2
+   }
+  ],
+  "171391935236276599": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.8364468e-10,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.43760246,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.24211176,
+    "ranking": 2
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.033360448,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.056905553,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.23001987,
+    "ranking": 3
+   }
+  ],
+  "171391935264063667": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9724524,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.9178108,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.016360559,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.027547594,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.00083779276,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.011309372,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.05368163,
+    "ranking": 2
+   }
+  ],
+  "171391935279792529": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.00022574929,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.56641877,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.18555653,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9997743,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.015200291,
+    "ranking": 4
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.012619575,
+    "ranking": 5
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.22020487,
+    "ranking": 2
+   }
+  ],
+  "171391935284510995": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9998087,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.8611469,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.03737199,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.00019125835,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.010902352,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.015452277,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.07512649,
+    "ranking": 2
+   }
+  ],
+  "171391935290802246": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.99999845,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.82867545,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.09886566,
+    "ranking": 2
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.5121859e-06,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.012401702,
+    "ranking": 4
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.009212072,
+    "ranking": 5
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.050845142,
+    "ranking": 3
+   }
+  ],
+  "171391935385174800": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 3.1638236e-05,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.35021153,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.35012785,
+    "ranking": 2
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9999684,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.011826176,
+    "ranking": 4
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.002881682,
+    "ranking": 5
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.28495276,
+    "ranking": 3
+   }
+  ],
+  "171391935423971557": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.91470194,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.03165804,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 4.981802e-10,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0017157876,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.040841702,
+    "ranking": 2
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.011082448,
+    "ranking": 4
+   }
+  ],
+  "171391935437603255": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9999908,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.85976344,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.021731678,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 9.2132905e-06,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0031858003,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.1077951,
+    "ranking": 2
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.00752398,
+    "ranking": 4
+   }
+  ],
+  "171391935555568056": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9999999,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.8353354,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.016123274,
+    "ranking": 4
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.08693804e-07,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.003316997,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.06840368,
+    "ranking": 3
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0768207,
+    "ranking": 2
+   }
+  ],
+  "171400736704823572": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 5.1412705e-08,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.4632565,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.21200056,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.03978654,
+    "ranking": 4
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.008971918,
+    "ranking": 5
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.2759844,
+    "ranking": 2
+   }
+  ],
+  "171400736727892298": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 4.7351625e-14,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.6909325,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.1517893,
+    "ranking": 2
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.008235606,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.009369849,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.13967285,
+    "ranking": 3
+   }
+  ],
+  "171400736734708369": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.43597746,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.92986286,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.029281167,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.56402254,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0018960743,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.002967913,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.035992,
+    "ranking": 2
+   }
+  ],
+  "171400736736805071": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.96958745,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.006213232,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 2.922462e-14,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.00029964588,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0042006746,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.019699054,
+    "ranking": 2
+   }
+  ],
+  "171400736742572391": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.953042,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.5174188,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.09951086,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.04695796,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.024142876,
+    "ranking": 4
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0059620966,
+    "ranking": 5
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.3529654,
+    "ranking": 2
+   }
+  ],
+  "171400736744145278": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.008097717,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.7364804,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.04030028,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9919023,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.009162973,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.032622766,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.18143356,
+    "ranking": 2
+   }
+  ],
+  "171400736764068118": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 4.9398755e-14,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.90231687,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.07284763,
+    "ranking": 2
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.004080639,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0044103866,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.016344404,
+    "ranking": 3
+   }
+  ],
+  "171400736766689662": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9956117,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.73749244,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.087903954,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.004388343,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.021979505,
+    "ranking": 4
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.008530426,
+    "ranking": 5
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.1440936,
+    "ranking": 2
+   }
+  ],
+  "171400736772456477": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9999927,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.8178869,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.069598645,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 7.2203343e-06,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.010011837,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.016292324,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.08621033,
+    "ranking": 2
+   }
+  ],
+  "171400736814924500": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.96553826,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.011598675,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 7.7804554e-11,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0011700558,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0035195544,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.01817358,
+    "ranking": 2
+   }
+  ],
+  "171400736858439757": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 3.2129162e-07,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.94289124,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.012234042,
+    "ranking": 4
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.99999964,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.007186709,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.014037445,
+    "ranking": 3
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.02365063,
+    "ranking": 2
+   }
+  ],
+  "171400736863158644": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.96340185,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.00886049,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 5.544827e-12,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0010046323,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.005646236,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.021086736,
+    "ranking": 2
+   }
+  ],
+  "171400736883081991": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9999027,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.8379083,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0399855,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 9.7315e-05,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.013247576,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.092423014,
+    "ranking": 2
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.016435476,
+    "ranking": 4
+   }
+  ],
+  "171400736905625969": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.99673766,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.7974241,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.102925144,
+    "ranking": 2
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.0032623566,
+    "ranking": 2
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.009113976,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.020261103,
+    "ranking": 4
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.070275635,
+    "ranking": 3
+   }
+  ],
+  "171400737016250500": [
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 6.186351e-08,
+    "ranking": 2
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.53720075,
+    "ranking": 1
+   },
+   {
+    "class_name": "AGN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.11067612,
+    "ranking": 3
+   },
+   {
+    "class_name": "notSNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": 1,
+    "probability": 0.9999999,
+    "ranking": 1
+   },
+   {
+    "class_name": "VS",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.012948877,
+    "ranking": 5
+   },
+   {
+    "class_name": "asteroid",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.3148428,
+    "ranking": 2
+   },
+   {
+    "class_name": "bogus",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": 202,
+    "probability": 0.0243314,
+    "ranking": 4
+   }
+  ]
+ },
+ "script": "scripts/evidence/capture_lsst_class_search.py",
+ "span": {
+  "class_search_rows": [
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171400737016250500,
+    "probability": 0.53720075,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171391935437603255,
+    "probability": 0.85976344,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171391935423971557,
+    "probability": 0.91470194,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171387531868242452,
+    "probability": 0.76178867,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171387531840979191,
+    "probability": 0.89069647,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736905625969,
+    "probability": 0.7974241,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736883081991,
+    "probability": 0.8379083,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736863158644,
+    "probability": 0.96340185,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736858439757,
+    "probability": 0.94289124,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736814924500,
+    "probability": 0.96553826,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935555568056,
+    "probability": 0.8353354,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935385174800,
+    "probability": 0.35021153,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935236276599,
+    "probability": 0.43760246,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531813192014,
+    "probability": 0.9688256,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531685265486,
+    "probability": 0.69282055,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531485512331,
+    "probability": 0.76727265,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531419975791,
+    "probability": 0.61452365,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736772456477,
+    "probability": 0.8178869,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736766689662,
+    "probability": 0.73749244,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736764068118,
+    "probability": 0.90231687,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736744145278,
+    "probability": 0.7364804,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736742572391,
+    "probability": 0.5174188,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736736805071,
+    "probability": 0.96958745,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736734708369,
+    "probability": 0.92986286,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736727892298,
+    "probability": 0.6909325,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736704823572,
+    "probability": 0.4632565,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935290802246,
+    "probability": 0.82867545,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935284510995,
+    "probability": 0.8611469,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935279792529,
+    "probability": 0.56641877,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935264063667,
+    "probability": 0.9178108,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935257248095,
+    "probability": 0.5514008,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391934817370242,
+    "probability": 0.8997396,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387532228952133,
+    "probability": 0.8880325,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387532228952107,
+    "probability": 0.53123814,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531895505208,
+    "probability": 0.96176755,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531860377734,
+    "probability": 0.87484777,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531858805213,
+    "probability": 0.61006355,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531838357941,
+    "probability": 0.98189044,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171391935945113879,
+    "probability": 0.48033166,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171391935919423752,
+    "probability": 0.5406799,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171391934877139192,
+    "probability": 0.63076866,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171387531976245504,
+    "probability": 0.4940626,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171387531951603782,
+    "probability": 0.48909315,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736505593889,
+    "probability": 0.4441346,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736501923849,
+    "probability": 0.52610195,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736435863741,
+    "probability": 0.9713453,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736423280738,
+    "probability": 0.66113263,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736414892511,
+    "probability": 0.5418688,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934344986752,
+    "probability": 0.97993416,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934298325030,
+    "probability": 0.83266205,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934214440230,
+    "probability": 0.7415189,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934201856301,
+    "probability": 0.4311539,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934022549645,
+    "probability": 0.6867992,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934016782415,
+    "probability": 0.46987358,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736364036274,
+    "probability": 0.69217426,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736299548795,
+    "probability": 0.3848013,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736295354538,
+    "probability": 0.40049252,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934751834363,
+    "probability": 0.7194535,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934425202842,
+    "probability": 0.8445639,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934424678573,
+    "probability": 0.9557213,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171400736211468337,
+    "probability": 0.56084603,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934630199377,
+    "probability": 0.4833202,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934622859294,
+    "probability": 0.5813636,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934620237863,
+    "probability": 0.7584963,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934595596457,
+    "probability": 0.78495014,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934594547846,
+    "probability": 0.9305729,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917402620155,
+    "probability": 0.59163254,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917392658615,
+    "probability": 0.5069401,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917390037011,
+    "probability": 0.7192072,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917373260000,
+    "probability": 0.97183603,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391916718949146,
+    "probability": 0.8895906,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910602080739,
+    "probability": 0.5935633,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910601556480,
+    "probability": 0.92234665,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910581109029,
+    "probability": 0.9920548,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910558040429,
+    "probability": 0.93832564,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391909865455634,
+    "probability": 0.5062475,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391909853921443,
+    "probability": 0.54230154,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391909853397259,
+    "probability": 0.95731777,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736099270799,
+    "probability": 0.79837275,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736052085029,
+    "probability": 0.84713244,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736049463547,
+    "probability": 0.5214769,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736047890538,
+    "probability": 0.49877658,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736029540389,
+    "probability": 0.48582622,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736029016113,
+    "probability": 0.8019301,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934589305031,
+    "probability": 0.3522314,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934487068818,
+    "probability": 0.89651257,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934479204645,
+    "probability": 0.41209003,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934467670309,
+    "probability": 0.79978573,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391910684393955,
+    "probability": 0.92376393,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30477688392,
+    "oid": 171391933908254818,
+    "probability": 0.51858354,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30477688392,
+    "oid": 171391933907206382,
+    "probability": 0.51240087,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30477688392,
+    "oid": 171391933907206321,
+    "probability": 0.9488033,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30477688392,
+    "oid": 171391933904584892,
+    "probability": 0.49429727,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171400735787319311,
+    "probability": 0.77460426,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171400735757435172,
+    "probability": 0.95941275,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933814407275,
+    "probability": 0.9351808,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933791863001,
+    "probability": 0.5311259,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933791862865,
+    "probability": 0.8676974,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933788192808,
+    "probability": 0.83344424,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933772988553,
+    "probability": 0.87820685,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.304349945545,
+    "oid": 171391933754638532,
+    "probability": 0.9675723,
+    "ranking": 1
+   }
+  ],
+  "compared_from": 61402.30477688392,
+  "lastmjd": [
+   61402.304349945545,
+   61402.3082946458
+  ],
+  "listing_sn_rows": [
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171391935423971557,
+    "probability": 0.91470194,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.3082946458,
+    "oid": 171391935423971557,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171400737016250500,
+    "probability": 0.53720075,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171391935437603255,
+    "probability": 0.85976344,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.3082946458,
+    "oid": 171391935437603255,
+    "probability": 0.9999908,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171387531840979191,
+    "probability": 0.89069647,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.3082946458,
+    "oid": 171387531840979191,
+    "probability": 0.9999913,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.3082946458,
+    "oid": 171391935437603255,
+    "probability": 0.9999908,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3082946458,
+    "oid": 171387531868242452,
+    "probability": 0.76178867,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531419975791,
+    "probability": 0.61452365,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935236276599,
+    "probability": 0.43760246,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736905625969,
+    "probability": 0.7974241,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736905625969,
+    "probability": 0.7974241,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736883081991,
+    "probability": 0.9999027,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736858439757,
+    "probability": 0.94289124,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935385174800,
+    "probability": 0.35021153,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531419975791,
+    "probability": 0.61452365,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531813192014,
+    "probability": 0.9688256,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531813192014,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736863158644,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736863158644,
+    "probability": 0.96340185,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935236276599,
+    "probability": 0.43760246,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531419975791,
+    "probability": 0.61452365,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736814924500,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171400736814924500,
+    "probability": 0.96553826,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935555568056,
+    "probability": 0.9999999,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171391935555568056,
+    "probability": 0.8353354,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.307844475334,
+    "oid": 171387531485512331,
+    "probability": 0.76727265,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935257248095,
+    "probability": 0.5514008,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391934817370242,
+    "probability": 0.95315874,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391934817370242,
+    "probability": 0.8997396,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387532228952133,
+    "probability": 0.5495736,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387532228952133,
+    "probability": 0.8880325,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531860377734,
+    "probability": 0.87484777,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935290802246,
+    "probability": 0.82867545,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935290802246,
+    "probability": 0.99999845,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736736805071,
+    "probability": 0.96958745,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736736805071,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387532228952107,
+    "probability": 0.53123814,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935290802246,
+    "probability": 0.82867545,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935290802246,
+    "probability": 0.99999845,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531895505208,
+    "probability": 0.96176755,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531895505208,
+    "probability": 0.99999905,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171387531858805213,
+    "probability": 0.61006355,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736742572391,
+    "probability": 0.953042,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736742572391,
+    "probability": 0.5174188,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736734708369,
+    "probability": 0.92986286,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935279792529,
+    "probability": 0.56641877,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736742572391,
+    "probability": 0.5174188,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30742372644,
+    "oid": 171400736742572391,
+    "probability": 0.953042,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30742372644,
+    "oid": 171391935279792529,
+    "probability": 0.56641877,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171391934877139192,
+    "probability": 0.63076866,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30693107197,
+    "oid": 171391934877139192,
+    "probability": 0.99999917,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30693107197,
+    "oid": 171391934877139192,
+    "probability": 0.99999917,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30693107197,
+    "oid": 171391934877139192,
+    "probability": 0.63076866,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934344986752,
+    "probability": 0.97993416,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934344986752,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736505593889,
+    "probability": 0.4441346,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171400736414892511,
+    "probability": 0.5418688,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934022549645,
+    "probability": 0.6867992,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934214440230,
+    "probability": 0.7415189,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934214440230,
+    "probability": 0.9997465,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934201856301,
+    "probability": 0.4311539,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934201856301,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934022549645,
+    "probability": 0.6867992,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934344986752,
+    "probability": 0.97993416,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934344986752,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934214440230,
+    "probability": 0.9997465,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934214440230,
+    "probability": 0.7415189,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934214440230,
+    "probability": 0.7415189,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934214440230,
+    "probability": 0.9997465,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934201856301,
+    "probability": 0.4311539,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30649653804,
+    "oid": 171391934201856301,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736364036274,
+    "probability": 0.69217426,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736364036274,
+    "probability": 0.69217426,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736299548795,
+    "probability": 0.3848013,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934425202842,
+    "probability": 0.6553616,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934425202842,
+    "probability": 0.8445639,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934425202842,
+    "probability": 0.6553616,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934425202842,
+    "probability": 0.8445639,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934424678573,
+    "probability": 0.9557213,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736295354538,
+    "probability": 0.9904309,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171400736295354538,
+    "probability": 0.40049252,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.306056465284,
+    "oid": 171391934751834363,
+    "probability": 0.7194535,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934620237863,
+    "probability": 0.7584963,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917402620155,
+    "probability": 0.59163254,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910558040429,
+    "probability": 0.93832564,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910558040429,
+    "probability": 0.99998486,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391909853921443,
+    "probability": 0.54230154,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391909853921443,
+    "probability": 0.99999857,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391909853397259,
+    "probability": 0.95731777,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910601556480,
+    "probability": 0.92234665,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910581109029,
+    "probability": 0.9999999,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910581109029,
+    "probability": 0.9920548,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391909865455634,
+    "probability": 0.5062475,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934595596457,
+    "probability": 0.78495014,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934594547846,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934594547846,
+    "probability": 0.9305729,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934630199377,
+    "probability": 0.4833202,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917373260000,
+    "probability": 0.97183603,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917373260000,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917390037011,
+    "probability": 0.7192072,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910581109029,
+    "probability": 0.9920548,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910581109029,
+    "probability": 0.9999999,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934622859294,
+    "probability": 0.5813636,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391917392658615,
+    "probability": 0.5069401,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391910602080739,
+    "probability": 0.5935633,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.30562650805,
+    "oid": 171400736211468337,
+    "probability": 0.9999994,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171400736211468337,
+    "probability": 0.56084603,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391934622859294,
+    "probability": 0.5813636,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.30562650805,
+    "oid": 171391916718949146,
+    "probability": 0.8895906,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736052085029,
+    "probability": 0.84713244,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736052085029,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736099270799,
+    "probability": 0.79837275,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736052085029,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736052085029,
+    "probability": 0.84713244,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736047890538,
+    "probability": 0.49877658,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736049463547,
+    "probability": 0.73144644,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736049463547,
+    "probability": 0.5214769,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934467670309,
+    "probability": 0.79978573,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934467670309,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391910684393955,
+    "probability": 0.92376393,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934467670309,
+    "probability": 1.0,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934467670309,
+    "probability": 0.79978573,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391910684393955,
+    "probability": 0.92376393,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736099270799,
+    "probability": 0.79837275,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736047890538,
+    "probability": 0.49877658,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934487068818,
+    "probability": 0.89651257,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171391934479204645,
+    "probability": 0.41209003,
+    "ranking": 1
+   },
+   {
+    "class_name": "SN",
+    "classifier_name": "stamp_classifier_rubin_beta_20260421",
+    "classifier_version": "2.0.2",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736029540389,
+    "probability": 0.48582622,
+    "ranking": 1
+   },
+   {
+    "class_name": "SNoffnuclear",
+    "classifier_name": "stamp_sn_offnuclear_rubin_beta",
+    "classifier_version": "0.0.1",
+    "lastmjd": 61402.3052042743,
+    "oid": 171400736029540389,
+    "probability": 1.0,
+    "ranking": 1
+   }
+  ],
+  "objects_listed": 8209,
+  "page_size": 200,
+  "pages_listed": 60,
+  "rows_listed": 12000
+ }
+}

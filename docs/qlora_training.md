@@ -1,7 +1,8 @@
 # QLoRA training
 
 The checked-in dataset is `dataset/nlp_finetune_train.jsonl`. It contains
-13,400 validated English-to-Alertissimo-DSL examples in chat format.
+17,600 validated English-to-Alertissimo-DSL v50 examples in chat format.
+The [v50 sync report](../examples/nlp_sync_v50.md) records the template changes.
 
 Install the optional GPU dependencies in an environment with a CUDA-enabled
 PyTorch build:

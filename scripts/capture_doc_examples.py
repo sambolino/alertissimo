@@ -247,16 +247,16 @@ def find_id(capture: Capture, target: dict, survey: str, group: str) -> tuple[st
 def capture_object(capture: Capture, group: str, object_id: str, survey: str) -> None:
     for broker in BROKERS:
         for product in PRODUCTS:
-            source = f"objects {object_id} from {survey} via {broker}\nwith {product} via {broker}"
+            source = f"objects {object_id} from {survey} via {broker}\nfetch {product} via {broker}"
             capture.run(group, f"{broker}_{product.replace('.', '_')}", source, pair=(broker, survey))
     brokers = ", ".join(BROKERS)
     capture.run(group, "multi_classification",
-                f"objects {object_id} from {survey} via {brokers}\nwith classification via {brokers}")
+                f"objects {object_id} from {survey} via {brokers}\nfetch classification via {brokers}")
     capture.run(group, "multi_crossmatch",
-                f"objects {object_id} from {survey} via {brokers}\nwith crossmatch via {brokers}")
+                f"objects {object_id} from {survey} via {brokers}\nfetch crossmatch via {brokers}")
     capture.run(group, "multi_confirm_supernova",
                 f"objects {object_id} from {survey} via {brokers}\n"
-                f"where classification.best.taxon = \"supernova\"\nconfirm by 2")
+                f"fetch classification via {brokers}\nconfirm by 2 where classification.best.taxon = \"supernova\"")
 
 
 def counterparts(outcome: dict | None, survey: str) -> list[str]:
@@ -292,14 +292,14 @@ def capture_sets(capture: Capture, sets: dict[str, dict[str, str]]) -> dict:
             products = SET_PRODUCTS + (("summary.feature",) if broker == "alerce" else ())
             for product in products:
                 capture.run(group, f"{broker}_{product.replace('.', '_')}",
-                            f"objects {ids} from {survey} via {broker}\nwith {product} via {broker}",
+                            f"objects {ids} from {survey} via {broker}\nfetch {product} via {broker}",
                             pair=(broker, survey))
         brokers = ", ".join(BROKERS)
         capture.run(group, "multi_classification",
-                    f"objects {ids} from {survey} via {brokers}\nwith classification via {brokers}")
+                    f"objects {ids} from {survey} via {brokers}\nfetch classification via {brokers}")
         capture.run(group, "multi_confirm_supernova",
                     f"objects {ids} from {survey} via {brokers}\n"
-                    f"where classification.best.taxon = \"supernova\"\nconfirm by 2")
+                    f"fetch classification via {brokers}\nconfirm by 2 where classification.best.taxon = \"supernova\"")
     info["sets"] = sets
     return info
 

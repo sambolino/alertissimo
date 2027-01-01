@@ -39,6 +39,8 @@
 <p class="nav-group">Data and semantics</p><ul>
 <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
 <li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="citing.html">Citing a run</a></li>
+<li><a href="unmapped-fields.html">Unmapped broker fields</a></li>
 <li><a href="recipe-runtime.html">Recipe runtime</a></li>
 <li><a href="portfolio-access.html">Application access to results</a></li>
 </ul>
@@ -47,6 +49,7 @@
 <li><a href="ui-state.html">UI state and remaining work</a></li>
 </ul>
 <p class="nav-group">Project</p><ul>
+<li><a href="science-decisions.html">Scientific decisions</a></li>
 <li><a href="next-functional-work.html">Next functional work</a></li>
 </ul>
     </div>
@@ -101,7 +104,7 @@ requirements and explicit remaining decisions.</p>
 <span class="n">source</span> <span class="o">=</span> <span class="s2">"""objects from ztf via alerce</span>
 <span class="s2">inside (124.87996115142856, -6.0205001, 1arcsec)</span>
 <span class="s2">latest 1</span>
-<span class="s2">with lightcurve via fink</span>
+<span class="s2">fetch lightcurve via fink</span>
 <span class="s2">"""</span>
 
 <span class="n">validation</span> <span class="o">=</span> <span class="n">validate_dsl</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>   <span class="c1"># no provider API calls</span>
@@ -110,7 +113,7 @@ requirements and explicit remaining decisions.</p>
 </code></pre></div>
 </div>
 <p><code>execute_dsl()</code> returns the finalized semantic workflow result and browser-safe serialization helpers while keeping raw provider payloads behind the execution boundary.</p>
-<p><code>alertissimo.api.cite_run(result, format="text")</code> renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use <code>format="bibtex"</code> or <code>format="json"</code> for exports. Each format lists Alertissimo's own paper first and includes the digest of the citation registry used to render it.</p>
+<p><code>alertissimo.api.cite_run(result, format="text")</code> renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use <code>format="bibtex"</code> or <code>format="json"</code> for exports. Each format lists Alertissimo's own paper first and includes the digest of the citation registry used to render it. <a href="citing.html">Citing a run</a> explains what a run credits and why.</p>
 <p>Interactive clients should make continuation context explicit:</p>
 <div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="n">validation</span> <span class="o">=</span> <span class="n">validate_dsl</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">continue_from</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 <span class="k">if</span> <span class="n">validation</span><span class="o">.</span><span class="n">is_runnable</span><span class="p">:</span>

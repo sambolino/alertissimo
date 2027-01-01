@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
+from stored_ir_fixtures import v45_snapshot
 from pydantic import ValidationError
 
 from alertissimo.api import execute_dsl, validate_dsl
@@ -16,7 +17,7 @@ from alertissimo.data_layer.runtime.capability_graph import build_capability_gra
 from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
 from alertissimo.dsl import SurfaceLoweringError, compile_surface_fragment, parse_surface_fragment
 from alertissimo.orchestration.binding import bind_endpoint_calls
-from alertissimo.orchestration.ir import GetClassificationStep, GetCrossmatchStep, Source, TargetSelector, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveClassificationStep, RetrieveCrossmatchStep, Source, TargetSelector, WorkflowIR
 from alertissimo.orchestration.planner import plan_step
 from alertissimo.orchestration.runtime import EndpointPlan, EndpointPlanRef, WorkflowExecutionError
 from alertissimo.orchestration.normalization import summary_object_identity
@@ -35,7 +36,7 @@ def fixture(origin, name):
 
 
 def get(origin, *, classifier=None, ids=None):
-    return GetClassificationStep(
+    return RetrieveClassificationStep(
         sources=[Source(broker="lasair", origin=origin)], classifier=classifier,
         target=TargetSelector(ids=ids, kind="object") if ids is not None else None,
     )
@@ -92,7 +93,7 @@ class Executor:
 def test_recorded_class_description_and_reliability_survive_public_retrieval(graph, origin, classifier):
     oid, _, endpoint, _ = CASES[origin]
     suffix = "" if classifier is None else f" from {classifier}"
-    source = f"object {oid} from {origin} via lasair\nwith classification{suffix} via lasair\n"
+    source = f"object {oid} from {origin} via lasair\nfetch classification{suffix} via lasair\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     check, = (c for c in validation.capabilities.checks if c.subject == "requirement")
@@ -119,18 +120,18 @@ def test_recorded_class_description_and_reliability_survive_public_retrieval(gra
 
 def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
     oid = CASES["lsst"][0]
-    source = f"object {oid} from lsst via lasair\nwith classification from r0b_lvra via lasair\n"
+    source = f"object {oid} from lsst via lasair\nfetch classification from r0b_lvra via lasair\n"
     executor = Executor("lsst")
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == ["object"]
-    assert result.workflow.dsl_version == 42
+    assert result.workflow.dsl_version == 50
     with pytest.raises(ValidationError, match="version 30; recompile"):
-        WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
-    legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)
+        WorkflowIR.model_validate(v45_snapshot(result.workflow, 29))
+    legacy_lookup = WorkflowIR.model_validate(v45_snapshot(WorkflowIR(steps=result.workflow.steps[:1]), 29))
     continuation = compile_surface_fragment(
-        parse_surface_fragment("with classification from r0b_lvra via lasair"), legacy_lookup, graph=graph,
+        parse_surface_fragment("fetch classification from r0b_lvra via lasair"), legacy_lookup, graph=graph,
     )
-    assert continuation.workflow.dsl_version == 30
+    assert continuation.workflow.dsl_version == 50
     assert continuation.workflow.steps[:1] == legacy_lookup.steps
     portfolio, = result.portfolios
     edge, = portfolio.edges
@@ -143,16 +144,17 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
 @pytest.mark.parametrize("origin", ["lsst", "ztf"])
 def test_stored_classification_count_only_changes_for_lsst_lasair(graph, origin):
     oid = CASES[origin][0]
-    source = (f"object {oid} from {origin} via lasair\nwith classification via lasair\n"
+    source = (f"object {oid} from {origin} via lasair\nfetch classification via lasair\n"
               "filter count(classification) > 1\n")
     current = validate_dsl(source, graph=graph)
     assert current.is_runnable, current.lowering_error
-    old = {**current.compilation.workflow.model_dump(), "dsl_version": 29}
+    old = v45_snapshot(current.compilation.workflow, 29)
+    del old["steps"][-1]["predicate"]["left"]["combine"]
     if origin == "lsst":
         with pytest.raises(ValidationError, match="version 30; recompile"):
             WorkflowIR.model_validate(old)
     else:
-        assert WorkflowIR.model_validate(old).dsl_version == 29
+        assert WorkflowIR.model_validate(old).dsl_version == 50
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
@@ -162,7 +164,7 @@ def test_continuation_keeps_previous_material_and_all_survivor_records(graph, or
     first = execute_dsl(f"object {oid} from {origin} via lasair\n",
                         graph=graph, executor=executor, continue_from=None)
     snapshot = first.to_dict()
-    second = execute_dsl("with classification via lasair\n", graph=graph, executor=executor, continue_from=first)
+    second = execute_dsl("fetch classification via lasair\n", graph=graph, executor=executor, continue_from=first)
     second_snapshot = second.to_dict()
     third = execute_dsl("filter classification@sherlock:lasair.best.score >= 2\n",
                         graph=graph, executor=executor, continue_from=second)
@@ -206,7 +208,7 @@ class SyntheticTnsExecutor:
 
 
 def test_ztf_tns_selection_does_not_mix_it_with_sherlock(graph):
-    result = execute_dsl("object ZTF20synthetic from ztf via lasair\nwith classification from tns via lasair\n",
+    result = execute_dsl("object ZTF20synthetic from ztf via lasair\nfetch classification from tns via lasair\n",
                          graph=graph, executor=SyntheticTnsExecutor(), continue_from=None)
     classes = [r for p in result.portfolios for r in p.records if r.semantic_type.startswith("classification@")]
     assert {r.semantic_type for r in classes} == {"classification@tns:lasair"}
@@ -218,7 +220,7 @@ def test_unmapped_producer_rejects_before_transport(graph, origin, classifier):
     executor = Executor(origin)
     with pytest.raises(SurfaceLoweringError):
         execute_dsl(f"object {CASES[origin][0]} from {origin} via lasair\n"
-                    f"with classification from {classifier} via lasair\n",
+                    f"fetch classification from {classifier} via lasair\n",
                     graph=graph, executor=executor, continue_from=None)
     assert executor.calls == []
 
@@ -226,7 +228,7 @@ def test_unmapped_producer_rejects_before_transport(graph, origin, classifier):
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 def test_missing_tns_type_in_the_capture_does_not_invent_a_classification(graph, origin):
     source = (f"object {CASES[origin][0]} from {origin} via lasair\n"
-              "with classification from tns via lasair\n")
+              "fetch classification from tns via lasair\n")
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     executor = Executor(origin)
@@ -238,7 +240,7 @@ def test_missing_tns_type_in_the_capture_does_not_invent_a_classification(graph,
 def test_failed_canonical_route_does_not_fall_back_to_sherlock(graph):
     executor = Executor("ztf", fail_objects=True)
     with pytest.raises(WorkflowExecutionError, match="object context request failed"):
-        execute_dsl(f"object {CASES['ztf'][0]} from ztf via lasair\nwith classification via lasair\n",
+        execute_dsl(f"object {CASES['ztf'][0]} from ztf via lasair\nfetch classification via lasair\n",
                     graph=graph, executor=executor, continue_from=None)
     assert executor.calls == ["object", "objects"]
 
@@ -246,7 +248,7 @@ def test_failed_canonical_route_does_not_fall_back_to_sherlock(graph):
 def test_sherlock_endpoints_and_crossmatch_routes_remain_registered(graph):
     for origin in CASES:
         assert "sherlock_object" in {endpoint.endpoint for endpoint in graph.endpoints_for("lasair", origin)}
-        result = validate_step_capabilities(GetCrossmatchStep(sources=[Source(broker="lasair", origin=origin)]), graph)
+        result = validate_step_capabilities(RetrieveCrossmatchStep(sources=[Source(broker="lasair", origin=origin)]), graph)
         assert result.status == "supported"
         context, associations = (("objects", "sherlock_objects") if origin == "ztf"
                                  else ("object", "sherlock_object"))

@@ -208,4 +208,22 @@ def test_provider_limits_render_observed_availability_with_failures_visible():
         {"status": "ok", "lag_seconds": 180, "newest_detection_utc": "2026-12-15T04:12:00+00:00"},
         {"status": "ok", "lag_seconds": 420, "newest_detection_utc": "2026-12-15T04:23:00+00:00"},
     ])
-    assert "5.0 typical, 7.0 longest" in render({"data_availability": {"ztf": run}})
+    assert "5.0 typical, 7.0 longest (2 first appearances)" in render({"data_availability": {"ztf": run}})
+
+    run["routes"]["lasair/ztf/query"] = {"selection": "20 objects", "samples": [
+        {"status": "unavailable", "failure": "Timeout"}, {"status": "unavailable", "failure": "Timeout"},
+    ]}
+    assert "`lasair/ztf/query` | 20 objects | 0/2 | — | not measured | 2 unavailable" in render(
+        {"data_availability": {"ztf": run}})
+
+
+def test_unmapped_fields_page_matches_the_ledgers():
+    from scripts import unmapped_fields
+
+    page = unmapped_fields.render()
+    assert unmapped_fields.PAGE.read_text(encoding="utf-8") == page
+    for path, data, entries in unmapped_fields.ledgers():
+        name = unmapped_fields.pair_name(data["broker"], data["origin"])
+        assert f"### {name}" in page
+        assert f"{len(entries):,} fields." in page
+    assert "<https://" in page and "fields on ANTARES/Rubin, ANTARES/ZTF" in page

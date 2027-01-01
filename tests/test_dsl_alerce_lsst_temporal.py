@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 
 import pytest
+
+from stored_ir_fixtures import v45_snapshot
 from pydantic import ValidationError
 
 from alertissimo.api import DSLExecutionResult, execute_dsl, validate_dsl
@@ -159,7 +161,7 @@ def test_closed_edges_and_history_membership_preserve_native_values(graph, origi
 def test_native_windows_recheck_overbroad_responses_before_confirm_and_latest(graph, mode):
     executor = Executor(ignore_time=True)
     source = ('objects from lsst via alerce\n' + mode + 'within 1d\n'
-              'where classification.best.taxon = "supernova"\nconfirm by 1 via alerce\nlatest 1')
+              'fetch classification\nconfirm by 1 via alerce where classification.best.taxon = "supernova"\nlatest 1')
     result = execute_dsl(source, graph=graph, executor=executor, reference_time=NOW, continue_from=None)
     assert identities(result.portfolios) == {("lsst", executor.ids["lsst", "inside_end"])}
     assert result.run.steps[0].latest_walk.status == "completed"
@@ -213,7 +215,7 @@ def test_plain_numeric_mjd_predicates_keep_raw_tai_values(graph):
 def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
     source = "objects from ztf via alerce\nlatest 1"
     validation = validate_dsl(source, graph=graph, continue_from=None)
-    legacy = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 14})
+    legacy = WorkflowIR.model_validate(v45_snapshot(validation.compilation.workflow, 14))
     executor = Executor({"ztf": {"one": [END]}})
     staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
     parent = DSLExecutionResult(source=source, surface=parse_surface_script(source),
@@ -222,13 +224,13 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
     assert WorkflowRun.model_validate_json(parent.run.model_dump_json()) == parent.run
     calls = deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == 14 and executor.calls == calls
+    assert child.workflow.dsl_version == 50 and executor.calls == calls
 
 
 def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
     from alertissimo.orchestration.ir import models
     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
-    assert current.workflow.dsl_version == 42
+    assert current.workflow.dsl_version == 50
     snapshot = current.run.model_dump_json()
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
     with pytest.raises(ValidationError, match="newer than supported version 14"):

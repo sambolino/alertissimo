@@ -15,7 +15,7 @@ from alertissimo.data_layer.representations import (
 )
 from alertissimo.orchestration.binding import bind_workflow_run
 from alertissimo.orchestration.binding.models import StepBindingResult
-from alertissimo.orchestration.ir import GetLightcurveStep, LookupStep, WorkflowIR
+from alertissimo.orchestration.ir import RetrieveLightcurveStep, RetrievePopulationStep, WorkflowIR
 from alertissimo.orchestration.runtime import (
     EndpointPlan,
     StepRun,
@@ -59,7 +59,7 @@ def _planned_run(
     targets: tuple[str, ...], plans: tuple[tuple[EndpointPlan, ...], ...]
 ) -> WorkflowRun:
     workflow = WorkflowIR(
-        steps=tuple(GetLightcurveStep(target=TargetSelector(ids=[target], kind="object")) for target in targets)
+        steps=tuple(RetrieveLightcurveStep(target=TargetSelector(ids=[target], kind="object")) for target in targets)
     )
     return WorkflowRun(
         workflow=workflow,
@@ -141,7 +141,7 @@ def test_repeated_occurrences_and_endpoint_fanout_execute_in_stable_order():
 
 def test_pending_run_is_rejected_before_execution():
     run = WorkflowRun.from_workflow(
-        WorkflowIR(steps=[GetLightcurveStep(target=TargetSelector(ids=["A"], kind="object"))])
+        WorkflowIR(steps=[RetrieveLightcurveStep(target=TargetSelector(ids=["A"], kind="object"))])
     )
     executor = FakeExecutor()
 
@@ -209,7 +209,7 @@ def test_failure_preserves_completed_and_partial_results_and_chains_cause():
 
 
 def test_multi_id_step_remains_one_physical_execution():
-    workflow = WorkflowIR(steps=[GetLightcurveStep(target=TargetSelector(ids=["A", "B"], kind="object"))])
+    workflow = WorkflowIR(steps=[RetrieveLightcurveStep(target=TargetSelector(ids=["A", "B"], kind="object"))])
     endpoint = _plan("lasair", "ztf", "lightcurves")
     run = WorkflowRun(
         workflow=workflow,
@@ -228,7 +228,7 @@ def test_multi_id_step_remains_one_physical_execution():
 def test_plural_lookup_fanout_executes_many_calls_for_one_endpoint_plan():
     workflow = WorkflowIR(
         steps=[
-            LookupStep(
+            RetrievePopulationStep(
                 target=TargetSelector(ids=["ZTF-A", "ZTF-B"], kind="object"),
             )
         ]

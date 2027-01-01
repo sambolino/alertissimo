@@ -461,3 +461,31 @@ def test_public_endpoint_does_not_resolve_headers():
     executor.execute("fink", "ztf", "objects", {"objectId": "ZTF1"})
 
     assert transport.calls[0][2] is None
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_alerce_equatorial_cone_is_shifted_and_refuses_outside_rows(origin):
+    from alertissimo.data_layer.execution.executor import EndpointPaginationError
+
+    class ConeTransport:
+        outside = False
+
+        def execute(self, spec, params):
+            assert params["ra"] == 1e-6
+            assert params["dec"] == 1e-6
+            assert params["radius"] == 2
+            rows = [{"oid": "near", "meanra": 0.0, "meandec": 0.0}]
+            if self.outside:
+                rows.append({"oid": "far", "meanra": 180.0, "meandec": 60.0})
+            return TransportResult({"items": rows} if origin == "ztf" else rows)
+
+    transport = ConeTransport()
+    executor = RegistryEndpointExecutor(transports={"python_client": transport})
+    params = {"ra": -0.0, "dec": 0.0, "radius": 2, "page": 1}
+    result = executor.execute("alerce", origin, "query_objects", params)
+    assert result.execution_provenance.params["dec"] == 1e-6
+    assert params["dec"] == 0.0
+
+    transport.outside = True
+    with pytest.raises(EndpointPaginationError, match="cone response contains an object outside the requested radius"):
+        executor.execute("alerce", origin, "query_objects", params)

@@ -11,6 +11,8 @@ import sqlite3
 
 import pytest
 
+from alertissimo.orchestration.ir.steps import endpoint_time_context
+
 from alertissimo.api import execute_dsl, validate_dsl
 from alertissimo.data_layer.execution import (
     ExecutionPolicy, ExecutionPolicyLimitError, RegistryEndpointExecutor, TransportResult,
@@ -53,11 +55,11 @@ def identities(portfolios):
 def program(broker="alerce", mode="detection", latest=2, *, general=False, extra="", spatial=True):
     mode_prefix = "" if mode == "detection" else mode + " "
     selection = "" if latest is None else f"latest {latest}\n"
-    condition = (f"with classification via fink\nwhere {QUALIFIED}\n" if general else
-                 'with classification via fink where best.class = "SN candidate"\n')
+    condition = (f"fetch classification via fink\nwhere {QUALIFIED}\n" if general else
+                 'fetch classification via fink where best.class = "SN candidate"\n')
     cone = "inside (124.88, -6.02, 5arcsec)\n" if spatial else ""
     return (f"objects from ztf via {broker}\n{cone}"
-            f"{mode_prefix}within 10d\n{selection}{condition}{extra}")
+            f"{mode_prefix}within 10d\n{condition}{selection}{extra}")
 
 
 class TemporalTransport:
@@ -164,20 +166,22 @@ def test_time_membership_precedes_classification_then_optional_latest(graph, mon
     result = execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport),
                          continue_from=None, reference_time=NOW)
     assert [step.op for step in result.workflow.steps] == [
-        "cone_search" if spatial else "semantic_search", "get_classification", "filter",
+        "population", "get_classification", *(["latest"] if latest is not None else []),
     ]
-    assert result.workflow.steps[0].time_context.mode == mode
-    assert result.workflow.steps[0].predicate is None
+    assert endpoint_time_context(result.workflow.steps[0])["mode"] == mode
+    assert result.workflow.steps[0].condition is None
     assert result.run.steps[0].time_reference == result.staged.bindings[0].reference_time == NOW
     assert set(identities(result.result.steps[0].portfolios)) == TEMPORAL[mode]
-    assert set(identities(result.result.steps[1].portfolios)) == TEMPORAL[mode]
     candidates = TEMPORAL[mode] - {IDS[0]}
+    selected = sorted(candidates, key=lambda oid: (-max(HISTORY[oid]), oid))[:latest]
+    expected_retrieved = set(selected) if latest is not None and mode == "detection" else candidates
+    assert set(identities(result.result.steps[1].portfolios)) == expected_retrieved
     if latest is None:
-        assert result.workflow.steps[0].selection is None
+        assert all(step.op != "latest" for step in result.workflow.steps)
         assert set(identities(result.portfolios)) == candidates
     else:
-        assert result.workflow.steps[0].selection.after_step == 2
-        assert identities(result.portfolios) == sorted(candidates, key=lambda oid: (-max(HISTORY[oid]), oid))[:latest]
+        assert result.workflow.steps[-1].op == "latest"
+        assert identities(result.portfolios) == selected
     fink_calls = [params for owner, _, params in transport.calls if owner == "fink"]
     walks = latest is not None and mode != "detection" and (broker == "alerce" or not spatial)
     assert (result.run.steps[0].latest_walk is not None) == walks
@@ -201,7 +205,7 @@ def test_time_membership_precedes_classification_then_optional_latest(graph, mon
                      if record.semantic_type == f"measurement@ztf:{broker}"}
             assert set(HISTORY[summary_object_identity(portfolio)[1]]) <= times
     rebuilt = normalize_workflow_execution(result.staged.execution)
-    assert identities(rebuilt.steps[2].portfolios) == identities(result.portfolios)
+    assert identities(rebuilt.steps[-1].portfolios) == identities(result.portfolios)
     assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
 
 
@@ -241,32 +245,32 @@ def test_general_where_after_with_uses_the_same_window_and_selection(graph, monk
 
 
 @pytest.mark.parametrize("broker", ["alerce", "lasair"])
-def test_temporal_latest_position_is_declarative_and_filter_is_a_later_stage(graph, monkeypatch, broker):
+def test_temporal_latest_and_where_respect_each_stage(graph, monkeypatch, broker):
     source = program(broker, latest=1, general=True, spatial=False)
-    at_end = source.replace("latest 1\n", "") + "latest 1\n"
+    latest_first = source.replace("latest 1\n", "").replace("fetch classification", "latest 1\nfetch classification", 1)
     before = validate_dsl(source, graph=graph, continue_from=None)
-    after = validate_dsl(at_end, graph=graph, continue_from=None)
+    after = validate_dsl(latest_first, graph=graph, continue_from=None)
     assert before.is_runnable and after.is_runnable
-    assert before.compilation.workflow == after.compilation.workflow
+    assert before.compilation.workflow != after.compilation.workflow
     transport = TemporalTransport()
-    initial = execute_dsl(at_end, graph=graph, executor=executor(monkeypatch, transport),
+    initial = execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport),
                           continue_from=None, reference_time=NOW)
     assert identities(initial.portfolios) == [IDS[2]]
     # A is the newest temporal member, but its classification rejects it. An
     # explicit later filter does not refill A's slot with the older matching C.
-    later_source = source.replace(f"where {QUALIFIED}", f"filter {QUALIFIED}")
+    later_source = latest_first.replace(f"where {QUALIFIED}", f"filter {QUALIFIED}")
     later_transport = TemporalTransport()
     later = execute_dsl(later_source, graph=graph, executor=executor(monkeypatch, later_transport),
                         continue_from=None, reference_time=NOW)
     assert later.portfolios == ()
-    assert later.workflow.steps[0].selection.after_step is None
+    assert later.workflow.steps[1].op == "latest"
     assert later_transport.calls[-1][2]["objectId"] == IDS[0]
 
 
 @pytest.mark.parametrize("broker", ["alerce", "lasair"])
 @pytest.mark.parametrize("spatial", [True, False])
 def test_absolute_interval_does_not_move_with_a_later_reference_time(graph, monkeypatch, broker, spatial):
-    source = program(broker, spatial=spatial).replace("within 10d", 'within ["2020-06-10T00:00:00Z", "2020-06-20T00:00:00Z"]')
+    source = program(broker, spatial=spatial).replace("within 10d", 'within "2020-06-10T00:00:00Z", "2020-06-20T00:00:00Z"')
     transport = TemporalTransport()
     result = execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport),
                          continue_from=None, reference_time=NOW + timedelta(days=100))
@@ -278,9 +282,10 @@ def test_absolute_interval_does_not_move_with_a_later_reference_time(graph, monk
 def test_temporal_composition_still_requires_mapped_classification_fields(graph, monkeypatch, spatial):
     source = program(spatial=spatial).replace('best.class = "SN candidate"', "best.probability >= 0.8")
     validation = validate_dsl(source, graph=graph, continue_from=None)
-    assert validation.is_valid and not validation.is_runnable
+    assert not validation.is_runnable
+    assert [issue.code for issue in validation.semantic.errors] == ["undeliverable_condition_path"]
     transport = TemporalTransport()
-    with pytest.raises(SurfaceLoweringError, match="unmapped by its targeted retrieval"):
+    with pytest.raises(SurfaceLoweringError, match="ontology_undeliverable_condition_path"):
         execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport), continue_from=None)
     assert transport.calls == []
 
@@ -293,18 +298,23 @@ def test_continuation_preserves_clock_and_never_refills_a_filtered_latest(graph,
     first = execute_dsl(program(broker, spatial=spatial), graph=graph, executor=endpoint_executor,
                         continue_from=None, reference_time=NOW)
     snapshot, before = first.to_dict(), deepcopy(transport.calls)
-    second = execute_dsl("with lightcurve via fink\n", graph=graph, executor=endpoint_executor,
+    second = execute_dsl("fetch lightcurve via fink\n", graph=graph, executor=endpoint_executor,
                          continue_from=first, reference_time=NOW + timedelta(days=20))
     assert transport.calls[:-1] == before
     assert set(transport.calls[-1][2]["objectId"].split(",")) == {IDS[2], IDS[4]}
     assert second.run.steps[0].time_reference == NOW
     assert identities(second.portfolios) == [IDS[2], IDS[4]]
     old_calls = deepcopy(transport.calls)
-    third = execute_dsl(f"filter summary@ztf:{broker}.detection_count >= 10\nwith lightcurve via fink\n",
+    third = execute_dsl(f"filter summary@ztf:{broker}.detection_count >= 10\nfetch lightcurve via fink\n",
                         graph=graph, executor=endpoint_executor, continue_from=second,
                         reference_time=NOW + timedelta(days=40))
     assert third.portfolios == ()  # D would match, but is outside the earlier latest 2.
-    assert transport.calls == old_calls
+    if broker == "lasair":
+        assert transport.calls == old_calls + [
+            ("lasair", "objects", {"objectIds": ",".join((IDS[2], IDS[4]))}),
+        ]
+    else:
+        assert transport.calls == old_calls
     assert first.to_dict() == snapshot
     assert second.workflow.steps[:len(first.workflow.steps)] == first.workflow.steps
     assert third.workflow.steps[:len(second.workflow.steps)] == second.workflow.steps
@@ -315,11 +325,12 @@ def test_continuation_preserves_clock_and_never_refills_a_filtered_latest(graph,
 @pytest.mark.parametrize("spatial", [True, False])
 def test_initial_history_reuse_cannot_resurrect_time_rejected_objects(graph, monkeypatch, broker, spatial):
     transport = TemporalTransport()
-    result = execute_dsl(program(broker, latest=None, extra=f"with lightcurve via {broker}\n", spatial=spatial),
+    result = execute_dsl(program(broker, latest=None, extra=f"fetch lightcurve via {broker}\n", spatial=spatial),
                          graph=graph, executor=executor(monkeypatch, transport),
                          continue_from=None, reference_time=NOW)
-    assert result.run.steps[2].endpoint_plans[0].execution_reuse_from is not None
-    assert set(identities(result.result.steps[2].portfolios)) == TEMPORAL["detection"]
+    history_index, = (index for index, step in enumerate(result.workflow.steps) if step.op == "get_lightcurve")
+    assert result.run.steps[history_index].endpoint_plans[0].execution_reuse_from is not None
+    assert set(identities(result.result.steps[history_index].portfolios)) == {IDS[2], IDS[3], IDS[4]}
     assert set(identities(result.portfolios)) == {IDS[2], IDS[3], IDS[4]}
     histories = [name for _, name, _ in transport.calls if name in {"query_lightcurve", "lightcurves"}]
     assert len(histories) == (len(IDS) if broker == "alerce" else 1)
@@ -362,7 +373,7 @@ def test_lasair_required_summary_coverage_still_precedes_external_classification
 def test_unproven_temporal_contracts_still_fail_before_provider_calls(graph, monkeypatch, broker, origin, evidence, spatial):
     cone = "inside (124.88, -6.02, 5arcsec)\n" if spatial else ""
     source = (f"objects from {origin} via {broker}\n{cone}within 10d\n"
-              f'with classification via {evidence} where best.class = "SN"\n')
+              f'fetch classification via {evidence} where best.class = "SN"\n')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and not validation.is_runnable
     transport = TemporalTransport()
@@ -375,7 +386,7 @@ def test_unproven_temporal_contracts_still_fail_before_provider_calls(graph, mon
 def test_alerce_lsst_temporal_contract_admits_later_evidence_without_validation_calls(graph, spatial, monkeypatch):
     cone = "inside (124.88, -6.02, 5arcsec)\n" if spatial else ""
     source = (f"objects from lsst via alerce\n{cone}within 10d\n"
-              'with classification via fink where best.class = "SN"\n')
+              'fetch classification via fink where best.class = "SN"\n')
     def forbidden(*args, **kwargs):
         pytest.fail("validation must not execute provider calls")
     monkeypatch.setattr(RegistryEndpointExecutor, "execute", forbidden)
@@ -390,7 +401,7 @@ def test_alerce_lsst_temporal_contract_admits_later_evidence_without_validation_
 
 def test_antares_ztf_unscoped_time_still_defers_but_native_cone_can_schedule_evidence(graph):
     source = ('objects from ztf via antares\nwithin 10d\n'
-              'with classification via fink where best.class = "SN candidate"\n')
+              'fetch classification via fink where best.class = "SN candidate"\n')
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     bounded = source.replace('via antares\n', 'via antares\ninside (50,37,300arcsec)\n', 1)
     assert validate_dsl(bounded, graph=graph, continue_from=None).is_runnable

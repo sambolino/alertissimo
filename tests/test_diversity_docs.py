@@ -94,9 +94,11 @@ def test_documented_counts_hold_on_the_capture(doc, target, program, condition):
         SemanticRecord(InternalRecordId(f"record:{index}"), record["semantic_type"], record["fields"])
         for index, record in enumerate(records)
     ))
-    validation = validate_dsl(capture["dsl"].rstrip() + "\nfilter " + condition, continue_from=None)
+    # The archived capture predates the v47 retrieval verb.
+    source = capture["dsl"].replace("\nwith ", "\nfetch ")
+    validation = validate_dsl(source.rstrip() + "\nfilter " + condition, continue_from=None)
     assert validation.is_runnable, diagnostic(validation)
-    assert evaluate_portfolio_predicate_truth(portfolio, validation.compilation.workflow.steps[-1].predicate) is True
+    assert evaluate_portfolio_predicate_truth(portfolio, validation.compilation.workflow.steps[-1].condition) is True
 
 
 def test_documentation_set_tallies_support_the_negative_forced_flux_example():

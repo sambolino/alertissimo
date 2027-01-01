@@ -8,7 +8,7 @@ from alertissimo.data_layer.representations import (
     Portfolio,
     SemanticRecord,
 )
-from alertissimo.orchestration.ir import MatchStep
+from stored_ir_fixtures import stored_match
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import (
     ExecutionPortfolioResult,
@@ -104,12 +104,7 @@ def test_same_ztf_object_from_two_brokers_harmonizes_before_lsst_ztf_matching():
     assert not ztf_before.edges
 
     matched = match_step_portfolios(
-        MatchStep(
-            params={
-                "candidate_origins": ["lsst", "ztf"],
-                "predicate": "position inside 1arcsec",
-            }
-        ),
+        stored_match(predicate="position inside 1arcsec"),
         source,
         step_index=1,
     )

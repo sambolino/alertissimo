@@ -34,8 +34,8 @@ OBSOLETE = re.compile(
     r"aperture\.(?:mag_error|flux_error|large\.mag_error)))$"
 )
 PHASE_2_PATHS = {
-    "measurement@lsst:fink.reference_image.photometry.{filter}.flux_error",
-    "lightcurve@lsst:fink.forced_photometry.{filter}.psf.flux_error",
+    "measurement@lsst:fink.reference_image.photometry.{band}.flux_error",
+    "lightcurve@lsst:fink.forced_photometry.{band}.psf.flux_error",
 }
 MIGRATED = re.compile(
     PHOTOMETRY

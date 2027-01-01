@@ -94,7 +94,7 @@ def test_cone_continuation_preserves_caveat_and_never_rediscovers(graph, origin)
     initial = execute_dsl(cone(origin), graph=graph, executor=runner, continue_from=None)
     snapshot = initial.run.model_dump_json()
     count = len(transport.calls)
-    continued = execute_dsl("with lightcurve via fink\n", graph=graph, executor=runner, continue_from=initial)
+    continued = execute_dsl("fetch lightcurve via fink\n", graph=graph, executor=runner, continue_from=initial)
     assert transport.calls[count:]
     assert all(endpoint != "conesearch" for _, endpoint, _ in transport.calls[count:])
     assert caveats(continued.run) == caveats(initial.run)
@@ -168,12 +168,13 @@ def test_output_warning_loader_rejects_malformed_or_unknown_caveats(tmp_path, va
         build_capability_graph(tmp_path)
 
 
-def test_fixed_caveats_are_declared_only_for_the_two_fink_cones():
+def test_fixed_truncation_caveats_are_declared_only_for_the_two_fink_cones():
     declared = set()
     for path in PROVIDERS_ROOT.glob("*/*/endpoints.yaml"):
         doc = yaml.safe_load(path.read_text())
         for endpoint, spec in doc["endpoints"].items():
-            if spec.get("output", {}).get("warnings"):
+            warnings = spec.get("output", {}).get("warnings", ())
+            if any(warning.startswith("provider_truncation_possible:") for warning in warnings):
                 declared.add((doc["broker"], doc["origin"], endpoint))
     assert declared == {("fink", "ztf", "conesearch"), ("fink", "lsst", "conesearch")}
 
@@ -214,7 +215,7 @@ def test_supplied_xmm_lss_id_lists_keep_omissions_when_the_scan_limit_increases(
 def test_documented_multibroker_cone_can_request_fink_classification_for_the_union(graph):
     source = ("objects from lsst via alerce, lasair, fink\n"
               "inside (34.40, -4.40, 600arcsec)\n"
-              "with classification via fink\n")
+              "fetch classification via fink\n")
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     roots = validation.plan.steps[0].endpoint_plans

@@ -93,7 +93,7 @@ def test_fixed_bounds_are_normalized_to_utc_and_saved_with_source(isolated, monk
     assert summary["resolved_bounds"] == {"start": "2021-07-01T00:00:00+00:00",
                                            "stop": "2021-07-02T00:00:00+00:00",
                                            "mode": "detection", "fixed_override": True}
-    assert 'within ["2021-07-01T00:00:00+00:00", "2021-07-02T00:00:00+00:00"]' in (output / "fink-class-time/00.dsl").read_text()
+    assert 'within "2021-07-01T00:00:00+00:00", "2021-07-02T00:00:00+00:00"' in (output / "fink-class-time/00.dsl").read_text()
 
 
 @pytest.mark.parametrize("mode", ["first", "last"])

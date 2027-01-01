@@ -95,7 +95,7 @@ def test_portfolio_declares_starter_adjacency_edges():
 def test_temporary_ontology_index_ignores_dynamic_declarations(tmp_path):
     path = tmp_path / "ontology.yaml"
     path.write_text(
-        "# ignored\n<measurement>:\n  <_internal>:\n  <{filter}>:\n"
+        "# ignored\n<measurement>:\n  <_internal>:\n  <{band}>:\n"
         "  [source_id]:\n  [{field}]:\n--followup_of-->:\n",
         encoding="utf-8",
     )

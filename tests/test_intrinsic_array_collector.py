@@ -56,11 +56,11 @@ def _build(tmp_path, payload, mappings, transforms=None):
 def test_row_fragments_collect_into_one_points_array(tmp_path):
     mappings = {
         "lightcurve@ztf:test.points.time.mjd": ["row#jd"],
-        "lightcurve@ztf:test.points.photometry.{filter}": ["row#fid"],
-        "lightcurve@ztf:test.points.photometry.{filter}.psf.mag": ["row#mag"],
+        "lightcurve@ztf:test.points.photometry.{band}": ["row#fid"],
+        "lightcurve@ztf:test.points.photometry.{band}.psf.mag": ["row#mag"],
     }
     transforms = {
-        "lightcurve@ztf:test.points.photometry.{filter}": {
+        "lightcurve@ztf:test.points.photometry.{band}": {
             "row#fid": {"type": "value_map", "map": {1: "g", 2: "r"}}
         }
     }
@@ -97,15 +97,15 @@ def test_row_fragments_collect_into_one_points_array(tmp_path):
 def test_one_row_can_contribute_to_multiple_intrinsic_arrays(tmp_path):
     mappings = {
         "lightcurve@fink.magnitude_rate_points.time.mjd": ["row#mjd"],
-        "lightcurve@fink.magnitude_rate_points.photometry.{filter}": ["row#fid"],
-        "lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate": [
+        "lightcurve@fink.magnitude_rate_points.photometry.{band}": ["row#fid"],
+        "lightcurve@fink.magnitude_rate_points.photometry.{band}.mag.rate": [
             "row#rate"
         ],
         "lightcurve@fink.color_points.time.mjd": ["row#mjd"],
         "lightcurve@fink.color_points.color.g-r.diff": ["row#color"],
     }
     transforms = {
-        "lightcurve@fink.magnitude_rate_points.photometry.{filter}": {
+        "lightcurve@fink.magnitude_rate_points.photometry.{band}": {
             "row#fid": {"type": "value_map", "map": {1: "g", 2: "r"}}
         }
     }

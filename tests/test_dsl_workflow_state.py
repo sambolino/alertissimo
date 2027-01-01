@@ -21,10 +21,10 @@ LASAIR_SUMMARY_PARAMS = {
 }
 FIRST_PASS = f"""objects from ztf via lasair
 inside ({RA}, {DEC}, {RADIUS_ARCSEC}arcsec)
-with lightcurve via fink
+fetch lightcurve via fink
 """
-CONTINUATION = """filter measurement@ztf:fink.quality.real_bogus >= 0.8
-with lightcurve via lasair
+CONTINUATION = """filter any lightcurve@ztf:fink.points.quality.real_bogus >= 0.8
+fetch lightcurve via lasair
 """
 
 
@@ -75,9 +75,9 @@ def test_public_execute_dsl_retains_one_active_workflow_for_ui_continuation():
     assert second.source == CONTINUATION
     assert isinstance(second.surface, SurfaceFragment)
     assert [step.op for step in second.workflow.steps] == [
-        "cone_search",
+        "population",
         "get_lightcurve",
-        "filter",
+        "prune",
         "get_lightcurve",
     ]
     assert len(executor.calls) == 4
@@ -103,7 +103,7 @@ def test_complete_program_replaces_the_active_workflow():
 
     assert replacement.source == FIRST_PASS
     assert [step.op for step in replacement.workflow.steps] == [
-        "cone_search",
+        "population",
         "get_lightcurve",
     ]
     assert len(second_executor.calls) == 3
@@ -126,17 +126,17 @@ def test_object_lookup_starts_workflow_and_continuation_reuses_its_execution():
         f"object {target} from ztf via antares\n",
         executor=executor,
     )
-    assert [step.op for step in first.workflow.steps] == ["lookup"]
+    assert [step.op for step in first.workflow.steps] == ["population"]
     assert len(executor.calls) == 1
 
-    validation = api.validate_dsl("with lightcurve via antares\n")
+    validation = api.validate_dsl("fetch lightcurve via antares\n")
     assert validation.is_valid
     assert validation.is_runnable
 
-    second = api.execute_dsl("with lightcurve via antares\n", executor=executor)
+    second = api.execute_dsl("fetch lightcurve via antares\n", executor=executor)
 
     assert [step.op for step in second.workflow.steps] == [
-        "lookup",
+        "population",
         "get_lightcurve",
     ]
     assert len(executor.calls) == 1
@@ -155,3 +155,23 @@ def test_filter_cannot_be_the_first_turn_without_an_active_workflow(monkeypatch)
         api.execute_dsl(CONTINUATION, executor=executor)
 
     assert not executor.calls
+
+
+def test_v46_load_does_not_replace_active_workflow_or_change_its_receipt():
+    from alertissimo.orchestration.ir import WorkflowIRV46
+    from alertissimo.orchestration.runtime.models import WorkflowRun
+
+    executor = _executor()
+    first = api.execute_dsl(FIRST_PASS, executor=executor)
+    original = first.run.model_dump_json()
+    saved = first.workflow.model_dump_json()
+
+    upgraded = WorkflowIRV46.model_validate_json(saved)
+
+    assert [step.op for step in upgraded.steps] == ["population", "get_lightcurve"]
+    assert api._active_workflow is first.staged
+    assert first.run.model_dump_json() == original
+    assert WorkflowRun.model_validate_json(original).model_dump_json() == original
+    second = api.execute_dsl(CONTINUATION, executor=executor)
+    assert second.workflow.steps[:len(first.workflow.steps)] == first.workflow.steps
+    assert second.portfolios and len(executor.calls) == 4

@@ -9,20 +9,24 @@ An unset producer retains the broker's existing headline/existence behavior.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import endpoint_time_context, retrieval_sources
+
 from collections import defaultdict
 from dataclasses import replace
 
 from alertissimo.data_layer.representations import Portfolio
-from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, materialize_headlines
-from alertissimo.orchestration.ir.predicates import iter_semantic_references
-from alertissimo.orchestration.ir import ConfirmStep, Source
+from alertissimo.data_layer.runtime.classification_headline import (
+    HeadlinePolicyError, derive_headline_fields, load_policy, materialize_headlines,
+)
+from alertissimo.orchestration.ir.steps import ConfirmStep
+from alertissimo.orchestration.ir.operations import Source
 from .capability import reviewed_classifier_voice, voice_predicate
 from alertissimo.orchestration.normalization.models import (
     StepPortfolioResult,
     consolidate_portfolios,
     summary_object_identity,
 )
-from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate
+from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate, prune_portfolios
 
 
 class ConfirmExecutionError(ValueError):
@@ -45,40 +49,46 @@ def _execution_broker(execution_id: str, portfolios: tuple[Portfolio, ...]) -> s
 
 
 def _declared_brokers(step: ConfirmStep) -> frozenset[str]:
-    return frozenset(source.broker for source in step.sources if source.broker is not None)
+    return frozenset(source.broker for source in retrieval_sources(step) if source.broker is not None)
 
 
 def _portfolio_attests(step: ConfirmStep, portfolio: Portfolio) -> bool:
-    if step.predicate is None:
+    if step.condition is None:
         return True
-    return evaluate_portfolio_predicate(portfolio, step.predicate)
+    return evaluate_portfolio_predicate(portfolio, step.condition)
 
 
 def _voices_for_candidate(step, broker, origin):
-    if not step.sources:
+    if not retrieval_sources(step):
         return (Source(broker=broker, origin=origin),)
-    return tuple(source for source in step.sources
+    return tuple(source for source in retrieval_sources(step)
                  if source.broker in (None, broker) and source.origin in (None, origin))
 
 
 def _voice_attests(step, portfolio, voice, identity):
-    if voice.producer is None:
-        return _portfolio_attests(step, portfolio)
-    if not reviewed_classifier_voice(voice.broker, identity[0], voice.producer):
-        return False  # Unavailable in this survey, even when another survey admits it.
-    # Read-only witness projection. Keep every original assertion in stored output;
-    # only this classifier's records may witness its vote. Status and condition
-    # bind the same assertion through the existing scalar predicate evaluator.
-    records = tuple(record for record in portfolio.records
-                    if record.semantic_type.partition("@")[0] != "classification"
-                    or record.semantic_type.partition("@")[2].partition(":")[0] == voice.producer)
-    removed = {record.internal_record_id for record in portfolio.records} - {
-        record.internal_record_id for record in records
-    }
-    edges = tuple(edge for edge in portfolio.edges
-                  if not any(value in removed for value in (edge.subject, edge.target)))
-    witness = replace(portfolio, records=records, edges=edges)
-    return evaluate_portfolio_predicate(witness, voice_predicate(step.predicate, voice))
+    witness = portfolio
+    if voice.producer is not None:
+        if not reviewed_classifier_voice(voice.broker, identity[0], voice.producer):
+            return False  # Unavailable in this survey, even when another survey admits it.
+        # Evaluate the named producer's records while keeping the stored witness intact.
+        records = tuple(record for record in portfolio.records
+                        if record.semantic_type.partition("@")[0] != "classification"
+                        or record.semantic_type.partition("@")[2].partition(":")[0] == voice.producer)
+        removed = {record.internal_record_id for record in portfolio.records} - {
+            record.internal_record_id for record in records
+        }
+        edges = tuple(edge for edge in portfolio.edges if edge.subject not in removed and edge.target not in removed)
+        witness = replace(portfolio, records=records, edges=edges)
+    question = voice_predicate(step.condition, voice)
+    if question is None:
+        return True
+    # Complementary calls by the same voice can carry fields of its one summary.
+    # Use the same transient completion and conflict handling as a Filter.
+    sources = {execution.endpoint for execution in witness.executions}
+    summary_evidence = (frozenset(execution.internal_execution_id.value for execution in witness.executions)
+                        if len(sources) > 1 else frozenset())
+    return bool(prune_portfolios((witness,), question, summary_evidence=summary_evidence))
+
 
 
 
@@ -89,7 +99,7 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
     complete earlier classification recipe may settle either truth or unknown.
     No invented execution or derived negative classification is stored.
     """
-    from alertissimo.orchestration.ir import GetClassificationStep, FilterStep
+    from alertissimo.orchestration.ir.steps import RetrieveClassificationStep
     from alertissimo.orchestration.runtime import StepRunState
     from alertissimo.data_layer.runtime.record_builder import _bound_target_ids
     refs = plan.discovery_evidence_from
@@ -98,7 +108,20 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
     population = {summary_object_identity(portfolio)
                   for portfolio in views[plan.candidate_input_from.step_index].portfolios}
     population = {identity for identity in population if identity is not None and identity[0] == plan.origin}
+    if not population:
+        return frozenset(), ()
+    step = run.workflow.steps[step_index]
+    condition = (run.workflow.steps[step.evidence_for].condition
+                 if isinstance(step, RetrieveClassificationStep) and step.evidence_for is not None
+                 else step.condition)
+    try:
+        policy = load_policy(plan.broker, plan.origin)
+        exact = (policy.get("discovery") or {}).get("status") == "exact"
+    except HeadlinePolicyError:
+        policy, exact = None, False
+
     seen, complete = set(), True
+    delivered = []
     for reference in refs:
         owner = run.steps[reference.step_index]
         root = owner.endpoint_plans[reference.plan_index]
@@ -113,23 +136,28 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
         complete &= (realization is not None and realization.pushdown is not None and realization.residual is None)
         complete &= not bool({"page", "offset", "limit", "count"} & set(root.request_params))
         search = run.workflow.steps[reference.step_index]
-        if getattr(search, "time_context", None) is not None:
+        # A canonical population checks the whole headline after its own
+        # evidence steps. Older separate-prune plans keep their top-up rules.
+        reuse_delivered = (exact and search.condition == condition
+                           and run.workflow.population_evidence_end(reference.step_index) > reference.step_index)
+        if endpoint_time_context(search) is not None:
             complete &= (root.time_selection is not None and root.time_selection.complete
                          and root.time_selection.method == "native"
-                         and root.time_selection.mode == search.time_context.mode)
+                         and root.time_selection.mode == endpoint_time_context(search)["mode"])
         for execution in views[reference.step_index].executions:
-            if execution.execution_id in receipts:
-                seen.update(summary_object_identity(portfolio) for portfolio in execution.portfolios)
+            if execution.execution_id not in receipts:
+                continue
+            for portfolio in execution.portfolios:
+                identity = summary_object_identity(portfolio)
+                seen.add(identity)
+                if reuse_delivered and identity in population:
+                    delivered.append(portfolio)
     settled = population - seen if complete else set()
-    step = run.workflow.steps[step_index]
-    condition = (run.workflow.steps[step.evidence_for].predicate
-                 if isinstance(step, GetClassificationStep) and step.evidence_for is not None
-                 else getattr(step, "predicate", None))
     inherited = []
     for index, earlier in enumerate(run.workflow.steps[:step_index]):
-        if not isinstance(earlier, GetClassificationStep) or earlier.evidence_for is None:
+        if not isinstance(earlier, RetrieveClassificationStep) or earlier.evidence_for is None:
             continue
-        if run.workflow.steps[earlier.evidence_for].predicate != condition:
+        if run.workflow.steps[earlier.evidence_for].condition != condition:
             continue
         owner = run.steps[index]
         relevant = [(position, item) for position, item in enumerate(owner.endpoint_plans)
@@ -148,6 +176,27 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
                          if summary_object_identity(portfolio) in covered
                          and all(provenance.broker == plan.broker and provenance.origin == plan.origin
                                  for provenance in portfolio.executions))
+    # On replay, keep an acquisition that the saved receipt actually made.
+    # In an unexecuted step the result does not yet exist.
+    covered_now = set()
+    if step_index < len(results):
+        owner = run.steps[step_index]
+        plan_index = owner.endpoint_plans.index(plan)
+        indexes = owner.execution_plan_indexes or tuple(range(len(results[step_index].executions)))
+        discarded = set(owner.latest_walk.discarded_execution_ids) if owner.latest_walk else set()
+        covered_now = {(plan.origin, str(oid)) for index, execution in zip(indexes, results[step_index].executions)
+                       if index == plan_index and execution.internal_execution_id.value not in discarded
+                       for oid in _bound_target_ids(execution, providers_root=registry.root)}
+    for portfolio in consolidate_portfolios(tuple(delivered)):
+        identity = summary_object_identity(portfolio)
+        if identity in settled or identity in covered_now:
+            continue
+        headline = derive_headline_fields(portfolio, broker=plan.broker, origin=plan.origin, policy=policy)
+        # A lower-precedence label doesn't rule out an undelivered preferred one.
+        if (headline["best.status"] == "available" and headline.get("best.taxon")
+                and headline.get("best.source_method") == policy["headline"][0]):
+            settled.add(identity)
+            inherited.append(portfolio)
     return frozenset(settled), tuple(inherited)
 
 
@@ -180,7 +229,7 @@ def confirm_step_portfolios(
     confirmation, a vote means that one execution produced the same exact
     ``(origin, object_id)`` identity as an entering candidate. For proposition
     confirmation, that execution-local Portfolio must additionally satisfy
-    ``step.predicate``.
+    ``step.condition``.
 
     The resulting Step keeps all of Confirm's occurrence-local physical execution
     groups for audit, while ``materialized_portfolios`` contains only candidates
@@ -198,11 +247,7 @@ def confirm_step_portfolios(
     }
     declared_brokers = _declared_brokers(step)
     votes: dict[tuple[str, str], set[tuple[str, str | None]]] = defaultdict(set)
-    normalized = any(source.producer is not None for source in step.sources) or (
-        step.predicate is not None and any(
-            classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
-        )
-    )
+    composite = step.condition is not None or any(source.producer is not None for source in retrieval_sources(step))
     broker_material = defaultdict(list)
     for portfolio in prior_evidence:
         brokers = {execution.broker for execution in portfolio.executions}
@@ -218,7 +263,7 @@ def confirm_step_portfolios(
             raise ConfirmExecutionError(
                 f"confirm execution broker {broker!r} is not one of the declared sources"
             )
-        if normalized:
+        if composite:
             broker_material[broker].extend(execution.portfolios)
             continue
         for portfolio in execution.portfolios:

@@ -1,6 +1,84 @@
 broker: fink
 origin: lsst
+predicate_bindings:
+  tag_most_likely_sn:
+    - path: classification@most_likely_sn:fink.assessment.tag.flag
+      operator: "="
+      parameter: null
+      values: [true]
+      exact: false
+  tag_early_snia_candidate:
+    - path: classification@early_snia_candidate:fink.assessment.tag.flag
+      operator: "="
+      parameter: null
+      values: [true]
+      exact: false
+  tag_extragalactic_new_candidate:
+    - path: classification@extragalactic_new_candidate:fink.assessment.tag.flag
+      operator: "="
+      parameter: null
+      values: [true]
+      exact: false
+  tag_sn_near_galaxy_candidate:
+    - path: classification@sn_near_galaxy_candidate:fink.assessment.tag.flag
+      operator: "="
+      parameter: null
+      values: [true]
+      exact: false
 recipes:
+  semantic_search:
+    - calls:
+        - endpoint: tag_most_likely_sn
+          params:
+            columns: {value: &tag_columns "r:diaObjectId,r:diaSourceId,r:midpointMjdTai,r:band,r:psfFlux"}
+    - calls:
+        - endpoint: tag_most_likely_sn
+          params:
+            columns: {value: *tag_columns}
+            startdate: {from: step.time_context}
+            stopdate: {from: step.time_context}
+      time_selection:
+        {mode: detection, method: material, call: 0, payload: tag_most_likely_sn, complete: false,
+         time_scale: tai, detection_identity: measurement.identity.source_id}
+    - calls:
+        - endpoint: tag_early_snia_candidate
+          params:
+            columns: {value: *tag_columns}
+    - calls:
+        - endpoint: tag_early_snia_candidate
+          params:
+            columns: {value: *tag_columns}
+            startdate: {from: step.time_context}
+            stopdate: {from: step.time_context}
+      time_selection:
+        {mode: detection, method: material, call: 0, payload: tag_early_snia_candidate, complete: false,
+         time_scale: tai, detection_identity: measurement.identity.source_id}
+    - calls:
+        - endpoint: tag_extragalactic_new_candidate
+          params:
+            columns: {value: *tag_columns}
+    - calls:
+        - endpoint: tag_extragalactic_new_candidate
+          params:
+            columns: {value: *tag_columns}
+            startdate: {from: step.time_context}
+            stopdate: {from: step.time_context}
+      time_selection:
+        {mode: detection, method: material, call: 0, payload: tag_extragalactic_new_candidate, complete: false,
+         time_scale: tai, detection_identity: measurement.identity.source_id}
+    - calls:
+        - endpoint: tag_sn_near_galaxy_candidate
+          params:
+            columns: {value: *tag_columns}
+    - calls:
+        - endpoint: tag_sn_near_galaxy_candidate
+          params:
+            columns: {value: *tag_columns}
+            startdate: {from: step.time_context}
+            stopdate: {from: step.time_context}
+      time_selection:
+        {mode: detection, method: material, call: 0, payload: tag_sn_near_galaxy_candidate, complete: false,
+         time_scale: tai, detection_identity: measurement.identity.source_id}
   confirm:
     - calls:
         - endpoint: objects

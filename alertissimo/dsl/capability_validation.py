@@ -8,6 +8,8 @@ orchestration resolver.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.steps import is_search, endpoint_time_context
+
 from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
 
 from enum import Enum
@@ -22,10 +24,20 @@ from alertissimo.data_layer.runtime.capability_graph import (
     SemanticRecordCapability,
     build_capability_graph,
 )
-from alertissimo.orchestration.ir import ConfirmStep, GetMeasurementStep, GetStep, GetSummaryStep, Predicate, Source, WorkflowIR
+from alertissimo.orchestration.ir.steps import (
+    ConfirmStep,
+    RetrieveClassificationStep,
+    RetrieveMeasurementStep,
+    EnrichStep,
+    RetrieveSummaryStep,
+)
+from alertissimo.orchestration.ir.predicates import Predicate
+from alertissimo.orchestration.ir.operations import Source
+from alertissimo.orchestration.ir.models import WorkflowIR
 from alertissimo.orchestration.validation import (
     _crossmatch_catalog_relation, classification_material_capabilities, collection_workflow_issues,
-    predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
+    event_material_capabilities,
+    alternative_discovery_sources, population_route_note, population_routes, predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
 )
 
 from .fragment import fragment_surface_context
@@ -249,23 +261,20 @@ def _candidate_checks(
     graph: CapabilityGraph,
     *,
     record_types: frozenset[str],
+    semantic_paths: _SemanticPaths | None = None,
 ) -> tuple[SurfaceCapabilityCheck, ...]:
     """Validate the same candidate operation that compilation will emit."""
     # Import lazily: lowering calls this validator before building the workflow.
     # These helpers only construct IR; they never resolve or execute providers.
-    from .lowering import SurfaceLoweringError, _candidate_operation, _candidate_sources, _initial_material_predicate, _lower_delivery
-    from alertissimo.orchestration.ir.models import SearchStep, TimeContext
+    from .lowering import SurfaceLoweringError, _candidate_sources, _lower_surface_intent, _monitor_admission_steps
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep
 
     try:
-        step, _ = _candidate_operation(surface, record_types=record_types)
-        if surface.provider_selection is None and _initial_material_predicate(surface, step) is not None:
-            step = step.model_copy(update={"predicate": None})
-        if (isinstance(step, SearchStep) and step.provider_selection is None and step.time_context is None
+        workflow = _lower_surface_intent(surface, record_types=record_types, graph=graph, semantic_paths=semantic_paths).workflow
+        step = workflow.steps[0]
+        if (is_search(step) and step.native_query is None and endpoint_time_context(step) is None
             and any(isinstance(clause, MonitorClause) and clause.mode == "batch" for clause in surface.clauses)):
-            monitor = _lower_delivery(surface)[0]
-            # Check whether the route can accept a relative window. The runner
-            # will anchor each batch to its actual previous run.
-            step = step.model_copy(update={"time_context": TimeContext(window=monitor.interval, relative_to="now")})
+            step, = _monitor_admission_steps(surface, (step,))
     except SurfaceLoweringError as error:
         return tuple(
             SurfaceCapabilityCheck(
@@ -277,21 +286,30 @@ def _candidate_checks(
             for source in _candidate_sources(surface)
         )
 
-    result = validate_step_capabilities(step, graph)
-    return tuple(
-        SurfaceCapabilityCheck(
-            subject="candidates", status=SurfaceCapabilityStatus(item.status),
-            reason=(f"{item.source.broker}/{item.source.origin}: {item.reason}"
-                    if item.status != "supported" and item.source is not None
-                    else item.reason),
-            origin=item.source.origin if item.source is not None else None,
-            broker=item.source.broker if item.source is not None else None,
-            semantic_noun=result.semantic_type,
-            channel=item.source.broker if item.source is not None else None,
+    routes = population_routes(workflow, 0, graph)
+    result = validate_step_capabilities(step, graph) if not routes else None
+    sources = tuple(item for _, item in routes) if routes else result.source_results
+    supported = tuple(item for item in sources if item.status == "supported") if routes else ()
+    checks = []
+    for item in sources:
+        origin = item.source.origin if item.source is not None else None
+        broker = item.source.broker if item.source is not None else None
+        status = SurfaceCapabilityStatus(item.status)
+        reason = item.reason
+        if item.status != "supported":
+            peers = alternative_discovery_sources(item, supported) if item.source is not None else ()
+            if peers:
+                status = SurfaceCapabilityStatus.NOT_APPLICABLE
+                reason = population_route_note(item, peers, step)
+            elif item.source is not None:
+                reason = f"{broker}/{origin}: {reason}"
+        checks.append(SurfaceCapabilityCheck(
+            subject="candidates", status=status, reason=reason,
+            origin=origin, broker=broker,
+            semantic_noun=step.semantic_type, channel=broker,
             evidence=_endpoint_evidence(item.candidates),
-        )
-        for item in result.source_results
-    )
+        ))
+    return tuple(checks)
 
 
 def _qualified_endpoint_evidence(
@@ -335,16 +353,16 @@ def _initial_material_gaps(
     constructing their Cartesian product. Predicate evaluation stays whole.
     """
     from .lowering import _first_filter_index, _lower_surface_intent
-    from alertissimo.orchestration.ir import FilterStep, GetClassificationStep
+    from alertissimo.orchestration.ir.steps import PruneStep, RetrieveClassificationStep
 
     initial = surface.model_copy(update={"clauses": surface.clauses[:_first_filter_index(surface)]})
     workflow = _lower_surface_intent(initial, record_types=record_types, graph=graph,
                                     semantic_paths=semantic_paths).workflow
     missing = None
     for index, step in enumerate(workflow.steps):
-        if isinstance(step, FilterStep):
+        if isinstance(step, PruneStep):
             break  # Later refinements/retrievals cannot supply initial material.
-        if index != 0 and not isinstance(step, GetClassificationStep):
+        if index != 0 and not isinstance(step, RetrieveClassificationStep):
             continue
         validation = validate_step_capabilities(step, graph)
         variants = [outputs for source in validation.source_results
@@ -401,7 +419,8 @@ def _retrieval_requirement_checks(
         else:
             scheduled_predicate = _initial_material_predicate(surface, candidate)
     material = ()
-    if noun == "classification" and result.status in {"supported", "deferred"}:
+    event_population = "lvk" in surface.candidates.origins
+    if noun == "classification" or event_population:
         try:
             earlier = _requirement_prefix(
                 surface, clause, record_types=record_types, base_workflow=base_workflow,
@@ -412,12 +431,15 @@ def _retrieval_requirement_checks(
             # Keep the fresh-call diagnostic when no actual occurrence is proven.
             pass
         else:
-            material = classification_material_capabilities(step, earlier, graph)
+            material = event_material_capabilities(step, earlier, graph) if event_population else ()
+            if not material and isinstance(step, RetrieveClassificationStep):
+                material = classification_material_capabilities(step, earlier, graph)
     if material:
         return tuple(
             SurfaceCapabilityCheck(
                 subject="requirement", status=SurfaceCapabilityStatus.SUPPORTED,
-                reason="requested classifier is supplied by required discovery material",
+                reason=("requested product is supplied by the event population call" if event_population else
+                        "requested classifier is supplied by required discovery material"),
                 clause_index=clause_index, origin=item.source.origin, broker=item.source.broker,
                 semantic_noun=noun, producer=clause.source, channel=broker,
                 evidence=tuple(SurfaceCapabilityEvidence(
@@ -443,7 +465,7 @@ def _retrieval_requirement_checks(
     def material_gaps(item):
         if scheduled_predicate is None or item.status != "supported":
             return ()
-        from alertissimo.orchestration.ir import iter_semantic_references
+        from alertissimo.orchestration.ir.predicates import iter_semantic_references
         channels = {ref.channel for ref in iter_semantic_references(scheduled_predicate)
                     if ref.semantic_type == "classification"}
         if item.source is None or (None not in channels and item.source.broker not in channels):
@@ -520,28 +542,10 @@ def _requirement_checks(
             evidence=_endpoint_evidence(endpoints),
         ),)
 
-    if noun == "lightcurve" and clause.method == LIGHTCURVE_DERIVATION_METHOD:
+    if clause.kind == "derive":
         return (SurfaceCapabilityCheck(subject="requirement", status=SurfaceCapabilityStatus.SUPPORTED,
-            reason=f"{LIGHTCURVE_DERIVATION_METHOD} derives from earlier broker lightcurve material without provider calls",
-            clause_index=clause_index, semantic_noun="lightcurve", producer="alertissimo"),)
-    if clause.method is not None:
-        return tuple(
-            SurfaceCapabilityCheck(
-                subject="requirement",
-                status=SurfaceCapabilityStatus.DEFERRED,
-                reason=(
-                    "an explicit producing method was requested; local/algorithm "
-                    "capabilities are not modeled by the provider CapabilityGraph"
-                ),
-                clause_index=clause_index,
-                origin=origin,
-                broker=broker,
-                semantic_noun=noun,
-                producer=clause.source,
-                channel=channel,
-            )
-            for origin in surface.candidates.origins
-        )
+            reason="local derivation consumes its broker lightcurve evidence",
+            clause_index=clause_index, semantic_noun=noun, channel="alertissimo"),)
 
     # Reuse canonical lowering to recognize Get operations. Ontology nouns are
     # not duplicated in a second DSL retrieval vocabulary.
@@ -554,10 +558,10 @@ def _requirement_checks(
     except SurfaceLoweringError:
         canonical = None
     incidental_material = (
-        isinstance(canonical, (GetMeasurementStep, GetSummaryStep))
+        isinstance(canonical, (RetrieveMeasurementStep, RetrieveSummaryStep))
         and isinstance(surface.clauses[clause_index], WhereClause)
     )
-    if isinstance(canonical, GetStep) and not incidental_material:
+    if isinstance(canonical, EnrichStep) and not incidental_material:
         return _retrieval_requirement_checks(
             surface, clause, clause_index=clause_index, noun=noun,
             graph=graph, record_types=record_types,
@@ -711,13 +715,16 @@ def _match_checks(
 
     # Reuse the executor's offline contract, not the existence of a provider.
     # Temporal intent remains deferred; external geometry uses declared cone recipes.
-    from .lowering import SurfaceLoweringError, _lower_match
+    from .lowering import SurfaceLoweringError, _append_match, _candidate_sources
+    from alertissimo.orchestration.ir.steps import RetrievePopulationStep, retrieval_sources
     from alertissimo.orchestration.planner import PlanningError
     from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
     try:
-        match = _lower_match(surface, clause, clause_index=clause_index)
+        steps = [RetrievePopulationStep(sources=_candidate_sources(surface))]
+        _append_match(steps, surface, clause, clause_index=clause_index)
+        match = WorkflowIR(steps=steps).steps[-1]
         _position_match_contract(match)
-        if match.sources:
+        if retrieval_sources(match):
             from alertissimo.orchestration.planner.planner import _counterpart_plans
             _counterpart_plans(match, graph)
     except (SurfaceLoweringError, UnsupportedMatchError, PlanningError) as error:
@@ -765,141 +772,39 @@ def _validate_surface_capabilities(
             + (f" ({codes})" if codes else "")
         )
 
-    from .expression import contains_collection_expression, parse_expression
-    from alertissimo.orchestration.ir.predicates import contains_collection_predicate
-    collection_clauses = tuple(
-        (index, clause) for index, clause in enumerate(surface.clauses)
-        if any(contains_collection_expression(parse_expression(condition)) for condition in (
-            (clause.condition,) if isinstance(clause, (WhereClause, FilterClause))
-            else clause.predicates if isinstance(clause, RequirementClause) else ()))
-    )
+    from .named import is_named_program
+    if is_named_program(surface):
+        return SurfaceCapabilityReport()  # Each named occurrence is admitted by the canonical planner.
     capability_graph = graph or build_capability_graph()
-    if base_workflow is None:
-        from .lowering import _initial_evidence_predicate, _lower_surface_intent, SurfaceLoweringError
-        if _initial_evidence_predicate(surface, record_types=semantic_model.record_types, graph=capability_graph) is not None:
-            multi_pair = len(surface.candidates.origins) * len(surface.candidates.effective_brokers or (None,)) > 1
-            try:
-                workflow = _lower_surface_intent(surface, record_types=semantic_model.record_types,
-                                                graph=capability_graph, semantic_paths=semantic_model).workflow
-                problems = collection_workflow_issues(workflow, capability_graph)
-                if problems:
-                    return SurfaceCapabilityReport(checks=tuple(SurfaceCapabilityCheck(
-                        subject="selection", status=SurfaceCapabilityStatus.DEFERRED,
-                        reason=reason, clause_index=index,
-                    ) for index, reason in problems))
-                checks = []
-                confirmations = iter((index, clause) for index, clause in enumerate(surface.clauses)
-                                     if isinstance(clause, ConfirmClause))
-                for index, step in enumerate(workflow.steps):
-                    if isinstance(step, ConfirmStep):
-                        clause_index, clause = next(confirmations)
-                        checks.extend(_confirm_checks(
-                            surface, clause, clause_index=clause_index, graph=capability_graph,
-                            record_types=semantic_model.record_types,
-                        ))
-                        continue
-                    if not isinstance(step, GetStep) and index != 0:
-                        continue
-                    from alertissimo.orchestration.validation import initial_discovery_steps
-                    candidates = initial_discovery_steps(workflow, capability_graph) if index == 0 else None
-                    source_results = tuple(item for candidate in (candidates or (step,))
-                                           for item in validate_step_capabilities(candidate, capability_graph).source_results)
-                    for item in source_results:
-                        checks.append(SurfaceCapabilityCheck(
-                            subject="candidates" if index == 0 else "requirement",
-                            status=SurfaceCapabilityStatus(item.status),
-                            reason=(f"{item.source.broker}/{item.source.origin}: {item.reason}"
-                                    if multi_pair and item.status != "supported" and item.source is not None else item.reason),
-                            broker=item.source.broker if item.source else None,
-                            origin=item.source.origin if item.source else None,
-                            semantic_noun=getattr(step, "op", "").removeprefix("get_"),
-                            evidence=_endpoint_evidence(item.candidates),
-                        ))
-                return SurfaceCapabilityReport(checks=tuple(checks))
-            except SurfaceLoweringError as error:
-                if error.code in {"initial_evidence_unavailable", "initial_evidence_population_unavailable"}:
-                    # Failed material/population proofs retain the specific Get
-                    # capability diagnostic, including its catalogue and source
-                    # clause, rather than become a generic selection deferral.
-                    from .lowering import _first_filter_index
-                    failed_requirements = []
-                    for index, clause in enumerate(surface.clauses[:_first_filter_index(surface)]):
-                        if isinstance(clause, RequirementClause):
-                            requirements = clause.broker_requirements()
-                        elif isinstance(clause, WhereClause):
-                            requirements = tuple(RequirementClause(
-                                product=ref.noun, source=ref.producer, via=ref.channel,
-                            ) for ref in extract_semantic_record_references(clause.condition, semantic_model.record_types))
-                        else:
-                            continue
-                        for requirement in requirements:
-                            failed_requirements.extend(check for check in _requirement_checks(
-                                surface, requirement, clause_index=index, graph=capability_graph,
-                                record_types=semantic_model.record_types, semantic_paths=semantic_model,
-                            ) if check.status in {SurfaceCapabilityStatus.UNSUPPORTED, SurfaceCapabilityStatus.DEFERRED})
-                    if failed_requirements:
-                        return SurfaceCapabilityReport(checks=tuple(check.model_copy(update={
-                            "reason": f"{check.broker}/{check.origin}: {check.reason}",
-                        }) if multi_pair and check.broker and check.origin else check for check in failed_requirements))
-                return SurfaceCapabilityReport(checks=(SurfaceCapabilityCheck(
-                    subject="selection", status=SurfaceCapabilityStatus.DEFERRED,
-                    reason=str(error), clause_index=error.clause_index,
-                ),))
-    collection_checks = []
-    if collection_clauses:
-        from .lowering import (
-            SurfaceLoweringError, _confirmation_scope, _first_filter_index,
-            _lower_fragment_intent, _lower_surface_intent,
-        )
-        try:
-            propositions, _ = _confirmation_scope(surface, record_types=semantic_model.record_types)
-            for index, predicate in propositions.items():
-                if contains_collection_predicate(predicate):
-                    collection_checks.append(SurfaceCapabilityCheck(
-                        subject="confirm", status=SurfaceCapabilityStatus.DEFERRED, clause_index=index,
-                        reason="collection predicates in confirm are not admitted (item 6)",
-                    ))
-            first_filter = _first_filter_index(surface)
-            if not collection_checks and any(isinstance(clause, LatestClause) for clause in surface.clauses):
-                collection_checks.extend(SurfaceCapabilityCheck(
-                    subject="selection", status=SurfaceCapabilityStatus.DEFERRED, clause_index=index,
-                    reason="item 4a: initial collection predicates with latest require complete selection scheduling",
-                ) for index, clause in collection_clauses if index < first_filter)
-            if not collection_checks:
-                kwargs = dict(record_types=semantic_model.record_types, graph=capability_graph, semantic_paths=semantic_model)
-                compilation = (_lower_surface_intent(surface, **kwargs) if base_workflow is None else
-                               _lower_fragment_intent(surface, base_workflow, **kwargs))
-                collection_checks.extend(SurfaceCapabilityCheck(
-                    subject="selection", status=SurfaceCapabilityStatus.DEFERRED, reason=f"step_index {index}: {reason}",
-                ) for index, reason in collection_workflow_issues(compilation.workflow, capability_graph))
-        except SurfaceLoweringError as error:
-            collection_checks.append(SurfaceCapabilityCheck(
-                subject="selection", status=SurfaceCapabilityStatus.DEFERRED,
-                reason=str(error), clause_index=error.clause_index,
-            ))
-        if collection_checks:
-            return SurfaceCapabilityReport(checks=tuple(collection_checks))
-
-    checks: list[SurfaceCapabilityCheck] = list(
-        _candidate_checks(surface, capability_graph, record_types=semantic_model.record_types)
+    checks: list[SurfaceCapabilityCheck] = (
+        list(_candidate_checks(surface, capability_graph, record_types=semantic_model.record_types, semantic_paths=semantic_model))
+        if base_workflow is None else []
     )
     # Reference promotion is scientific IR intent, not a second vocabulary of
     # component capabilities. Inspect the same strengthened retrievals as planning.
-    from .lowering import SurfaceLoweringError, _lower_fragment_intent, _lower_surface_intent
+    from .lowering import SurfaceLoweringError, _lower_fragment_intent, _lower_surface_intent, _monitor_admission_steps
+    component_ir = None
     try:
         kwargs = dict(record_types=semantic_model.record_types, graph=capability_graph, semantic_paths=semantic_model)
         component_ir = (_lower_surface_intent(surface, **kwargs) if base_workflow is None else
                         _lower_fragment_intent(surface, base_workflow, **kwargs)).workflow
+        component_ir = component_ir.model_copy(update={"steps": list(_monitor_admission_steps(surface, component_ir.steps))})
         # Scalar container existence uses the same occurrence-local material
         # proof as aggregates. Check it before legacy noun/producer admission.
         component_issues = collection_workflow_issues(component_ir, capability_graph)
         if component_issues:
             return SurfaceCapabilityReport(checks=tuple(SurfaceCapabilityCheck(
-                subject="selection", status=SurfaceCapabilityStatus.DEFERRED,
-                reason=f"step_index {index}: {reason}",
+                subject="confirm" if component_ir.steps[index].op == "confirm" else "selection",
+                status=SurfaceCapabilityStatus.DEFERRED, reason=f"step_index {index}: {reason}",
             ) for index, reason in component_issues))
-        for step in component_ir.steps:
-            if isinstance(step, GetStep) and step.required_components:
+        for index, step in enumerate(component_ir.steps):
+            if isinstance(step, EnrichStep) and step.required_components:
+                if event_material_capabilities(step, tuple(component_ir.steps[:index]), capability_graph):
+                    continue
+                if isinstance(step, RetrieveClassificationStep) and classification_material_capabilities(
+                    step, tuple(component_ir.steps[:index]), capability_graph,
+                ):
+                    continue
                 result = validate_step_capabilities(step, capability_graph)
                 for item in result.source_results:
                     if item.status != "supported":
@@ -912,32 +817,21 @@ def _validate_surface_capabilities(
     except SurfaceLoweringError:
         pass  # Existing clause checks retain the original lowering diagnostic.
     checked_requirements: set[tuple[str, str | None, str | None]] = set()
-    checked_incidental_references: set[tuple[str, str | None, str | None]] = set()
 
     for index, clause in enumerate(surface.clauses):
-        if isinstance(clause, LatestClause):
-            if surface.provider_selection is not None:
-                continue  # Admission of the provider selection already covers discovery.
-            # Reuse the exact candidate lowering, including predicate scope.
-            # This helper performs no capability validation or provider calls.
-            from .lowering import SurfaceLoweringError, _candidate_search, _initial_material_predicate
-
-            try:
-                step, _ = _candidate_search(surface, record_types=semantic_model.record_types)
-                if _initial_material_predicate(surface, step) is not None:
-                    step = step.model_copy(update={"predicate": None})
-            except SurfaceLoweringError as error:
-                checks.append(SurfaceCapabilityCheck(
-                    subject="selection", clause_index=index,
-                    status=SurfaceCapabilityStatus.DEFERRED, reason=str(error),
-                ))
-                continue
-            result = validate_step_capabilities(step, capability_graph)
+        if isinstance(clause, LatestClause) and component_ir is not None and surface.provider_selection is None:
+            candidates = tuple(check for check in checks if check.subject == "candidates")
+            failures = tuple(check for check in candidates
+                             if check.status in (SurfaceCapabilityStatus.UNSUPPORTED, SurfaceCapabilityStatus.DEFERRED))
+            if failures:
+                failure = next((check for check in failures if check.status == SurfaceCapabilityStatus.UNSUPPORTED),
+                               failures[0])
+                status, reason = failure.status, failure.reason
+            else:
+                status, reason = SurfaceCapabilityStatus.SUPPORTED, "recency has an admitted discovery population"
             checks.append(SurfaceCapabilityCheck(
-                subject="selection", clause_index=index,
-                status=SurfaceCapabilityStatus(result.status),
-                reason=(result.reason if result.status == "supported" else "; ".join(item.reason for item in result.source_results)),
-                semantic_noun="summary", evidence=_endpoint_evidence(result.candidates),
+                subject="selection", clause_index=index, status=status, reason=reason, semantic_noun="summary",
+                evidence=tuple(item for check in candidates for item in check.evidence),
             ))
         elif isinstance(clause, RequirementClause):
             noun = resolve_record_type(clause.product, semantic_model.record_types)
@@ -954,49 +848,6 @@ def _validate_surface_capabilities(
                     record_types=semantic_model.record_types, base_workflow=base_workflow,
                     semantic_paths=semantic_model,
                 ))
-        elif isinstance(clause, WhereClause):
-            from .lowering import _intrinsic_where_owns, _intrinsic_where_records, _semantic_predicate
-            from alertissimo.orchestration.ir.predicates import contains_container_reference
-            predicate = _semantic_predicate(clause.condition, record_types=semantic_model.record_types,
-                                             clause_index=index)
-            if (contains_collection_expression(parse_expression(clause.condition))
-                or contains_container_reference(predicate)):
-                # Validate the same requests lowering will emit. Collection
-                # material availability was already proved for the whole IR.
-                from .lowering import _implicit_requirements_from_where
-                requirements = _implicit_requirements_from_where(
-                    surface, clause, record_types=semantic_model.record_types,
-                    graph=capability_graph,
-                )
-            else:
-                intrinsic_records = _intrinsic_where_records(surface, predicate, capability_graph,
-                                                             semantic_model.record_types)
-                requirements = tuple(RequirementClause(
-                    product=ref.noun, source=ref.producer, via=ref.channel,
-                ) for ref in extract_semantic_record_references(
-                    clause.condition, semantic_model.record_types,
-                ) if not _intrinsic_where_owns(ref, intrinsic_records))
-            for requirement in requirements:
-                signature = (
-                    requirement.product, requirement.source,
-                    requirement.via or surface.candidates.broker,
-                )
-                # Incidental field evidence is not admission of an explicit Get.
-                checked = (checked_incidental_references if requirement.product in {"measurement", "summary"}
-                           else checked_requirements)
-                if signature in checked:
-                    continue
-                checked.add(signature)
-                checks.extend(
-                    _requirement_checks(
-                        surface, requirement,
-                        clause_index=index,
-                        graph=capability_graph,
-                        record_types=semantic_model.record_types,
-                        base_workflow=base_workflow,
-                        semantic_paths=semantic_model,
-                    )
-                )
         elif isinstance(clause, ConfirmClause):
             checks.extend(
                 _confirm_checks(
@@ -1038,6 +889,9 @@ def validate_surface_fragment_capabilities(
 ) -> SurfaceCapabilityReport:
     """Validate only newly requested capabilities against canonical IR context."""
 
+    from .named import pair_context
+    if pair_context(base_workflow) is not None:
+        return SurfaceCapabilityReport()
     context = fragment_surface_context(fragment, base_workflow)
     report = _validate_surface_capabilities(
         context,

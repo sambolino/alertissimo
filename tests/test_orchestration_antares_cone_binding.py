@@ -5,7 +5,8 @@ import pytest
 from alertissimo.data_layer.execution.registry import EndpointRegistry
 from alertissimo.data_layer.transforms import request as request_transforms
 from alertissimo.orchestration.binding import binder as binder_module
-from alertissimo.orchestration.ir import ConeSearchStep
+from stored_ir_fixtures import stored_cone as ConeSearchStep
+from alertissimo.orchestration.ir.steps import is_cone
 from alertissimo.orchestration.runtime import EndpointPlan
 
 
